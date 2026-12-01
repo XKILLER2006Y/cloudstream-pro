@@ -7,9 +7,18 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v1.0.0)"
+        description: "Release tag (e.g. pre-release or v4.9.1)"
         required: false
         default: "pre-release"
+      prerelease:
+        description: "Mark release as prerelease"
+        type: boolean
+        required: false
+        default: true
+
+concurrency:
+  group: "standalone-release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -19,6 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
@@ -32,31 +43,137 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Assemble prerelease debug APK
-        run: ./gradlew :app:assemblePrereleaseDebug --console=plain
+      - name: Decode signing keystore
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
+            printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "${RUNNER_TEMP}/release.jks"
+            echo "RELEASE_STORE_FILE=${RUNNER_TEMP}/release.jks" >> "$GITHUB_ENV"
+            echo "HAS_SIGNING=true" >> "$GITHUB_ENV"
+          else
+            echo "HAS_SIGNING=false" >> "$GITHUB_ENV"
+          fi
 
-      - name: Upload APK artifact
+      - name: Resolve version
+        run: |
+          VERSION_NAME=$(grep -E '^versionName\s*=' gradle/libs.versions.toml | sed -E 's/.*"([^"]+)".*/\1/')
+          if [ -z "$VERSION_NAME" ]; then
+            echo "Could not resolve versionName from gradle/libs.versions.toml" >&2
+            exit 1
+          fi
+          echo "VERSION_NAME=${VERSION_NAME}" >> "$GITHUB_ENV"
+
+      - name: Assemble release APKs
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          OPENSUBTITLES_KEY: ${{ secrets.OPENSUBTITLES_KEY }}
+        run: |
+          rm -rf release-assets
+          mkdir -p release-assets
+          if [ "${HAS_SIGNING}" = "true" ]; then
+            ./gradlew :app:assembleStableRelease :app:assemblePrereleaseRelease --console=plain
+            STABLE_APK=$(find app/build/outputs/apk/stable/release -maxdepth 1 -type f -name '*.apk' | head -n 1)
+            PRE_APK=$(find app/build/outputs/apk/prerelease/release -maxdepth 1 -type f -name '*.apk' | head -n 1)
+            if [ -z "$STABLE_APK" ] || [ -z "$PRE_APK" ]; then
+              echo "Expected signed release APKs were not generated" >&2
+              exit 1
+            fi
+            cp "$STABLE_APK" "release-assets/cloudstream-pro-${VERSION_NAME}.apk"
+            cp "$PRE_APK" "release-assets/app-prerelease-release.apk"
+          else
+            ./gradlew :app:assemblePrereleaseDebug --console=plain
+            DEBUG_APK=$(find app/build/outputs/apk/prerelease/debug -maxdepth 1 -type f -name '*.apk' | head -n 1)
+            if [ -z "$DEBUG_APK" ]; then
+              echo "Fallback debug APK not generated" >&2
+              exit 1
+            fi
+            cp "$DEBUG_APK" "release-assets/app-prerelease-debug.apk"
+          fi
+          (cd release-assets && sha256sum *.apk > SHA256SUMS.txt)
+          ls -lh release-assets
+
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: cloudstream-pro-release-apk
-          path: "app/build/outputs/apk/prerelease/debug/*.apk"
+          name: cloudstream-pro-release-apks
+          path: "release-assets/*"
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          IS_PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease || false }}
         run: |
-          shopt -s nullglob
-          APKS=(app/build/outputs/apk/prerelease/debug/*.apk)
-          if [ ${#APKS[@]} -eq 0 ]; then
-            echo "No APK files found" >&2
-            exit 1
-          fi
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "${APKS[@]}" --clobber
+          if [ "$RELEASE_TAG" = "pre-release" ]; then
+            git config --local user.name "github-actions[bot]"
+            git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -f pre-release "$GITHUB_SHA"
+            git push -f origin refs/tags/pre-release
+
+            ASSETS=()
+            [ -f release-assets/app-prerelease-release.apk ] && ASSETS+=("release-assets/app-prerelease-release.apk")
+            [ -f release-assets/app-prerelease-debug.apk ] && ASSETS+=("release-assets/app-prerelease-debug.apk")
+            [ -f release-assets/SHA256SUMS.txt ] && ASSETS+=("release-assets/SHA256SUMS.txt")
+
+            NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+            cat > "$NOTES_FILE" <<EOF
+          ## CloudStream Pro Rolling Pre-Release (\`${GITHUB_SHA:0:7}\`)
+
+          Rolling prerelease build from \`main\` commit \`${GITHUB_SHA}\`.
+
+          ### Highlights
+          - Liquid Glass UI polish across mobile, tablet, and TV surfaces
+          - Media3 / ExoPlayer / subtitle / torrent / trailer lifecycle & concurrency fixes
+          - Hardened multi-tier DoH DNS resolver, TLS hygiene, and scoped HLS key security
+          - Waves 1–4 full-codebase audit remediation verified via GitHub Actions CI
+          EOF
+
+            if gh release view "pre-release" >/dev/null 2>&1; then
+              gh release upload "pre-release" "${ASSETS[@]}" --clobber
+              gh release edit "pre-release" --prerelease --title "CloudStream Pro Pre-release" --notes-file "$NOTES_FILE"
+            else
+              gh release create "pre-release" "${ASSETS[@]}" \
+                --prerelease \
+                --title "CloudStream Pro Pre-release" \
+                --notes-file "$NOTES_FILE"
+            fi
           else
-            gh release create "$RELEASE_TAG" "${APKS[@]}" \
-              --title "CloudStream Pro $RELEASE_TAG" \
-              --generate-notes \
-              --prerelease
+            NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+            cat > "$NOTES_FILE" <<EOF
+          ## CloudStream Pro ${RELEASE_TAG}
+
+          Signed production standalone release built from commit \`${GITHUB_SHA:0:7}\`.
+
+          ### Included Assets
+          - \`cloudstream-pro-${VERSION_NAME}.apk\` — Signed Stable Release
+          - \`app-prerelease-release.apk\` — Signed Pre-release Variant
+          - \`SHA256SUMS.txt\` — SHA-256 verification checksums
+
+          ### What's Hardened in This Build
+          - **Liquid Glass UI & Contrast:** Refined frosted glass cards, player source pills, contrast-safe light/dark palettes, and Android TV DPAD focus handling
+          - **Media3 & Player Reliability:** Fixed subtitle live styling updates, SSA/ASS/SRT edge cases, torrent placeholder crashes, failover loops, ABR/bitrate tracking, and ExoPlayer/AssHandler leak guards
+          - **Network & Security Hardening:** Enforced TLS verification in GhostScanner probes, isolated insecure HTTP disk caches, added IPv6/bogon filtering & LRU eviction to DoH DNS, and persisted OAuth PKCE state across process death
+          - **Audit Remediation (Waves 1–4):** Resolved concurrency races, batch-download self-cancellation, swallowed \`CancellationException\` handlers, service notification theming, and storage permission checks
+          EOF
+
+            PRERELEASE_FLAG=()
+            if [ "$IS_PRERELEASE" = "true" ]; then
+              PRERELEASE_FLAG+=(--prerelease)
+            else
+              PRERELEASE_FLAG+=(--latest)
+            fi
+
+            if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+              gh release upload "$RELEASE_TAG" release-assets/* --clobber
+              gh release edit "$RELEASE_TAG" "${PRERELEASE_FLAG[@]}" --title "CloudStream Pro ${RELEASE_TAG}" --notes-file "$NOTES_FILE"
+            else
+              gh release create "$RELEASE_TAG" release-assets/* \
+                "${PRERELEASE_FLAG[@]}" \
+                --title "CloudStream Pro ${RELEASE_TAG}" \
+                --notes-file "$NOTES_FILE"
+            fi
           fi

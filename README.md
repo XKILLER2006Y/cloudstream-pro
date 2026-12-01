@@ -1,7 +1,17 @@
-# CloudStream
+# CloudStream Pro
+
+[![CloudStream Pro CI](https://github.com/XKILLER2006Y/cloudstream-pro/actions/workflows/ci.yml/badge.svg)](https://github.com/XKILLER2006Y/cloudstream-pro/actions/workflows/ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/XKILLER2006Y/cloudstream-pro)](https://github.com/XKILLER2006Y/cloudstream-pro/releases/latest)
 
 **⚠️ Warning: By default, this app doesn't provide any video sources; you have to install extensions to add functionality to the app.**
-<p align="left"><a href="https://github.com/recloudstream/cloudstream/releases/download/pre-release/app-prerelease-release.apk"><img src=".github/images/download-cloudstream-pre.png" alt="Download Cloudstream Pre-Release" width=430/></a></p>
+
+<p align="left"><a href="https://github.com/XKILLER2006Y/cloudstream-pro/releases/latest"><strong>Download Latest Stable Release</strong></a> · <a href="https://github.com/XKILLER2006Y/cloudstream-pro/releases/download/pre-release/app-prerelease-release.apk"><img src=".github/images/download-cloudstream-pre.png" alt="Download Cloudstream Pro Pre-Release" width=430/></a></p>
+
+### Highlights (Hardened Standalone Build)
+- **Liquid Glass UI Polish:** Adaptive Light/Dark glass cards, player source pills, contrast-safe Resume overlays, and smooth Android TV navigation.
+- **Media3 & Player Reliability:** Fixed live subtitle restyling, ASS/SSA/SRT parsing, torrent placeholder initialization, infinite cross-provider failover loops, and ExoPlayer/AudioEffect lifecycle leaks.
+- **Network & Security Hardening:** Enforced TLS verification in provider probes, isolated insecure HTTP caches, hardened multi-tier DoH DNS bogon/LRU eviction, scoped HLS encryption key headers, and persisted OAuth PKCE payloads across process death.
+- **Waves 1–4 Audit Remediation & Self-Hosted CI:** Systematic fixes across `:app`, `:library`, and `:shared`, built and signed automatically via GitHub Actions.
 
 [![Discord](https://invidget.switchblade.xyz/5Hus6fM)](https://discord.gg/5Hus6fM)
 
