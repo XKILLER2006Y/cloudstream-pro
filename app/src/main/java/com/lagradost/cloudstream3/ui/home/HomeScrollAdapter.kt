@@ -20,6 +20,7 @@ import com.lagradost.cloudstream3.utils.ImageLoader.loadImage
 import com.lagradost.cloudstream3.utils.UIHelper
 import androidx.core.graphics.drawable.toBitmap
 import coil3.asDrawable
+import coil3.request.crossfade
 
 class HomeScrollAdapter(
     val callback: ((View, Int, LoadResponse) -> Unit)
@@ -59,16 +60,18 @@ class HomeScrollAdapter(
     ) {
         val binding = holder.view
 
-        val posterUrl = item.backgroundPosterUrl ?: item.posterUrl
+        val primaryUrl = item.backgroundPosterUrl?.takeIf { it.isNotBlank() }
+            ?: item.posterUrl?.takeIf { it.isNotBlank() }
+        val fallbackUrl = item.posterUrl?.takeIf { it.isNotBlank() && it != primaryUrl }
 
         when (binding) {
             is HomeScrollViewBinding -> {
                 binding.titleShadow.setBackgroundResource(com.lagradost.cloudstream3.R.drawable.background_shadow)
                 loadHeroImage(
                     binding = binding,
-                    url = posterUrl,
+                    url = primaryUrl,
                     headers = item.posterHeaders,
-                    fallbackUrl = if (item.backgroundPosterUrl != null) item.posterUrl else null,
+                    fallbackUrl = fallbackUrl,
                 )
                 binding.homeScrollPreviewTags.apply {
                     text = item.tags?.joinToString(" • ") ?: ""
@@ -90,8 +93,33 @@ class HomeScrollAdapter(
                 binding.homeScrollPreview.setOnClickListener { view ->
                     callback.invoke(view ?: return@setOnClickListener, position, item)
                 }
-                binding.homeScrollPreview.loadImage(posterUrl, item.posterHeaders)
+                loadTvHeroImage(
+                    binding = binding,
+                    url = primaryUrl,
+                    headers = item.posterHeaders,
+                    fallbackUrl = fallbackUrl,
+                )
             }
+        }
+    }
+
+    private fun loadTvHeroImage(
+        binding: HomeScrollViewTvBinding,
+        url: String?,
+        headers: Map<String, String>?,
+        fallbackUrl: String?,
+    ) {
+        binding.homeScrollPreview.loadImage(url, headers) {
+            crossfade(250)
+            listener(
+                onError = { _, _ ->
+                    if (!fallbackUrl.isNullOrBlank() && fallbackUrl != url) {
+                        binding.homeScrollPreview.post {
+                            loadTvHeroImage(binding, fallbackUrl, headers, fallbackUrl = null)
+                        }
+                    }
+                }
+            )
         }
     }
 
@@ -102,6 +130,7 @@ class HomeScrollAdapter(
         fallbackUrl: String?,
     ) {
         binding.homeScrollPreview.loadImage(url, headers) {
+            crossfade(250)
             listener(
                 onError = { _, _ ->
                     if (!fallbackUrl.isNullOrBlank() && fallbackUrl != url) {

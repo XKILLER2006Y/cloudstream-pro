@@ -11,6 +11,7 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.preference.PreferenceManager
 import coil3.dispose
+import coil3.size.Size
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.lagradost.cloudstream3.DubStatus
@@ -262,8 +263,9 @@ object ResultFragment {
         // Grab the toggle state from our session cache (in case they've clicked it before)
         val isShowingTitle = logoTitleToggleCache.get(url) == true
 
-        logoView.isVisible = !isShowingTitle
-        titleView.isVisible = isShowingTitle
+        // Keep title text visible while the logo PNG downloads so the hero never flashes blank.
+        logoView.isVisible = false
+        titleView.isVisible = true
 
         // Hiding logo, showing title
         logoView.setOnClickListener {
@@ -286,6 +288,7 @@ object ResultFragment {
         logoView.loadImage(
             imageData = UiImage.Image(url, headers = headers),
             builder = {
+                size(Size.ORIGINAL)
                 listener(
                     onSuccess = { _, _ ->
                         // Only show the logo if the user hasn't already toggled to the title while we were loading
