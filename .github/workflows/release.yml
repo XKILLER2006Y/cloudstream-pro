@@ -66,6 +66,7 @@ jobs:
 
       - name: Assemble release APKs
         env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
@@ -75,15 +76,23 @@ jobs:
           rm -rf release-assets
           mkdir -p release-assets
           if [ "${HAS_SIGNING}" = "true" ]; then
-            ./gradlew :app:assembleStableRelease :app:assemblePrereleaseRelease --console=plain
-            STABLE_APK=$(find app/build/outputs/apk/stable/release -maxdepth 1 -type f -name '*.apk' | head -n 1)
-            PRE_APK=$(find app/build/outputs/apk/prerelease/release -maxdepth 1 -type f -name '*.apk' | head -n 1)
-            if [ -z "$STABLE_APK" ] || [ -z "$PRE_APK" ]; then
-              echo "Expected signed release APKs were not generated" >&2
-              exit 1
+            if [ "$RELEASE_TAG" = "pre-release" ]; then
+              ./gradlew :app:assemblePrereleaseRelease --console=plain
+              PRE_APK=$(find app/build/outputs/apk/prerelease/release -maxdepth 1 -type f -name '*.apk' | head -n 1)
+              if [ -z "$PRE_APK" ]; then
+                echo "Expected signed prerelease APK was not generated" >&2
+                exit 1
+              fi
+              cp "$PRE_APK" "release-assets/app-prerelease-release.apk"
+            else
+              ./gradlew :app:assembleStableRelease --console=plain
+              STABLE_APK=$(find app/build/outputs/apk/stable/release -maxdepth 1 -type f -name '*.apk' | head -n 1)
+              if [ -z "$STABLE_APK" ]; then
+                echo "Expected signed stable APK was not generated" >&2
+                exit 1
+              fi
+              cp "$STABLE_APK" "release-assets/cloudstream-pro-${VERSION_NAME}.apk"
             fi
-            cp "$STABLE_APK" "release-assets/cloudstream-pro-${VERSION_NAME}.apk"
-            cp "$PRE_APK" "release-assets/app-prerelease-release.apk"
           else
             ./gradlew :app:assemblePrereleaseDebug --console=plain
             DEBUG_APK=$(find app/build/outputs/apk/prerelease/debug -maxdepth 1 -type f -name '*.apk' | head -n 1)

@@ -8,7 +8,7 @@
 **⚠️ Disclaimer:** By default, CloudStream Pro includes **zero built-in video sources**. You must install third-party extensions/repositories to stream content. Built cleanly atop upstream [`recloudstream/cloudstream`](https://github.com/recloudstream/cloudstream) (`v4.9.1` baseline) with major UI, Media3 playback, networking, reliability, and security upgrades.
 
 <p align="left">
-  <a href="https://github.com/XKILLER2006Y/cloudstream-pro/releases/latest"><strong>Download Latest Stable Release (v4.9.1)</strong></a> ·
+  <a href="https://github.com/XKILLER2006Y/cloudstream-pro/releases/latest"><strong>Download Latest Stable Release (v4.9.3)</strong></a> ·
   <a href="https://github.com/XKILLER2006Y/cloudstream-pro/releases/download/pre-release/app-prerelease-release.apk"><strong>Download Rolling Pre-Release</strong></a> ·
   <a href="https://github.com/XKILLER2006Y/cloudstream-pro/releases">All Releases &amp; SHA256SUMS</a>
 </p>
@@ -21,8 +21,38 @@
 
 ---
 
+## Screenshots
+
+Captured live on a **OnePlus 11R (Android 17)** running signed CloudStream Pro builds:
+
+<table>
+  <tr>
+    <td align="center"><strong>Home &amp; Liquid Glass Dock</strong></td>
+    <td align="center"><strong>Liquid Glass Studio (Dark)</strong></td>
+    <td align="center"><strong>Liquid Glass Settings (Light)</strong></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/home-dark.jpg" width="230" alt="Home Hero &amp; Liquid Glass Dock"/></td>
+    <td align="center"><img src="docs/screenshots/liquid-glass-dark.jpg" width="230" alt="Liquid Glass Studio Dark"/></td>
+    <td align="center"><img src="docs/screenshots/liquid-glass-light.jpg" width="230" alt="Liquid Glass Settings Light"/></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Search &amp; Provider Latency</strong></td>
+    <td align="center"><strong>Title Details &amp; Cast</strong></td>
+    <td align="center"><strong>Media3 1080p Player HUD</strong></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/search-providers.jpg" width="230" alt="Search &amp; Live Provider Latency"/></td>
+    <td align="center"><img src="docs/screenshots/result-page.jpg" width="230" alt="Result Screen"/></td>
+    <td align="center"><img src="docs/screenshots/player-hud.jpg" width="320" alt="Media3 Active Player HUD"/></td>
+  </tr>
+</table>
+
+---
+
 ## Table of Contents
 
+- [Screenshots](#screenshots)
 - [Original CloudStream vs. CloudStream Pro](#original-cloudstream-vs-cloudstream-pro)
 - [What's New & Changed Over Original](#whats-new--changed-over-original)
   - [1. Apple Liquid Glass Design System & UI/UX Overhaul](#1-apple-liquid-glass-design-system--uiux-overhaul)
@@ -50,7 +80,7 @@
 | **Downloads & Batch Queue** | Cancels prior batch episode `loadLinks` jobs; stalls on network drops | Isolated non-cancelling **Batch Downloads**, **Auto-Pause / Auto-Resume** via `ConnectivityManager.NetworkCallback`, pre-download server chooser, 64KB buffers |
 | **Android TV & Refresh Rate** | Basic D-pad support; manual refresh rate | Strict DPAD focus routing (zero focus traps), **Auto Frame Rate (AFR)** on TV, **120Hz LTPO** on phones, `SurfaceView` HDR10/Dolby Vision, IPTV channel zapping |
 | **Security & Reliability** | Raw catches & global HTTP cache sharing | Enforced TLS in probes, isolated insecure HTTP caches, scoped HLS AES-128 key headers, persistent OAuth PKCE state, Waves 1–4 full audit remediation |
-| **Updates & Builds** | Upstream prerelease / secrets dependency | Standalone self-signed CI & Release workflows (`cloudstream-pro-4.9.1.apk`, `app-prerelease-release.apk`, `SHA256SUMS.txt`) with built-in updater targeting this repo |
+| **Updates & Builds** | Upstream prerelease / secrets dependency | Standalone self-signed CI & Release workflows (`cloudstream-pro-4.9.3.apk`, `app-prerelease-release.apk`, `SHA256SUMS.txt`) with built-in updater targeting this repo |
 
 ---
 
@@ -123,14 +153,14 @@ All **4 remediation waves** across `:app`, `:library`, and `:shared` (verified c
 
 ## Installation & Verification
 
-1. Download **`cloudstream-pro-4.9.1.apk`** (Stable, package `com.lagradost.cloudstream3`) or **`app-prerelease-release.apk`** (Pre-release, package `com.lagradost.cloudstream3.prerelease`) from the [Releases page](https://github.com/XKILLER2006Y/cloudstream-pro/releases).
+1. Download **`cloudstream-pro-4.9.3.apk`** (Stable, package `com.lagradost.cloudstream3`) or **`app-prerelease-release.apk`** (Pre-release, package `com.lagradost.cloudstream3.prerelease`) from the [Releases page](https://github.com/XKILLER2006Y/cloudstream-pro/releases).
 2. *(Optional)* Verify integrity against **`SHA256SUMS.txt`**:
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
 3. Install via Android package installer or ADB:
    ```bash
-   adb install -r cloudstream-pro-4.9.1.apk
+   adb install -r cloudstream-pro-4.9.3.apk
    ```
    > **Note:** Both Stable (`com.lagradost.cloudstream3`) and Pre-release (`com.lagradost.cloudstream3.prerelease`) variants can be installed side-by-side. If upgrading over an upstream CloudStream build signed with a different key, install the alternate variant alongside to preserve existing data or back up your settings first.
 
