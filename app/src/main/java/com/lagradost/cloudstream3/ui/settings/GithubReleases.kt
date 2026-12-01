@@ -48,6 +48,7 @@ object GithubReleases : GithubRepository {
     const val APK_CONTENT_TYPE = "application/vnd.android.package-archive"
 
     private val defaultHeaders = mapOf("Accept" to "application/vnd.github.v3+json")
+    private val SEMVER_REGEX = Regex("""(\d+\.\d+\.\d+)""")
 
     @Throws
     override suspend fun getSha(
@@ -85,19 +86,37 @@ object GithubReleases : GithubRepository {
             headers = defaultHeaders
         ).parsed<GithubRelease>()
 
-        // Find the first correct asset, given that we might have other binaries we release in the same version
-        val foundAsset = latestRelease.assets.firstOrNull { asset ->
-            asset.contentType == contentType
+        val apkAssets = latestRelease.assets.filter { asset ->
+            asset.contentType == contentType || asset.name.endsWith(".apk", ignoreCase = true)
+        }
+        val foundAsset = if (prerelease) {
+            apkAssets.firstOrNull { it.name.contains("prerelease", ignoreCase = true) }
+                ?: apkAssets.firstOrNull()
+        } else {
+            apkAssets.firstOrNull {
+                !it.name.contains("prerelease", ignoreCase = true) &&
+                    SEMVER_REGEX.containsMatchIn(it.name)
+            }
+                ?: apkAssets.firstOrNull { !it.name.contains("prerelease", ignoreCase = true) }
+                ?: apkAssets.firstOrNull()
         }
 
         if (foundAsset == null) {
             throw FileNotFoundException()
         }
 
+        val displayName = if (prerelease) {
+            foundAsset.name.substringBeforeLast(".")
+        } else {
+            SEMVER_REGEX.find(latestRelease.tagName)?.groupValues?.getOrNull(1)
+                ?: SEMVER_REGEX.find(foundAsset.name)?.groupValues?.getOrNull(1)
+                ?: foundAsset.name.substringBeforeLast(".")
+        }
+
         return GithubFile(
             digest = foundAsset.digest,
             downloadUrl = foundAsset.browserDownloadUrl,
-            displayName = foundAsset.name.substringBeforeLast("."),
+            displayName = displayName,
             changeLog = latestRelease.body,
             tagName = latestRelease.tagName,
             nodeId = latestRelease.nodeId

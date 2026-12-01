@@ -164,6 +164,24 @@ class GithubViewModel(
     val repository: GithubRepository,
 ) : ViewModel(), StateContainer<GithubState> by DefaultStateContainer(GithubState()),
     ActionHandler<GithubAction> {
+    companion object {
+        private val SEMVER_REGEX = Regex("""(\d+)\.(\d+)\.(\d+)""")
+
+        private fun parseSemver(raw: String?): Triple<Int, Int, Int>? {
+            val match = raw?.let { SEMVER_REGEX.find(it) } ?: return null
+            val major = match.groupValues.getOrNull(1)?.toIntOrNull() ?: return null
+            val minor = match.groupValues.getOrNull(2)?.toIntOrNull() ?: return null
+            val patch = match.groupValues.getOrNull(3)?.toIntOrNull() ?: return null
+            return Triple(major, minor, patch)
+        }
+
+        private fun compareSemver(a: Triple<Int, Int, Int>, b: Triple<Int, Int, Int>): Int {
+            if (a.first != b.first) return a.first.compareTo(b.first)
+            if (a.second != b.second) return a.second.compareTo(b.second)
+            return a.third.compareTo(b.third)
+        }
+    }
+
     private val updateDispatcher = SingleActiveQuery(Dispatchers.IO)
 
     override fun onCleared() {
@@ -296,12 +314,20 @@ class GithubViewModel(
             contentType = remoteContentType
         )
 
-        // If on stable, only check that the display name matches
-        if (!prerelease && release.displayName == versionName) {
-            updateState {
-                copy(dialog = baseDialog.copy(state = GithubUpdateDialogState.NoUpdateFound))
+        if (!prerelease) {
+            val remoteVersion = parseSemver(release.tagName) ?: parseSemver(release.displayName)
+            val localVersion = parseSemver(versionName)
+            val isUpToDate = if (remoteVersion != null && localVersion != null) {
+                compareSemver(remoteVersion, localVersion) <= 0
+            } else {
+                release.displayName == versionName
             }
-            return@dispatchUpdate
+            if (isUpToDate) {
+                updateState {
+                    copy(dialog = baseDialog.copy(state = GithubUpdateDialogState.NoUpdateFound))
+                }
+                return@dispatchUpdate
+            }
         }
 
         // If this was automated, and we have pressed "skip this update" then check the node-id

@@ -24,6 +24,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.DigestException
@@ -46,6 +47,10 @@ object ApkUpdater : AppUpdater {
         val request = app.get(url)
         val length = request.size
         val body = request.body
+        if (!request.isSuccessful) {
+            body.close()
+            throw IOException("Update download failed with HTTP ${request.code}")
+        }
         body.use { body ->
             val length = length ?: body.contentLength()
             val readStream = body.byteStream()
@@ -254,7 +259,7 @@ object ApkUpdater : AppUpdater {
         digest: DigestPair?,
         downloadProgress: (Long, Long?) -> Unit
     ) = withContext(Dispatchers.IO) {
-        val downloadedFile = File.createTempFile(APP_UPDATE_NAME, ".$APP_UPDATE_SUFFIX")
+        val downloadedFile = File.createTempFile(APP_UPDATE_NAME, ".$APP_UPDATE_SUFFIX", activity.cacheDir)
 
         // We do not need to buffer this because transfer has large writes
         downloadedFile.outputStream().use { writeStream ->

@@ -48,6 +48,19 @@ object InAppUpdater {
     private val LOCAL_VERSION_REGEX = Regex("""(.*?((\d+)\.(\d+)\.(\d+)).*)""")
     private val CHANGELOG_LINK_REGEX = Regex("\\[(.*?)]\\((.*?)\\)")
 
+    private fun selectStableAsset(assets: List<GithubAsset>): GithubAsset? {
+        val apkAssets = assets.filter {
+            it.contentType == "application/vnd.android.package-archive" ||
+                it.name.endsWith(".apk", ignoreCase = true)
+        }
+        return apkAssets.firstOrNull {
+            !it.name.contains("prerelease", ignoreCase = true) &&
+                RELEASE_VERSION_REGEX.containsMatchIn(it.name)
+        }
+            ?: apkAssets.firstOrNull { !it.name.contains("prerelease", ignoreCase = true) }
+            ?: apkAssets.firstOrNull()
+    }
+
     @Serializable
     private data class GithubAsset(
         @JsonProperty("name") @SerialName("name") val name: String,
@@ -117,8 +130,8 @@ object InAppUpdater {
         val foundList = response.filter { rel ->
             !rel.prerelease
         }.sortedWith(compareBy { release ->
-            release.assets.firstOrNull { it.contentType == "application/vnd.android.package-archive" }?.name?.let { it1 ->
-                RELEASE_VERSION_REGEX.find(it1)?.groupValues?.let {
+            selectStableAsset(release.assets)?.name?.let { assetName ->
+                RELEASE_VERSION_REGEX.find(assetName)?.groupValues?.let {
                     (it.getOrNull(3)?.toIntOrNull() ?: 0) * 100_000_000 +
                     (it.getOrNull(4)?.toIntOrNull() ?: 0) * 10_000 +
                     (it.getOrNull(5)?.toIntOrNull() ?: 0)
@@ -127,9 +140,7 @@ object InAppUpdater {
         }).toList()
 
         val found = foundList.lastOrNull()
-        val foundAsset = found?.assets?.firstOrNull {
-            it.contentType == "application/vnd.android.package-archive" || it.name.endsWith(".apk", ignoreCase = true)
-        }
+        val foundAsset = found?.assets?.let(::selectStableAsset)
         val foundVersion = foundAsset?.name?.let { RELEASE_VERSION_REGEX.find(it) }
 
         if (foundVersion == null) {
@@ -186,9 +197,12 @@ object InAppUpdater {
             rel.prerelease || rel.tagName == "pre-release"
         }
 
-        val foundAsset = found?.assets?.filter { it ->
-            it.contentType == "application/vnd.android.package-archive"
-        }?.getOrNull(0)
+        val preAssets = found?.assets?.filter {
+            it.contentType == "application/vnd.android.package-archive" ||
+                it.name.endsWith(".apk", ignoreCase = true)
+        }.orEmpty()
+        val foundAsset = preAssets.firstOrNull { it.name.contains("prerelease", ignoreCase = true) }
+            ?: preAssets.firstOrNull()
 
         if (foundAsset == null) {
             return Update(false, null, null, null, null)

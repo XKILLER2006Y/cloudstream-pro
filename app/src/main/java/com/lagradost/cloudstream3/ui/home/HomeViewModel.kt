@@ -612,9 +612,19 @@ class HomeViewModel : ViewModel() {
                         if (fromUI) DataStoreHelper.currentHomePage = apiRandom.name
                     }
                 } else if (api == null) {
-                    // API is not found aka not loaded or removed, post the loading
-                    // progress if waiting for plugins, otherwise nothing
-                    if (PluginManager.loadedOnlinePlugins || PluginManager.isSafeMode()) {
+                    val autoApi = if (preferredApiName == null && !PluginManager.isSafeMode()) {
+                        val validAPIs = context?.filterProviderByPreferredMedia()?.filter { it.hasMainPage }
+                        validAPIs?.firstOrNull {
+                            it.name.equals("4K HDHUB", ignoreCase = true) ||
+                                it.name.equals("UHDmovies", ignoreCase = true) ||
+                                it.name.equals("SuperStream", ignoreCase = true)
+                        } ?: validAPIs?.firstOrNull()
+                    } else {
+                        null
+                    }
+                    if (autoApi != null) {
+                        loadAndCancel(autoApi, forceReload)
+                    } else if (PluginManager.loadedOnlinePlugins || PluginManager.isSafeMode()) {
                         loadAndCancel(noneApi, forceReload)
                     } else {
                         _page.postValue(Resource.Loading())
