@@ -195,18 +195,15 @@ object InAppUpdater {
 
         val found = response.lastOrNull { rel ->
             rel.prerelease || rel.tagName == "pre-release"
-        }
+        } ?: return Update(false, null, null, null, null)
 
-        val preAssets = found?.assets?.filter {
+        val preAssets = found.assets.filter {
             it.contentType == "application/vnd.android.package-archive" ||
                 it.name.endsWith(".apk", ignoreCase = true)
-        }.orEmpty()
+        }
         val foundAsset = preAssets.firstOrNull { it.name.contains("prerelease", ignoreCase = true) }
             ?: preAssets.firstOrNull()
-
-        if (foundAsset == null) {
-            return Update(false, null, null, null, null)
-        }
+            ?: return Update(false, null, null, null, null)
 
         val tagReq = app.get(tagUrl, headers = headers)
         if (!tagReq.isSuccessful) {
