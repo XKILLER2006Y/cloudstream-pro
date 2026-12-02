@@ -1,0 +1,35 @@
+changelog:
+  exclude:
+    authors:
+      - dependabot[bot]
+  categories:
+    - title: "✨ Features"
+      labels:
+        - enhancement
+        - "area: search"
+    - title: "🎨 Liquid Glass & UI"
+      labels:
+        - "area: liquid-glass"
+        - "area: tv"
+    - title: "🎬 Player, Subtitles & Downloads"
+      labels:
+        - "area: player"
+        - "area: downloads"
+        - "area: extensions"
+    - title: "🐛 Bug Fixes"
+      labels:
+        - bug
+    - title: "🔒 Security & Networking"
+      labels:
+        - "area: security"
+        - "area: network"
+    - title: "📦 Dependencies & CI"
+      labels:
+        - dependencies
+        - ci
+    - title: "📚 Documentation"
+      labels:
+        - documentation
+    - title: "🔧 Other Changes"
+      labels:
+        - "*"

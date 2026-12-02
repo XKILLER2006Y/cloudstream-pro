@@ -1,0 +1,73 @@
+"area: liquid-glass":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "app/src/main/**/GlassHelper*"
+          - "app/src/main/**/LiquidGlass*"
+          - "app/src/main/**/AppContextUtils*"
+          - "app/src/test/**/LiquidGlassTest*"
+          - "shared/src/**/LiquidGlass*"
+          - "app/src/main/res/**/glass*"
+
+"area: search":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "app/src/main/**/ui/search/**"
+          - "app/src/main/**/GenreCatalog*"
+          - "app/src/test/**/ui/search/**"
+          - "app/src/test/**/GenreCatalog*"
+          - "app/src/main/res/layout/fragment_search*"
+
+"area: player":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "app/src/main/**/ui/player/**"
+          - "app/src/main/**/subtitles/**"
+          - "library/**"
+
+"area: tv":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/*_tv.xml"
+          - "**/*Tv*.kt"
+          - "app/src/test/**/TvLayoutViewBindingParityTest*"
+
+"area: network":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "app/src/main/**/network/**"
+          - "app/src/main/**/GhostScanner*"
+          - "app/src/main/**/ProviderHealth*"
+
+"area: downloads":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "app/src/main/**/download/**"
+          - "app/src/main/**/ui/downloads/**"
+
+"area: extensions":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "app/src/main/**/plugins/**"
+          - "app/src/main/**/ui/settings/extensions/**"
+
+"area: security":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "SECURITY.md"
+          - ".github/workflows/codeql.yml"
+          - ".github/workflows/dependency-review.yml"
+          - "app/src/main/**/AuthRepo*"
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/**"
+          - "gradle/**"
+          - "*.gradle.kts"
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "*.md"
+          - "docs/**"
+          - "site/**"

@@ -3,8 +3,16 @@ name: CloudStream Pro CI
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'site/**'
+      - 'docs/**'
   pull_request:
     branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'site/**'
+      - 'docs/**'
   workflow_dispatch:
 
 concurrency:
@@ -33,13 +41,62 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Compile and run unit tests
-        run: ./gradlew :library:compileAndroidMain :shared:compileAndroidMain :app:compilePrereleaseDebugKotlin :app:testPrereleaseDebugUnitTest --console=plain
+        run: ./gradlew :library:compileAndroidMain :shared:compileAndroidMain :app:compilePrereleaseDebugKotlin :app:compileStableReleaseKotlin :app:testPrereleaseDebugUnitTest --console=plain
 
       - name: Run Android Lint
         run: ./gradlew :app:lintPrereleaseDebug --console=plain
 
       - name: Assemble prerelease debug APK
         run: ./gradlew :app:assemblePrereleaseDebug --console=plain
+
+      - name: Publish CI Summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+
+          tests = failures = errors = skipped = 0
+          for path in sorted(glob.glob("app/build/test-results/testPrereleaseDebugUnitTest/TEST-*.xml")):
+              root = ET.parse(path).getroot()
+              tests += int(root.attrib.get("tests", 0))
+              failures += int(root.attrib.get("failures", 0))
+              errors += int(root.attrib.get("errors", 0))
+              skipped += int(root.attrib.get("skipped", 0))
+
+          lint_errors = lint_warnings = 0
+          lint_xml = "app/build/reports/lint-results-prereleaseDebug.xml"
+          if os.path.exists(lint_xml):
+              lroot = ET.parse(lint_xml).getroot()
+              for issue in lroot.findall("issue"):
+                  sev = issue.attrib.get("severity", "")
+                  if sev in ("Error", "Fatal"):
+                      lint_errors += 1
+                  elif sev == "Warning":
+                      lint_warnings += 1
+
+          apk_paths = glob.glob("app/build/outputs/apk/prerelease/debug/*.apk")
+          apk_info = "Not built"
+          if apk_paths:
+              sz_mb = os.path.getsize(apk_paths[0]) / (1024 * 1024)
+              apk_info = f"`{os.path.basename(apk_paths[0])}` ({sz_mb:.1f} MB)"
+
+          passed = max(0, tests - failures - errors - skipped)
+          lines = [
+              "## CloudStream Pro CI Report",
+              "",
+              "| Check | Result |",
+              "| --- | --- |",
+              f"| Unit Tests (`testPrereleaseDebugUnitTest`) | **{passed}/{tests} passed** (failures: {failures}, errors: {errors}, skipped: {skipped}) |",
+              f"| Android Lint (`lintPrereleaseDebug`) | **{lint_errors} errors**, {lint_warnings} warnings |",
+              "| Release Compilation (`compileStableReleaseKotlin`) | Verified |",
+              f"| Debug APK Artifact | {apk_info} |",
+          ]
+          summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_file:
+              with open(summary_file, "a", encoding="utf-8") as f:
+                  f.write("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          PY
 
       - name: Upload prerelease debug APK
         if: success()

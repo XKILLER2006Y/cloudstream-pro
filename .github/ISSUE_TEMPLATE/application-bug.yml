@@ -1,92 +1,100 @@
-name: 🐞 Application Issue Report
-description: Report a issue in CloudStream
+name: 🐞 Application Bug Report
+description: Report an app bug in CloudStream Pro (Phone, Tablet, or Android TV)
 labels: [bug]
 body:
-
-  - type: textarea
-    id: reproduce-steps
+  - type: dropdown
+    id: app-variant
     attributes:
-      label: Steps to reproduce
-      description: Provide an example of the issue.
-      placeholder: |
-        Example:
-          1. First step
-          2. Second step
-          3. Issue here
+      label: Build Variant
+      options:
+        - Stable (com.lagradost.cloudstream3)
+        - Rolling Pre-release (com.lagradost.cloudstream3.prerelease)
+        - Self-built Debug
     validations:
       required: true
 
-  - type: textarea
-    id: expected-behavior
+  - type: dropdown
+    id: device-type
     attributes:
-      label: Expected behavior
-      placeholder: |
-        Example:
-          "This should happen..."
+      label: Device Form Factor
+      options:
+        - Android Phone
+        - Android Tablet
+        - Android TV / Google TV
     validations:
       required: true
 
-  - type: textarea
-    id: actual-behavior
+  - type: dropdown
+    id: liquid-glass
     attributes:
-      label: Actual behavior
-      placeholder: |
-        Example:
-          "This happened instead..."
+      label: Liquid Glass UI Enabled?
+      options:
+        - Yes (Default)
+        - No (Disabled)
+        - Light Theme
     validations:
       required: true
 
   - type: input
     id: cloudstream-version
     attributes:
-      label: Cloudstream version and commit hash
-      description: |
-        You can find your Cloudstream version in **Settings**. Commit hash is the 7 character string next to the version.
-      placeholder: |
-        Example: "2.8.16 a49f466"
+      label: CloudStream Pro Version & Commit Hash
+      description: Found in Settings → Updates. Include the 7-character commit hash if using Pre-release.
+      placeholder: 'Example: "4.9.4 859dd5e"'
     validations:
       required: true
 
   - type: input
-    id: android-version
+    id: device-android-version
     attributes:
-      label: Android version
-      description: |
-        You can find this somewhere in your Android settings.
+      label: Device Model & Android Version
+      placeholder: 'Example: "OnePlus 11R — Android 17" or "Shield TV Pro — Android 11"'
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce-steps
+    attributes:
+      label: Steps to Reproduce
       placeholder: |
-        Example: "Android 12"
+        1. Open Search tab
+        2. Select genre chip ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected Behavior
+      placeholder: "What did you expect to happen?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual-behavior
+    attributes:
+      label: Actual Behavior
+      placeholder: "What happened instead? Attach screenshots/screen recording if visual."
     validations:
       required: true
 
   - type: textarea
     id: logcat
     attributes:
-      label: Logcat
-      placeholder: |
-        To get logcat please go to Settings > Updates and backup > Show logcat 🐈.
-        You can attach a file or link to some pastebin service if the file is too big.
+      label: Logcat / Crash Stacktrace (Optional)
+      description: Go to Settings → Updates and backup → Show logcat, or attach `adb logcat -b crash`.
       render: java
-
-  - type: textarea
-    id: other-details
-    attributes:
-      label: Other details
-      placeholder: |
-        Additional details and attachments.
 
   - type: checkboxes
     id: acknowledgements
     attributes:
       label: Acknowledgements
-      description: Your issue will be closed if you haven't done these steps.
+      description: Issues missing required verification may be closed automatically.
       options:
-        - label: I am sure my issue is related to the app and **NOT some extension**.
+        - label: This issue occurs in the CloudStream Pro app itself and **NOT** inside a specific third-party extension/source.
           required: true
-        - label: I have searched the existing issues and this is a new ticket, **NOT** a duplicate or related to another open issue.
+        - label: I tested on the latest release from [XKILLER2006Y/cloudstream-pro/releases](https://github.com/XKILLER2006Y/cloudstream-pro/releases).
           required: true
-        - label: I have written a short but informative title.
-          required: true
-        - label: I have updated the app to pre-release version **[Latest](https://github.com/recloudstream/cloudstream/releases)**.
-          required: true
-        - label: I will fill out all of the requested information in this form.
+        - label: I searched existing issues to confirm this is not a duplicate.
           required: true

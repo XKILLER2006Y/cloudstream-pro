@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. pre-release or v4.9.1)"
+        description: "Release tag (e.g. pre-release or v4.9.4)"
         required: false
         default: "pre-release"
       prerelease:
@@ -22,6 +22,8 @@ concurrency:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -105,6 +107,12 @@ jobs:
           (cd release-assets && sha256sum *.apk > SHA256SUMS.txt)
           ls -lh release-assets
 
+      - name: Attest APK build provenance
+        if: env.HAS_SIGNING == 'true'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "release-assets/*.apk"
+
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -117,6 +125,11 @@ jobs:
           RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           IS_PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease || false }}
         run: |
+          AUTO_NOTES=$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+            -f tag_name="$RELEASE_TAG" \
+            -f target_commitish="$GITHUB_SHA" \
+            --jq '.body' 2>/dev/null || true)
+
           if [ "$RELEASE_TAG" = "pre-release" ]; then
             git config --local user.name "github-actions[bot]"
             git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -134,13 +147,19 @@ jobs:
             cat > "$NOTES_FILE" <<EOF
           ## CloudStream Pro Rolling Pre-Release (\`${GITHUB_SHA:0:7}\`)
 
-          Rolling prerelease build from \`main\` commit \`${GITHUB_SHA}\`.
+          Rolling signed prerelease build from \`main\` commit \`${GITHUB_SHA}\`.
 
           ### Highlights
-          - Liquid Glass UI polish across mobile, tablet, and TV surfaces
-          - Media3 / ExoPlayer / subtitle / torrent / trailer lifecycle & concurrency fixes
-          - Hardened multi-tier DoH DNS resolver, TLS hygiene, and scoped HLS key security
-          - Waves 1–4 full-codebase audit remediation verified via GitHub Actions CI
+          - Canonical Genre Filter (21 genres, up to 2-genre combos, 3-tier discovery, parallel TMDB Discover fallback, inline loading spinner)
+          - Fixed stuck backdrop `RenderEffect` blur when navigating from "See More" bottom sheets (`DialogBlurController`)
+          - Apple Liquid Glass UI polish across Phone, Tablet, and Android TV surfaces
+          - Media3 / libass / Ghost Scanner / Multi-Tier DoH DNS / Waves 1–4 audit hardening
+
+          ### Verification
+          ```bash
+          sha256sum -c SHA256SUMS.txt
+          gh attestation verify app-prerelease-release.apk --owner XKILLER2006Y
+          ```
           EOF
 
             if gh release view "pre-release" >/dev/null 2>&1; then
@@ -157,10 +176,12 @@ jobs:
             mkdir -p stable-assets
             if [ -f "release-assets/cloudstream-pro-${VERSION_NAME}.apk" ]; then
               cp "release-assets/cloudstream-pro-${VERSION_NAME}.apk" stable-assets/
-              STABLE_ASSET_LINE="- \`cloudstream-pro-${VERSION_NAME}.apk\` — Signed Stable Release"
+              STABLE_ASSET_NAME="cloudstream-pro-${VERSION_NAME}.apk"
+              STABLE_ASSET_LINE="- \`${STABLE_ASSET_NAME}\` — Signed Stable Release"
             elif [ -f "release-assets/app-prerelease-debug.apk" ]; then
               cp "release-assets/app-prerelease-debug.apk" stable-assets/
-              STABLE_ASSET_LINE="- \`app-prerelease-debug.apk\` — Unsigned Fallback Debug Build"
+              STABLE_ASSET_NAME="app-prerelease-debug.apk"
+              STABLE_ASSET_LINE="- \`${STABLE_ASSET_NAME}\` — Unsigned Fallback Debug Build"
             else
               echo "No APK asset found for stable release" >&2
               exit 1
@@ -177,14 +198,24 @@ jobs:
           ${STABLE_ASSET_LINE}
           - \`SHA256SUMS.txt\` — SHA-256 verification checksums
 
-          > Pre-release builds (\`app-prerelease-release.apk\`) are published on the rolling \`pre-release\` release tag.
+          ### Verification
+          ```bash
+          sha256sum -c SHA256SUMS.txt
+          gh attestation verify ${STABLE_ASSET_NAME} --owner XKILLER2006Y
+          ```
 
-          ### What's Hardened in This Build
-          - **Liquid Glass UI & Contrast:** Refined frosted glass cards, player source pills, contrast-safe light/dark palettes, and Android TV DPAD focus handling
-          - **Media3 & Player Reliability:** Fixed subtitle live styling updates, SSA/ASS/SRT edge cases, torrent placeholder crashes, failover loops, ABR/bitrate tracking, and ExoPlayer/AssHandler leak guards
-          - **Network & Security Hardening:** Enforced TLS verification in GhostScanner probes, isolated insecure HTTP disk caches, added IPv6/bogon filtering & LRU eviction to DoH DNS, and persisted OAuth PKCE state across process death
-          - **Audit Remediation (Waves 1–4):** Resolved concurrency races, batch-download self-cancellation, swallowed \`CancellationException\` handlers, service notification theming, and storage permission checks
+          > Rolling pre-release builds (\`app-prerelease-release.apk\`) are published on the [\`pre-release\`](https://github.com/XKILLER2006Y/cloudstream-pro/releases/tag/pre-release) tag.
+
+          ### What's New & Hardened
+          - **Canonical Genre Filter & TMDB Discover:** 21 canonical genres, 3-tier provider discovery with 5-min cache, up to 2-genre combos, inline loading state, pagination, and QuickSearch routing
+          - **Liquid Glass UI & Blur Fix:** Fixed stuck host `RenderEffect` blur when navigating from "See More" sheets while keeping True GPU Liquid Glass (`LiquidGlassNavBar`, light/dark palettes, TV D-pad focus) intact
+          - **Media3 & Player Reliability:** Self-healing decoder escalation, Ghost Scanner validation, live `libass` subtitle restyling, Next-Episode Warmup, and Cross-Provider Auto-Failover
+          - **Network & Security Hardening (Waves 1–4):** Multi-Tier DoH DNS with bogon filtering, TLS verification, isolated HTTP caches, scoped HLS AES-128 keys, persistent OAuth PKCE state, and CodeQL CI verification
           EOF
+
+            if [ -n "$AUTO_NOTES" ]; then
+              printf '\n%s\n' "$AUTO_NOTES" >> "$NOTES_FILE"
+            fi
 
             PRERELEASE_FLAG=()
             if [ "$IS_PRERELEASE" = "true" ]; then

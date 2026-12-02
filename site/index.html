@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      var saved = localStorage.getItem("color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>CloudStream Pro — Apple Liquid Glass Android &amp; TV Media Hub</title>
+  <meta name="description" content="CloudStream Pro: Hardened Android & TV media hub with Apple Liquid Glass UI, Canonical Genre Filter & TMDB Discover, Media3 + libass playback, Multi-Tier DoH DNS, and Waves 1–4 audit security." />
+  <style>
+    :root {
+      color-scheme: light dark;
+
+      &:has(> head > meta[name="color-scheme"][content="dark"]) {
+        color-scheme: dark;
+      }
+      &:has(> head > meta[name="color-scheme"][content="light"]) {
+        color-scheme: light;
+      }
+
+      --bg-base: light-dark(#f2f5fb, #060913);
+      --bg-mesh-1: light-dark(rgba(59, 130, 246, 0.22), rgba(56, 189, 248, 0.20));
+      --bg-mesh-2: light-dark(rgba(168, 85, 247, 0.16), rgba(139, 92, 246, 0.22));
+      --bg-mesh-3: light-dark(rgba(16, 185, 129, 0.14), rgba(16, 185, 129, 0.14));
+      --surface-glass: light-dark(rgba(255, 255, 255, 0.62), rgba(19, 25, 42, 0.56));
+      --surface-glass-strong: light-dark(rgba(255, 255, 255, 0.80), rgba(22, 29, 48, 0.78));
+      --surface-pill: light-dark(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.08));
+      --border-glass: light-dark(rgba(15, 23, 42, 0.10), rgba(255, 255, 255, 0.16));
+      --border-specular: light-dark(rgba(255, 255, 255, 0.90), rgba(255, 255, 255, 0.26));
+      --text-primary: light-dark(#0f172a, #f8fafc);
+      --text-secondary: light-dark(#475569, #94a3b8);
+      --accent: light-dark(#0284c7, #38bdf8);
+      --accent-2: light-dark(#6366f1, #818cf8);
+      --success: light-dark(#15803d, #4ade80);
+      --shadow-glass: light-dark(0 18px 46px rgba(15, 23, 42, 0.10), 0 24px 60px rgba(0, 0, 0, 0.45));
+      --radius-xl: 28px;
+      --radius-lg: 20px;
+      --radius-pill: 999px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(900px 520px at 10% -5%, var(--bg-mesh-1), transparent 65%),
+        radial-gradient(820px 520px at 95% 8%, var(--bg-mesh-2), transparent 65%),
+        radial-gradient(760px 520px at 50% 90%, var(--bg-mesh-3), transparent 70%);
+      background-attachment: fixed;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: min(1140px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    .glass-card {
+      background: var(--surface-glass);
+      backdrop-filter: blur(22px) saturate(170%);
+      -webkit-backdrop-filter: blur(22px) saturate(170%);
+      border: 1px solid var(--border-glass);
+      box-shadow: inset 0 1px 0 var(--border-specular), var(--shadow-glass);
+      border-radius: var(--radius-xl);
+    }
+
+    /* Sticky Liquid Glass Dock Header */
+    .topbar-wrap {
+      position: sticky;
+      top: 16px;
+      z-index: 40;
+      padding: 16px 0 8px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 18px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid var(--border-glass);
+      box-shadow: inset 0 1px 0 var(--border-specular), var(--shadow-glass);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 0 16px var(--accent);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .nav-link {
+      padding: 7px 14px;
+      border-radius: var(--radius-pill);
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .nav-link:hover {
+      background: var(--surface-pill);
+      color: var(--text-primary);
+    }
+
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-glass);
+      background: var(--surface-pill);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Non-color branching using CSS selectors matching color-scheme override */
+    .theme-btn .label-to-light { display: none; }
+    .theme-btn .label-to-dark { display: inline; }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-btn .label-to-light {
+        display: inline;
+      }
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-btn .label-to-dark {
+        display: none;
+      }
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-btn .label-to-light {
+      display: inline;
+    }
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-btn .label-to-dark {
+      display: none;
+    }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) .theme-btn .label-to-light {
+      display: none;
+    }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) .theme-btn .label-to-dark {
+      display: inline;
+    }
+
+    /* Hero */
+    .hero {
+      margin-top: 24px;
+      padding: 44px 36px;
+      text-align: center;
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-pill);
+      border: 1px solid var(--border-glass);
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 18px;
+    }
+
+    .hero h1 {
+      margin: 0 0 14px;
+      font-size: clamp(2.1rem, 4.8vw, 3.6rem);
+      line-height: 1.08;
+      letter-spacing: -0.035em;
+    }
+
+    .gradient-text {
+      background: linear-gradient(125deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero p.lead {
+      max-width: 720px;
+      margin: 0 auto 28px;
+      font-size: 1.08rem;
+      color: var(--text-secondary);
+    }
+
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 22px;
+      border-radius: var(--radius-pill);
+      font-weight: 600;
+      font-size: 0.96rem;
+      border: 1px solid var(--border-glass);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 10px 26px rgba(56, 189, 248, 0.28);
+    }
+
+    .btn-glass {
+      background: var(--surface-pill);
+      color: var(--text-primary);
+      box-shadow: inset 0 1px 0 var(--border-specular);
+    }
+
+    .stats-strip {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .stat-pill {
+      padding: 8px 16px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-pill);
+      border: 1px solid var(--border-glass);
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+    }
+
+    .stat-pill strong {
+      color: var(--text-primary);
+    }
+
+    .disclaimer {
+      max-width: 740px;
+      margin: 20px auto 0;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    /* Sections */
+    section {
+      margin-top: 38px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 1.65rem;
+      letter-spacing: -0.025em;
+    }
+
+    .section-head span {
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+
+    .feature-box {
+      padding: 24px;
+      border-radius: var(--radius-lg);
+      background: var(--surface-glass);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid var(--border-glass);
+      box-shadow: inset 0 1px 0 var(--border-specular);
+    }
+
+    .feature-box h3 {
+      margin: 0 0 8px;
+      font-size: 1.1rem;
+      letter-spacing: -0.015em;
+    }
+
+    .feature-box p {
+      margin: 0;
+      font-size: 0.93rem;
+      color: var(--text-secondary);
+    }
+
+    /* Screenshots */
+    .shots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+    }
+
+    .shot-card {
+      padding: 12px;
+      border-radius: var(--radius-lg);
+      background: var(--surface-glass);
+      border: 1px solid var(--border-glass);
+      box-shadow: inset 0 1px 0 var(--border-specular);
+      cursor: pointer;
+      text-align: center;
+      font: inherit;
+      color: inherit;
+      transition: transform 0.16s ease;
+    }
+
+    .shot-card:hover {
+      transform: translateY(-3px);
+    }
+
+    .shot-card img {
+      width: 100%;
+      height: 320px;
+      object-fit: cover;
+      object-position: top;
+      border-radius: 14px;
+      display: block;
+    }
+
+    .shot-card span {
+      display: block;
+      margin-top: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    /* Verification & Install */
+    .install-card {
+      padding: 28px;
+    }
+
+    pre.code-block {
+      margin: 14px 0 0;
+      padding: 16px;
+      border-radius: 14px;
+      overflow-x: auto;
+      background: light-dark(rgba(15, 23, 42, 0.06), rgba(0, 0, 0, 0.36));
+      border: 1px solid var(--border-glass);
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    /* Native Lightbox Modal Dialog (modern-web-guidance compliant) */
+    dialog {
+      margin: auto;
+      padding: 18px;
+      max-width: min(92vw, 900px);
+      max-height: 90vh;
+      border-radius: var(--radius-xl);
+      border: 1px solid var(--border-glass);
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      color: var(--text-primary);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+    }
+
+    dialog:modal {
+      overscroll-behavior: contain;
+    }
+
+    dialog::backdrop {
+      background: rgba(5, 8, 18, 0.74);
+      backdrop-filter: blur(8px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    .dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    .dialog-head h3 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .dialog-close {
+      padding: 7px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-glass);
+      background: var(--surface-pill);
+      color: var(--text-primary);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #lightboxImg {
+      display: block;
+      max-width: 100%;
+      max-height: 75vh;
+      width: auto;
+      height: auto;
+      margin: 0 auto;
+      border-radius: 16px;
+    }
+
+    footer {
+      margin: 44px 0 36px;
+      text-align: center;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    footer a {
+      color: var(--accent);
+    }
+
+    @media (max-width: 640px) {
+      .hero { padding: 30px 20px; }
+      .nav-links .hide-mobile { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container topbar-wrap">
+    <header class="topbar">
+      <a class="brand" href="#top">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>CloudStream Pro</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a class="nav-link hide-mobile" href="#features">Features</a>
+        <a class="nav-link hide-mobile" href="#screenshots">Screenshots</a>
+        <a class="nav-link" href="#install">Install &amp; Verify</a>
+        <a class="nav-link" href="https://github.com/XKILLER2006Y/cloudstream-pro" target="_blank" rel="noopener">GitHub</a>
+        <button id="themeToggle" class="theme-btn" type="button" aria-label="Toggle color theme">
+          <span class="label-to-light">☀ Light</span>
+          <span class="label-to-dark">☾ Dark</span>
+        </button>
+      </nav>
+    </header>
+  </div>
+
+  <main id="top" class="container">
+    <section class="glass-card hero">
+      <div class="pill-badge">Android Phone · Tablet · Android TV (API 23–37)</div>
+      <h1>True <span class="gradient-text">Apple Liquid Glass</span> Media Hub</h1>
+      <p class="lead">
+        Hardened standalone CloudStream build with optical GPU refraction, 21-genre 3-tier catalog &amp; TMDB Discover browsing, self-healing Media3 + libass playback, Multi-Tier DoH DNS, and Waves 1–4 security hardening.
+      </p>
+
+      <div class="cta-row">
+        <a id="stableBtn" class="btn btn-primary" href="https://github.com/XKILLER2006Y/cloudstream-pro/releases/latest">
+          Download Latest Stable (<span id="stableTag">v4.9.4</span>)
+        </a>
+        <a id="preBtn" class="btn btn-glass" href="https://github.com/XKILLER2006Y/cloudstream-pro/releases/download/pre-release/app-prerelease-release.apk">
+          Download Rolling Pre-Release
+        </a>
+        <a class="btn btn-glass" href="https://github.com/XKILLER2006Y/cloudstream-pro/discussions" target="_blank" rel="noopener">
+          Community Discussions
+        </a>
+      </div>
+
+      <div class="stats-strip" aria-live="polite">
+        <div class="stat-pill">Latest: <strong id="statVersion">v4.9.4</strong></div>
+        <div class="stat-pill">Release Downloads: <strong id="statDownloads">Live via GitHub</strong></div>
+        <div class="stat-pill">Signing: <strong>Signed + SHA-256 + Provenance Attested</strong></div>
+      </div>
+
+      <p class="disclaimer">
+        ⚠️ <strong>Disclaimer:</strong> CloudStream Pro ships with zero built-in video sources or streams. Users must install third-party extensions/repositories separately.
+      </p>
+    </section>
+
+    <section id="features">
+      <div class="section-head">
+        <h2>Core Upgrades Over Original</h2>
+        <span>Phone · Tablet · Android TV</span>
+      </div>
+      <div class="features-grid">
+        <article class="feature-box">
+          <h3>Apple Liquid Glass UI</h3>
+          <p>Toggleable AGSL optical refraction dock (<code>LiquidGlassNavBar</code>), Android 12+ <code>RenderEffect</code> modal blur with stuck-blur protection, and KMP Haze Compose surfaces across Dark &amp; Light themes.</p>
+        </article>
+        <article class="feature-box">
+          <h3>Canonical Genre Filter &amp; TMDB Discover</h3>
+          <p>21 localized genres, up to 2-genre combos, 5-minute LRU cache, inline loading indicator, pagination, and parallel <strong>Discover (TMDB)</strong> fallback with one-tap QuickSearch.</p>
+        </article>
+        <article class="feature-box">
+          <h3>Self-Healing Media3 + libass</h3>
+          <p>Smart Auto HW → HW+ → SW decoder escalation, live ASS/SSA restyling, Stats for Nerds HUD, Fast-Switch Healthy Mirror, Next-Episode Warmup, and Cross-Provider Auto-Failover.</p>
+        </article>
+        <article class="feature-box">
+          <h3>Multi-Tier DoH DNS &amp; Ghost Scanner</h3>
+          <p>Failover across Cloudflare, Google, AdGuard, and Quad9 with IPv4/IPv6 bogon &amp; sinkhole filtering plus byte-level HLS/fMP4 stream probing.</p>
+        </article>
+        <article class="feature-box">
+          <h3>Android TV D-Pad &amp; 120Hz AFR</h3>
+          <p>Zero focus traps across Search, Home, Player overlays, and Settings, paired with Auto Frame Rate (AFR) on TV and 120Hz LTPO resolution-preserving refresh on phones.</p>
+        </article>
+        <article class="feature-box">
+          <h3>Waves 1–4 Security &amp; Attestation</h3>
+          <p>Enforced TLS probes, isolated insecure HTTP caches, scoped HLS AES-128 headers, CodeQL SAST scanning, and cryptographic GitHub Build Provenance Attestations.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <div class="section-head">
+        <h2>Live OnePlus 11R Screenshots</h2>
+        <span>Tap any card to inspect full-size</span>
+      </div>
+      <div class="shots-grid">
+        <button class="shot-card" type="button" data-shot="screenshots/home-dark.jpg" data-title="Home &amp; Liquid Glass Dock">
+          <img src="screenshots/home-dark.jpg" alt="Home Hero and Liquid Glass Dock" loading="lazy" />
+          <span>Home &amp; Liquid Glass Dock</span>
+        </button>
+        <button class="shot-card" type="button" data-shot="screenshots/search-genre-discover.jpg" data-title="Genre Filter &amp; TMDB Discover">
+          <img src="screenshots/search-genre-discover.jpg" alt="Canonical Genre Filter and Discover TMDB results" loading="lazy" />
+          <span>Genre Filter &amp; TMDB Discover</span>
+        </button>
+        <button class="shot-card" type="button" data-shot="screenshots/liquid-glass-dark.jpg" data-title="Liquid Glass Studio (Dark)">
+          <img src="screenshots/liquid-glass-dark.jpg" alt="Liquid Glass Studio Dark Theme" loading="lazy" />
+          <span>Liquid Glass Studio (Dark)</span>
+        </button>
+        <button class="shot-card" type="button" data-shot="screenshots/liquid-glass-light.jpg" data-title="Liquid Glass Settings (Light)">
+          <img src="screenshots/liquid-glass-light.jpg" alt="Liquid Glass Settings Light Theme" loading="lazy" />
+          <span>Liquid Glass Settings (Light)</span>
+        </button>
+        <button class="shot-card" type="button" data-shot="screenshots/search-providers.jpg" data-title="Search &amp; Live Provider Latency">
+          <img src="screenshots/search-providers.jpg" alt="Search Provider Latency Badges" loading="lazy" />
+          <span>Search &amp; Provider Latency</span>
+        </button>
+        <button class="shot-card" type="button" data-shot="screenshots/result-page.jpg" data-title="Title Details &amp; Cast">
+          <img src="screenshots/result-page.jpg" alt="Title Details Screen" loading="lazy" />
+          <span>Title Details &amp; Cast</span>
+        </button>
+        <button class="shot-card" type="button" data-shot="screenshots/player-hud.jpg" data-title="Media3 1080p Player HUD">
+          <img src="screenshots/player-hud.jpg" alt="Media3 Active Player HUD" loading="lazy" />
+          <span>Media3 1080p Player HUD</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="glass-card install-card">
+        <div class="section-head" style="margin-bottom: 8px;">
+          <h2>Install &amp; Cryptographic Verification</h2>
+          <a href="https://github.com/XKILLER2006Y/cloudstream-pro/releases" target="_blank" rel="noopener">All Releases &amp; SHA256SUMS →</a>
+        </div>
+        <p style="margin: 0; color: var(--text-secondary);">
+          Stable (<code>com.lagradost.cloudstream3</code>) and Pre-release (<code>com.lagradost.cloudstream3.prerelease</code>) can be installed side-by-side. Verify every APK against its SHA-256 checksum and GitHub Build Provenance attestation:
+        </p>
+        <pre class="code-block"><code># 1. Verify SHA-256 checksum
+sha256sum -c SHA256SUMS.txt
+
+# 2. Verify GitHub Build Provenance Attestation
+gh attestation verify cloudstream-pro-4.9.4.apk --owner XKILLER2006Y
+
+# 3. Install via ADB
+adb install -r cloudstream-pro-4.9.4.apk</code></pre>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container">
+    CloudStream Pro · GPL-3.0 ·
+    <a href="https://github.com/XKILLER2006Y/cloudstream-pro/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a> ·
+    <a href="https://github.com/XKILLER2006Y/cloudstream-pro/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a> ·
+    <a href="https://github.com/XKILLER2006Y/cloudstream-pro/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
+  </footer>
+
+  <!-- Lightbox Modal Dialog following modern-web-guidance (closedby="any" + Safari fallback + scroll containment) -->
+  <dialog id="lightbox" closedby="any" aria-labelledby="lightboxTitle">
+    <form method="dialog">
+      <div class="dialog-head">
+        <h3 id="lightboxTitle">Screenshot Preview</h3>
+        <button class="dialog-close" type="submit">Close</button>
+      </div>
+    </form>
+    <img id="lightboxImg" src="" alt="" />
+  </dialog>
+
+  <script>
+    (function () {
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      const toggleBtn = document.getElementById("themeToggle");
+
+      function getSystemDark() {
+        return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      }
+
+      function getRenderedDark() {
+        if (meta.content === "dark") return true;
+        if (meta.content === "light") return false;
+        return getSystemDark();
+      }
+
+      if (toggleBtn && meta) {
+        toggleBtn.addEventListener("click", function () {
+          const target = getRenderedDark() ? "light" : "dark";
+          const systemScheme = getSystemDark() ? "dark" : "light";
+          try {
+            if (target === systemScheme) {
+              localStorage.removeItem("color-scheme");
+              meta.content = "light dark";
+            } else {
+              localStorage.setItem("color-scheme", target);
+              meta.content = target;
+            }
+          } catch (_) {
+            meta.content = target === systemScheme ? "light dark" : target;
+          }
+        });
+
+        window.addEventListener("storage", function (e) {
+          if (e.key === "color-scheme") {
+            meta.content = (e.newValue === "light" || e.newValue === "dark") ? e.newValue : "light dark";
+          }
+        });
+      }
+
+      // Lightbox dialog + Safari closedby fallback
+      const dialog = document.getElementById("lightbox");
+      const dialogTitle = document.getElementById("lightboxTitle");
+      const dialogImg = document.getElementById("lightboxImg");
+
+      if (dialog && dialogImg && dialogTitle) {
+        document.querySelectorAll(".shot-card").forEach(function (card) {
+          card.addEventListener("click", function () {
+            dialogTitle.textContent = card.dataset.title || "Screenshot Preview";
+            dialogImg.src = card.dataset.shot || "";
+            dialogImg.alt = dialogTitle.textContent;
+            dialog.showModal();
+          });
+        });
+
+        if (!("closedBy" in HTMLDialogElement.prototype)) {
+          dialog.addEventListener("click", function (event) {
+            if (event.target !== dialog) return;
+            const rect = dialog.getBoundingClientRect();
+            const inside = rect.top <= event.clientY && event.clientY <= rect.top + rect.height &&
+              rect.left <= event.clientX && event.clientX <= rect.left + rect.width;
+            if (!inside) dialog.close();
+          });
+        }
+      }
+
+      // Live GitHub Releases API stats & direct APK links
+      fetch("https://api.github.com/repos/XKILLER2006Y/cloudstream-pro/releases?per_page=10")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (releases) {
+          if (!Array.isArray(releases) || releases.length === 0) return;
+          let totalDownloads = 0;
+          releases.forEach(function (rel) {
+            (rel.assets || []).forEach(function (a) {
+              totalDownloads += (a.download_count || 0);
+            });
+          });
+          const dlEl = document.getElementById("statDownloads");
+          if (dlEl && totalDownloads > 0) {
+            dlEl.textContent = totalDownloads.toLocaleString();
+          }
+
+          const stable = releases.find(function (r) { return !r.prerelease && !r.draft; });
+          if (stable) {
+            const tagEl = document.getElementById("stableTag");
+            const verEl = document.getElementById("statVersion");
+            const stableBtn = document.getElementById("stableBtn");
+            if (tagEl) tagEl.textContent = stable.tag_name;
+            if (verEl) verEl.textContent = stable.tag_name;
+            const apk = (stable.assets || []).find(function (a) { return a.name.endsWith(".apk"); });
+            if (apk && stableBtn) stableBtn.href = apk.browser_download_url;
+          }
+
+          const pre = releases.find(function (r) { return r.tag_name === "pre-release"; }) || releases.find(function (r) { return r.prerelease; });
+          if (pre) {
+            const preBtn = document.getElementById("preBtn");
+            const preApk = (pre.assets || []).find(function (a) { return a.name.endsWith(".apk"); });
+            if (preApk && preBtn) preBtn.href = preApk.browser_download_url;
+          }
+        })
+        .catch(function () {});
+    })();
+  </script>
+</body>
+</html>

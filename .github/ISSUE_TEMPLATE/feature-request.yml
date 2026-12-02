@@ -1,33 +1,43 @@
-name: ⭐ Feature request
-description: Suggest a feature to improve the app
+name: ⭐ Feature Request
+description: Suggest an enhancement or capability for CloudStream Pro
 labels: [enhancement]
 body:
+  - type: dropdown
+    id: target-area
+    attributes:
+      label: Target Area
+      options:
+        - Liquid Glass UI & Themes
+        - Search, Genre Filter & TMDB Discover
+        - Media3 Player, Subtitles & Audio
+        - Network, DoH DNS & Ghost Scanner
+        - Downloads & Queue
+        - Android TV & D-Pad Navigation
+        - Other
+    validations:
+      required: true
 
   - type: textarea
     id: feature-description
     attributes:
-      label: Describe your suggested feature
-      description: How can an existing source be improved?
-      placeholder: |
-        Example:
-          "It should work like this..."
+      label: Describe Your Suggested Feature
+      description: Explain what problem this solves and how you envision it working on Phone and/or Android TV.
+      placeholder: "Example: Add keyboard/TV remote shortcut for..."
     validations:
       required: true
 
   - type: textarea
     id: other-details
     attributes:
-      label: Other details
-      placeholder: |
-        Additional details and attachments.
+      label: Additional Context / Mockups
+      placeholder: "Optional links, screenshots, or references."
 
   - type: checkboxes
     id: acknowledgements
     attributes:
       label: Acknowledgements
-      description: Your issue will be closed if you haven't done these steps.
       options:
-        - label: My suggestion is **NOT** about adding a new provider
+        - label: My suggestion is **NOT** a request to add or fix a third-party streaming provider/extension.
           required: true
-        - label: I have searched the existing issues and this is a new ticket, **NOT** a duplicate or related to another open issue.
+        - label: I have searched existing issues and [Discussions](https://github.com/XKILLER2006Y/cloudstream-pro/discussions) to confirm this is new.
           required: true
