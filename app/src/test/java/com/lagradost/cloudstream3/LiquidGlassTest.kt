@@ -327,6 +327,66 @@ class LiquidGlassTest {
     @Test
     fun glassHelper_attachDialogHostBlur_nullSafeAndRefCountZero() {
         GlassHelper.attachDialogHostBlur(null)
+        GlassHelper.suspendDialogHostBlur(null)
+        GlassHelper.resumeDialogHostBlur(null)
+        GlassHelper.clearHostBlur(null)
         assertEquals(0, GlassHelper.activeHostBlurCount(null))
+    }
+
+    @Test
+    fun dialogBlurController_releasesOnHideAndDoesNotDoubleReleaseOnDismiss() {
+        var refCount = 0
+        val controller = GlassHelper.DialogBlurController(
+            onAcquire = { refCount++ },
+            onRelease = { refCount-- },
+        )
+
+        // Show dialog -> acquired once
+        controller.sync(shouldBlur = true)
+        assertEquals(1, refCount)
+        assertTrue(controller.isAcquired)
+
+        // Repeated layout pass while visible -> idempotent
+        controller.sync(shouldBlur = true)
+        assertEquals(1, refCount)
+
+        // ownHide() -> releases immediately even while still attached
+        controller.sync(shouldBlur = false)
+        assertEquals(0, refCount)
+        assertFalse(controller.isAcquired)
+
+        // Later dismiss / detach -> must NOT decrement below zero
+        controller.release()
+        assertEquals(0, refCount)
+    }
+
+    @Test
+    fun dialogBlurController_reacquiresOnOwnShowAndHandlesOverlappingDialogs() {
+        var refCount = 0
+        val dialog1 = GlassHelper.DialogBlurController(
+            onAcquire = { refCount++ },
+            onRelease = { refCount-- },
+        )
+        val dialog2 = GlassHelper.DialogBlurController(
+            onAcquire = { refCount++ },
+            onRelease = { refCount-- },
+        )
+
+        dialog1.sync(shouldBlur = true)
+        dialog2.sync(shouldBlur = true)
+        assertEquals(2, refCount)
+
+        // Hide dialog 1 -> dialog 2 still keeps blur active
+        dialog1.sync(shouldBlur = false)
+        assertEquals(1, refCount)
+
+        // Show dialog 1 again via ownShow -> re-acquires cleanly
+        dialog1.sync(shouldBlur = true)
+        assertEquals(2, refCount)
+
+        // Dismiss both -> refCount cleanly returns to 0
+        dialog1.release()
+        dialog2.release()
+        assertEquals(0, refCount)
     }
 }

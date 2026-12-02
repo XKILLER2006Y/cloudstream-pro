@@ -106,19 +106,20 @@ object AppContextUtils {
     fun View.isRtl() = this.layoutDirection == LAYOUT_DIRECTION_RTL
 
     fun BottomSheetDialog?.ownHide() {
-        this?.hide()
+        if (this == null) return
+        GlassHelper.suspendDialogHostBlur(this)
+        this.hide()
     }
 
     fun BottomSheetDialog?.ownShow() {
+        if (this == null) return
         // the reason for this is because show has a shitty animation we don't want
-        this?.window?.setWindowAnimations(-1)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            this?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            this?.window?.attributes?.blurBehindRadius = 45
-        }
-        this?.show()
+        this.window?.setWindowAnimations(-1)
+        GlassHelper.applyWindowBlur(this.window, 28)
+        this.show()
+        GlassHelper.resumeDialogHostBlur(this)
         Handler(Looper.getMainLooper()).postDelayed({
-            this?.window?.setWindowAnimations(com.google.android.material.R.style.Animation_Design_BottomSheetDialog)
+            this.window?.setWindowAnimations(com.google.android.material.R.style.Animation_Design_BottomSheetDialog)
         }, 200)
     }
 

@@ -13,6 +13,7 @@ import android.util.TypedValue
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
@@ -23,6 +24,7 @@ import androidx.preference.PreferenceManager
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.ui.settings.Globals.TV
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
+import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 import kotlin.math.round
 
@@ -170,10 +172,72 @@ object GlassHelper {
         return ctx as? Activity
     }
 
+    internal class DialogBlurController(
+        private val onAcquire: () -> Unit,
+        private val onRelease: () -> Unit,
+    ) {
+        var isAcquired: Boolean = false
+            private set
+
+        fun sync(shouldBlur: Boolean) {
+            if (shouldBlur) {
+                if (!isAcquired) {
+                    isAcquired = true
+                    onAcquire()
+                }
+            } else {
+                release()
+            }
+        }
+
+        fun release() {
+            if (isAcquired) {
+                isAcquired = false
+                onRelease()
+            }
+        }
+    }
+
+    private class DialogHostBlurHandle(
+        host: Activity,
+        dialog: Dialog,
+        decor: View,
+        private val blurRadiusPx: Float,
+    ) {
+        private val hostRef = WeakReference(host)
+        private val dialogRef = WeakReference(dialog)
+        private val decorRef = WeakReference(decor)
+
+        private val controller = DialogBlurController(
+            onAcquire = {
+                hostRef.get()?.let { incrementHostBlur(it, blurRadiusPx) }
+            },
+            onRelease = {
+                hostRef.get()?.let { decrementHostBlur(it) }
+            },
+        )
+
+        fun sync() {
+            val decor = decorRef.get()
+            val dialog = dialogRef.get()
+            val shouldBlur = decor != null &&
+                dialog != null &&
+                decor.isAttachedToWindow &&
+                decor.visibility == View.VISIBLE &&
+                dialog.isShowing
+            controller.sync(shouldBlur)
+        }
+
+        fun release() {
+            controller.release()
+        }
+    }
+
     /**
      * Ref-counted host-activity backdrop blur modeled on InstaZen's ZenBlur / ZenBlur31.
-     * Uses OnAttachStateChangeListener on the dialog's decorView so callers' OnDismissListener
-     * hooks are never overwritten. Safe on null/TV/pre-API-31 contexts.
+     * Tracks attach state, window visibility, and Dialog.isShowing so hidden dialogs
+     * (`ownHide()` / `Dialog.hide()`) release host blur immediately instead of leaving
+     * `android.R.id.content` permanently blurred across navigation.
      */
     fun attachDialogHostBlur(dialog: Dialog?, context: Context? = dialog?.context, blurRadiusPx: Float = 24f) {
         if (dialog == null || isTv() || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
@@ -184,30 +248,49 @@ object GlassHelper {
 
         val host = findHostActivity(effectiveCtx) ?: return
         val decor = dialog.window?.decorView ?: return
-        if (decor.getTag(R.id.glass_last_blur_radius_tag) != null) return
-        decor.setTag(R.id.glass_last_blur_radius_tag, true)
+        val existing = decor.getTag(R.id.glass_last_blur_radius_tag) as? DialogHostBlurHandle
+        if (existing != null) {
+            existing.sync()
+            return
+        }
 
         val safeRadius = blurRadiusPx.coerceIn(4f, 36f)
-        val listener = object : View.OnAttachStateChangeListener {
-            private var acquired = false
+        val handle = DialogHostBlurHandle(host, dialog, decor, safeRadius)
+        decor.setTag(R.id.glass_last_blur_radius_tag, handle)
 
+        decor.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
-                if (acquired) return
-                acquired = true
-                incrementHostBlur(host, safeRadius)
+                handle.sync()
             }
 
             override fun onViewDetachedFromWindow(v: View) {
-                if (acquired) {
-                    acquired = false
-                    decrementHostBlur(host)
-                }
+                handle.release()
+            }
+        })
+        if (decor.viewTreeObserver.isAlive) {
+            decor.viewTreeObserver.addOnGlobalLayoutListener {
+                handle.sync()
             }
         }
-        decor.addOnAttachStateChangeListener(listener)
-        if (decor.isAttachedToWindow) {
-            listener.onViewAttachedToWindow(decor)
-        }
+        handle.sync()
+    }
+
+    fun suspendDialogHostBlur(dialog: Dialog?) {
+        val decor = dialog?.window?.decorView ?: return
+        val handle = decor.getTag(R.id.glass_last_blur_radius_tag) as? DialogHostBlurHandle ?: return
+        handle.release()
+    }
+
+    fun resumeDialogHostBlur(dialog: Dialog?) {
+        val decor = dialog?.window?.decorView ?: return
+        val handle = decor.getTag(R.id.glass_last_blur_radius_tag) as? DialogHostBlurHandle ?: return
+        handle.sync()
+    }
+
+    fun clearHostBlur(activity: Activity?) {
+        if (activity == null) return
+        activityBlurRefCount.remove(activity)
+        setActivityContentBlur(activity, 0f)
     }
 
     private fun incrementHostBlur(activity: Activity, blurRadiusPx: Float) {
