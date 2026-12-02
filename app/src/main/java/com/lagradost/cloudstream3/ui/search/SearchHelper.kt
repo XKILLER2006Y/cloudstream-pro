@@ -8,6 +8,7 @@ import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.ui.download.DOWNLOAD_ACTION_PLAY_FILE
 import com.lagradost.cloudstream3.ui.download.DownloadButtonSetup.handleDownloadClick
 import com.lagradost.cloudstream3.ui.download.DownloadClickEvent
+import com.lagradost.cloudstream3.ui.quicksearch.QuickSearchFragment
 import com.lagradost.cloudstream3.ui.result.START_ACTION_LOAD_EP
 import com.lagradost.cloudstream3.utils.AppContextUtils.loadSearchResult
 import com.lagradost.cloudstream3.utils.DataStoreHelper
@@ -16,6 +17,16 @@ import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
 object SearchHelper {
     fun handleSearchClickCallback(callback: SearchClickCallback) {
         val card = callback.card
+        if (card.apiName == GenreDiscoverApi.DISCOVER_PROVIDER_NAME &&
+            (callback.action == SEARCH_ACTION_LOAD || callback.action == SEARCH_ACTION_PLAY_FILE)
+        ) {
+            QuickSearchFragment.pushSearch(
+                activity = activity,
+                autoSearch = card.name,
+                type = card.type,
+            )
+            return
+        }
         when (callback.action) {
             SEARCH_ACTION_LOAD -> {
                 loadSearchResult(card, view = callback.view)

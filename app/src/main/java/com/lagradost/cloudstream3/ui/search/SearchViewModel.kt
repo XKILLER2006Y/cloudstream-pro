@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.search
 
+import android.os.Looper
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -24,6 +25,7 @@ import com.lagradost.cloudstream3.mvvm.launchSafe
 import com.lagradost.cloudstream3.ui.APIRepository
 import com.lagradost.cloudstream3.ui.home.HomeViewModel
 import com.lagradost.cloudstream3.network.GhostScanner
+import com.lagradost.cloudstream3.network.WebViewSearchGuard
 import com.lagradost.cloudstream3.utils.ProviderHealthHelper
 import com.lagradost.cloudstream3.utils.GenreCatalog
 import com.lagradost.cloudstream3.utils.Coroutines.ioWorkSafe
@@ -32,6 +34,8 @@ import com.lagradost.cloudstream3.utils.DeviceMemoryProfile
 import com.lagradost.cloudstream3.ui.settings.Globals
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -124,11 +128,52 @@ const val SEARCH_HISTORY_KEY = "search_history"
 
 class SearchViewModel : ViewModel() {
     companion object {
+        const val MAX_SELECTED_GENRES = 2
+        private const val GENRE_CACHE_TTL_MS = 5 * 60 * 1000L
+
         internal fun filterSearchItems(
             items: List<SearchResponse>,
             allowNsfw: Boolean,
         ): List<SearchResponse> =
             if (allowNsfw) items else items.filterNot { it.type == TvType.NSFW }
+
+        internal fun filterGenreItems(
+            items: List<SearchResponse>,
+            allowNsfw: Boolean,
+            selectedTypes: Set<TvType> = emptySet(),
+        ): List<SearchResponse> {
+            val nsfwFiltered = filterSearchItems(items, allowNsfw)
+            if (selectedTypes.isEmpty()) return nsfwFiltered
+            return nsfwFiltered.filter { item ->
+                val type = item.type
+                type == null ||
+                    type in selectedTypes ||
+                    (type == TvType.AnimeMovie && TvType.Movie in selectedTypes)
+            }
+        }
+
+        internal fun intersectGenreItems(listsByGenre: List<List<SearchResponse>>): List<SearchResponse> {
+            if (listsByGenre.isEmpty()) return emptyList()
+            if (listsByGenre.size == 1) return listsByGenre[0]
+            val primary = listsByGenre[0]
+            if (primary.isEmpty()) return emptyList()
+
+            val otherUrlSets = listsByGenre.drop(1).map { list ->
+                list.mapTo(HashSet()) { it.url }
+            }
+            val otherNormSets = listsByGenre.drop(1).map { list ->
+                list.mapNotNullTo(HashSet()) { item ->
+                    SearchRelevanceHelper.normalizeTitle(item.name).takeIf { it.isNotBlank() }
+                }
+            }
+
+            return primary.filter { item ->
+                val norm = SearchRelevanceHelper.normalizeTitle(item.name)
+                otherUrlSets.indices.all { idx ->
+                    item.url in otherUrlSets[idx] || (norm.isNotBlank() && norm in otherNormSets[idx])
+                }
+            }
+        }
     }
 
     private fun isNsfwSearchAllowed(): Boolean {
@@ -153,14 +198,49 @@ class SearchViewModel : ViewModel() {
     private val _searchSuggestions: MutableLiveData<List<String>> = MutableLiveData()
     val searchSuggestions: LiveData<List<String>> get() = _searchSuggestions
 
-    private val _genreSearchMessage: MutableLiveData<String?> = MutableLiveData()
-    val genreSearchMessage: LiveData<String?> get() = _genreSearchMessage
+    private val _selectedGenreIds: MutableLiveData<List<String>> = MutableLiveData(emptyList())
+    val selectedGenreIds: LiveData<List<String>> get() = _selectedGenreIds
+
+    private val _genreEmptyLabel: MutableLiveData<String?> = MutableLiveData(null)
+    val genreEmptyLabel: LiveData<String?> get() = _genreEmptyLabel
+
+    private data class GenreProviderPagination(
+        val genreIds: List<String>,
+        val matchedSectionIndices: List<Int>,
+        val selectedTypes: Set<TvType>,
+        val isTmdbDiscover: Boolean = false,
+    )
+
+    private data class GenreCacheKey(
+        val genreIds: List<String>,
+        val providers: Set<String>,
+        val selectedTypes: Set<TvType>,
+        val allowNsfw: Boolean,
+    )
+
+    private data class GenreCacheEntry(
+        val timestampMs: Long,
+        val results: Map<String, ExpandableSearchList>,
+        val pagination: Map<String, GenreProviderPagination>,
+    )
+
+    private val providersWithoutGenreRows = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val genrePaginationState = java.util.concurrent.ConcurrentHashMap<String, GenreProviderPagination>()
+    private val genreCacheMutex = Any()
+    private val genreResultCache =
+        object : LinkedHashMap<GenreCacheKey, GenreCacheEntry>(16, 0.75f, true) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<GenreCacheKey, GenreCacheEntry>?
+            ): Boolean = size > 12
+        }
 
     private var suggestionJob: Job? = null
 
     private var repos = apis.withLock { apis.map { APIRepository(it) } }
 
     fun clearSearch() {
+        genrePaginationState.clear()
+        _genreEmptyLabel.postValue(null)
         _searchResponse.postValue(Resource.Success(ExpandableSearchList(emptyList(), 0, false)))
         _currentSearch.postValue(emptyMap())
         synchronized(searchMutex) {
@@ -181,6 +261,34 @@ class SearchViewModel : ViewModel() {
 
     fun reloadRepos() {
         repos = apis.withLock { apis.map { APIRepository(it) } }
+        providersWithoutGenreRows.clear()
+        synchronized(genreCacheMutex) {
+            genreResultCache.clear()
+        }
+    }
+
+    fun getSelectedGenreIds(): List<String> = _selectedGenreIds.value.orEmpty()
+
+    fun setSelectedGenreIds(ids: List<String>) {
+        val cleaned = ids.filter { GenreCatalog.byId(it) != null }
+            .distinct()
+            .takeLast(MAX_SELECTED_GENRES)
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            _selectedGenreIds.value = cleaned
+        } else {
+            _selectedGenreIds.postValue(cleaned)
+        }
+    }
+
+    fun clearSelectedGenres() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            _selectedGenreIds.value = emptyList()
+            _genreEmptyLabel.value = null
+        } else {
+            _selectedGenreIds.postValue(emptyList())
+            _genreEmptyLabel.postValue(null)
+        }
+        genrePaginationState.clear()
     }
 
     fun searchAndCancel(
@@ -194,38 +302,57 @@ class SearchViewModel : ViewModel() {
         onGoingSearch = search(query, providersActive, ignoreSettings, isQuickSearch)
     }
 
-    fun clearGenreSearchMessage() {
-        _genreSearchMessage.postValue(null)
-    }
-
     /**
      * Genre browse/filter mode.
      *
-     * Providers do not accept a genre parameter in [com.lagradost.cloudstream3.MainAPI.search],
-     * so the catalog is built from each provider's homepage categories whose names map to the
-     * selected genre ("Action", "Action Movies", "Sci-Fi & Fantasy", ...). When a provider has
-     * no matching category, its loaded results are filtered by genre tags instead.
+     * Uses a 3-tier engine:
+     * 1. Targeted provider mainPage section lookup (plus cached homepage scanning).
+     * 2. Session negative cache to avoid re-scraping generic-only providers.
+     * 3. TMDB Discover fallback/enrichment when extension coverage is sparse or multi-genre.
      */
     fun searchByGenre(
         genreId: String,
         providersActive: Set<String> = setOf(),
         ignoreSettings: Boolean = false,
+        selectedTypes: Set<TvType> = emptySet(),
     ) {
+        searchByGenre(listOf(genreId), providersActive, ignoreSettings, selectedTypes)
+    }
+
+    fun searchByGenre(
+        genreIds: List<String>,
+        providersActive: Set<String> = setOf(),
+        ignoreSettings: Boolean = false,
+        selectedTypes: Set<TvType> = emptySet(),
+    ) {
+        val cleaned = genreIds.filter { GenreCatalog.byId(it) != null }
+            .distinct()
+            .takeLast(MAX_SELECTED_GENRES)
+        setSelectedGenreIds(cleaned)
+        _genreEmptyLabel.postValue(null)
+        if (cleaned.isEmpty()) {
+            clearSearch()
+            return
+        }
         currentSearchIndex++
         onGoingSearch?.cancel()
-        onGoingSearch = genreSearch(genreId, providersActive, ignoreSettings)
+        onGoingSearch = genreSearch(cleaned, providersActive, ignoreSettings, selectedTypes)
     }
 
     private fun genreSearch(
-        genreId: String,
+        genreIds: List<String>,
         providersActive: Set<String>,
         ignoreSettings: Boolean,
+        selectedTypes: Set<TvType>,
     ) = viewModelScope.launchSafe {
-        val genre = GenreCatalog.byId(genreId) ?: return@launchSafe
+        val genres = genreIds.mapNotNull { GenreCatalog.byId(it) }
+        if (genres.isEmpty()) return@launchSafe
         val currentIndex = currentSearchIndex
 
         _searchResponse.postValue(Resource.Loading())
         _currentSearch.postValue(emptyMap())
+        _genreEmptyLabel.postValue(null)
+        genrePaginationState.clear()
         synchronized(searchMutex) {
             expandableSearches.clear()
         }
@@ -235,51 +362,283 @@ class SearchViewModel : ViewModel() {
         GhostScanner.regenerateForNewSearch()
 
         withContext(Dispatchers.IO) {
+            val isTvOrEmu = Globals.isLayout(Globals.TV or Globals.EMULATOR)
+            val memBudget = DeviceMemoryProfile.inspect(CloudStreamApp.context, isTvOrEmu)
+            val concurrency = memBudget.searchConcurrency
+            val providerTimeoutMs = memBudget.searchProviderTimeoutMs.coerceAtLeast(15_000L)
             val allowNsfw = ignoreSettings || isNsfwSearchAllowed()
-            val activeRepos = repos.filter { repo ->
-                repo.hasMainPage && (providersActive.isEmpty() || providersActive.contains(repo.name))
+
+            val cacheKey = GenreCacheKey(
+                genreIds = genreIds,
+                providers = if (ignoreSettings) emptySet() else providersActive,
+                selectedTypes = selectedTypes,
+                allowNsfw = allowNsfw,
+            )
+            val cachedEntry = synchronized(genreCacheMutex) {
+                val existing = genreResultCache[cacheKey]
+                if (existing != null && System.currentTimeMillis() - existing.timestampMs < GENRE_CACHE_TTL_MS) {
+                    existing
+                } else {
+                    if (existing != null) genreResultCache.remove(cacheKey)
+                    null
+                }
+            }
+            if (cachedEntry != null) {
+                if (currentSearchIndex != currentIndex) return@withContext
+                val restored = cachedEntry.results.mapValues { (_, v) -> v.copy(list = v.list.toList()) }
+                synchronized(searchMutex) {
+                    expandableSearches.clear()
+                    expandableSearches.putAll(restored)
+                }
+                genrePaginationState.clear()
+                genrePaginationState.putAll(cachedEntry.pagination)
+                _currentSearch.postValue(restored)
+                _searchResponse.postValue(Resource.Success(bundleSearch(restored)))
+                if (restored.isEmpty()) {
+                    _genreEmptyLabel.postValue(GenreCatalog.formatLabels(CloudStreamApp.context, genres))
+                }
+                return@withContext
             }
 
-            var lastUiPostMs = 0L
-            activeRepos.amap(4) { repo ->
-                val t0 = System.currentTimeMillis()
-                val page = withTimeoutOrNull(20_000) {
-                    repo.getMainPage(1, null, false)
-                }
-                val elapsed = (System.currentTimeMillis() - t0).coerceAtLeast(1L)
-                if (currentSearchIndex != currentIndex) return@amap
+            val activeRepos = GhostScanner.sortRepos(repos).filter { repo ->
+                repo.hasMainPage && (ignoreSettings || providersActive.contains(repo.name))
+            }
 
-                if (page is Resource.Success) {
-                    val lists = page.value.filterNotNull().flatMap { it.items }
-                    val matched = lists.filter {
-                        GenreCatalog.matchCategory(it.name)?.id == genre.id
+            data class RepoPlan(
+                val repo: APIRepository,
+                val compoundIndices: List<Int>,
+                val perGenreIndices: List<List<Int>>,
+                val hasPerGenreSplit: Boolean,
+                val isCached: Boolean,
+            )
+
+            val targeted = ArrayList<RepoPlan>()
+            val cached = ArrayList<RepoPlan>()
+            val probe = ArrayList<RepoPlan>()
+
+            for (repo in activeRepos) {
+                val compoundIndices = repo.mainPage.mapIndexedNotNull { idx, data ->
+                    val ok = if (genres.size == 1) {
+                        GenreCatalog.matchesCategory(data.name, genres[0])
+                    } else {
+                        GenreCatalog.matchesAllCategories(data.name, genres)
                     }
-
-                    var items = matched.flatMap { it.list }
-                    if (items.isEmpty()) {
-                        items = lists.flatMap { it.list }.filter {
-                            GenreCatalog.matchesTags(it.tags, genre)
+                    if (ok) idx else null
+                }
+                val perGenreIndices = if (genres.size > 1 && compoundIndices.isEmpty()) {
+                    genres.map { g ->
+                        repo.mainPage.mapIndexedNotNull { idx, data ->
+                            if (GenreCatalog.matchesCategory(data.name, g)) idx else null
                         }
                     }
+                } else {
+                    emptyList()
+                }
+                val hasPerGenreSplit = genres.size > 1 && perGenreIndices.isNotEmpty() && perGenreIndices.all { it.isNotEmpty() }
 
-                    val visible = SearchRelevanceHelper.deduplicateItems(
-                        filterSearchItems(items, allowNsfw)
+                when {
+                    compoundIndices.isNotEmpty() || hasPerGenreSplit -> {
+                        targeted.add(RepoPlan(repo, compoundIndices, perGenreIndices, hasPerGenreSplit, isCached = false))
+                    }
+                    APIRepository.hasHomePageCache(repo.name, repo.api.maxHomepageCacheTime, 1, null) -> {
+                        cached.add(RepoPlan(repo, emptyList(), emptyList(), false, isCached = true))
+                    }
+                    repo.name !in providersWithoutGenreRows && repo.mainPage.size <= 3 -> {
+                        probe.add(RepoPlan(repo, emptyList(), emptyList(), false, isCached = false))
+                    }
+                }
+            }
+
+            val orderedPlans = targeted + cached + probe.take(12)
+            val lastUiPostMs = java.util.concurrent.atomic.AtomicLong(0L)
+
+            fun publishDiscoverPage(discoverPage: GenreDiscoverApi.DiscoverPage?, postImmediately: Boolean) {
+                if (discoverPage == null || discoverPage.items.isEmpty()) return
+                if (currentSearchIndex != currentIndex) return
+                val visible = SearchRelevanceHelper.deduplicateItems(
+                    filterGenreItems(discoverPage.items, allowNsfw, selectedTypes)
+                )
+                if (visible.isEmpty()) return
+                synchronized(searchMutex) {
+                    expandableSearches[GenreDiscoverApi.DISCOVER_PROVIDER_NAME] =
+                        ExpandableSearchList(visible, 1, discoverPage.hasNext, false)
+                }
+                if (discoverPage.hasNext) {
+                    genrePaginationState[GenreDiscoverApi.DISCOVER_PROVIDER_NAME] = GenreProviderPagination(
+                        genreIds = genreIds,
+                        matchedSectionIndices = emptyList(),
+                        selectedTypes = selectedTypes,
+                        isTmdbDiscover = true,
                     )
+                }
+                if (postImmediately) {
+                    _currentSearch.postValue(synchronized(searchMutex) { HashMap(expandableSearches) })
+                }
+            }
 
-                    if (visible.isNotEmpty()) {
-                        ProviderHealthHelper.recordResult(repo.name, success = true)
-                        GhostScanner.recordSearchLatency(repo.name, elapsed, isSuccess = true)
-                        synchronized(searchMutex) {
-                            expandableSearches[repo.name] =
-                                ExpandableSearchList(visible, 1, false)
+            suspend fun runGenreBrowse() {
+                orderedPlans.amap(concurrency) { plan ->
+                    val repo = plan.repo
+                    val t0 = System.currentTimeMillis()
+                    var items: List<SearchResponse> = emptyList()
+                    var hasNext = false
+                    var isHorizontal = false
+                    var paginationIndices: List<Int> = emptyList()
+
+                    when {
+                        plan.compoundIndices.isNotEmpty() -> {
+                            val indices = plan.compoundIndices.take(4)
+                            val responses = withTimeoutOrNull(providerTimeoutMs) {
+                                indices.mapNotNull { idx ->
+                                    (repo.getMainPage(1, idx, false) as? Resource.Success)?.value
+                                }.flatten()
+                            }.orEmpty()
+                            val nonNull = responses.filterNotNull()
+                            val lists = nonNull.flatMap { it.items }
+                            val matchedLists = if (genres.size == 1) {
+                                lists.filter { GenreCatalog.matchesCategory(it.name, genres[0]) }.ifEmpty { lists }
+                            } else {
+                                lists.filter { GenreCatalog.matchesAllCategories(it.name, genres) }.ifEmpty { lists }
+                            }
+                            items = matchedLists.flatMap { it.list }
+                            hasNext = nonNull.any { it.hasNext }
+                            isHorizontal = matchedLists.any { it.isHorizontalImages }
+                            paginationIndices = indices
+                        }
+                        plan.hasPerGenreSplit -> {
+                            val firstIndices = plan.perGenreIndices.map { it.first() }
+                            val perGenreResults = withTimeoutOrNull(providerTimeoutMs) {
+                                firstIndices.map { idx ->
+                                    val resp = (repo.getMainPage(1, idx, false) as? Resource.Success)?.value
+                                    resp?.filterNotNull()?.flatMap { it.items }.orEmpty()
+                                }
+                            }.orEmpty()
+                            if (perGenreResults.size == genres.size) {
+                                val itemLists = perGenreResults.map { lists -> lists.flatMap { it.list } }
+                                items = intersectGenreItems(itemLists)
+                                isHorizontal = perGenreResults.flatten().any { it.isHorizontalImages }
+                            }
+                        }
+                        else -> {
+                            val page = withTimeoutOrNull(providerTimeoutMs) {
+                                repo.getMainPage(1, null, false)
+                            }
+                            if (page is Resource.Success) {
+                                val allLists = page.value.filterNotNull().flatMap { it.items }
+                                if (allLists.isNotEmpty() && allLists.none { GenreCatalog.genreIdsIn(it.name).isNotEmpty() }) {
+                                    providersWithoutGenreRows.add(repo.name)
+                                }
+                                if (genres.size == 1) {
+                                    val matchedLists = allLists.filter { GenreCatalog.matchesCategory(it.name, genres[0]) }
+                                    items = matchedLists.flatMap { it.list }
+                                    isHorizontal = matchedLists.any { it.isHorizontalImages }
+                                } else {
+                                    val compoundLists = allLists.filter { GenreCatalog.matchesAllCategories(it.name, genres) }
+                                    if (compoundLists.isNotEmpty()) {
+                                        items = compoundLists.flatMap { it.list }
+                                        isHorizontal = compoundLists.any { it.isHorizontalImages }
+                                    } else {
+                                        val splitLists = genres.map { g ->
+                                            allLists.filter { GenreCatalog.matchesCategory(it.name, g) }
+                                        }
+                                        if (splitLists.all { it.isNotEmpty() }) {
+                                            items = intersectGenreItems(splitLists.map { lists -> lists.flatMap { it.list } })
+                                            isHorizontal = splitLists.flatten().any { it.isHorizontalImages }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
+
+                    val elapsed = (System.currentTimeMillis() - t0).coerceAtLeast(1L)
+                    if (currentSearchIndex != currentIndex) return@amap
+
+                    if (items.isNotEmpty()) {
+                        val visible = SearchRelevanceHelper.deduplicateItems(
+                            filterGenreItems(items, allowNsfw, selectedTypes)
+                        )
+                        if (visible.isNotEmpty()) {
+                            ProviderHealthHelper.recordResult(repo.name, success = true)
+                            GhostScanner.recordSearchLatency(repo.name, elapsed, isSuccess = true)
+                            synchronized(searchMutex) {
+                                expandableSearches[repo.name] =
+                                    ExpandableSearchList(visible, 1, hasNext && paginationIndices.isNotEmpty(), isHorizontal)
+                            }
+                            if (hasNext && paginationIndices.isNotEmpty()) {
+                                genrePaginationState[repo.name] = GenreProviderPagination(
+                                    genreIds = genreIds,
+                                    matchedSectionIndices = paginationIndices,
+                                    selectedTypes = selectedTypes,
+                                    isTmdbDiscover = false,
+                                )
+                            }
+                        }
+                    }
+
+                    val now = System.currentTimeMillis()
+                    val prev = lastUiPostMs.get()
+                    if (now - prev > 100L && lastUiPostMs.compareAndSet(prev, now)) {
+                        _currentSearch.postValue(synchronized(searchMutex) { HashMap(expandableSearches) })
+                    }
+                }
+            }
+
+            val streamTmdbImmediately = targeted.isEmpty() || genres.size > 1
+            val shouldSpeculateTmdb = GenreDiscoverApi.isConfigured() && (targeted.size < 2 || genres.size > 1)
+
+            coroutineScope {
+                val tmdbJob = if (shouldSpeculateTmdb) {
+                    async {
+                        val page = withTimeoutOrNull(10_000L) {
+                            GenreDiscoverApi.discover(
+                                genres = genres,
+                                selectedTypes = selectedTypes,
+                                allowNsfw = allowNsfw,
+                                page = 1,
+                            )
+                        }
+                        if (streamTmdbImmediately) {
+                            publishDiscoverPage(page, postImmediately = true)
+                        }
+                        page
+                    }
+                } else {
+                    null
                 }
 
-                val now = System.currentTimeMillis()
-                if (now - lastUiPostMs > 100L) {
-                    lastUiPostMs = now
-                    _currentSearch.postValue(synchronized(searchMutex) { HashMap(expandableSearches) })
+                if (orderedPlans.size > 1) {
+                    WebViewSearchGuard.withBulkSearch { runGenreBrowse() }
+                } else if (orderedPlans.isNotEmpty()) {
+                    runGenreBrowse()
+                }
+
+                if (currentSearchIndex != currentIndex) {
+                    tmdbJob?.cancel()
+                    return@coroutineScope
+                }
+
+                val nonDiscoverCount = synchronized(searchMutex) {
+                    expandableSearches.keys.count { it != GenreDiscoverApi.DISCOVER_PROVIDER_NAME }
+                }
+                val needsDiscover = GenreDiscoverApi.isConfigured() && (nonDiscoverCount < 2 || genres.size > 1)
+                if (needsDiscover) {
+                    val alreadyPublished = synchronized(searchMutex) {
+                        expandableSearches.containsKey(GenreDiscoverApi.DISCOVER_PROVIDER_NAME)
+                    }
+                    if (!alreadyPublished) {
+                        val discoverPage = tmdbJob?.await() ?: withTimeoutOrNull(10_000L) {
+                            GenreDiscoverApi.discover(
+                                genres = genres,
+                                selectedTypes = selectedTypes,
+                                allowNsfw = allowNsfw,
+                                page = 1,
+                            )
+                        }
+                        publishDiscoverPage(discoverPage, postImmediately = false)
+                    }
+                } else if (!streamTmdbImmediately) {
+                    tmdbJob?.cancel()
                 }
             }
 
@@ -289,7 +648,18 @@ class SearchViewModel : ViewModel() {
             _currentSearch.postValue(snapshot)
             _searchResponse.postValue(Resource.Success(bundleSearch(snapshot)))
             if (snapshot.isEmpty()) {
-                _genreSearchMessage.postValue(genre.label)
+                val label = GenreCatalog.formatLabels(CloudStreamApp.context, genres)
+                _genreEmptyLabel.postValue(label)
+            } else {
+                val cachedResults = snapshot.mapValues { (_, v) -> v.copy(list = v.list.toList()) }
+                val cachedPagination = HashMap(genrePaginationState)
+                synchronized(genreCacheMutex) {
+                    genreResultCache[cacheKey] = GenreCacheEntry(
+                        timestampMs = System.currentTimeMillis(),
+                        results = cachedResults,
+                        pagination = cachedPagination,
+                    )
+                }
             }
         }
     }
@@ -340,6 +710,81 @@ class SearchViewModel : ViewModel() {
         if (!expandingProviders.add(name)) return null
         try {
             val searchIndex = currentSearchIndex
+            val genrePage = genrePaginationState[name]
+            if (genrePage != null) {
+                val current = synchronized(searchMutex) { expandableSearches[name] } ?: return null
+                if (!current.hasNext) {
+                    return HomeViewModel.ExpandableHomepageList(
+                        HomePageList(name, current.list, isHorizontalImages = current.isHorizontalImages),
+                        current.currentPage,
+                        false
+                    )
+                }
+
+                val nextPage = current.currentPage + 1
+                val allowNsfw = isNsfwSearchAllowed()
+                val genres = genrePage.genreIds.mapNotNull { GenreCatalog.byId(it) }
+
+                val (rawItems, nextHasNext, succeeded) = if (genrePage.isTmdbDiscover) {
+                    val discoverNext = withTimeoutOrNull(10_000L) {
+                        GenreDiscoverApi.discover(
+                            genres = genres,
+                            selectedTypes = genrePage.selectedTypes,
+                            allowNsfw = allowNsfw,
+                            page = nextPage,
+                        )
+                    }
+                    if (discoverNext != null) {
+                        Triple(discoverNext.items, discoverNext.hasNext, true)
+                    } else {
+                        Triple(emptyList(), false, false)
+                    }
+                } else {
+                    val repo = repos.find { it.name == name } ?: return null
+                    val responses = withTimeoutOrNull(15_000L) {
+                        genrePage.matchedSectionIndices.mapNotNull { idx ->
+                            (repo.getMainPage(nextPage, idx, false) as? Resource.Success)?.value
+                        }.flatten()
+                    }.orEmpty()
+                    val nonNull = responses.filterNotNull()
+                    val lists = nonNull.flatMap { it.items }
+                    val matchedLists = if (genres.size == 1) {
+                        lists.filter { GenreCatalog.matchesCategory(it.name, genres[0]) }.ifEmpty { lists }
+                    } else {
+                        lists.filter { GenreCatalog.matchesAllCategories(it.name, genres) }.ifEmpty { lists }
+                    }
+                    Triple(matchedLists.flatMap { it.list }, nonNull.any { it.hasNext }, nonNull.isNotEmpty())
+                }
+
+                if (currentSearchIndex != searchIndex) return null
+
+                val snapshot = synchronized(searchMutex) {
+                    if (succeeded) {
+                        val filteredItems = filterGenreItems(rawItems, allowNsfw, genrePage.selectedTypes)
+                        expandableSearches[name]?.apply {
+                            val prevSize = this.list.size
+                            this.list = SearchRelevanceHelper.deduplicateItems(this.list + filteredItems)
+                            val addedNew = this.list.size > prevSize
+                            this.currentPage = nextPage
+                            this.hasNext = nextHasNext && addedNew
+                        }
+                    } else {
+                        current.hasNext = false
+                    }
+                    HashMap(expandableSearches)
+                }
+
+                _searchResponse.postValue(Resource.Success(bundleSearch(snapshot)))
+                _currentSearch.postValue(snapshot)
+
+                val item = synchronized(searchMutex) { expandableSearches[name] } ?: return null
+                return HomeViewModel.ExpandableHomepageList(
+                    HomePageList(name, item.list, isHorizontalImages = item.isHorizontalImages),
+                    item.currentPage,
+                    item.hasNext
+                )
+            }
+
             val query = lastQuery ?: return null
             val repo = repos.find { it.name == name } ?: return null
 

@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.ui.search
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.DialogInterface
 import android.speech.RecognizerIntent
@@ -59,6 +60,7 @@ import com.lagradost.cloudstream3.ui.home.HomeFragment.Companion.loadHomepageLis
 import com.lagradost.cloudstream3.ui.home.HomeFragment.Companion.updateChips
 import com.lagradost.cloudstream3.ui.home.HomeViewModel
 import com.lagradost.cloudstream3.ui.home.ParentItemAdapter
+import com.lagradost.cloudstream3.ui.quicksearch.QuickSearchFragment
 import com.lagradost.cloudstream3.ui.result.FOCUS_SELF
 import com.lagradost.cloudstream3.ui.result.setLinearListLayout
 import com.lagradost.cloudstream3.ui.setRecycledViewPool
@@ -74,6 +76,7 @@ import com.lagradost.cloudstream3.utils.AppContextUtils.ownHide
 import com.lagradost.cloudstream3.utils.AppContextUtils.ownShow
 import com.lagradost.cloudstream3.utils.AppContextUtils.setDefaultFocus
 import com.lagradost.cloudstream3.utils.GenreCatalog
+import com.lagradost.cloudstream3.utils.GlassHelper
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
 import com.lagradost.cloudstream3.utils.Coroutines.main
 import com.lagradost.cloudstream3.utils.DataStoreHelper
@@ -115,6 +118,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
         const val SEARCH_QUERY = "search_query"
         private const val GENRE_STATE_KEY = "search_genre_id"
+        private const val GENRE_CLEAR_TAG = "__clear_genres__"
 
         fun newInstance(query: String): Bundle {
             return Bundle().apply {
@@ -148,8 +152,10 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View? {
+        val hasActiveGenres = searchViewModel.getSelectedGenreIds().isNotEmpty() ||
+            savedInstanceState?.getStringArrayList(GENRE_STATE_KEY)?.isNotEmpty() == true
         @Suppress("DEPRECATION")
-        val inputState = if (isLayout(TV)) {
+        val inputState = if (isLayout(TV) || hasActiveGenres) {
             WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
         } else {
             WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
@@ -202,7 +208,9 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
     var selectedSearchTypes = mutableListOf<TvType>()
     var selectedApis = mutableSetOf<String>()
-    private var selectedGenreId: String? = null
+    private val selectedGenreIds: List<String>
+        get() = searchViewModel.getSelectedGenreIds()
+    private var isClearingQueryForGenre = false
     private var hasGuidedFocusToResults = false
 
     private fun isChildOf(view: View?, parent: View?): Boolean {
@@ -228,13 +236,21 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
         val targetDownId = when {
             hasSuggestions -> R.id.search_suggestions_recycler
+            binding.genreEmptyState.isVisible && binding.genreClearButton.isVisible -> R.id.genre_clear_button
             isQueryBlank && hasHistory -> R.id.search_history_recycler
             isAdvanced -> R.id.search_master_recycler
             else -> R.id.search_autofit_results
         }
 
-        val hasGenreChips = binding.genreChipsScroll.isVisible && binding.genreChips.childCount > 0
-        val firstGenreChip = if (hasGenreChips) binding.genreChips.getChildAt(0) else null
+        val visibleGenreChips = if (binding.genreChipsScroll.isVisible) {
+            (0 until binding.genreChips.childCount)
+                .map { binding.genreChips.getChildAt(it) }
+                .filter { it.isVisible }
+        } else {
+            emptyList()
+        }
+        val firstGenreChip = visibleGenreChips.firstOrNull()
+        val hasGenreChips = firstGenreChip != null
 
         val hasProviderChips = binding.providerChipsScroll.isVisible && binding.providerChipsGroup.childCount > 0
         val firstProviderChip = if (hasProviderChips) binding.providerChipsGroup.getChildAt(0) else null
@@ -244,7 +260,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         val firstVisibleChip = pairList.firstOrNull { it.first?.isVisible == true }?.first
 
         val nextDownFromTypeChips = when {
-            hasGenreChips && firstGenreChip != null -> firstGenreChip.id
+            firstGenreChip != null -> firstGenreChip.id
             hasProviderChips && firstProviderChip != null -> firstProviderChip.id
             else -> targetDownId
         }
@@ -259,12 +275,11 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         if (hasGenreChips) {
             binding.genreChipsScroll.nextFocusDownId =
                 if (hasProviderChips && firstProviderChip != null) firstProviderChip.id else targetDownId
-            for (i in 0 until binding.genreChips.childCount) {
-                val gChip = binding.genreChips.getChildAt(i)
+            visibleGenreChips.forEachIndexed { idx, gChip ->
                 gChip.nextFocusUpId = firstVisibleChip?.id ?: R.id.tvtypes_chips_scroll
                 gChip.nextFocusDownId =
                     if (hasProviderChips && firstProviderChip != null) firstProviderChip.id else targetDownId
-                if (i == 0) gChip.nextFocusLeftId = R.id.navigation_search
+                gChip.nextFocusLeftId = if (idx == 0) R.id.navigation_search else View.NO_ID
             }
         }
 
@@ -281,7 +296,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
         val targetUpId = when {
             hasProviderChips && firstProviderChip != null -> firstProviderChip.id
-            hasGenreChips && firstGenreChip != null -> firstGenreChip.id
+            firstGenreChip != null -> firstGenreChip.id
             firstVisibleChip != null -> firstVisibleChip.id
             else -> R.id.main_search
         }
@@ -289,11 +304,13 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         binding.searchSuggestionsRecycler.nextFocusUpId = targetUpId
         binding.searchMasterRecycler.nextFocusUpId = targetUpId
         binding.searchAutofitResults.nextFocusUpId = targetUpId
+        binding.genreClearButton.nextFocusUpId = targetUpId
+        binding.genreClearButton.nextFocusLeftId = R.id.navigation_search
 
         val chipsVisible = binding.tvtypesChipsScroll.root.isVisible
         val searchDownTarget = when {
             chipsVisible && firstVisibleChip != null -> firstVisibleChip.id
-            hasGenreChips && firstGenreChip != null -> firstGenreChip.id
+            firstGenreChip != null -> firstGenreChip.id
             hasProviderChips && firstProviderChip != null -> firstProviderChip.id
             else -> targetDownId
         }
@@ -314,6 +331,30 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         }
     }
 
+    private fun resolveActiveProviders(ctx: Context): Set<String> {
+        val default = enumValues<TvType>().sorted().filter { it != TvType.NSFW }
+            .map { it.ordinal.toString() }.toSet()
+        val preferredTypes = (PreferenceManager.getDefaultSharedPreferences(ctx)
+            .getStringSet(this.getString(R.string.prefer_media_type_key), default)
+            ?.ifEmpty { default } ?: default)
+            .mapNotNull { it.toIntOrNull() ?: return@mapNotNull null }
+
+        val settings = ctx.getApiSettings()
+
+        val candidateApis = if (selectedApis.isEmpty()) apis.map { it.name }.toSet() else selectedApis
+        val notFilteredBySelectedTypes = candidateApis.filter { name ->
+            settings.contains(name)
+        }.map { name ->
+            name to getApiFromNameNull(name)?.supportedTypes
+        }.filter { (_, types) ->
+            types?.any { preferredTypes.contains(it.ordinal) } == true
+        }
+
+        return notFilteredBySelectedTypes.filter { (_, types) ->
+            types?.any { selectedSearchTypes.contains(it) } == true
+        }.ifEmpty { notFilteredBySelectedTypes }.map { it.first }.toSet()
+    }
+
     /**
      * Will filter all providers by preferred media and selectedSearchTypes.
      * If that results in no available providers then only filter
@@ -321,41 +362,56 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
      **/
     fun search(query: String?) {
         if (query == null) return
-        if (query.isNotBlank() && selectedGenreId != null) {
-            selectedGenreId = null
+        if (query.isNotBlank() && selectedGenreIds.isNotEmpty()) {
+            searchViewModel.clearSelectedGenres()
             updateGenreChipState()
         }
+        binding?.genreLoadingSpinner?.isVisible = false
+        binding?.genreEmptyState?.isVisible = false
         hasGuidedFocusToResults = false
         searchViewModel.clearSuggestions()
         updateFocusTargets()
         // don't resume state from prev search
         (binding?.searchMasterRecycler?.adapter as? BaseAdapter<*, *>)?.clearState()
         context?.let { ctx ->
-            val default = enumValues<TvType>().sorted().filter { it != TvType.NSFW }
-                .map { it.ordinal.toString() }.toSet()
-            val preferredTypes = (PreferenceManager.getDefaultSharedPreferences(ctx)
-                .getStringSet(this.getString(R.string.prefer_media_type_key), default)
-                ?.ifEmpty { default } ?: default)
-                .mapNotNull { it.toIntOrNull() ?: return@mapNotNull null }
-
-            val settings = ctx.getApiSettings()
-
-            val candidateApis = if (selectedApis.isEmpty()) apis.map { it.name }.toSet() else selectedApis
-            val notFilteredBySelectedTypes = candidateApis.filter { name ->
-                settings.contains(name)
-            }.map { name ->
-                name to getApiFromNameNull(name)?.supportedTypes
-            }.filter { (_, types) ->
-                types?.any { preferredTypes.contains(it.ordinal) } == true
-            }
-
             searchViewModel.searchAndCancel(
                 query = query,
-                providersActive = notFilteredBySelectedTypes.filter { (_, types) ->
-                    types?.any { selectedSearchTypes.contains(it) } == true
-                }.ifEmpty { notFilteredBySelectedTypes }.map { it.first }.toSet()
+                providersActive = resolveActiveProviders(ctx)
             )
         }
+    }
+
+    private fun runGenreSearch(genreIds: List<String>) {
+        if (genreIds.isEmpty()) return
+        hasGuidedFocusToResults = false
+        searchViewModel.clearSuggestions()
+        (binding?.searchMasterRecycler?.adapter as? BaseAdapter<*, *>)?.clearState()
+        showGenreLoadingState(genreIds)
+        context?.let { ctx ->
+            searchViewModel.searchByGenre(
+                genreIds = genreIds,
+                providersActive = resolveActiveProviders(ctx),
+                selectedTypes = selectedSearchTypes.toSet()
+            )
+        }
+    }
+
+    private fun handleSearchCardClick(callback: SearchClickCallback) {
+        if (callback.card.apiName == GenreDiscoverApi.DISCOVER_PROVIDER_NAME &&
+            (callback.action == SEARCH_ACTION_LOAD || callback.action == SEARCH_ACTION_PLAY_FILE)
+        ) {
+            val providers = context?.let { resolveActiveProviders(it) }
+                ?.takeIf { it.isNotEmpty() }
+                ?.toTypedArray()
+            QuickSearchFragment.pushSearch(
+                activity = activity,
+                autoSearch = callback.card.name,
+                providers = providers,
+                type = callback.card.type,
+            )
+            return
+        }
+        SearchHelper.handleSearchClickCallback(callback)
     }
 
     private fun bindProviderChips(validAPIs: List<MainAPI>) {
@@ -489,9 +545,9 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
     }
 
     private fun refreshCurrentResults() {
-        val genreId = selectedGenreId
-        if (genreId != null) {
-            searchViewModel.searchByGenre(genreId, selectedApis)
+        val activeGenres = selectedGenreIds
+        if (activeGenres.isNotEmpty()) {
+            runGenreSearch(activeGenres)
         } else {
             search(binding?.mainSearch?.query?.toString())
         }
@@ -507,6 +563,8 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
             PreferenceManager.getDefaultSharedPreferences(it)
                 .getBoolean("advanced_search", true)
         } ?: true
+        binding.genreLoadingSpinner.isVisible = false
+        binding.genreEmptyState.isVisible = false
         binding.searchHistoryRecycler.isVisible = false
         binding.searchSuggestionsRecycler.isVisible = false
         binding.searchMasterRecycler.isVisible = isAdvancedSearch
@@ -514,8 +572,27 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         updateFocusTargets()
     }
 
+    private fun showGenreLoadingState(genreIds: List<String>) {
+        val b = binding ?: return
+        val ctx = context ?: return
+        val activeModels = genreIds.mapNotNull { GenreCatalog.byId(it) }
+        val label = GenreCatalog.formatLabels(ctx, activeModels)
+        b.genreLoadingSpinner.isVisible = true
+        b.genreEmptyText.text = getString(R.string.genre_loading, label)
+        b.genreEmptyHint.isVisible = false
+        b.genreClearButton.isVisible = false
+        b.genreEmptyState.isVisible = true
+        b.searchHistoryRecycler.isVisible = false
+        b.searchSuggestionsRecycler.isVisible = false
+        b.searchMasterRecycler.isVisible = false
+        b.searchAutofitResults.isVisible = false
+        updateFocusTargets()
+    }
+
     private fun showHistoryPane() {
         val binding = binding ?: return
+        binding.genreLoadingSpinner.isVisible = false
+        binding.genreEmptyState.isVisible = false
         binding.searchHistoryRecycler.isVisible = true
         binding.searchMasterRecycler.isVisible = false
         binding.searchAutofitResults.isVisible = false
@@ -524,28 +601,77 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         updateFocusTargets()
     }
 
-    private fun updateGenreChipState() {
-        val group = binding?.genreChips ?: return
+    private fun clearActiveGenresAndShowHistory() {
+        searchViewModel.clearSelectedGenres()
+        searchViewModel.clearSearch()
+        updateGenreChipState()
+        binding?.genreChipsScroll?.smoothScrollTo(0, 0)
+        showHistoryPane()
+    }
+
+    private fun updateGenreChipState(scrollToSelected: Boolean = false) {
+        val b = binding ?: return
+        val group = b.genreChips
+        val activeGenres = selectedGenreIds
+        val isFiltering = activeGenres.isNotEmpty()
+        val dimAlpha = if (GlassHelper.isLightTheme(group.context)) 0.62f else 0.48f
+        var firstVisibleGenreChip: View? = null
+        var clearChipVisibilityChanged = false
+        var clearChipLostFocus = false
         for (i in 0 until group.childCount) {
             val chip = group.getChildAt(i) as? Chip ?: continue
-            chip.isChecked = chip.tag == selectedGenreId
+            val tag = chip.tag as? String
+            if (tag == GENRE_CLEAR_TAG) {
+                if (chip.isVisible != isFiltering) {
+                    if (!isFiltering && chip.hasFocus()) {
+                        clearChipLostFocus = true
+                    }
+                    chip.isVisible = isFiltering
+                    clearChipVisibilityChanged = true
+                }
+                if (isFiltering) {
+                    val activeModels = activeGenres.mapNotNull { GenreCatalog.byId(it) }
+                    chip.text = "× ${GenreCatalog.formatLabels(group.context, activeModels)}"
+                    chip.alpha = 1.0f
+                }
+                continue
+            }
+            if (chip.isVisible && firstVisibleGenreChip == null) {
+                firstVisibleGenreChip = chip
+            }
+            val checked = isFiltering && tag in activeGenres
+            chip.isChecked = checked
+            chip.alpha = if (!isFiltering || checked) 1.0f else dimAlpha
+        }
+        if (clearChipVisibilityChanged) {
+            updateFocusTargets()
+        }
+        if (clearChipLostFocus && isLayout(TV)) {
+            val fallbackFocus = firstVisibleGenreChip ?: b.mainSearch
+            fallbackFocus.post {
+                if (isAdded && _binding != null) {
+                    fallbackFocus.requestFocus()
+                }
+            }
+        }
+        if (scrollToSelected && isFiltering) {
+            b.genreChipsScroll.doOnLayout {
+                binding?.genreChipsScroll?.smoothScrollTo(0, 0)
+            }
         }
     }
 
     private fun bindGenreChips(validAPIs: List<MainAPI>) {
         val binding = binding ?: return
         val ctx = context ?: return
-        val hasGenreSource = validAPIs.any { it.hasMainPage }
+        val hasGenreSource = validAPIs.any { it.hasMainPage } || GenreDiscoverApi.isConfigured()
         binding.genreChipsScroll.isVisible = hasGenreSource
 
         val chipGroup = binding.genreChips
         chipGroup.removeAllViews()
         chipGroup.contentDescription = ctx.getString(R.string.genre_filter)
 
-        for (genre in GenreCatalog.all) {
-            val chip = Chip(ctx).apply {
-                id = View.generateViewId()
-            }
+        fun applyChipStyle(chip: Chip, checkable: Boolean) {
             val chipDrawable = ChipDrawable.createFromAttributes(
                 ctx,
                 null,
@@ -556,36 +682,71 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
             ContextCompat.getColorStateList(ctx, R.color.chip_color_text)?.let {
                 chip.setTextColor(it)
             }
-            chip.tag = genre.id
-            chip.text = genre.label
-            chip.isCheckable = true
+            chip.isCheckable = checkable
             chip.isFocusable = true
             chip.isFocusableInTouchMode = isLayout(TV)
             chip.isClickable = true
-            chip.isChecked = selectedGenreId == genre.id
             if (isLayout(TV)) {
                 chip.setOnFocusChangeListener { v, hasFocus ->
                     if (hasFocus) {
                         v.animate().withLayer().scaleX(1.08f).scaleY(1.08f)
                             .translationZ(6f).setDuration(120).start()
-                        binding.genreChipsScroll.smoothScrollTo(v.left - 50, 0)
+                        binding.genreChipsScroll.smoothScrollTo((v.left - 50).coerceAtLeast(0), 0)
                     } else {
                         v.animate().withLayer().scaleX(1.0f).scaleY(1.0f)
                             .translationZ(0f).setDuration(120).start()
                     }
                 }
             }
+        }
+
+        val clearChip = Chip(ctx).apply {
+            id = View.generateViewId()
+            tag = GENRE_CLEAR_TAG
+            contentDescription = ctx.getString(R.string.genre_clear_filter)
+            applyChipStyle(this, checkable = false)
+            isVisible = selectedGenreIds.isNotEmpty()
+            setOnClickListener {
+                clearActiveGenresAndShowHistory()
+            }
+        }
+        chipGroup.addView(clearChip)
+
+        val orderedGenres = GenreCatalog.orderedForProviders(
+            validAPIs.flatMap { it.mainPage }.map { it.name }
+        )
+
+        for (genre in orderedGenres) {
+            val chip = Chip(ctx).apply {
+                id = View.generateViewId()
+            }
+            applyChipStyle(chip, checkable = true)
+            chip.tag = genre.id
+            chip.text = ctx.getString(genre.labelRes)
+            chip.isChecked = genre.id in selectedGenreIds
             chip.setOnClickListener {
-                val wasSelected = selectedGenreId == genre.id
-                selectedGenreId = if (wasSelected) null else genre.id
+                val current = selectedGenreIds
+                val nextIds = if (genre.id in current) {
+                    current - genre.id
+                } else if (current.size >= SearchViewModel.MAX_SELECTED_GENRES) {
+                    current.drop(1) + genre.id
+                } else {
+                    current + genre.id
+                }
+                searchViewModel.setSelectedGenreIds(nextIds)
                 updateGenreChipState()
-                if (selectedGenreId != null) {
-                    binding.mainSearch.setQuery("", false)
+                if (nextIds.isNotEmpty()) {
+                    isClearingQueryForGenre = true
+                    try {
+                        binding.mainSearch.setQuery("", false)
+                    } finally {
+                        isClearingQueryForGenre = false
+                    }
                     binding.mainSearch.clearFocus()
                     hideKeyboard(binding.mainSearch)
-                    showGenreResultsPane()
-                    searchViewModel.searchByGenre(genre.id, selectedApis)
+                    runGenreSearch(nextIds)
                 } else {
+                    searchViewModel.clearSelectedGenres()
                     val query = binding.mainSearch.query?.toString()
                     if (query.isNullOrBlank()) {
                         searchViewModel.clearSearch()
@@ -597,7 +758,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
             }
             chipGroup.addView(chip)
         }
-        updateGenreChipState()
+        updateGenreChipState(scrollToSelected = selectedGenreIds.isNotEmpty())
     }
 
     override fun fixLayout(view: View) {
@@ -615,14 +776,20 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putString(GENRE_STATE_KEY, selectedGenreId)
+        outState.putStringArrayList(GENRE_STATE_KEY, ArrayList(selectedGenreIds))
     }
 
     override fun onBindingCreated(
         binding: FragmentSearchBinding,
         savedInstanceState: Bundle?
     ) {
-        selectedGenreId = savedInstanceState?.getString(GENRE_STATE_KEY)
+        if (selectedGenreIds.isEmpty()) {
+            val restored = savedInstanceState?.getStringArrayList(GENRE_STATE_KEY)
+                ?: savedInstanceState?.getString(GENRE_STATE_KEY)?.let { listOf(it) }
+            if (!restored.isNullOrEmpty()) {
+                searchViewModel.setSelectedGenreIds(restored)
+            }
+        }
         reloadRepos()
         binding.apply {
             val ctx = searchRoot.context
@@ -649,7 +816,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                 SearchAdapter(
                     searchAutofitResults,
                 ) { callback ->
-                    SearchHelper.handleSearchClickCallback(callback)
+                    handleSearchCardClick(callback)
                 }
 
             searchRoot.findViewById<TextView>(androidx.appcompat.R.id.search_src_text)?.tag =
@@ -801,7 +968,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                         if (filterDialog === dialog) {
                             filterDialog = null
                         }
-                        if (!applied || !isAdded || view == null || binding == null) return@setOnDismissListener
+                        if (!applied || !isAdded || view == null || _binding == null) return@setOnDismissListener
 
                         val allValidNames = validAPIs.map { it.name }.toSet()
                         selectedApis = if (currentSelectedApis.isEmpty() || currentSelectedApis.containsAll(allValidNames)) {
@@ -828,7 +995,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
                         // run search when dialog is close
                         if (previousSelectedApis != selectedApis.toSet() || previousSelectedSearchTypes != selectedSearchTypes.toSet()) {
-                            search(binding.mainSearch.query.toString())
+                            refreshCurrentResults()
                         }
                     }
                     updateList(pendingSearchTypes.toList())
@@ -909,8 +1076,11 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
             override fun onQueryTextChange(newText: String): Boolean {
                 //searchViewModel.quickSearch(newText)
-                if (newText.isNotBlank() && selectedGenreId != null) {
-                    selectedGenreId = null
+                if (isClearingQueryForGenre || (newText.isBlank() && selectedGenreIds.isNotEmpty())) {
+                    return true
+                }
+                if (newText.isNotBlank() && selectedGenreIds.isNotEmpty()) {
+                    searchViewModel.clearSelectedGenres()
                     updateGenreChipState()
                 }
                 val showHistory = newText.isBlank()
@@ -925,6 +1095,8 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                     }
                 }
                 binding.apply {
+                    genreLoadingSpinner.isVisible = false
+                    genreEmptyState.isVisible = false
                     searchHistoryRecycler.isVisible = showHistory
                     searchMasterRecycler.isVisible = !showHistory && isAdvancedSearch
                     searchAutofitResults.isVisible = !showHistory && !isAdvancedSearch
@@ -940,8 +1112,8 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         observe(searchViewModel.searchResponse) {
             when (it) {
                 is Resource.Success -> {
+                    val list = it.value.list
                     it.value.let { data ->
-                        val list = data.list
                         val adapter = binding.searchAutofitResults.adapter as? SearchAdapter
                         if (list.isNotEmpty()) {
                             val isHorizontal = data.isHorizontalImages
@@ -950,28 +1122,59 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                         }
                         adapter?.submitList(list)
                     }
+                    if (selectedGenreIds.isNotEmpty()) {
+                        if (list.isNotEmpty()) {
+                            showGenreResultsPane()
+                        } else if (searchViewModel.genreEmptyLabel.value.isNullOrBlank()) {
+                            binding.genreLoadingSpinner.isVisible = false
+                        }
+                    }
                     searchExitIcon?.alpha = 1f
                     binding.searchLoadingBar.alpha = 0f
                 }
 
                 is Resource.Failure -> {
                     // Toast.makeText(activity, "Server error", Toast.LENGTH_LONG).show()
+                    if (selectedGenreIds.isNotEmpty()) {
+                        binding.genreLoadingSpinner.isVisible = false
+                    }
                     searchExitIcon?.alpha = 1f
                     binding.searchLoadingBar.alpha = 0f
                 }
 
                 is Resource.Loading -> {
+                    if (selectedGenreIds.isNotEmpty() && searchViewModel.currentSearch.value.isNullOrEmpty()) {
+                        showGenreLoadingState(selectedGenreIds)
+                    }
                     searchExitIcon?.alpha = 0f
                     binding.searchLoadingBar.alpha = 1f
                 }
             }
         }
 
-        observe(searchViewModel.genreSearchMessage) { genre ->
-            if (!genre.isNullOrBlank()) {
-                showToast(getString(R.string.no_genre_results, genre))
-                searchViewModel.clearGenreSearchMessage()
+        observe(searchViewModel.genreEmptyLabel) { label ->
+            if (!label.isNullOrBlank() && selectedGenreIds.isNotEmpty()) {
+                binding.genreLoadingSpinner.isVisible = false
+                binding.genreEmptyText.text = getString(R.string.no_genre_results, label)
+                binding.genreEmptyHint.isVisible = true
+                binding.genreClearButton.isVisible = true
+                binding.genreEmptyState.isVisible = true
+                binding.searchMasterRecycler.isVisible = false
+                binding.searchAutofitResults.isVisible = false
+                binding.searchHistoryRecycler.isVisible = false
+                updateFocusTargets()
+                if (isLayout(TV)) {
+                    binding.genreClearButton.post {
+                        binding.genreClearButton.requestFocus()
+                    }
+                }
+            } else if (!binding.genreLoadingSpinner.isVisible) {
+                binding.genreEmptyState.isVisible = false
             }
+        }
+
+        binding.genreClearButton.setOnClickListener {
+            clearActiveGenresAndShowHistory()
         }
 
         observe(searchViewModel.currentSearch) { list ->
@@ -1022,12 +1225,20 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                         (binding.searchMasterRecycler.adapter as? ParentItemAdapter)?.apply {
                             submitList(newItems)
 
+                            if (selectedGenreIds.isNotEmpty() &&
+                                newItems.any { it.list.list.isNotEmpty() } &&
+                                binding.genreEmptyState.isVisible
+                            ) {
+                                showGenreResultsPane()
+                            }
+
                             val firstNonEmptyIndex = newItems.indexOfFirst { it.list.list.isNotEmpty() }
                             if (firstNonEmptyIndex != -1 && pinnedOrder.isNotEmpty() && !hasGuidedFocusToResults) {
                                 val currentFocus = activity?.currentFocus
                                 val isBrowsingResults = isChildOf(currentFocus, binding.searchMasterRecycler)
+                                val isChoosingGenre = isChildOf(currentFocus, binding.genreChipsScroll)
 
-                                if (!isBrowsingResults) {
+                                if (!isBrowsingResults && !isChoosingGenre) {
                                     hasGuidedFocusToResults = true
                                     val masterRecycler = binding.searchMasterRecycler
 
@@ -1073,7 +1284,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
         val masterAdapter =
             ParentItemAdapter(id = "masterAdapter".hashCode(), { callback ->
-                SearchHelper.handleSearchClickCallback(callback)
+                handleSearchCardClick(callback)
             }, { item ->
                 bottomSheetDialog = activity?.loadHomepageList(item, dismissCallback = {
                     bottomSheetDialog = null
@@ -1175,7 +1386,6 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
             if (isLayout(TV)) {
                 searchMasterRecycler.setLinearListLayout(
                     isHorizontal = false,
-                    nextUp = R.id.tvtypes_chips,
                     nextLeft = R.id.navigation_search
                 )
             } else {
@@ -1201,6 +1411,20 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                 savedInstanceState?.remove(SEARCH_QUERY)
                 MainActivity.nextSearchQuery = null
             }
+
+            val restoredGenres = selectedGenreIds
+            if (sq.isNullOrBlank() && restoredGenres.isNotEmpty()) {
+                mainSearch.clearFocus()
+                hideKeyboard(mainSearch)
+                updateGenreChipState(scrollToSelected = true)
+                if (searchViewModel.genreEmptyLabel.value.isNullOrBlank()) {
+                    if (searchViewModel.currentSearch.value.isNullOrEmpty()) {
+                        runGenreSearch(restoredGenres)
+                    } else {
+                        showGenreResultsPane()
+                    }
+                }
+            }
         }
 
         observe(searchViewModel.currentHistory) { list ->
@@ -1214,6 +1438,38 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
             updateFocusTargets()
         }
 
+        // Attach back-press handler once for both Phone (clear active genres) and TV (1-press rail focus)
+        activity?.attachBackPressedCallback("SearchFragment") {
+            val b = this@SearchFragment.binding
+            when {
+                searchViewModel.searchSuggestions.value?.isNotEmpty() == true -> {
+                    searchViewModel.clearSuggestions()
+                }
+                isLayout(PHONE) && selectedGenreIds.isNotEmpty() -> {
+                    clearActiveGenresAndShowHistory()
+                }
+                isLayout(TV) && b != null && (
+                    isChildOf(activity?.currentFocus, b.searchMasterRecycler) ||
+                        isChildOf(activity?.currentFocus, b.searchAutofitResults) ||
+                        isChildOf(activity?.currentFocus, b.searchHistoryRecycler) ||
+                        isChildOf(activity?.currentFocus, b.mainSearch) ||
+                        isChildOf(activity?.currentFocus, b.genreChipsScroll) ||
+                        isChildOf(activity?.currentFocus, b.genreEmptyState) ||
+                        isChildOf(activity?.currentFocus, b.providerChipsScroll) ||
+                        isChildOf(activity?.currentFocus, b.tvtypesChipsScroll.root)
+                    ) -> {
+                    val railTarget = activity?.findViewById<View>(R.id.navigation_search)
+                        ?: activity?.findViewById<View>(R.id.nav_rail_view)
+                    if (railTarget != null && railTarget.requestFocus()) {
+                        // Focused rail cleanly in 1 press
+                    } else {
+                        runDefault()
+                    }
+                }
+                else -> runDefault()
+            }
+        }
+
         // Observe search suggestions
         observe(searchViewModel.searchSuggestions) { suggestions ->
             val hasSuggestions = suggestions.isNotEmpty()
@@ -1222,34 +1478,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                 binding.searchHistoryRecycler.isVisible = false
             }
             (binding.searchSuggestionsRecycler.adapter as? SearchSuggestionAdapter?)?.submitList(suggestions)
-
-            // On non-phone layouts, streamline 1-press Back navigation
             if (!isLayout(PHONE)) {
-                activity?.attachBackPressedCallback("SearchFragment") {
-                    val b = this@SearchFragment.binding
-                    when {
-                        searchViewModel.searchSuggestions.value?.isNotEmpty() == true -> {
-                            searchViewModel.clearSuggestions()
-                        }
-                        isLayout(TV) && b != null && (
-                            isChildOf(activity?.currentFocus, b.searchMasterRecycler) ||
-                                isChildOf(activity?.currentFocus, b.searchAutofitResults) ||
-                                isChildOf(activity?.currentFocus, b.searchHistoryRecycler) ||
-                                isChildOf(activity?.currentFocus, b.mainSearch) ||
-                                isChildOf(activity?.currentFocus, b.providerChipsScroll) ||
-                                isChildOf(activity?.currentFocus, b.tvtypesChipsScroll.root)
-                            ) -> {
-                            val railTarget = activity?.findViewById<View>(R.id.navigation_search)
-                                ?: activity?.findViewById<View>(R.id.nav_rail_view)
-                            if (railTarget != null && railTarget.requestFocus()) {
-                                // Focused rail cleanly in 1 press
-                            } else {
-                                runDefault()
-                            }
-                        }
-                        else -> runDefault()
-                    }
-                }
                 updateFocusTargets()
             }
         }

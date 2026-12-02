@@ -142,9 +142,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:descendantFocusability="afterDescendants"
+                android:nextFocusLeft="@id/navigation_search"
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"
-                app:singleSelection="true" />
+                app:singleSelection="false" />
         </HorizontalScrollView>
 
         <HorizontalScrollView
@@ -236,6 +237,57 @@
         android:nextFocusUp="@id/tvtypes_chips"
         android:visibility="visible"
         tools:listitem="@layout/search_history_item" />
+
+    <LinearLayout
+        android:id="@+id/genre_empty_state"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginStart="@dimen/navbar_width"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:visibility="gone">
+
+        <ProgressBar
+            android:id="@+id/genre_loading_spinner"
+            style="?android:attr/progressBarStyle"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginBottom="12dp"
+            android:indeterminate="true"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/genre_empty_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textColor="?attr/textColor"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/genre_empty_hint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:alpha="0.72"
+            android:gravity="center"
+            android:text="@string/genre_empty_hint"
+            android:textColor="?attr/textColor"
+            android:textSize="13sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/genre_clear_button"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:focusable="true"
+            android:focusableInTouchMode="true"
+            android:nextFocusLeft="@id/navigation_search"
+            android:text="@string/genre_clear_filter" />
+    </LinearLayout>
     </LinearLayout>
 
 </FrameLayout>
