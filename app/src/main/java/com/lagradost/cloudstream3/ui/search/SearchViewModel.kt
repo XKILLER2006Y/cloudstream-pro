@@ -25,6 +25,7 @@ import com.lagradost.cloudstream3.ui.APIRepository
 import com.lagradost.cloudstream3.ui.home.HomeViewModel
 import com.lagradost.cloudstream3.network.GhostScanner
 import com.lagradost.cloudstream3.utils.ProviderHealthHelper
+import com.lagradost.cloudstream3.utils.GenreCatalog
 import com.lagradost.cloudstream3.utils.Coroutines.ioWorkSafe
 import com.lagradost.cloudstream3.utils.DataStoreHelper.currentAccount
 import com.lagradost.cloudstream3.utils.DeviceMemoryProfile
@@ -152,6 +153,9 @@ class SearchViewModel : ViewModel() {
     private val _searchSuggestions: MutableLiveData<List<String>> = MutableLiveData()
     val searchSuggestions: LiveData<List<String>> get() = _searchSuggestions
 
+    private val _genreSearchMessage: MutableLiveData<String?> = MutableLiveData()
+    val genreSearchMessage: LiveData<String?> get() = _genreSearchMessage
+
     private var suggestionJob: Job? = null
 
     private var repos = apis.withLock { apis.map { APIRepository(it) } }
@@ -188,6 +192,106 @@ class SearchViewModel : ViewModel() {
         currentSearchIndex++
         onGoingSearch?.cancel()
         onGoingSearch = search(query, providersActive, ignoreSettings, isQuickSearch)
+    }
+
+    fun clearGenreSearchMessage() {
+        _genreSearchMessage.postValue(null)
+    }
+
+    /**
+     * Genre browse/filter mode.
+     *
+     * Providers do not accept a genre parameter in [com.lagradost.cloudstream3.MainAPI.search],
+     * so the catalog is built from each provider's homepage categories whose names map to the
+     * selected genre ("Action", "Action Movies", "Sci-Fi & Fantasy", ...). When a provider has
+     * no matching category, its loaded results are filtered by genre tags instead.
+     */
+    fun searchByGenre(
+        genreId: String,
+        providersActive: Set<String> = setOf(),
+        ignoreSettings: Boolean = false,
+    ) {
+        currentSearchIndex++
+        onGoingSearch?.cancel()
+        onGoingSearch = genreSearch(genreId, providersActive, ignoreSettings)
+    }
+
+    private fun genreSearch(
+        genreId: String,
+        providersActive: Set<String>,
+        ignoreSettings: Boolean,
+    ) = viewModelScope.launchSafe {
+        val genre = GenreCatalog.byId(genreId) ?: return@launchSafe
+        val currentIndex = currentSearchIndex
+
+        _searchResponse.postValue(Resource.Loading())
+        _currentSearch.postValue(emptyMap())
+        synchronized(searchMutex) {
+            expandableSearches.clear()
+        }
+        lastQuery = ""
+
+        ProviderHealthHelper.onNewSearchStarted()
+        GhostScanner.regenerateForNewSearch()
+
+        withContext(Dispatchers.IO) {
+            val allowNsfw = ignoreSettings || isNsfwSearchAllowed()
+            val activeRepos = repos.filter { repo ->
+                repo.hasMainPage && (providersActive.isEmpty() || providersActive.contains(repo.name))
+            }
+
+            var lastUiPostMs = 0L
+            activeRepos.amap(4) { repo ->
+                val t0 = System.currentTimeMillis()
+                val page = withTimeoutOrNull(20_000) {
+                    repo.getMainPage(1, null, false)
+                }
+                val elapsed = (System.currentTimeMillis() - t0).coerceAtLeast(1L)
+                if (currentSearchIndex != currentIndex) return@amap
+
+                if (page is Resource.Success) {
+                    val lists = page.value.filterNotNull().flatMap { it.items }
+                    val matched = lists.filter {
+                        GenreCatalog.matchCategory(it.name)?.id == genre.id
+                    }
+
+                    var items = matched.flatMap { it.list }
+                    if (items.isEmpty()) {
+                        items = lists.flatMap { it.list }.filter {
+                            GenreCatalog.matchesTags(it.tags, genre)
+                        }
+                    }
+
+                    val visible = SearchRelevanceHelper.deduplicateItems(
+                        filterSearchItems(items, allowNsfw)
+                    )
+
+                    if (visible.isNotEmpty()) {
+                        ProviderHealthHelper.recordResult(repo.name, success = true)
+                        GhostScanner.recordSearchLatency(repo.name, elapsed, isSuccess = true)
+                        synchronized(searchMutex) {
+                            expandableSearches[repo.name] =
+                                ExpandableSearchList(visible, 1, false)
+                        }
+                    }
+                }
+
+                val now = System.currentTimeMillis()
+                if (now - lastUiPostMs > 100L) {
+                    lastUiPostMs = now
+                    _currentSearch.postValue(synchronized(searchMutex) { HashMap(expandableSearches) })
+                }
+            }
+
+            if (currentSearchIndex != currentIndex) return@withContext
+
+            val snapshot = synchronized(searchMutex) { HashMap(expandableSearches) }
+            _currentSearch.postValue(snapshot)
+            _searchResponse.postValue(Resource.Success(bundleSearch(snapshot)))
+            if (snapshot.isEmpty()) {
+                _genreSearchMessage.postValue(genre.label)
+            }
+        }
     }
 
     fun updateHistory() = viewModelScope.launchSafe {

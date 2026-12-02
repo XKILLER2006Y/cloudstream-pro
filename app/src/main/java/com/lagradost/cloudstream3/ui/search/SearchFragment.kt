@@ -73,6 +73,7 @@ import com.lagradost.cloudstream3.utils.AppContextUtils.getApiSettings
 import com.lagradost.cloudstream3.utils.AppContextUtils.ownHide
 import com.lagradost.cloudstream3.utils.AppContextUtils.ownShow
 import com.lagradost.cloudstream3.utils.AppContextUtils.setDefaultFocus
+import com.lagradost.cloudstream3.utils.GenreCatalog
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
 import com.lagradost.cloudstream3.utils.Coroutines.main
 import com.lagradost.cloudstream3.utils.DataStoreHelper
@@ -113,6 +114,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         }
 
         const val SEARCH_QUERY = "search_query"
+        private const val GENRE_STATE_KEY = "search_genre_id"
 
         fun newInstance(query: String): Bundle {
             return Bundle().apply {
@@ -200,6 +202,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
     var selectedSearchTypes = mutableListOf<TvType>()
     var selectedApis = mutableSetOf<String>()
+    private var selectedGenreId: String? = null
     private var hasGuidedFocusToResults = false
 
     private fun isChildOf(view: View?, parent: View?): Boolean {
@@ -230,6 +233,9 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
             else -> R.id.search_autofit_results
         }
 
+        val hasGenreChips = binding.genreChipsScroll.isVisible && binding.genreChips.childCount > 0
+        val firstGenreChip = if (hasGenreChips) binding.genreChips.getChildAt(0) else null
+
         val hasProviderChips = binding.providerChipsScroll.isVisible && binding.providerChipsGroup.childCount > 0
         val firstProviderChip = if (hasProviderChips) binding.providerChipsGroup.getChildAt(0) else null
 
@@ -237,7 +243,11 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         val pairList = HomeFragment.getPairList(chipGroup)
         val firstVisibleChip = pairList.firstOrNull { it.first?.isVisible == true }?.first
 
-        val nextDownFromTypeChips = if (hasProviderChips && firstProviderChip != null) firstProviderChip.id else targetDownId
+        val nextDownFromTypeChips = when {
+            hasGenreChips && firstGenreChip != null -> firstGenreChip.id
+            hasProviderChips && firstProviderChip != null -> firstProviderChip.id
+            else -> targetDownId
+        }
 
         chipGroup.root.nextFocusDownId = nextDownFromTypeChips
         for ((button, _) in pairList) {
@@ -246,23 +256,47 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         }
         firstVisibleChip?.nextFocusLeftId = R.id.navigation_search
 
+        if (hasGenreChips) {
+            binding.genreChipsScroll.nextFocusDownId =
+                if (hasProviderChips && firstProviderChip != null) firstProviderChip.id else targetDownId
+            for (i in 0 until binding.genreChips.childCount) {
+                val gChip = binding.genreChips.getChildAt(i)
+                gChip.nextFocusUpId = firstVisibleChip?.id ?: R.id.tvtypes_chips_scroll
+                gChip.nextFocusDownId =
+                    if (hasProviderChips && firstProviderChip != null) firstProviderChip.id else targetDownId
+                if (i == 0) gChip.nextFocusLeftId = R.id.navigation_search
+            }
+        }
+
         if (hasProviderChips) {
             for (i in 0 until binding.providerChipsGroup.childCount) {
                 val pChip = binding.providerChipsGroup.getChildAt(i)
-                pChip.nextFocusUpId = firstVisibleChip?.id ?: R.id.tvtypes_chips_scroll
+                pChip.nextFocusUpId = firstGenreChip?.id
+                    ?: firstVisibleChip?.id
+                    ?: R.id.tvtypes_chips_scroll
                 pChip.nextFocusDownId = targetDownId
                 if (i == 0) pChip.nextFocusLeftId = R.id.navigation_search
             }
         }
 
-        val targetUpId = if (hasProviderChips && firstProviderChip != null) firstProviderChip.id else if (firstVisibleChip != null) firstVisibleChip.id else R.id.main_search
+        val targetUpId = when {
+            hasProviderChips && firstProviderChip != null -> firstProviderChip.id
+            hasGenreChips && firstGenreChip != null -> firstGenreChip.id
+            firstVisibleChip != null -> firstVisibleChip.id
+            else -> R.id.main_search
+        }
         binding.searchHistoryRecycler.nextFocusUpId = targetUpId
         binding.searchSuggestionsRecycler.nextFocusUpId = targetUpId
         binding.searchMasterRecycler.nextFocusUpId = targetUpId
         binding.searchAutofitResults.nextFocusUpId = targetUpId
 
         val chipsVisible = binding.tvtypesChipsScroll.root.isVisible
-        val searchDownTarget = if (chipsVisible && firstVisibleChip != null) firstVisibleChip.id else if (hasProviderChips && firstProviderChip != null) firstProviderChip.id else targetDownId
+        val searchDownTarget = when {
+            chipsVisible && firstVisibleChip != null -> firstVisibleChip.id
+            hasGenreChips && firstGenreChip != null -> firstGenreChip.id
+            hasProviderChips && firstProviderChip != null -> firstProviderChip.id
+            else -> targetDownId
+        }
 
         binding.mainSearch.nextFocusDownId = searchDownTarget
         binding.searchFilter.nextFocusDownId = searchDownTarget
@@ -287,6 +321,10 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
      **/
     fun search(query: String?) {
         if (query == null) return
+        if (query.isNotBlank() && selectedGenreId != null) {
+            selectedGenreId = null
+            updateGenreChipState()
+        }
         hasGuidedFocusToResults = false
         searchViewModel.clearSuggestions()
         updateFocusTargets()
@@ -386,7 +424,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                 DataStoreHelper.searchPreferenceProviders = selectedApis.toList()
                 updateFilterBadge()
                 updateProviderChipsState(validAPIs)
-                search(binding.mainSearch.query?.toString())
+                refreshCurrentResults()
             }
 
             chip.setOnLongClickListener {
@@ -396,7 +434,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                 updateFilterBadge()
                 updateProviderChipsState(validAPIs)
                 showToast(getString(R.string.search_isolated_provider, api.name))
-                search(binding.mainSearch.query?.toString())
+                refreshCurrentResults()
                 true
             }
 
@@ -441,12 +479,125 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                     DataStoreHelper.searchPreferenceTags = list
                     selectedSearchTypes.clear()
                     selectedSearchTypes.addAll(list)
-                    search(binding?.mainSearch?.query?.toString())
+                    refreshCurrentResults()
                 }
             }
             bindProviderChips(validAPIs)
+            bindGenreChips(validAPIs)
             updateFocusTargets()
         }
+    }
+
+    private fun refreshCurrentResults() {
+        val genreId = selectedGenreId
+        if (genreId != null) {
+            searchViewModel.searchByGenre(genreId, selectedApis)
+        } else {
+            search(binding?.mainSearch?.query?.toString())
+        }
+    }
+
+    /**
+     * Genre mode blanks the search field, and a blank query normally means "show history".
+     * Force the results pane back on so the genre catalog is visible.
+     */
+    private fun showGenreResultsPane() {
+        val binding = binding ?: return
+        val isAdvancedSearch = context?.let {
+            PreferenceManager.getDefaultSharedPreferences(it)
+                .getBoolean("advanced_search", true)
+        } ?: true
+        binding.searchHistoryRecycler.isVisible = false
+        binding.searchSuggestionsRecycler.isVisible = false
+        binding.searchMasterRecycler.isVisible = isAdvancedSearch
+        binding.searchAutofitResults.isVisible = !isAdvancedSearch
+        updateFocusTargets()
+    }
+
+    private fun showHistoryPane() {
+        val binding = binding ?: return
+        binding.searchHistoryRecycler.isVisible = true
+        binding.searchMasterRecycler.isVisible = false
+        binding.searchAutofitResults.isVisible = false
+        binding.searchSuggestionsRecycler.isVisible = false
+        searchViewModel.updateHistory()
+        updateFocusTargets()
+    }
+
+    private fun updateGenreChipState() {
+        val group = binding?.genreChips ?: return
+        for (i in 0 until group.childCount) {
+            val chip = group.getChildAt(i) as? Chip ?: continue
+            chip.isChecked = chip.tag == selectedGenreId
+        }
+    }
+
+    private fun bindGenreChips(validAPIs: List<MainAPI>) {
+        val binding = binding ?: return
+        val ctx = context ?: return
+        val hasGenreSource = validAPIs.any { it.hasMainPage }
+        binding.genreChipsScroll.isVisible = hasGenreSource
+
+        val chipGroup = binding.genreChips
+        chipGroup.removeAllViews()
+        chipGroup.contentDescription = ctx.getString(R.string.genre_filter)
+
+        for (genre in GenreCatalog.all) {
+            val chip = Chip(ctx).apply {
+                id = View.generateViewId()
+            }
+            val chipDrawable = ChipDrawable.createFromAttributes(
+                ctx,
+                null,
+                0,
+                R.style.ChipFilled
+            )
+            chip.setChipDrawable(chipDrawable)
+            ContextCompat.getColorStateList(ctx, R.color.chip_color_text)?.let {
+                chip.setTextColor(it)
+            }
+            chip.tag = genre.id
+            chip.text = genre.label
+            chip.isCheckable = true
+            chip.isFocusable = true
+            chip.isFocusableInTouchMode = isLayout(TV)
+            chip.isClickable = true
+            chip.isChecked = selectedGenreId == genre.id
+            if (isLayout(TV)) {
+                chip.setOnFocusChangeListener { v, hasFocus ->
+                    if (hasFocus) {
+                        v.animate().withLayer().scaleX(1.08f).scaleY(1.08f)
+                            .translationZ(6f).setDuration(120).start()
+                        binding.genreChipsScroll.smoothScrollTo(v.left - 50, 0)
+                    } else {
+                        v.animate().withLayer().scaleX(1.0f).scaleY(1.0f)
+                            .translationZ(0f).setDuration(120).start()
+                    }
+                }
+            }
+            chip.setOnClickListener {
+                val wasSelected = selectedGenreId == genre.id
+                selectedGenreId = if (wasSelected) null else genre.id
+                updateGenreChipState()
+                if (selectedGenreId != null) {
+                    binding.mainSearch.setQuery("", false)
+                    binding.mainSearch.clearFocus()
+                    hideKeyboard(binding.mainSearch)
+                    showGenreResultsPane()
+                    searchViewModel.searchByGenre(genre.id, selectedApis)
+                } else {
+                    val query = binding.mainSearch.query?.toString()
+                    if (query.isNullOrBlank()) {
+                        searchViewModel.clearSearch()
+                        showHistoryPane()
+                    } else {
+                        search(query)
+                    }
+                }
+            }
+            chipGroup.addView(chip)
+        }
+        updateGenreChipState()
     }
 
     override fun fixLayout(view: View) {
@@ -462,10 +613,16 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         HomeFragment.configEvent.invoke()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(GENRE_STATE_KEY, selectedGenreId)
+    }
+
     override fun onBindingCreated(
         binding: FragmentSearchBinding,
         savedInstanceState: Bundle?
     ) {
+        selectedGenreId = savedInstanceState?.getString(GENRE_STATE_KEY)
         reloadRepos()
         binding.apply {
             val ctx = searchRoot.context
@@ -752,6 +909,10 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
             override fun onQueryTextChange(newText: String): Boolean {
                 //searchViewModel.quickSearch(newText)
+                if (newText.isNotBlank() && selectedGenreId != null) {
+                    selectedGenreId = null
+                    updateGenreChipState()
+                }
                 val showHistory = newText.isBlank()
                 if (showHistory) {
                     searchViewModel.clearSearch()
@@ -803,6 +964,13 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                     searchExitIcon?.alpha = 0f
                     binding.searchLoadingBar.alpha = 1f
                 }
+            }
+        }
+
+        observe(searchViewModel.genreSearchMessage) { genre ->
+            if (!genre.isNullOrBlank()) {
+                showToast(getString(R.string.no_genre_results, genre))
+                searchViewModel.clearGenreSearchMessage()
             }
         }
 
