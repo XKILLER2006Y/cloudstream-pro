@@ -224,7 +224,8 @@ class SearchViewModel : ViewModel() {
         val pagination: Map<String, GenreProviderPagination>,
     )
 
-    private val providersWithoutGenreRows = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val providersWithoutGenreRows: MutableSet<String> =
+        java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
     private val genrePaginationState = java.util.concurrent.ConcurrentHashMap<String, GenreProviderPagination>()
     private val genreCacheMutex = Any()
     private val genreResultCache =
