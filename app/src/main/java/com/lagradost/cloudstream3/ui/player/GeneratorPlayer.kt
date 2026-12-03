@@ -3325,6 +3325,60 @@ class GeneratorPlayer : FullScreenPlayer() {
             }
         }
 
+        playerBinding?.playerCastButton?.setOnClickListener {
+            val act = activity ?: return@setOnClickListener
+            val sortedLinks = viewModel.state.sortLinks(currentQualityProfile).mapNotNull { it.link.first }
+            if (sortedLinks.isEmpty()) {
+                showToast(R.string.no_links_found_toast, Toast.LENGTH_SHORT)
+                return@setOnClickListener
+            }
+
+            player.handleEvent(CSPlayerEvent.Pause)
+            val currentPosMs = (player.getPosition() ?: 0L).coerceAtLeast(0L)
+            val response = viewModel.state.generatorState?.response
+            val episodes = viewModel.state.generatorState?.allMeta
+                ?.filterIsInstance<ResultEpisode>()
+                .orEmpty()
+            val epIndex = viewModel.state.generatorState?.index ?: 0
+            val fallbackEpisodes = if (episodes.isNotEmpty()) episodes else listOfNotNull(currentMeta as? ResultEpisode)
+            val safeEpIndex = epIndex.coerceIn(0, (fallbackEpisodes.size - 1).coerceAtLeast(0))
+            val currentLink = currentSelectedLink?.first
+            val startIdx = currentLink?.let { sortedLinks.indexOf(it) }?.takeIf { it >= 0 } ?: 0
+            val subs = viewModel.state.subtitles.toList()
+
+            val triggerCast: () -> Unit = {
+                if (fallbackEpisodes.isNotEmpty()) {
+                    val started = com.lagradost.cloudstream3.cast.TvCastManager.castMedia(
+                        activity = act,
+                        apiName = response?.apiName ?: "",
+                        isMovie = response?.type?.isMovieType() ?: true,
+                        title = response?.name ?: (currentMeta as? ResultEpisode)?.headerName,
+                        poster = response?.posterUrl,
+                        currentEpisodeIndex = safeEpIndex,
+                        episodes = fallbackEpisodes,
+                        links = sortedLinks,
+                        subtitles = subs,
+                        startIndex = startIdx,
+                        startTimeMs = currentPosMs,
+                    )
+                    if (started) {
+                        exitPlayer()
+                    }
+                }
+            }
+
+            if (com.lagradost.cloudstream3.cast.TvCastManager.isAnyCastConnected(act)) {
+                triggerCast()
+            } else {
+                com.lagradost.cloudstream3.cast.TvCastPickerSheet.show(
+                    act,
+                    viewLifecycleOwner
+                ) {
+                    triggerCast()
+                }
+            }
+        }
+
         observe(viewModel.currentStamps) { (stamps, instance) ->
             if (instance != viewModel.state.instance) return@observe // Outdated observe
             player.addTimeStamps(stamps)

@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/dlna_mini_controller_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/primaryGrayBackground"
+    android:clickable="true"
+    android:focusable="true"
+    android:orientation="vertical"
+    android:visibility="gone"
+    tools:visibility="visible">
+
+    <ProgressBar
+        android:id="@+id/dlna_mini_progress"
+        style="@android:style/Widget.Material.ProgressBar.Horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:indeterminate="false"
+        android:max="1000"
+        android:progress="0"
+        android:progressTint="?attr/colorPrimary" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="60dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp">
+
+        <ImageView
+            android:id="@+id/dlna_mini_poster"
+            android:layout_width="36dp"
+            android:layout_height="48dp"
+            android:scaleType="centerCrop"
+            android:src="@drawable/ic_baseline_tv_24"
+            tools:ignore="ContentDescription" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/dlna_mini_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="?attr/textColor"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                tools:text="Hope" />
+
+            <TextView
+                android:id="@+id/dlna_mini_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="?attr/grayTextColor"
+                android:textSize="12sp"
+                tools:text="Casting to SONY KD-65X80K" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/dlna_mini_rew_10"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cast_rewind_10"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/go_back_10"
+            app:tint="?attr/textColor" />
+
+        <ImageButton
+            android:id="@+id/dlna_mini_play_pause"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/play"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_baseline_pause_24"
+            app:tint="?attr/textColor" />
+
+        <ImageButton
+            android:id="@+id/dlna_mini_fwd_10"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cast_forward_10"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/go_forward_10"
+            app:tint="?attr/textColor" />
+
+        <ImageButton
+            android:id="@+id/dlna_mini_close"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cast_disconnect"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_baseline_close_24"
+            app:tint="?attr/grayTextColor" />
+    </LinearLayout>
+</LinearLayout>

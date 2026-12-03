@@ -1,0 +1,202 @@
+package com.lagradost.cloudstream3.cast
+
+import android.app.Notification
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.PendingIntentCompat
+import androidx.core.content.ContextCompat
+import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.mvvm.safe
+import com.lagradost.cloudstream3.utils.AppContextUtils.createNotificationChannel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+
+/**
+ * Foreground service keeping [CastProxyServer] and the Wi-Fi socket alive while casting to a TV
+ * even when the phone screen is turned off. Provides media notification controls (-10s, Play/Pause, +10s, Stop).
+ */
+class CastProxyService : Service() {
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var stateJob: Job? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+
+    companion object {
+        const val CHANNEL_ID = "cloudstream3.cast.playback"
+        const val CHANNEL_NAME = "TV Casting"
+        const val CHANNEL_DESC = "Direct Wi-Fi movie casting and remote controls."
+        const val NOTIFICATION_ID = 917194288
+
+        const val ACTION_TOGGLE_PLAY = "com.lagradost.cloudstream3.cast.ACTION_TOGGLE_PLAY"
+        const val ACTION_REWIND_10 = "com.lagradost.cloudstream3.cast.ACTION_REWIND_10"
+        const val ACTION_FORWARD_10 = "com.lagradost.cloudstream3.cast.ACTION_FORWARD_10"
+        const val ACTION_STOP_CAST = "com.lagradost.cloudstream3.cast.ACTION_STOP_CAST"
+
+        fun start(context: Context) {
+            val intent = Intent(context, CastProxyService::class.java)
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, CastProxyService::class.java))
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannel(
+            CHANNEL_ID,
+            CHANNEL_NAME,
+            CHANNEL_DESC
+        )
+        CastProxyServer.ensureStarted()
+        acquireLocks()
+
+        val initialNotification = buildNotification(TvCastManager.state.value)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                initialNotification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, initialNotification)
+        }
+
+        stateJob = serviceScope.launch {
+            TvCastManager.state.collectLatest { uiState ->
+                safe {
+                    val manager = NotificationManagerCompat.from(this@CastProxyService)
+                    manager.notify(NOTIFICATION_ID, buildNotification(uiState))
+                }
+            }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_TOGGLE_PLAY -> TvCastManager.togglePlayPause()
+            ACTION_REWIND_10 -> TvCastManager.seekBy(-10_000L)
+            ACTION_FORWARD_10 -> TvCastManager.seekBy(10_000L)
+            ACTION_STOP_CAST -> {
+                TvCastManager.stopAndDisconnect(applicationContext)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        stateJob?.cancel()
+        serviceScope.cancel()
+        releaseLocks()
+        super.onDestroy()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun acquireLocks() {
+        safe {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CloudStream:CastProxyWakeLock")?.apply {
+                setReferenceCounted(false)
+                acquire(6 * 60 * 60 * 1000L) // 6h safety cap
+            }
+        }
+        safe {
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            } else {
+                WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            }
+            wifiLock = wm?.createWifiLock(mode, "CloudStream:CastProxyWifiLock")?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }
+    }
+
+    private fun releaseLocks() {
+        safe {
+            if (wakeLock?.isHeld == true) wakeLock?.release()
+            wakeLock = null
+        }
+        safe {
+            if (wifiLock?.isHeld == true) wifiLock?.release()
+            wifiLock = null
+        }
+    }
+
+    private fun actionPendingIntent(action: String, requestCode: Int): PendingIntent {
+        val intent = Intent(this, CastProxyService::class.java).apply {
+            this.action = action
+        }
+        return PendingIntentCompat.getService(
+            this,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT,
+            false
+        )!!
+    }
+
+    private fun buildNotification(ui: TvCastManager.CastStateUi): Notification {
+        val openRemoteIntent = Intent(this, TvCastControllerActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val contentPendingIntent = PendingIntentCompat.getActivity(
+            this,
+            100,
+            openRemoteIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT,
+            false
+        )
+
+        val deviceLabel = ui.activeDevice?.name ?: "TV"
+        val titleText = ui.title.ifBlank { "Casting to $deviceLabel" }
+        val statusText = buildString {
+            append(deviceLabel)
+            if (ui.durationMs > 0L) {
+                append(" • ")
+                append(DlnaCastEngine.formatDlnaTime(ui.positionMs))
+                append(" / ")
+                append(DlnaCastEngine.formatDlnaTime(ui.durationMs))
+            }
+        }
+
+        val playPauseIcon = if (ui.isPlaying) R.drawable.netflix_pause else R.drawable.ic_baseline_play_arrow_24
+        val playPauseLabel = if (ui.isPlaying) "Pause" else "Play"
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_baseline_tv_24)
+            .setContentTitle(titleText)
+            .setContentText(statusText)
+            .setContentIntent(contentPendingIntent)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .addAction(R.drawable.go_back_10, "-10s", actionPendingIntent(ACTION_REWIND_10, 101))
+            .addAction(playPauseIcon, playPauseLabel, actionPendingIntent(ACTION_TOGGLE_PLAY, 102))
+            .addAction(R.drawable.go_forward_10, "+10s", actionPendingIntent(ACTION_FORWARD_10, 103))
+            .addAction(R.drawable.ic_baseline_close_24, "Stop", actionPendingIntent(ACTION_STOP_CAST, 104))
+            .build()
+    }
+}

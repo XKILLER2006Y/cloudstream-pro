@@ -995,4 +995,21 @@
     <string name="episode_not_found">Episode %d not found</string>
     <string name="jumped_to_episode">Jumped to Episode %d</string>
     <string name="download_waiting_for_network">Waiting for network…</string>
+
+    <!-- Direct Wi-Fi TV Casting (DLNA + Google Cast) -->
+    <string name="cast_to_tv_title">Cast to TV (Same Wi-Fi)</string>
+    <string name="cast_rescan_wifi">Scan Wi-Fi</string>
+    <string name="cast_connected_to">Connected: %s</string>
+    <string name="cast_casting_to">Casting to %s</string>
+    <string name="cast_open_remote">Remote</string>
+    <string name="cast_disconnect">Disconnect</string>
+    <string name="cast_no_devices_found">No TVs found on Wi-Fi yet.\nEnsure phone &amp; TV are on the same Wi-Fi, then tap refresh.</string>
+    <string name="cast_dlna_tip">Tip: For native MKV/HEVC &amp; TV remote control without any TV app, enable DLNA / Media Renderer in your TV\'s Network settings.</string>
+    <string name="cast_rewind_10">Rewind 10 seconds</string>
+    <string name="cast_forward_10">Forward 10 seconds</string>
+    <string name="cast_tv_remote_hint">You can also pause/play and seek directly using your TV remote.</string>
+    <string name="volume_down">Volume down</string>
+    <string name="volume_up">Volume up</string>
+    <string name="episode_action_cast_episode">Cast to TV</string>
+    <string name="episode_action_cast_mirror_select">Cast specific mirror</string>
 </resources>

@@ -365,12 +365,12 @@ class SelectSourceController(val view: ImageView, val activity: ControllerActivi
 
 class SkipTimeController(val view: ImageView, forwards: Boolean) : UIController() {
     init {
-        val time = 30
-        view.setImageResource(if (forwards) R.drawable.go_forward_30 else R.drawable.go_back_30)
+        val time = 10
+        view.setImageResource(if (forwards) R.drawable.go_forward_10 else R.drawable.go_back_10)
         view.setOnClickListener {
             remoteMediaClient?.let {
                 val options = MediaSeekOptions.Builder()
-                    .setPosition(it.approximateStreamPosition + time * 1000 * if (forwards) 1 else -1)
+                    .setPosition((it.approximateStreamPosition + time * 1000 * if (forwards) 1 else -1).coerceAtLeast(0L))
                 it.seek(options.build())
             }
         }

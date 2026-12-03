@@ -655,9 +655,11 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
         override fun onSessionStarted(session: Session, sessionId: String) {
             invalidateOptionsMenu()
+            com.lagradost.cloudstream3.cast.TvCastManager.onChromecastSessionStarted()
         }
 
         override fun onSessionStartFailed(session: Session, i: Int) {
+            com.lagradost.cloudstream3.cast.TvCastManager.notifyChromecastStateChanged()
         }
 
         override fun onSessionEnding(session: Session) {
@@ -665,6 +667,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
         override fun onSessionResumed(session: Session, wasSuspended: Boolean) {
             invalidateOptionsMenu()
+            com.lagradost.cloudstream3.cast.TvCastManager.notifyChromecastStateChanged()
         }
 
         override fun onSessionResumeFailed(session: Session, i: Int) {
@@ -674,6 +677,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         }
 
         override fun onSessionEnded(session: Session, error: Int) {
+            com.lagradost.cloudstream3.cast.TvCastManager.notifyChromecastStateChanged()
         }
 
         override fun onSessionResuming(session: Session, s: String) {
@@ -1336,6 +1340,11 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         }
 
         binding?.apply {
+            com.lagradost.cloudstream3.cast.TvCastMiniControllerHelper.bind(
+                findViewById(R.id.dlna_mini_controller),
+                this@MainActivity,
+                this@MainActivity
+            )
             GlassHelper.refreshCache(this@MainActivity)
             val isLiquidGlass = GlassHelper.isLiquidGlassEnabled(this@MainActivity)
             val dockPalette = LiquidGlassNavBar.resolveDockPalette(GlassHelper.isLightTheme(this@MainActivity))

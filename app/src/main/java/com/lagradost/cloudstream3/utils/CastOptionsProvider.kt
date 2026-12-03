@@ -28,9 +28,9 @@ class CastOptionsProvider : OptionsProvider {
             NotificationOptions.Builder()
                 .setTargetActivityClassName(name)
                 .setActions(buttonActions, compatButtonAction)
-                .setForward30DrawableResId(R.drawable.go_forward_30)
-                .setRewind30DrawableResId(R.drawable.go_back_30)
-                .setSkipStepMs(30000)
+                .setForward30DrawableResId(R.drawable.go_forward_10)
+                .setRewind30DrawableResId(R.drawable.go_back_10)
+                .setSkipStepMs(10000)
                 .build()
 
         val mediaOptions = CastMediaOptions.Builder()

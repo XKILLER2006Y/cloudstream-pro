@@ -28,7 +28,10 @@ import androidx.core.widget.NestedScrollView
 import androidx.core.widget.TextViewCompat
 import androidx.core.widget.doOnTextChanged
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import coil3.asDrawable
 import com.discord.panels.OverlappingPanelsLayout
 import com.discord.panels.PanelState
@@ -476,6 +479,12 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
         recommendationBinding = binding.resultRecommendations
         syncBinding = binding.resultSync
 
+        com.lagradost.cloudstream3.cast.TvCastMiniControllerHelper.bind(
+            binding.dlnaMiniController.root,
+            requireActivity(),
+            viewLifecycleOwner
+        )
+
         // Set up trailer player
         val ctx = context ?: return
         playerHostView = PlayerView(ctx)
@@ -770,35 +779,28 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                     )
                 }
             }
-            mediaRouteButton.apply {
-                val chromecastSupport = api?.hasChromecastSupport == true
-                alpha = if (chromecastSupport) 1f else 0.3f
-                if (!chromecastSupport) {
-                    setOnClickListener {
-                        showToast(
-                            R.string.no_chromecast_support_toast,
-                            Toast.LENGTH_LONG
-                        )
-                    }
-                }
+            val openCastPicker: (View) -> Unit = {
                 activity?.let { act ->
-                    if (act.isCastApiAvailable()) {
-                        try {
-                            CastButtonFactory.setUpMediaRouteButton(act, this)
-                            CastContext.getSharedInstance(act.applicationContext) {
-                                it.run()
-                            }.addOnCompleteListener {
-                                isGone = !it.isSuccessful
-                            }
-                            // this shit leaks for some reason
-                            //castContext.addCastStateListener { state ->
-                            //    media_route_button?.isGone = state == CastState.NO_DEVICES_AVAILABLE
-                            //}
-                        } catch (e: Exception) {
-                            logError(e)
-                        }
-                    }
+                    com.lagradost.cloudstream3.cast.TvCastPickerSheet.show(
+                        act,
+                        viewLifecycleOwner
+                    )
                 }
+            }
+            val chromecastSupport = api?.hasChromecastSupport == true
+            tvCastButton.apply {
+                alpha = if (chromecastSupport) 1f else 0.4f
+                setOnClickListener(openCastPicker)
+            }
+            viewLifecycleOwner.lifecycleScope.launch {
+                com.lagradost.cloudstream3.cast.TvCastManager.state.collectLatest {
+                    val connected = com.lagradost.cloudstream3.cast.TvCastManager.isAnyCastConnected(activity)
+                    val icon = if (connected) R.drawable.ic_cast_connected_24 else R.drawable.ic_cast_24
+                    tvCastButton.setImageResource(icon)
+                }
+            }
+            mediaRouteButton.apply {
+                isGone = true
             }
         }
 
@@ -1623,7 +1625,7 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
     ) {
         viewModel.handleAction(
             EpisodeClickEvent(
-                storedData.playerAction, //?: ACTION_PLAY_EPISODE_IN_PLAYER,
+                ACTION_CLICK_DEFAULT,
                 resume.result
             )
         )

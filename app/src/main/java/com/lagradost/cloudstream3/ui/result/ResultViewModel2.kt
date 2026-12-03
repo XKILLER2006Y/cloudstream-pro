@@ -847,21 +847,19 @@ class ResultViewModel2 : ViewModel() {
         val castEpisodeIndex = eps.indexOfFirst { it.id == result.id }
         if (castEpisodeIndex < 0) return
 
-        // Main needed because getCastSession needs to be on main thread
-        main {
-            activity.getCastSession()?.startCast(
-                response.apiName,
-                response.isMovie(),
-                response.name,
-                response.posterUrl,
-                castEpisodeIndex,
-                eps,
-                links,
-                subs,
-                startTime = result.getRealPosition(),
-                startIndex = startIndex
-            )
-        }
+        com.lagradost.cloudstream3.cast.TvCastManager.castMedia(
+            activity = activity,
+            apiName = response.apiName,
+            isMovie = response.isMovie(),
+            title = response.name,
+            poster = response.posterUrl,
+            currentEpisodeIndex = castEpisodeIndex,
+            episodes = eps,
+            links = links,
+            subtitles = subs,
+            startIndex = startIndex,
+            startTimeMs = result.getRealPosition(),
+        )
     }
 
     fun cancelLinks() {
@@ -1102,11 +1100,11 @@ class ResultViewModel2 : ViewModel() {
             ACTION_SHOW_OPTIONS -> {
                 val options = mutableListOf<Pair<UiText, Int>>()
 
-                if (activity?.isConnectedToChromecast() == true) {
+                if (com.lagradost.cloudstream3.cast.TvCastManager.isAnyCastConnected(activity)) {
                     options.addAll(
                         listOf(
-                            txt(R.string.episode_action_chromecast_episode) to ACTION_CHROME_CAST_EPISODE,
-                            txt(R.string.episode_action_chromecast_mirror) to ACTION_CHROME_CAST_MIRROR,
+                            txt(R.string.episode_action_cast_episode) to ACTION_CHROME_CAST_EPISODE,
+                            txt(R.string.episode_action_cast_mirror_select) to ACTION_CHROME_CAST_MIRROR,
                         )
                     )
                 }
@@ -1159,7 +1157,7 @@ class ResultViewModel2 : ViewModel() {
 
             ACTION_CLICK_DEFAULT -> {
                 activity?.let { ctx ->
-                    if (ctx.isConnectedToChromecast()) {
+                    if (com.lagradost.cloudstream3.cast.TvCastManager.isAnyCastConnected(ctx)) {
                         handleEpisodeClickEvent(
                             click.copy(action = ACTION_CHROME_CAST_EPISODE)
                         )
@@ -2344,7 +2342,7 @@ class ResultViewModel2 : ViewModel() {
                             if (ep.getWatchProgress() > 0.9) continue
                             handleAction(
                                 EpisodeClickEvent(
-                                    getPlayerAction(activity),
+                                    ACTION_CLICK_DEFAULT,
                                     ep
                                 )
                             )
@@ -2367,7 +2365,7 @@ class ResultViewModel2 : ViewModel() {
                             ?: return@launchSafe
                     handleAction(
                         EpisodeClickEvent(
-                            getPlayerAction(activity),
+                            ACTION_CLICK_DEFAULT,
                             episode
                         )
                     )
