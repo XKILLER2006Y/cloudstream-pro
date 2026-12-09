@@ -1,0 +1,133 @@
+# Verification baseline
+
+What CI actually proves, what it does not, and where the known holes are.
+Last verified: commit `31f3e91f4`, run 48228468346.
+
+No local compile is expected or permitted on the operator machine. Gradle,
+Kotlin and NDK work is CPU/thermal/SSD-expensive and is treated as hardware
+harm; all verification runs on GitHub-hosted runners. The repo is public, so
+those runners are free and unmetered.
+
+## The gate
+
+Workflow: `.github/workflows/ci.yml`, job id **`build`**.
+
+The job id is not cosmetic. The "Protect main" ruleset requires a status check
+whose context is `build`. Renaming the job removes that context and blocks
+every pull request, and it only shows up as a bypass notice on a direct admin
+push. Leave it alone.
+
+| Step | Covers |
+| --- | --- |
+| Verify plugin ABI contract | `:library:checkLegacyAbi` — the extension binary surface |
+| Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compileStableReleaseKotlin` |
+| Unit tests | `:app:testPrereleaseDebugUnitTest` (354) + `:library:jvmTest` (547) |
+| Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
+| Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
+
+`:desktopApp` is a 97-line Compose desktop demo, not a shipping app. It is
+compiled only so it cannot rot unnoticed. `:docs` is a Dokka aggregator with
+no source files and is not built.
+
+The previous workflow ran the app tests only. The 547 library JVM tests had
+never been executed by any workflow, and `:desktopApp` had never been
+compiled at all.
+
+## Plugin ABI contract
+
+`library/api/jvm/library.api` is the JVM binary surface every third-party
+extension compiles against. Removing or changing a public symbol there does
+not fail any build. It surfaces as `NoSuchMethodError` inside an already
+installed extension, on a user's device, with nothing red anywhere. It is the
+only failure class in this project that no other check can see.
+
+Baseline, verified by regenerating the dump on CI and comparing hashes:
+
+```
+sha256  E25D8B15E218BD15CC5A20EA8A348D1C9AB1CEEB85C4B8BB37FA675D0D7696B9
+size    614,801 bytes
+files   1 (jvm only; no klib dumps are required)
+```
+
+Five commits between `9d0ba14ca` (2026-11-24, when the dump was last written)
+and `fd409bc57` touched `library/src`. Across all of them the public contract
+did not move: the regenerated dump was byte-identical to the committed one.
+
+To change the surface on purpose:
+
+```
+./gradlew :library:updateLegacyAbi    # on CI, never locally
+git add library/api
+```
+
+Anti-patterns are filtered by annotation in `library/build.gradle.kts`:
+`@Prerelease` and `@InternalAPI` are excluded from the dump, so anything
+tagged unstable can move without tripping the gate.
+
+## Lint: 0 errors, 326 warnings
+
+`NewApi = 0`. That is the important number: `minSdk 23` is clean and there
+are no hidden crash-on-old-Android call sites. The 326 warnings are triaged
+below so nobody re-derives them.
+
+Real, still open:
+
+| Issue | Count | Disposition |
+| --- | --- | --- |
+| `Aligned16KB` | 6 | `libconscrypt_jni.so` and `libgojni.so` ship from upstream artifacts that are not 16 KB page aligned. Not fixable in this repo without dropping Conscrypt or Go. Breaks on 16 KB-page devices (Android 16+). A `pageSizeCompat` shim is already present. |
+| `PictureInPictureIssue` | 1 | `targetSdk 36` with PiP support and no `setAutoEnterEnabled(true)` / `setSourceRectHint(...)`. Needs a device to validate the transition. |
+| `InsecureBaseConfiguration` | 1 | Cleartext is permitted in the `base-config` of `network_security_config.xml` while 13 auth domains are pinned to TLS. This is deliberate: extension and IPTV endpoints are frequently plain HTTP. Tightening it breaks installed extensions. |
+| `BatteryLife` | 2 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is a Play Store policy issue only. This app is not distributed on Play. |
+| `ClickableViewAccessibility` | 1 | `LiquidGlassNavBar#onTouchEvent` does not call `performClick`. Cosmetic; safe to fix whenever that file is next touched. |
+
+Noise, not worth chasing: `ContentDescription` (59), `NewerVersionAvailable` /
+`GradleDependency` / `AndroidGradlePluginVersion` (64 combined, Dependabot owns
+these), `HardcodedText` (19), `UnusedAttribute` (18), `SetTextI18n` (18),
+`VectorRaster` / `VectorPath` / `IconDuplicates` / `IconLocation` (43), and a
+long tail of layout/style advisories.
+
+Lint fails the build on errors, not on warnings. The warning count is a backlog,
+not a gate.
+
+## Known, unfixed, and why
+
+**`CloudflareKiller` runs a coroutine on a blocking OkHttp thread.** `intercept`
+is `runBlocking(Dispatchers.IO)`, so every request that needs a Cloudflare
+bypass pins one OkHttp dispatcher thread and one IO thread until the WebView
+finishes, up to a 20 s timeout. Requests to the same host serialise on a
+per-host `Mutex`.
+
+The genuine deadlock shape is conditional, not routine: `WebViewResolver` is
+built with `useOkhttp = false` on this path, so no nested OkHttp request is
+made. The hazard lives in the *other* callers that pass `useOkhttp = true`,
+where `shouldInterceptRequest` runs `runBlocking { app.get(...) }`
+(`WebViewResolver.android.kt:267`) and can wait for a dispatcher slot held by
+a Cloudflare interception that is waiting for a WebView. Fixing this is a
+redesign of the synchronous-interceptor-to-WebView bridge, not a patch, and it
+cannot be validated without a device. Left as is, documented rather than
+half-fixed.
+
+**`CloudflareKiller`'s constructor calls
+`CookieManager.getInstance().removeAllCookies(null)`.** Any second
+instantiation of the interceptor wipes every WebView cookie in the app. It is
+intentional (fresh cookies per session) and currently constructed once, but it
+is a sharp edge if the client is ever rebuilt.
+
+**No release path is verified by CI.** `release.yml` only runs on a `v*` tag or
+manual dispatch, and it signs with secrets that PRs cannot reach. The stable
+APK in `app/build/outputs/apk/stable/release/` on the operator machine was
+built locally and is not attested by any run.
+
+## Verify without compiling locally
+
+```bash
+gh workflow run ci.yml --ref <branch>
+gh run watch <run-id>
+gh run view <run-id> --log-failed          # names file and line
+gh run download <run-id> -n cloudstream-ci-reports
+gh api repos/XKILLER2006Y/cloudstream-pro/branches/main/protection   # 404: ruleset, not protection
+gh api repos/XKILLER2006Y/cloudstream-pro/rules/branches/main        # actual rules
+```
+
+Branch protection is a **ruleset**, not classic protection. `/branches/main/protection`
+returns 404 and does not mean the branch is unprotected.
