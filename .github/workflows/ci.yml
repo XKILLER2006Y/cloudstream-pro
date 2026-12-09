@@ -23,7 +23,9 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  # Job id must stay `build`: the "Protect main" ruleset requires a status
+  # check with context "build". Renaming it silently un-gates the branch.
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
