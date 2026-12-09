@@ -90,8 +90,9 @@ object LibAssHelper {
         fun wrap(extractors: Array<Extractor>): Array<Extractor> {
             extractors.forEachIndexed { index, extractor ->
                 when (extractor) {
-                    // Preserve UpdatedMatroskaExtractor (end-of-file SeekHead/Cues HTTP seeking)
-                    // while feeding embedded ASS fonts, video size, and dialogues to AssHandler.
+                    // Preserve UpdatedMatroskaExtractor (recursive SeekHead traversal and
+                    // embedded font attachments - both absent upstream) while feeding ASS fonts,
+                    // video size, and dialogues to AssHandler. See docs/matroska-extractor-audit.md.
                     is UpdatedMatroskaExtractor -> {
                         extractors[index] = UpdatedMatroskaExtractor(assParserFactory, 0, assHandler)
                     }
