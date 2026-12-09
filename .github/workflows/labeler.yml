@@ -1,7 +1,19 @@
 name: PR Labeler
 
+# pull_request, not pull_request_target.
+#
+# pull_request_target runs the BASE branch's copy of this workflow with a write
+# token, so a change to it can only be tested after it has already merged, and
+# it is the standard fork-PR token-theft pattern. pull_request runs the HEAD
+# branch's copy, so the pull request that changes this file also verifies it.
+# Same-repo PRs still get a writable token; fork PRs are skipped explicitly
+# because their token is read-only.
+#
+# Switched after this workflow sat in startup_failure from 2026-12-02 to
+# 2026-12-09 with no change to its own file. See docs/verification-baseline.md.
+
 on:
-  pull_request_target:
+  pull_request:
     types: [ opened, synchronize, reopened ]
 
 permissions:
@@ -10,6 +22,7 @@ permissions:
 
 jobs:
   label:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/labeler@v7

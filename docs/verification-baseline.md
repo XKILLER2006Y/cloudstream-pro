@@ -48,6 +48,32 @@ The previous workflow ran the app tests only. The 547 library JVM tests had
 never been executed by any workflow, and `:desktopApp` had never been
 compiled at all.
 
+### Labeler trigger
+
+`labeler.yml` runs on `pull_request`, not `pull_request_target`. The latter
+executes the base branch's copy with a write token, so a change to it can only
+be validated after merge, and it is the standard fork-PR token-theft pattern.
+`pull_request` executes the head branch's copy, so the PR that changes the
+labeler also verifies it. Same-repo PRs still get a writable token; fork PRs are
+skipped explicitly.
+
+The workflow sat in `startup_failure` from 2026-12-02 to 2026-12-09 with no
+change to its own file - 6 successful runs, then 9 failures. Node 20 was ruled
+out as the cause: `dependency-review-action@v4` and `upload-artifact@v4` are
+both `node20` and run fine. The trigger was the only unique factor.
+
+### Deliberately declined updates
+
+`androidx.biometric:biometric` 1.4.0-rc01 and later declare `minSdk 24`; this
+project ships API 23. Ignored in `dependabot.yml` rather than merged, because
+raising minSdk for a biometric prompt would drop Android 6.0 for the whole app.
+
+The Kotlin/Gradle/AGP/Compose toolchain is excluded from the minor-and-patch
+group. Bundled with 39 unrelated bumps it produced #8, which failed on AAR
+metadata - Compose 1.13.0 requires `compileSdk 37.1` while the project
+compiles against 37.0 - and became unmergeable as a whole. Toolchain moves
+arrive as their own PRs, behind a compile and a test run.
+
 ## Plugin ABI contract
 
 `library/api/jvm/library.api` is the JVM binary surface every third-party
