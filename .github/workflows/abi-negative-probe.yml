@@ -1,0 +1,80 @@
+name: ABI Negative Probe
+
+# Temporary. Mutation test for :library:checkLegacyAbi.
+#
+# A gate that only ever passes is untested code wearing a safety label. This
+# proves the check has teeth by mutating the public surface in a way that
+# compiles cleanly and expecting the check to fail.
+#
+# Control case first: the unmutated tree must pass. Without it, a check that
+# fails unconditionally would look like a working gate.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  teeth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Control - unmutated tree must pass
+        run: |
+          set -o pipefail
+          ./gradlew :library:checkLegacyAbi --console=plain 2>&1 | tee control.log
+          echo "CONTROL: gate passed on an unmutated tree, as required"
+
+      - name: Mutate - rename a public symbol that no library code calls
+        run: |
+          f=library/src/commonMain/kotlin/com/lagradost/cloudstream3/utils/SubtitleHelper.kt
+          grep -n 'fromCodeToOpenSubtitlesTag' "$f" || { echo "::error::anchor symbol not found"; exit 1; }
+          sed -i 's/fun fromCodeToOpenSubtitlesTag(/fun fromCodeToOpenSubtitlesTagMUTATED(/' "$f"
+          echo "--- after mutation ---"
+          grep -n 'fromCodeToOpenSubtitlesTagMUTATED' "$f"
+
+      - name: Sensitivity - mutated tree must fail
+        run: |
+          set -o pipefail
+          set +e
+          ./gradlew :library:checkLegacyAbi --console=plain 2>&1 | tee mutated.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "::error::checkLegacyAbi passed while a public symbol was renamed - the gate has no teeth"
+            exit 1
+          fi
+          echo "SENSITIVITY: gate correctly failed, exit=${status}"
+          echo "--- last 60 lines of the failure ---"
+          tail -60 mutated.log
+
+      - name: Prove the rename is contract-only, not a compile break
+        if: always()
+        run: |
+          grep -c 'error:' mutated.log || true
+          echo "--- symbols named in the failure ---"
+          grep -o 'fromCodeToOpenSubtitlesTag[A-Za-z]*' mutated.log | sort -u || echo "(symbol not named in output)"
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: abi-negative-probe-logs
+          path: |
+            control.log
+            mutated.log
