@@ -19,7 +19,7 @@ push. Leave it alone.
 
 | Step | Covers |
 | --- | --- |
-| Verify plugin ABI contract | `:library:checkLegacyAbi` — the extension binary surface |
+| Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
 | Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compileStableReleaseKotlin` |
 | Unit tests | `:app:testPrereleaseDebugUnitTest` (354) + `:library:jvmTest` (547) |
 | Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
@@ -56,8 +56,36 @@ did not move: the regenerated dump was byte-identical to the committed one.
 To change the surface on purpose:
 
 ```
-./gradlew :library:updateLegacyAbi    # on CI, never locally
+./gradlew :library:updateKotlinAbi    # on CI, never locally
 git add library/api
+```
+
+`checkKotlinAbi` is the current task. `checkLegacyAbi` still works but Gradle
+prints "use :library:checkKotlinAbi instead" and the alias will be removed in
+a future Kotlin Gradle plugin release, so CI calls the real task directly.
+
+### Verified to fail
+
+A check that only ever passes is untested code wearing a safety label. The gate
+was mutation-tested on 2026-12-09 (probe run 48229495306), which ran the control
+case first so that a check failing unconditionally could not be mistaken for a
+working gate:
+
+| Case | Tree | Expected | Actual |
+| --- | --- | --- | --- |
+| Control | unmutated | pass | pass |
+| Sensitivity | `SubtitleHelper.fromCodeToOpenSubtitlesTag` renamed to `...MUTATED`, a public symbol no library code calls | fail | fail |
+
+The mutated run contained zero `e: file` compiler errors, so the failure was a
+contract diff rather than a broken build. The message named the symbol, its JVM
+descriptor and the dump line:
+
+```
+<<<ABI has changed>>>
+@@ -9168,7 +9168,7 @@
+ public final class com/lagradost/cloudstream3/utils/SubtitleHelper {
+-	public final fun fromCodeToOpenSubtitlesTag (Ljava/lang/String;)Ljava/lang/String;
++	public final fun fromCodeToOpenSubtitlesTagMUTATED (Ljava/lang/String;)Ljava/lang/String;
 ```
 
 Anti-patterns are filtered by annotation in `library/build.gradle.kts`:
