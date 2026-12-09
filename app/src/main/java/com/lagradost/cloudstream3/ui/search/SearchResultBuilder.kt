@@ -31,6 +31,7 @@ import com.lagradost.cloudstream3.utils.UIHelper.toPx
 import com.lagradost.cloudstream3.utils.getImageFromDrawable
 import androidx.core.content.ContextCompat
 import android.graphics.Color
+import androidx.core.graphics.toColorInt
 
 object SearchResultBuilder {
     private val showCache: MutableMap<String, Boolean> = mutableMapOf()
@@ -74,7 +75,9 @@ object SearchResultBuilder {
         val episodeText: TextView? = view.findViewById(R.id.episode_text)
     }
 
-    @SuppressLint("StringFormatInvalid")
+    // The listener only animates scale and returns false so the item's own OnClickListener
+    // still receives the tap; calling performClick here would fire every card twice.
+    @SuppressLint("StringFormatInvalid", "ClickableViewAccessibility")
     fun bind(
         clickCallback: (SearchClickCallback) -> Unit,
         card: SearchResponse,
@@ -166,7 +169,7 @@ object SearchResultBuilder {
                     itemView.context,
                     if (isLight) R.drawable.liquid_glass_capsule_pill_light else R.drawable.liquid_glass_capsule_pill
                 )
-                val pillColor = if (isLight) Color.parseColor("#0F1117") else Color.parseColor("#F5F6FA")
+                val pillColor = if (isLight) "#0F1117".toColorInt() else "#F5F6FA".toColorInt()
                 val getPill = { pillBase?.constantState?.newDrawable(itemView.context.resources)?.mutate() }
                 rating?.let {
                     it.background = getPill()

@@ -296,6 +296,22 @@
                         app:layout_constraintRight_toRightOf="parent"
                         app:layout_constraintTop_toTopOf="parent" />-->
 
+                <ImageView
+                    android:id="@+id/player_cast_button"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="14dp"
+                    android:layout_marginEnd="14dp"
+                    android:background="@drawable/search_mic_glass_bg"
+                    android:clickable="true"
+                    android:contentDescription="@string/cast_to_tv_title"
+                    android:focusable="true"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_cast_24"
+                    android:tag="@string/tv_no_focus_tag"
+                    app:tint="@android:color/white" />
+
                 <LinearLayout
                     android:id="@+id/player_go_back_holder"
                     android:layout_width="wrap_content"

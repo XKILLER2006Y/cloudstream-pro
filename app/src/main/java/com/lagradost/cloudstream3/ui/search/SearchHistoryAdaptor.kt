@@ -20,6 +20,7 @@ import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
 import com.lagradost.cloudstream3.utils.GlassHelper
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import androidx.core.graphics.toColorInt
 
 @Serializable
 data class SearchHistoryItem(
@@ -73,8 +74,8 @@ class SearchHistoryAdaptor(
             val ctx = homeHistoryTab.context
             if (GlassHelper.isLiquidGlassEnabled(ctx) && GlassHelper.isLightTheme(ctx)) {
                 homeHistoryTab.setBackgroundResource(R.drawable.search_history_item_glass_light)
-                val ink = Color.parseColor("#0F1117")
-                val slate = ColorStateList.valueOf(Color.parseColor("#474E5C"))
+                val ink = "#0F1117".toColorInt()
+                val slate = ColorStateList.valueOf("#474E5C".toColorInt())
                 homeHistoryTitle.setTextColor(ink)
                 TextViewCompat.setCompoundDrawableTintList(homeHistoryTitle, slate)
                 homeHistoryRemove.imageTintList = slate
@@ -128,7 +129,7 @@ class SearchHistoryAdaptor(
         binding.searchClearCallHistory.apply {
             isGone = immutableCurrentList.isEmpty()
             if (GlassHelper.isLiquidGlassEnabled(context) && GlassHelper.isLightTheme(context)) {
-                val ink = Color.parseColor("#0F1117")
+                val ink = "#0F1117".toColorInt()
                 setBackgroundResource(R.drawable.search_history_item_glass_light)
                 setTextColor(ink)
                 iconTint = ColorStateList.valueOf(ink)

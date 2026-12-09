@@ -539,7 +539,7 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
                 resultResumeSeriesButton.setOnClickListener {
                     viewModel.handleAction(
                         EpisodeClickEvent(
-                            storedData.playerAction, //?: ACTION_PLAY_EPISODE_IN_PLAYER,
+                            ACTION_CLICK_DEFAULT,
                             resume.result
                         )
                     )

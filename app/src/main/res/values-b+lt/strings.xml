@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="delete_file">Ištrinti failą</string>
-    <string name="action_remove_from_bookmarks">Pašalinti</string>
-    <string name="player_speed_text_format" formatted="true">Greitis (%.2fx)</string>
-    <string name="error_bookmarks_text">Žymos</string>
-    <string name="episode_format" formatted="true">%1$d %2$s</string>
+<string name="player_speed_text_format" formatted="true">Greitis (%.2fx)</string>
+<string name="episode_format" formatted="true">%1$d %2$s</string>
     <string name="download_started">Siuntimas pradėtas</string>
-    <string name="home_next_random_img_des">Sekantis atsitiktinai</string>
-    <string name="preview_background_img_des">Peržiūros fonas</string>
+<string name="preview_background_img_des">Peržiūros fonas</string>
     <string name="play_movie_button">Paleisti filmą</string>
     <string name="subs_default_reset_toast">Atstatyti į numatytą reikšmę</string>
     <string name="sort_clear">Išvalyti</string>
@@ -27,24 +24,19 @@
     <string name="home_more_info">Daugiau informacijos</string>
     <string name="title_downloads">Atsisiuntimai</string>
     <string name="subs_auto_select_language">Automatiškai pasirinkti kalbą</string>
-    <string name="error_loading_links_toast">Klaida kraunant nuorodas</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="download_done">Atsisiuntimas baigtas</string>
     <string name="continue_watching">Tęsti žiūrėjimą</string>
     <string name="new_update_format" formatted="true">Rastas atnaujinimas!\n%1$s -&gt; %2$s</string>
     <string name="subs_download_languages">Atsisiųsti kalbas</string>
-    <string name="search_provider_text_providers">Ieškoti naudojant tiekėjus</string>
-    <string name="go_back_img_des">Grįžti atgal</string>
+<string name="go_back_img_des">Grįžti atgal</string>
     <string name="downloading">Siunčiama</string>
-    <string name="episode_more_options_des">Daugiau parinkčių</string>
-    <string name="play_episode">Paleisti seriją</string>
-    <string name="player_speed">Grotuvo greitis</string>
-    <string name="benene_count_text">%d Bananai duoti kūrėjams</string>
+<string name="play_episode">Paleisti seriją</string>
+<string name="benene_count_text">%d Bananai duoti kūrėjams</string>
     <string name="type_watching">Žiūrima</string>
     <string name="pause">Pauzė</string>
     <string name="result_tags">Žanrai</string>
-    <string name="go_back_30">-30</string>
-    <string name="episode_poster_img_des">Serijos plakatas</string>
+<string name="episode_poster_img_des">Serijos plakatas</string>
     <string name="vpn_might_be_needed">Gali reikėti VPN šiam tiekėjui, kad veiktų teisingai</string>
     <string name="search_hint_site" formatted="true">Ieškoti %s…</string>
     <string name="github">Github</string>
@@ -91,8 +83,7 @@
     <string name="autoplay_next_settings_des">Pradėti sekančia seriją, kai dabartinė baigsis</string>
     <string name="subs_text_color">Teksto spalva</string>
     <string name="type_completed">Užbaigta</string>
-    <string name="use_system_brightness_settings_des">Naudoti sistemos ryškumą programos grotuve vietoj tamsumo</string>
-    <string name="restore_failed_format" formatted="true">Nepavyko atstatyti duomenis iš failo %s</string>
+<string name="restore_failed_format" formatted="true">Nepavyko atstatyti duomenis iš failo %s</string>
     <string name="play_trailer_button">Paleisti anonsą</string>
     <string name="play_livestream_button">Paleisti gyvą transliaciją</string>
     <string name="no_episodes_found">Nerasta serijų</string>
@@ -102,25 +93,21 @@
     <string name="popup_play_file">Paleisti failą</string>
     <string name="type_re_watching">Peržiūrima</string>
     <string name="result_open_in_browser">Atidaryti Naršyklėje</string>
-    <string name="use_system_brightness_settings">Naudoti sistemos ryškumą</string>
-    <string name="no_data">Nėra duomenų</string>
+<string name="no_data">Nėra duomenų</string>
     <string name="subs_font">Šriftas</string>
     <string name="redo_setup_process">Perdaryti nustatymo procesą</string>
     <string name="episodes_range">%1$d-%2$d</string>
     <string name="benene">Duoti bananą kūrėjams</string>
     <string name="go_back">Sugrįšti</string>
-    <string name="copy_link_toast">Nuoroda nukopijuota į iškarpinę</string>
-    <string name="search">Paieška</string>
-    <string name="settings_info">Informacija</string>
-    <string name="skip_loading">Praleisti įkėlimą</string>
+<string name="search">Paieška</string>
+<string name="skip_loading">Praleisti įkėlimą</string>
     <string name="home_info">Informacija</string>
     <string name="next_episode_format" formatted="true">Serija %d bus išleista</string>
     <string name="sort_save">Išsaugoti</string>
     <string name="clipboard_too_large">Perdaug teksto. Nepavyko išsaugoti i iškarpynę.</string>
     <string name="download_failed">Atsisiuntimas nepavyko</string>
     <string name="result_share">Pasidalinti</string>
-    <string name="home_main_poster_img_des">Pagrindinis Plakatas</string>
-    <string name="pick_source">Šaltiniai</string>
+<string name="pick_source">Šaltiniai</string>
     <string name="title_settings">Nustatymai</string>
     <string name="title_search">Paieška</string>
     <string name="loading">Kraunama…</string>
@@ -142,8 +129,7 @@
     <string name="episodes">Serijos</string>
     <string name="cast_format" formatted="true">Skleisti: %s</string>
     <string name="season">Sezonas</string>
-    <string name="added_sync_format" formatted="true">Pridėta %s</string>
-    <string name="video_source">Šaltinis</string>
+<string name="video_source">Šaltinis</string>
     <string name="pref_category_app_updates">Programos atnaujinimai</string>
     <string name="no_update_found">Nerasta atnaujinimų</string>
     <string name="show_title">Pavadinimas</string>
@@ -164,8 +150,7 @@
     <string name="upload_sync">Sinchronizuoti</string>
     <string name="remove_site_pref">Pašalinti puslapį</string>
     <string name="episode_action_reload_links">Perkrauti nuorodos</string>
-    <string name="disable">Išjungti</string>
-    <string name="sync_score_format" formatted="true">%d / 10</string>
+<string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="pref_category_links">Nuorodos</string>
     <string name="resize_zoom">Pritraukti</string>
     <string name="resize_fit">Sutalpinti į ekraną</string>
@@ -175,8 +160,7 @@
     <string name="asian_drama_singular">Azijietiška drama</string>
     <string name="sync_total_episodes_some" formatted="true">/%d</string>
     <string name="source_error">Šaltinio klaida</string>
-    <string name="view_public_repositories_button_short">Viešas sąrašas</string>
-    <string name="example_ip">127.0.0.1</string>
+<string name="example_ip">127.0.0.1</string>
     <string name="batch_download_finish_format" formatted="true">Atsiųsta %1$d %2$s</string>
     <string name="skip_type_format" formatted="true">Praleisti %s</string>
     <string name="blank_repo_message">Pagal numatytuosius nustatymus „CloudStream“ neturi įdiegtų svetainių. Turite įdiegti svetaines iš saugyklų. \n \nDėl beprotiško DMCA reikalavimų, kurios atliko Sky UK Limited 🤮, negalime susieti saugyklos svetainės programoje. \n \nPrisijunkite prie mūsų Discord arba ieškokite internete.</string>
@@ -275,8 +259,7 @@
     <string name="recommendations_tooltip">Rodyti rekomendacijas</string>
     <string name="subs_outline_color">Apvado spalva</string>
     <string name="subs_edge_type">Rėmelio tipas</string>
-    <string name="search_provider_text_types">Ieškoti naudojant tipus</string>
-    <string name="subs_hold_to_reset_to_default">Laikyti ilgai, kad sugražinti pradinius nustatymus</string>
+<string name="subs_hold_to_reset_to_default">Laikyti ilgai, kad sugražinti pradinius nustatymus</string>
     <string name="subs_import_text" formatted="true">Įkelti šriftus sudedant juos į %s</string>
     <string name="provider_info_meta">Metaduomenys nesuteikiamos svetainės, vaizdo įkėlimas nepavyks, jeigu jo nebus svetainėje.</string>
     <string name="torrent_plot">Aprašymas</string>

@@ -42,6 +42,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.annotations.Contract
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import androidx.core.net.toUri
 
 typealias VideoLink = Pair<ExtractorLink?, ExtractorUri?>
 
@@ -453,7 +454,7 @@ class PlayerGeneratorViewModel : ViewModel() {
 
     private fun warmNextEpisodeStream(link: ExtractorLink) {
         try {
-            val sanitizedHost = try { android.net.Uri.parse(link.url).host ?: link.name } catch (_: Throwable) { link.name }
+            val sanitizedHost = try { link.url.toUri().host ?: link.name } catch (_: Throwable) { link.name }
             Log.d(TAG, "warmNextEpisodeStream: Warming CDN connection for ${link.name} ($sanitizedHost)")
             val requestBuilder = okhttp3.Request.Builder()
                 .url(link.url)

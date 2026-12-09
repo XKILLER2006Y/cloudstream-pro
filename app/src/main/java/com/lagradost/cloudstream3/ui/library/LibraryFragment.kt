@@ -60,6 +60,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
+import androidx.core.graphics.toColorInt
 
 const val LIBRARY_FOLDER = "library_folder"
 
@@ -171,7 +172,7 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
                 binding.libraryTabLayout.setBackgroundResource(android.R.color.transparent)
                 binding.libraryTabLayout.setSelectedTabIndicator(R.drawable.liquid_glass_tab_indicator)
                 binding.libraryTabLayout.setSelectedTabIndicatorColor(
-                    android.graphics.Color.parseColor(if (isLight) "#1A0F1117" else "#26FFFFFF")
+                    (if (isLight) "#1A0F1117" else "#26FFFFFF").toColorInt()
                 )
                 (binding.viewpager.parent as? View)?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 binding.libraryLoadingOverlay.setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -185,9 +186,9 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
                     binding.libraryRandom.setBackgroundResource(fabBgRes)
                 }
                 val fabTextColor = if (isLight) {
-                    android.graphics.Color.parseColor("#111318")
+                    "#111318".toColorInt()
                 } else {
-                    android.graphics.Color.parseColor("#F5F6F8")
+                    "#F5F6F8".toColorInt()
                 }
                 val fabIconTint = android.content.res.ColorStateList.valueOf(fabTextColor)
                 binding.sortFab.iconTint = fabIconTint

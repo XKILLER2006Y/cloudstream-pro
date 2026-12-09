@@ -1,0 +1,234 @@
+# Verification baseline
+
+What CI actually proves, what it does not, and where the known holes are.
+Last verified: commit `31f3e91f4`, run 48228468346.
+
+No local compile is expected or permitted on the operator machine. Gradle,
+Kotlin and NDK work is CPU/thermal/SSD-expensive and is treated as hardware
+harm; all verification runs on GitHub-hosted runners. The repo is public, so
+those runners are free and unmetered.
+
+## The gate
+
+Workflow: `.github/workflows/ci.yml`, job id **`build`**.
+
+### Branch rules
+
+`main` is protected by the ruleset "Protect main", not by classic branch
+protection. Everything reaches `main` through a pull request whose `build`
+check is green, and the ruleset has **no bypass actors** - repository admins
+included. Direct pushes are rejected, so no commit can be verified only after
+it has landed.
+
+Two consequences worth knowing before editing `ci.yml`:
+
+- The `pull_request` trigger must never be path-filtered. A docs-only PR would
+  produce no `build` check, and a required check that never reports blocks the
+  PR forever instead of leaving it unverified.
+- The job id must stay `build`. The ruleset requires that exact context.
+
+The job id is not cosmetic. The "Protect main" ruleset requires a status check
+whose context is `build`. Renaming the job removes that context and blocks
+every pull request, and it only shows up as a bypass notice on a direct admin
+push. Leave it alone.
+
+| Step | Covers |
+| --- | --- |
+| Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
+| Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compileStableReleaseKotlin` |
+| Unit tests | `:app:testPrereleaseDebugUnitTest` (354) + `:library:jvmTest` (547) |
+| Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
+| Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
+
+`:desktopApp` is a 97-line Compose desktop demo, not a shipping app. It is
+compiled only so it cannot rot unnoticed. `:docs` is a Dokka aggregator with
+no source files and is not built.
+
+The previous workflow ran the app tests only. The 547 library JVM tests had
+never been executed by any workflow, and `:desktopApp` had never been
+compiled at all.
+
+### Labeler trigger
+
+`labeler.yml` runs on `pull_request`, not `pull_request_target`. The latter
+executes the base branch's copy with a write token, so a change to it can only
+be validated after merge, and it is the standard fork-PR token-theft pattern.
+`pull_request` executes the head branch's copy, so the PR that changes the
+labeler also verifies it. Same-repo PRs still get a writable token; fork PRs are
+skipped explicitly.
+
+The workflow sat in `startup_failure` from 2026-12-02 to 2026-12-09 with no
+change to its own file - 6 successful runs, then 9 failures. Node 20 was ruled
+out as the cause: `dependency-review-action@v4` and `upload-artifact@v4` are
+both `node20` and run fine. The trigger was the only unique factor.
+
+### Deliberately declined updates
+
+`androidx.biometric:biometric` 1.4.0-rc01 and later declare `minSdk 24`; this
+project ships API 23. Ignored in `dependabot.yml` rather than merged, because
+raising minSdk for a biometric prompt would drop Android 6.0 for the whole app.
+
+The Kotlin/Gradle/AGP/Compose toolchain is excluded from the minor-and-patch
+group. Bundled with 39 unrelated bumps it produced #8, which failed on AAR
+metadata - Compose 1.13.0 requires `compileSdk 37.1` while the project
+compiles against 37.0 - and became unmergeable as a whole. Toolchain moves
+arrive as their own PRs, behind a compile and a test run.
+
+## Plugin ABI contract
+
+`library/api/jvm/library.api` is the JVM binary surface every third-party
+extension compiles against. Removing or changing a public symbol there does
+not fail any build. It surfaces as `NoSuchMethodError` inside an already
+installed extension, on a user's device, with nothing red anywhere. It is the
+only failure class in this project that no other check can see.
+
+Baseline, verified by regenerating the dump on CI and comparing hashes:
+
+```
+sha256  E25D8B15E218BD15CC5A20EA8A348D1C9AB1CEEB85C4B8BB37FA675D0D7696B9
+size    614,801 bytes
+files   1 (jvm only; no klib dumps are required)
+```
+
+Five commits between `9d0ba14ca` (2026-11-24, when the dump was last written)
+and `fd409bc57` touched `library/src`. Across all of them the public contract
+did not move: the regenerated dump was byte-identical to the committed one.
+
+To change the surface on purpose:
+
+```
+./gradlew :library:updateKotlinAbi    # on CI, never locally
+git add library/api
+```
+
+`checkKotlinAbi` is the current task. `checkLegacyAbi` still works but Gradle
+prints "use :library:checkKotlinAbi instead" and the alias will be removed in
+a future Kotlin Gradle plugin release, so CI calls the real task directly.
+
+### Verified to fail
+
+A check that only ever passes is untested code wearing a safety label. The gate
+was mutation-tested on 2026-12-09 (probe run 48229495306), which ran the control
+case first so that a check failing unconditionally could not be mistaken for a
+working gate:
+
+| Case | Tree | Expected | Actual |
+| --- | --- | --- | --- |
+| Control | unmutated | pass | pass |
+| Sensitivity | `SubtitleHelper.fromCodeToOpenSubtitlesTag` renamed to `...MUTATED`, a public symbol no library code calls | fail | fail |
+
+The mutated run contained zero `e: file` compiler errors, so the failure was a
+contract diff rather than a broken build. The message named the symbol, its JVM
+descriptor and the dump line:
+
+```
+<<<ABI has changed>>>
+@@ -9168,7 +9168,7 @@
+ public final class com/lagradost/cloudstream3/utils/SubtitleHelper {
+-	public final fun fromCodeToOpenSubtitlesTag (Ljava/lang/String;)Ljava/lang/String;
++	public final fun fromCodeToOpenSubtitlesTagMUTATED (Ljava/lang/String;)Ljava/lang/String;
+```
+
+Anti-patterns are filtered by annotation in `library/build.gradle.kts`:
+`@Prerelease` and `@InternalAPI` are excluded from the dump, so anything
+tagged unstable can move without tripping the gate.
+
+## Lint: 0 errors, 326 warnings
+
+`NewApi = 0`. That is the important number: `minSdk 23` is clean and there
+are no hidden crash-on-old-Android call sites. The 326 warnings are triaged
+below so nobody re-derives them.
+
+Real, still open:
+
+| Issue | Count | Disposition |
+| --- | --- | --- |
+| `Aligned16KB` | 6 | `libconscrypt_jni.so` and `libgojni.so` ship from upstream artifacts that are not 16 KB page aligned. Not fixable in this repo without dropping Conscrypt or Go. Breaks on 16 KB-page devices (Android 16+). A `pageSizeCompat` shim is already present. |
+| `PictureInPictureIssue` | 1 | `targetSdk 36` with PiP support and no `setAutoEnterEnabled(true)` / `setSourceRectHint(...)`. Needs a device to validate the transition. |
+| `InsecureBaseConfiguration` | 1 | Cleartext is permitted in the `base-config` of `network_security_config.xml` while 13 auth domains are pinned to TLS. This is deliberate: extension and IPTV endpoints are frequently plain HTTP. Tightening it breaks installed extensions. |
+| `BatteryLife` | 2 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is a Play Store policy issue only. This app is not distributed on Play. |
+| `ClickableViewAccessibility` | 1 | `LiquidGlassNavBar#onTouchEvent` does not call `performClick`. Cosmetic; safe to fix whenever that file is next touched. |
+
+Noise, not worth chasing: `ContentDescription` (59), `NewerVersionAvailable` /
+`GradleDependency` / `AndroidGradlePluginVersion` (64 combined, Dependabot owns
+these), `HardcodedText` (19), `UnusedAttribute` (18), `SetTextI18n` (18),
+`VectorRaster` / `VectorPath` / `IconDuplicates` / `IconLocation` (43), and a
+long tail of layout/style advisories.
+
+Lint fails the build on errors, not on warnings. The warning count is a backlog,
+not a gate.
+
+## Release path
+
+Verified by the dry run (`release-dry-run.yml`, run 48231778027), which
+assembles both variants with `release.yml`'s exact signing environment and
+asserts the result rather than assuming it:
+
+| Variant | Artifact | Signature | Signer |
+| --- | --- | --- | --- |
+| stable | `app-stable-release.apk` | valid | `CN=CloudStream Local Release` |
+| prerelease | `app-prerelease-release.apk` | valid | `CN=CloudStream Local Release` |
+
+Cert SHA-256 `ed88fbb000fd5faa56c9e0ad1e566ef88152c8f79d99c26a531e4d90b92cb0b4`
+- the same keystore as the locally built stable APK, so an existing install can
+update to a CI-built release. The `SIGNING_KEYSTORE_BASE64` secret holds that
+keystore.
+
+`release.yml` verifies this before attesting or publishing anything, and fails
+on an unsigned APK or an unexpected signer. The check is gated on
+`HAS_SIGNING == 'true'` so the deliberate secrets-less debug fallback still
+works.
+
+One piece of dead code stays, deliberately documented: the `prerelease`
+signing config in `app/build.gradle.kts` is unreachable in CI - no workflow
+sets `SIGNING_KEY_ALIAS`, and it looks for a keystore in
+`~/work/_temp/keystore/` while the workflow writes `$RUNNER_TEMP/release.jks`.
+The prerelease flavor falls back to the `release` config and is signed with the
+same key. Changing it would be churn on the one path that must not break.
+
+To re-verify without publishing: dispatch `release-dry-run.yml`.
+
+## Known, unfixed, and why
+
+**`CloudflareKiller` runs a coroutine on a blocking OkHttp thread.** `intercept`
+is `runBlocking(Dispatchers.IO)`, so every request that needs a Cloudflare
+bypass pins one OkHttp dispatcher thread and one IO thread until the WebView
+finishes, up to a 20 s timeout. Requests to the same host serialise on a
+per-host `Mutex`.
+
+The genuine deadlock shape is conditional, not routine: `WebViewResolver` is
+built with `useOkhttp = false` on this path, so no nested OkHttp request is
+made. The hazard lives in the *other* callers that pass `useOkhttp = true`,
+where `shouldInterceptRequest` runs `runBlocking { app.get(...) }`
+(`WebViewResolver.android.kt:267`) and can wait for a dispatcher slot held by
+a Cloudflare interception that is waiting for a WebView. Fixing this is a
+redesign of the synchronous-interceptor-to-WebView bridge, not a patch, and it
+cannot be validated without a device. Left as is, documented rather than
+half-fixed.
+
+**`CloudflareKiller`'s constructor calls
+`CookieManager.getInstance().removeAllCookies(null)`.** Any second
+instantiation of the interceptor wipes every WebView cookie in the app. It is
+intentional (fresh cookies per session) and currently constructed once, but it
+is a sharp edge if the client is ever rebuilt.
+
+**The action versions are on borrowed time.** Every run warns that
+`actions/checkout@v4`, `actions/upload-artifact@v4` and
+`gradle/actions/setup-gradle@v4` target Node.js 20 and are being force-run on
+Node.js 24. They work today; GitHub has announced the removal of the Node 20
+runtime. Bump to the current majors when it is convenient - deliberately, not
+as part of an unrelated change, since a bad bump takes the whole gate down.
+
+## Verify without compiling locally
+
+```bash
+gh workflow run ci.yml --ref <branch>
+gh run watch <run-id>
+gh run view <run-id> --log-failed          # names file and line
+gh run download <run-id> -n cloudstream-ci-reports
+gh api repos/XKILLER2006Y/cloudstream-pro/branches/main/protection   # 404: ruleset, not protection
+gh api repos/XKILLER2006Y/cloudstream-pro/rules/branches/main        # actual rules
+```
+
+Branch protection is a **ruleset**, not classic protection. `/branches/main/protection`
+returns 404 and does not mean the branch is unprotected.

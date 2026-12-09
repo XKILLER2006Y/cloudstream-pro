@@ -229,6 +229,9 @@ interface IPlayer {
     /** Current player position in milliseconds */
     fun getPosition(): Long?
 
+    /** True while the current item is a live stream (no seekable duration). */
+    fun isLiveStream(): Boolean = false
+
     fun seekTime(time: Long, source: PlayerEventSource = PlayerEventSource.UI)
     fun seekTo(time: Long, source: PlayerEventSource = PlayerEventSource.UI)
 

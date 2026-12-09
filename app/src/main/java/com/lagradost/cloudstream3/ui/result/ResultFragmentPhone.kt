@@ -22,13 +22,17 @@ import android.widget.ArrayAdapter
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.graphics.toColorInt
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.TextViewCompat
 import androidx.core.widget.doOnTextChanged
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import coil3.asDrawable
 import com.discord.panels.OverlappingPanelsLayout
 import com.discord.panels.PanelState
@@ -476,6 +480,12 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
         recommendationBinding = binding.resultRecommendations
         syncBinding = binding.resultSync
 
+        com.lagradost.cloudstream3.cast.TvCastMiniControllerHelper.bind(
+            binding.dlnaMiniController.root,
+            requireActivity(),
+            viewLifecycleOwner
+        )
+
         // Set up trailer player
         val ctx = context ?: return
         playerHostView = PlayerView(ctx)
@@ -513,12 +523,12 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
         if (GlassHelper.isLiquidGlassEnabled(ctx)) {
             try {
                 val isLight = GlassHelper.isLightTheme(ctx)
-                val pillTextColor = android.graphics.Color.parseColor(if (isLight) "#0F1117" else "#F5F6F8")
+                val pillTextColor = (if (isLight) "#0F1117" else "#F5F6F8").toColorInt()
                 val pillBgTint = android.content.res.ColorStateList.valueOf(
-                    android.graphics.Color.parseColor(if (isLight) "#FAFFFFFF" else "#D914151A")
+                    (if (isLight) "#FAFFFFFF" else "#D914151A").toColorInt()
                 )
                 val pillStrokeColor = android.content.res.ColorStateList.valueOf(
-                    android.graphics.Color.parseColor(if (isLight) "#240F172A" else "#24FFFFFF")
+                    (if (isLight) "#240F172A" else "#24FFFFFF").toColorInt()
                 )
                 val pillTextCsl = ColorStateList.valueOf(pillTextColor)
                 val strokeW = ((if (isLight) 0.85f else 0.75f) * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(1)
@@ -551,7 +561,7 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                         cta.cornerRadius = cornerR
                     }
                     if (isLight) {
-                        val obsidianInk = ColorStateList.valueOf(android.graphics.Color.parseColor("#111318"))
+                        val obsidianInk = ColorStateList.valueOf("#111318".toColorInt())
                         val pureWhite = ColorStateList.valueOf(android.graphics.Color.WHITE)
                         listOf(resultPlayMovie, resultResumeSeriesButton, resultNextSeriesButton).forEach { cta ->
                             cta.backgroundTintList = obsidianInk
@@ -568,7 +578,7 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                         resultResumeSeriesProgressText.setTextColor(android.graphics.Color.WHITE)
                         androidx.core.widget.ImageViewCompat.setImageTintList(episodePlayIcon, pureWhite)
                         resultResumeSeriesProgress.setIndicatorColor(android.graphics.Color.WHITE)
-                        resultResumeSeriesProgress.trackColor = android.graphics.Color.parseColor("#3DFFFFFF")
+                        resultResumeSeriesProgress.trackColor = "#3DFFFFFF".toColorInt()
                     }
                     resultBatchDownloadButton.setBackgroundResource(
                         if (isLight) R.drawable.search_mic_glass_bg_light else R.drawable.search_mic_glass_bg
@@ -770,35 +780,41 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                     )
                 }
             }
-            mediaRouteButton.apply {
-                val chromecastSupport = api?.hasChromecastSupport == true
-                alpha = if (chromecastSupport) 1f else 0.3f
-                if (!chromecastSupport) {
-                    setOnClickListener {
-                        showToast(
-                            R.string.no_chromecast_support_toast,
-                            Toast.LENGTH_LONG
-                        )
-                    }
-                }
+            val openCastPicker: (View) -> Unit = {
                 activity?.let { act ->
-                    if (act.isCastApiAvailable()) {
-                        try {
-                            CastButtonFactory.setUpMediaRouteButton(act, this)
-                            CastContext.getSharedInstance(act.applicationContext) {
-                                it.run()
-                            }.addOnCompleteListener {
-                                isGone = !it.isSuccessful
-                            }
-                            // this shit leaks for some reason
-                            //castContext.addCastStateListener { state ->
-                            //    media_route_button?.isGone = state == CastState.NO_DEVICES_AVAILABLE
-                            //}
-                        } catch (e: Exception) {
-                            logError(e)
+                    com.lagradost.cloudstream3.cast.TvCastPickerSheet.show(
+                        act,
+                        viewLifecycleOwner
+                    ) {
+                        val targetEp =
+                            com.lagradost.cloudstream3.cast.CastEpisodeResolver.resolveTargetEpisode(
+                                movieEpisode = (viewModel.movie.value as? Resource.Success)?.value?.second,
+                                resumeEpisode = viewModel.resumeWatching.value?.result,
+                                visibleEpisodes = (viewModel.episodes.value as? Resource.Success)?.value,
+                            )
+                        if (targetEp != null) {
+                            viewModel.handleAction(
+                                EpisodeClickEvent(ACTION_CHROME_CAST_EPISODE, targetEp)
+                            )
+                        } else {
+                            showToast(R.string.cast_start_failed, Toast.LENGTH_SHORT)
                         }
                     }
                 }
+            }
+            tvCastButton.apply {
+                alpha = 1f
+                setOnClickListener(openCastPicker)
+            }
+            viewLifecycleOwner.lifecycleScope.launch {
+                com.lagradost.cloudstream3.cast.TvCastManager.state.collectLatest {
+                    val connected = com.lagradost.cloudstream3.cast.TvCastManager.isAnyCastConnected(activity)
+                    val icon = if (connected) R.drawable.ic_cast_connected_24 else R.drawable.ic_cast_24
+                    tvCastButton.setImageResource(icon)
+                }
+            }
+            mediaRouteButton.apply {
+                isGone = true
             }
         }
 
@@ -1441,7 +1457,7 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                     if (watchType == WatchType.NONE) {
                         android.graphics.Color.WHITE
                     } else {
-                        android.graphics.Color.parseColor("#64D2FF")
+                        "#64D2FF".toColorInt()
                     }
                 } else if (watchType == WatchType.NONE) {
                     context?.colorFromAttribute(R.attr.white)
@@ -1623,7 +1639,7 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
     ) {
         viewModel.handleAction(
             EpisodeClickEvent(
-                storedData.playerAction, //?: ACTION_PLAY_EPISODE_IN_PLAYER,
+                ACTION_CLICK_DEFAULT,
                 resume.result
             )
         )

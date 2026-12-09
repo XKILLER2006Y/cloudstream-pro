@@ -6,9 +6,7 @@
     <string name="next_episode_time_min_format" formatted="true">%ddမိနစ်</string>
     <string name="search_poster_img_des">ပိုစတာ</string>
     <string name="episode_poster_img_des">အပိုင်း ပိုစတာ</string>
-    <string name="home_main_poster_img_des">မိန်း ပိုစတာ</string>
-    <string name="home_next_random_img_des">နောက် ကျပန်း</string>
-    <string name="go_back_img_des">နောက်သို့</string>
+<string name="go_back_img_des">နောက်သို့</string>
     <string name="preview_background_img_des">နောက်ခံပုံရိပ်ကို အကြိုကြည့်ရန်</string>
     <string name="rated_format" formatted="true">အဆင့်: %.1f</string>
     <string name="new_update_format" formatted="true">အပ်ဒိတ်အသစ်! \n%1$s -&gt; %2$s</string>
@@ -21,8 +19,7 @@
     <string name="search_hint">ရှာရန်…</string>
     <string name="search_hint_site" formatted="true">ရှာရန် %s…</string>
     <string name="no_data">အချက်အလက်မရှိပါ</string>
-    <string name="episode_more_options_des">အခြားရွေးစရာများ</string>
-    <string name="next_episode">နောက်အပိုင်း</string>
+<string name="next_episode">နောက်အပိုင်း</string>
     <string name="result_tags">ကဏ္ဍများ</string>
     <string name="result_share">မျှဝေမည်</string>
     <string name="result_open_in_browser">ဘရောက်ဇာတွင်ဖွင့်ရန်</string>
@@ -31,25 +28,20 @@
     <string name="type_watching">ကြည့်နေသည်</string>
     <string name="type_completed">ကြည့်ပြီး</string>
     <string name="type_dropped">ကြည့်ခြင်းရပ်ထားသော</string>
-    <string name="error_loading_links_toast">လင့်များချိတ်ဆက်ရာတွင်အချို့အယွင်း</string>
-    <string name="download_storage_text">ဖုန်း သိုလှောင်ရုံ</string>
+<string name="download_storage_text">ဖုန်း သိုလှောင်ရုံ</string>
     <string name="filter_bookmarks">စာမှတ်များ စစ်ထုတ်မှု</string>
-    <string name="error_bookmarks_text">စာမှတ်များ</string>
-    <string name="action_remove_from_bookmarks">ဖယ်ရှားရန်</string>
-    <string name="action_add_to_bookmarks">ကြည့်ရှုမှုအခြေအနေသတ်မှတ်ခြင်း</string>
+<string name="action_add_to_bookmarks">ကြည့်ရှုမှုအခြေအနေသတ်မှတ်ခြင်း</string>
     <string name="sort_copy">မိတ္တူကူးရန်</string>
     <string name="sort_close">ပိတ်ရန်</string>
     <string name="sort_clear">ရှင်းလင်းရန်</string>
     <string name="sort_save">သိမ်းဆည်းရန်</string>
-    <string name="player_speed">ကြည့်ရှုမှုအရှိန်</string>
-    <string name="subs_background_color">နောက်ခံ အရောင်</string>
+<string name="subs_background_color">နောက်ခံ အရောင်</string>
     <string name="subs_window_color">ဝင်းဒိုး အရောင်</string>
     <string name="subs_edge_type">အစွန်းနားပုံစံ</string>
     <string name="subs_subtitle_elevation">စာတန်းထိုး အမြင့်</string>
     <string name="subs_font">ဖောင့်</string>
     <string name="subs_font_size">ဖောင့် အရွယ်အစား</string>
-    <string name="search_provider_text_types">အမျိုးအစားများအသုံးပြု၍ရှာရန်</string>
-    <string name="benene_count_text">%d အက်ပ်ဖန်တီးသူတွေကိုကျေးဇူးတင်ကြောင်းပို့မည်</string>
+<string name="benene_count_text">%d အက်ပ်ဖန်တီးသူတွေကိုကျေးဇူးတင်ကြောင်းပို့မည်</string>
     <string name="subs_auto_select_language">အလိုအလျောက် ဘာသာစကားရွေးချယ်ခြင်း</string>
     <string name="subs_download_languages">ဒေါင်းလုဒ် လုပ်ထားသော ဘာသာစကားများ</string>
     <string name="subs_hold_to_reset_to_default">မူရင်းပုံစံအတိုင်းပြန်ထားရန်ဖိထားပါ</string>
@@ -62,8 +54,7 @@
     <string name="normal_no_plot">ဇာတ်လမ်းသွား မတွေ့ပါ</string>
     <string name="torrent_no_plot">ဖော်ပြချက် မရိှပါ</string>
     <string name="show_log_cat">Logcat ပြရန် 🐈</string>
-    <string name="test_log">Log</string>
-    <string name="picture_in_picture">ရုပ်ပုံထပ်</string>
+<string name="picture_in_picture">ရုပ်ပုံထပ်</string>
     <string name="player_size_settings">ကြည့်ရှုမှု စခရင်အရွယ်အစားချိန်ညိှမှု</string>
     <string name="player_subtitles_settings">စာတန်းထိုးများ</string>
     <string name="player_subtitles_settings_des">ကြည့်ရှုမှုစာတန်းထိုးပြုပြင်စရာများ</string>
@@ -77,13 +68,10 @@
     <string name="double_tap_to_seek_amount_settings">ကျော်လိုသောပမာဏ (စက္ကန့်များ)</string>
     <string name="double_tap_to_seek_settings_des">ရှေ့သို့ကျော်ရန် သို့ နောက်သို့ရစ်ရန် ဘယ် သို့ ညာ ပေါ်မှာနှစ်ချက်နှိပ်ပါ</string>
     <string name="double_tap_to_pause_settings_des">ရပ်ရန် အလယ်တွင်နှစ်ချက်နှိပ်ပါ</string>
-    <string name="use_system_brightness_settings">ဖုန်းအလင်းအမှောင်အတိုင်းသုံးမည်</string>
-    <string name="use_system_brightness_settings_des">အက်ပ်ကြည့်ရှုမှုထဲမှာ ဖုန်းအလင်းအမှောင်အတိုင်းသုံးမည်</string>
-    <string name="episode_sync_settings">ကြည့်ရှုမှုတိုးတက်ခြင်းကိုအပ်ဒိတ်လုပ်ပါ</string>
+<string name="episode_sync_settings">ကြည့်ရှုမှုတိုးတက်ခြင်းကိုအပ်ဒိတ်လုပ်ပါ</string>
     <string name="restore_settings">အရန်သိမ်းဖိုင်မှပြန်သိုလှောင်မည်</string>
     <string name="backup_settings">အရန်သိမ်းမည်</string>
-    <string name="restore_success">အရန်သိမ်းဖိုင်များရယူပြီး</string>
-    <string name="restore_failed_format" formatted="true">အရန်သိမ်းဖိုင်မှပြန်သိုလှောငးခြင်မအောင်မြင်ပါ %s</string>
+<string name="restore_failed_format" formatted="true">အရန်သိမ်းဖိုင်မှပြန်သိုလှောငးခြင်မအောင်မြင်ပါ %s</string>
     <string name="backup_success">သိုလှောင်ပြီး</string>
     <string name="backup_failed">သိုလှောင်ရုံခွင့်ပြုချက်မရိှပါ။ပြန်ကြိုးစားပါ။</string>
     <string name="backup_failed_error_format">အရန်သိမ်းနေစဥ်အချို့အယွင်း %s</string>
@@ -95,33 +83,24 @@
     <string name="show_trailers_settings">ထွေလာများကိုပြရန်</string>
     <string name="kitsu_settings">Kitsu မှ ပိုစတာများကိုပြရန်</string>
     <string name="automatic_plugin_updates">အလိုအလျောက် ဖြည့်စွက်လုပ်ဆောင်ချက်များကိုအပ်ဒိတ်တင်ခြင်း</string>
-    <string name="automatic_plugin_download_mode_title">အပိုလုပ်ဆောင်ချက်များကိုစစ်ထုတ်ရန်မုဒ်ရွေးပါ</string>
-    <string name="updates_settings">အက်ပ်အပ်ဒိတ်များပြရန်</string>
+<string name="updates_settings">အက်ပ်အပ်ဒိတ်များပြရန်</string>
     <string name="redo_setup_process">အစီအစဥ်ချခြင်းကိုပြန်စမည်</string>
     <string name="apk_installer_settings">အက်ပ်ထည့်သွင်းခြင်း</string>
     <string name="apk_installer_settings_des">အချို့ဖုန်းတွေက အက်ပ်ထည့်သွင်းခြင်းလုပ်ဆောင်ချက်အသစ်ကို မပံ့ပိုးပါဘူး။အကယ်၍အလုပ်မဖြစ်ပါကသမားရိုးကျနည်းလမ်းကိုအသုံးပြုပါ။</string>
     <string name="github">Github</string>
-    <string name="no_chromecast_support_toast">ဤဝန်ဆောင်မှုပေးသူသည် Chromecast ကိုမပံ့ပိုးပါ</string>
-    <string name="no_links_found_toast">လင့်များမတွေ့ပါ</string>
-    <string name="copy_link_toast">ကလစ်ဘုတ်သို့မိတ္တူကူးပြီး</string>
-    <string name="play_episode_toast">အပိုင်းကြည့်မည်</string>
+<string name="no_links_found_toast">လင့်များမတွေ့ပါ</string>
+<string name="play_episode_toast">အပိုင်းကြည့်မည်</string>
     <string name="season">အတွဲ</string>
     <string name="no_season">အတွဲမရှိပါ</string>
     <string name="episode">အပိုင်း</string>
     <string name="episodes">အပိုင်းများ</string>
     <string name="episodes_range">%1$d-%2$d</string>
     <string name="delete_message" formatted="true">ဒါကအပြီးဖျက်ခြင်းဖြစ်ပါသည် %s \nသင်သေချာပါသလား။</string>
-    <string name="resume_time_left" formatted="true">%dမိနစ် \nကျန်ရိှသည်</string>
-    <string name="status_ongoing">ထုတ်လွှင့်နေဆဲ</string>
+<string name="status_ongoing">ထုတ်လွှင့်နေဆဲ</string>
     <string name="status_completed">ထုတ်လွှင့်မှုပြီးဆုံး</string>
-    <string name="status">အခြေအနေ</string>
-    <string name="year">ခုနစ်</string>
-    <string name="rating">အဆင့်သတ်မှတ်ချက်</string>
-    <string name="duration">ကြာချိန်</string>
-    <string name="site">ဆိုဒ်</string>
-    <string name="synopsis">အကျဥ်းချုပ်</string>
-    <string name="queued">နောက်အစီအစဥ်</string>
-    <string name="no_subtitles">စာတန်းထိုးမထည့်</string>
+<string name="year">ခုနစ်</string>
+<string name="synopsis">အကျဥ်းချုပ်</string>
+<string name="no_subtitles">စာတန်းထိုးမထည့်</string>
     <string name="action_default">ပုံသေ</string>
     <string name="free_storage">ကျန်ရှိသော</string>
     <string name="app_storage">အက်ပ်</string>
@@ -149,8 +128,7 @@
     <string name="remote_error">အဝေးထိန်းချုပ်မှုအချို့အယွင်း</string>
     <string name="render_error">တင်ဆက်သူ အချို့အယွင်း</string>
     <string name="unexpected_error">မျှော်လင့်မထားသော အချို့အယွင်း</string>
-    <string name="episode_action_chromecast_episode">Chromecast အပိုင်း</string>
-    <string name="episode_action_chromecast_mirror">Chromecast ဖန်သားပြင်</string>
+<string name="episode_action_chromecast_mirror">Chromecast ဖန်သားပြင်</string>
     <string name="episode_action_play_in_app">အက်ပ်တွင်းဖွင့်</string>
     <string name="episode_action_play_in_format">ဖွင့်ရန် %s</string>
     <string name="episode_action_auto_download">အလိုအလျောက်ဒေါင်းလုဒ်</string>
@@ -167,8 +145,7 @@
     <string name="skip_update">ဒီအပ်ဒိတ်ကိုကျော်ပါ</string>
     <string name="update">အပ်ဒိတ်</string>
     <string name="limit_title">ခေါင်းစဥ်အတွက်စာလုံးရေပြည့်ခြင်း</string>
-    <string name="limit_title_rez">ကြည့်ရှုမှု အရည်အသွေး</string>
-    <string name="video_buffer_size_settings">ဗီဒီယိုရှေ့ပြေးသိမ်းဆည်းမှုပမာဏ</string>
+<string name="video_buffer_size_settings">ဗီဒီယိုရှေ့ပြေးသိမ်းဆည်းမှုပမာဏ</string>
     <string name="android_tv_interface_on_seek_settings_summary">ကြည့်ရှုမှုဘားမြင်တွေ့ရချိန်တွင်ပြသသောပမာဏ</string>
     <string name="android_tv_interface_off_seek_settings">ဝှက်ထားသောကြည့်ရှုပြီးသောပမာဏ</string>
     <string name="android_tv_interface_off_seek_settings_summary">ဝှက်ထားသည့်အခါ အသုံးပြုသည့် ရှာဖွေမှုပမာဏ</string>
@@ -180,8 +157,7 @@
     <string name="remove_site_pref">ဆိုဒ်ကိုဖယ်ရှားရန်</string>
     <string name="add_site_summary">မတူညီသော URL တစ်ခုဖြင့် ရှိပြီးသား ဝဘ်ဆိုက်တစ်ခု၏ ပုံတူတစ်ခုကို ထည့်ပါ</string>
     <string name="download_path_pref">ဒေါင်းလုဒ်လမ်းကြောင်း</string>
-    <string name="nginx_url_pref">NGINX ဆာဗာ URL</string>
-    <string name="display_subbed_dubbed_settings">Dubbed/Subbed Anime ကိုပြသပါ</string>
+<string name="display_subbed_dubbed_settings">Dubbed/Subbed Anime ကိုပြသပါ</string>
     <string name="resize_fit">မျက်နှာပြင်နှင့် အံကိုက်</string>
     <string name="resize_fill">ဆန့်သည်</string>
     <string name="resize_zoom">ချဲ့သည်</string>
@@ -194,8 +170,7 @@
     <string name="pref_category_cache">Cache</string>
     <string name="pref_category_android_tv">Android တီဗွီ</string>
     <string name="pref_category_subtitles">စာတန်းထိုးများ</string>
-    <string name="pref_category_defaults">ပုံသေများ</string>
-    <string name="pref_category_looks">ပုံပန်းသဏ္ဌာန်</string>
+<string name="pref_category_looks">ပုံပန်းသဏ္ဌာန်</string>
     <string name="category_general">အထွေထွေ</string>
     <string name="random_button_settings_desc">ပင်မစာမျက်နှာမှာကျပန်းခလုတ်ကိုပြပါ</string>
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s အပိုင်း %2$d</string>
@@ -236,8 +211,7 @@
     <string name="popup_resume_download">ဒေါင်းလုဒ် ဆက်လုပ်ရန်</string>
     <string name="popup_pause_download">ဒေါင်းလုဒ် ရပ်ရန်</string>
     <string name="home_more_info">ပိုမို၍</string>
-    <string name="search_provider_text_providers">ပ့ံပိုးပေးသောဝန်ဆောင်မှုများအသုံးပြု၍ရှာရန်</string>
-    <string name="home_expanded_hide">ဝုက်ရန်</string>
+<string name="home_expanded_hide">ဝုက်ရန်</string>
     <string name="benene_count_text_none">ကျေးဇူးတင်ကြောင်းမပို့ရသေး</string>
     <string name="home_play">ကြည့်မည်</string>
     <string name="home_info">အချက်အလက်</string>
@@ -249,9 +223,7 @@
     <string name="subs_outline_color">အနားကွပ် အရောင်</string>
     <string name="vpn_might_be_needed">ဒီပံ့ပိုးမှုကောင်းမွန်စွာအလုပ်လုပ်ရန်ဗီပီအန်တစ်ခုလိုနိုင်ပါတယ်</string>
     <string name="provider_info_meta">အသေးစိတ်အချက်အလက်များပြမထားပါ။ဝဘ်ဆိုဒ်ပေါ်မှာမရှိလျှင်ကြည့်ရှု၍မရနိုင်ပါ။</string>
-    <string name="automatic_plugin_download">ဖြည့်စွက်လုပ်ဆောင်ချက်များကို အလိုအလျောက်ဒေါင်းလုဒ်လုပ်ခြင်း</string>
-    <string name="automatic_plugin_download_summary">ရီပိုစစ်ထရီများမှမထည့်သွင်းရသေးသောဖြည့်စွက်လုပ်ဆောင်ချက်များအားလုံးကိုထည့်သွင်းပါ။</string>
-    <string name="picture_in_picture_des">ပြန်ကြည့်ခြင်းကိုအသေးစား ကြည့်ရှုမှုတွင်ဆက်ပြပါ</string>
+<string name="picture_in_picture_des">ပြန်ကြည့်ခြင်းကိုအသေးစား ကြည့်ရှုမှုတွင်ဆက်ပြပါ</string>
     <string name="player_size_settings_des">အနက်ရောင်ဘောင်များကို ဖယ်ရှားရန်</string>
     <string name="updates_settings_des">အက်ပ်ထဲဝင်လိုက်သည့်နှင့်အက်ပ်အပ်ဒိတ်ကိုစစ်ဆေးပါ။</string>
     <string name="chromecast_subtitles_settings">Chromecast စာတန်းထိုးများ</string>
@@ -261,8 +233,7 @@
     <string name="episode_sync_settings_des">သင့်၏အပိုင်းကြည်ရှုမှုရောက်ရှိနေရာကိုအလိုအလျောက်သိမ်းဆည်းပါ</string>
     <string name="search">ရှာရန်</string>
     <string name="category_account">အကောင့်များ</string>
-    <string name="settings_info">အချက်အလက်</string>
-    <string name="android_tv_interface_on_seek_settings">ကြည့်ရှုပြီးသောအချိန်ပမာဏ</string>
+<string name="android_tv_interface_on_seek_settings">ကြည့်ရှုပြီးသောအချိန်ပမာဏ</string>
     <string name="video_disk_description">Android TV ကဲ့သို့သော သိုလှောင်မှုနေရာနည်းပါးသော စက်ပစ္စည်းများတွင် အလွန်မြင့်မားစွာ သတ်မှတ်ပါက ပြဿနာများ ဖြစ်လာနိုင်သည်။</string>
     <string name="dns_pref_summary">ISP ပိတ်ဆို့ခြင်းကို ကျော်လွှားရန်အတွက် အသုံးဝင်သည်</string>
     <string name="jsdelivr_proxy_summary">jsDelivr ကို အသုံးပြု၍ GitHub ပိတ်ဆို့ခြင်းကို ကျော်ဖြတ်သည်။ အပ်ဒိတ်များကို ရက်အနည်းငယ်ကြာအောင် နှောင့်နှေးစေနိုင်သည်။</string>
@@ -273,8 +244,7 @@
     <string name="pref_category_ui_features">လုပ်ဆောင်ချက်များ</string>
     <string name="random_button_settings">ကျပန်းခလုတ်</string>
     <string name="lightnovel">တူညီသောအက်ပ်ရေးသားသူများ၏ ဝတ္ထုရှည်များဖတ်နိုင်သည့် အက်ပ်</string>
-    <string name="anim">တူညီသောအက်ပ်ရေးသားသူများ၏ Anime အက်ပ်</string>
-    <string name="discord">Discord ကိုဝင်ရန်</string>
+<string name="discord">Discord ကိုဝင်ရန်</string>
     <string name="benene">အက်ပ်ရေးသားသူများထံ ကျေးဇူးတင်စာပို့မည်</string>
     <string name="benene_des">ပေးခဲ့သောစာအရေအတွက်</string>
     <string name="app_language">အက်ပ်ဘာသာစကား</string>
@@ -292,8 +262,7 @@
     <string name="test_failed">မအောင်မြင်ပါ</string>
     <string name="test_passed">ကျော်ဖြတ်ပြီး</string>
     <string name="resume">ကြည့်လက်စ</string>
-    <string name="go_back_30">-30</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="used_storage">အသုံးပြုပြီးသော</string>
     <string name="cartoons_singular">ကာတွန်း</string>
     <string name="anime_singular">Anime</string>
@@ -303,13 +272,10 @@
     <string name="poster_ui_settings">ပိုစတာပေါ်ရှိ UI အစိတ်အပိုင်းများကို ပြောင်းပါ</string>
     <string name="video_aspect_ratio_resize">ပြန်ညိှ</string>
     <string name="dont_show_again">နောက်ထပ်မပြရန်</string>
-    <string name="watch_quality_pref">ဝိုင်ဖိုင်ဖြင့်ကြည့်စဥ်ဗီဒီယိုအရည်အသွေး</string>
-    <string name="watch_quality_pref_data">မိုဘိုင်းဒေတာဖြင့်ကြည့်စဥ်ဗီဒီယိုအရည်အသွေး</string>
-    <string name="video_buffer_length_settings">ဗီဒီယိုရှေ့ပြေးသိမ်းဆည်းမှုအကွာအဝေး</string>
+<string name="video_buffer_length_settings">ဗီဒီယိုရှေ့ပြေးသိမ်းဆည်းမှုအကွာအဝေး</string>
     <string name="video_buffer_disk_settings">ဗီဒီယိုcacheအများ</string>
     <string name="video_buffer_clear_settings">ဗီဒီယို cache နှင့် ရုပ်ပုံ cache များကိူရှင်းလင်းရန်</string>
-    <string name="enable_nsfw_on_providers">ပံ့ပိုးပေးထားသည့် ဝန်ဆောင်မှုများပေါ်တွင် အပြာဗီဒီယို ကို ဖွင့်ပါ</string>
-    <string name="provider_lang_settings">ဝန်ဆောင်မှုပံ့ပိုးသူဘာသာစကား</string>
+<string name="provider_lang_settings">ဝန်ဆောင်မှုပံ့ပိုးသူဘာသာစကား</string>
     <string name="app_layout">အက်ပ်အပြင်အဆင်</string>
     <string name="preferred_media_settings">ဦးစားပေးမီဒီယာ</string>
     <string name="app_theme_settings">အက်ပ် အပြင်အဆင်</string>
@@ -340,12 +306,10 @@
     <string name="apk_installer_package_installer">ထည့်သွင်းသူ</string>
     <string name="delayed_update_notice">ထွက်ချိန်တွင် အက်ပ်ကို အပ်ဒိတ်လုပ်ပါမည်</string>
     <string name="blank_repo_message">CloudStream တွင် မူရင်းအတိုင်း ထည့်သွင်းထားသည့်ဆိုက်များ မရှိပါ။ ရီပိုစစ်ထရီများ မှ ဆိုဒ် များကို ထည့်သွင်းရန်လိုအပ်သည်။ \n \nSky UK Limited မှ ဦးနှောက်မဲ့ DMCA ကို ဖယ်ရှားလိုက်ခြင်းကြောင့် 🤮 ကျွန်ုပ်တို့သည် ရီပိုစစ်ထရီဆိုဒ်ကို အက်ပ်တွင် ချိတ်ဆက်၍မရပါ။ \n \nကျွန်ုပ်တို့၏ Discord တွင်ပါဝင်ပါ သို့မဟုတ် အွန်လိုင်းတွင်ရှာဖွေပါ။</string>
-    <string name="view_public_repositories_button">အခြားသူများ၏ရီပိုစစ်ထရီများကိုရှာဖွေမည်</string>
-    <string name="tracks">အသံများ</string>
+<string name="tracks">အသံများ</string>
     <string name="audio_tracks">အသံဖိုင်များ</string>
     <string name="video_tracks">ဗီဒီယိုအသံဖိုင်များ</string>
-    <string name="apply_on_restart">ပြန်စတင်ချိန်မှာအသုံးပြုပါ</string>
-    <string name="stop">ရပ်ရန်</string>
+<string name="stop">ရပ်ရန်</string>
     <string name="safe_mode_title">လုံခြုံသောမုဖွင့်ရန်</string>
     <string name="player_settings_play_in_app">ဖုန်းတွင်းကြည့်ရှုမှု</string>
     <string name="player_pref">ဦးစားပေး ဗီဒီယိုဖွင့်စက်</string>
@@ -392,8 +356,7 @@
     <string name="poster_image">ပိုစတာပုံရိပ်</string>
     <string name="subtitles_remove_bloat">စာတန်းထိုးများမှ bloat ကိုဖယ်ရှားပါ</string>
     <string name="subtitles_filter_lang">နှစ်သက်ရာ မီဒီယာဘာသာစကားဖြင့် စစ်ထုတ်ပါ</string>
-    <string name="extras">အပိုများ</string>
-    <string name="error_invalid_data">ဒေတာမမှန်ပါ</string>
+<string name="error_invalid_data">ဒေတာမမှန်ပါ</string>
     <string name="error_invalid_url">URL မမှန်ပါ</string>
     <string name="error">အချို့အယွင်း</string>
     <string name="subtitles_remove_captions">စာတန်းထိုးများမှ ပိတ်ထားသော စာတန်းများကို ဖယ်ရှားပါ</string>
@@ -421,8 +384,7 @@
     <string name="qualities">အရည်အသွေးများ</string>
     <string name="subtitles_encoding">စာတန်းထိုး ကုဒ်လုပ်ခြင်း</string>
     <string name="category_provider_test">ပံ့ပိုးပေးသူ စစ်ဆေးမှု</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="login">အကောင့်ဝင်မည်</string>
+<string name="login">အကောင့်ဝင်မည်</string>
     <string name="switch_account">အကောင့်ပြောင်းမည်</string>
     <string name="upload_sync">ချိန်ညိှခြင်း</string>
     <string name="sync_total_episodes_some" formatted="true">/%d</string>
@@ -430,8 +392,7 @@
     <string name="actor_background">နောက်ခံ</string>
     <string name="authenticated_user_fail" formatted="true">အကောင့်မဝင်ရောက်နိုင်ပါ %s</string>
     <string name="none">ဘာမျှ</string>
-    <string name="min">အနည်းဆုံး</string>
-    <string name="subtitles_outline">အနားကွပ်</string>
+<string name="subtitles_outline">အနားကွပ်</string>
     <string name="home_random">ကျပန်း</string>
     <string name="subtitles_depressed">ချုံ့ပြီး</string>
     <string name="subtitle_offset_hint">1000 ms</string>
@@ -450,8 +411,7 @@
     <string name="app_layout_subtext">သင့်စက်ပစ္စည်းနှင့် ကိုက်ညီစေရန် အက်ပ်၏အသွင်အပြင်ကို ပြောင်းလဲပါ</string>
     <string name="add_repository">ရီပိုစစ်ထရီထည့်ရန်</string>
     <string name="is_adult">အသက်ပြည့်ပြီးသူများသာ</string>
-    <string name="repository_name_hint">ရီပိုစစ်ထရီအမည်</string>
-    <string name="repository_url_hint">ရီပိုစစ်ထရီ URL</string>
+<string name="repository_url_hint">ရီပိုစစ်ထရီ URL</string>
     <string name="plugin_loaded">ဖြည့်စွက်များ ထည့်ပြီး</string>
     <string name="provider_languages_tip">ဤဘာသာစကားများဖြင့် ဗီဒီယိုများကို ကြည့်ရှုပါ</string>
     <string name="plugin_downloaded">ဖြည့်စွက်များ ဒေါင်းလုဒ်လုပ်ပြီး</string>
@@ -472,27 +432,21 @@
     <string name="add_account">အကောင့်ထည့်မည်</string>
     <string name="create_account">အကောင့်ဖွင့်မည်</string>
     <string name="add_sync">စောင့်ကြည့်ခြင်းထည့်မည်</string>
-    <string name="added_sync_format" formatted="true">ထည့်ပြီး %s</string>
-    <string name="sync_score">အဆင့်သတ်မှတ်ထားပြီး</string>
+<string name="sync_score">အဆင့်သတ်မှတ်ထားပြီး</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="sync_total_episodes_none">/??</string>
     <string name="authenticated_user" formatted="true">%s ချိတ်ဆက်ပြီး</string>
-    <string name="disable">ပိတ်ပါ</string>
-    <string name="normal">ပုံမှန်</string>
-    <string name="all">အားလုံး</string>
-    <string name="max">အပြည့်</string>
-    <string name="downloaded_file">ဖိုင်ဒေါင်းလုဒ်လုပ်ပြီး</string>
+<string name="normal">ပုံမှန်</string>
+<string name="downloaded_file">ဖိုင်ဒေါင်းလုဒ်လုပ်ပြီး</string>
     <string name="actor_main">အဓိက</string>
     <string name="actor_supporting">ထောက်ပံ့သည်</string>
     <string name="home_source">ရင်းမြစ်</string>
     <string name="coming_soon">မကြာမီလာမည်…</string>
     <string name="quality_ts">TS</string>
     <string name="quality_blueray">Blu-ray</string>
-    <string name="resolution_and_title">အရည်အသွေးနှင့်ခေါင်းစဥ်</string>
-    <string name="title">ခေါင်းစဥ်</string>
+<string name="title">ခေါင်းစဥ်</string>
     <string name="error_invalid_id">အိုင်ဒီမမှန်ပါ</string>
-    <string name="view_public_repositories_button_short">အများမြင်နိုင်သော</string>
-    <string name="uppercase_all_subtitles">စာတန်းထိုးအားလုံးကို စာလုံးအကြီးပြောင်းပါ</string>
+<string name="uppercase_all_subtitles">စာတန်းထိုးအားလုံးကို စာလုံးအကြီးပြောင်းပါ</string>
     <string name="restart">ပြန်စတင်မည်</string>
     <string name="action_mark_as_watched">ကြည့်ပြီးအဖြစ်မှတ်ရန်</string>
     <string name="sort_by">အစီအစဥ်ချမှု</string>
@@ -514,8 +468,7 @@
     <string name="wifi">ဝိုင်ဖိုင်</string>
     <string name="mobile_data">မိုဘိုင်းဒေတာ</string>
     <string name="set_default">ပုံသေထားရန်</string>
-    <string name="profiles">ပရိုဖိုင်များ</string>
-    <string name="help">အကူအညီ</string>
+<string name="help">အကူအညီ</string>
     <string name="quality_profile_help">ဤနေရာတွင် သင်သည် အရင်းအမြစ်များကို မည်ကဲ့သို့ အစီအစဥ်ချမည်ကို ပြောင်းလဲနိုင်သည်။ ဗီဒီယိုတစ်ခုတွင် ပိုမိုဦးစားပေးပါက ရင်းမြစ်ရွေးချယ်မှုတွင် ပိုမိုမြင့်မားလာမည်ဖြစ်သည်။ အရင်းအမြစ် ဦးစားပေးနှင့် အရည်အသွေး ဦးစားပေး၏ ပေါင်းစုသည် ဗီဒီယို ဦးစားပေးဖြစ်သည်။ \n \nအရင်းအမြစ် A: 3 \nအရည်အသွေး B: 7 \nပေါင်းစပ်ဗီဒီယို ဦးစားပေး 10 ခု ရှိပါမည်။ \n \nမှတ်ချက်- ပေါင်းလဒ်သည် 10 သို့မဟုတ် ထို့ထက်ပိုပါက ထိုလင့်ခ်ကို တင်သည့်အခါ ဗီဒီယိုဖွင့်စက်သည် အလိုအလျောက် ဒေါင်းလုဒ်ကို ကျော်သွားမည်ဖြစ်သည်</string>
     <string name="profile_background_des">ပရိုဖိုင်နောက်ခံ</string>
     <string name="unable_to_inflate">UI ကို မှန်ကန်စွာ ဖန်တီး၍မရပါ၊ ၎င်းသည် အဓိက ချို့ယွင်းချက်တစ်ခုဖြစ်ပြီး ချက်ချင်းသတင်းပို့သင့်သည်။ %s</string>

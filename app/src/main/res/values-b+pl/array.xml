@@ -22,19 +22,7 @@
         <item>Beta</item>
     </string-array>
 
-    <array name="title_info_pref_names">
-        <item>@string/source_name</item>
-        <item>@string/resolution</item>
-        <item>@string/video_info</item>
-    </array>
-
-    <array name="title_info_pref_values">
-        <item>@string/show_name_key</item>
-        <item>@string/show_resolution_key</item>
-        <item>@string/show_media_info_key</item>
-    </array>
-
-    <array name="limit_title_pref_names">
+<array name="limit_title_pref_names">
         <item>@string/none</item>
         <item>16 znaków</item>
         <item>32 znaków</item>
@@ -51,16 +39,7 @@
         <item>-1</item>
     </array>
 
-    <array name="skip_sec_values">
-        <item>5</item>
-        <item>10</item>
-        <item>15</item>
-        <item>20</item>
-        <item>25</item>
-        <item>30</item>
-    </array>
-
-    <array name="video_buffer_length_names">
+<array name="video_buffer_length_names">
         <item>@string/automatic</item>
         <item>1min</item>
         <item>1min 30s</item>
@@ -144,16 +123,7 @@
         <item>500</item>
     </array>
 
-    <array name="poster_ui_options">
-        <item>@string/show_hd</item>
-        <item>@string/show_dub</item>
-        <item>@string/show_sub</item>
-        <item>@string/show_rating</item>
-        <item>@string/show_title</item>
-        <item>@string/show_episode_text</item>
-    </array>
-
-    <array name="poster_ui_options_values">
+<array name="poster_ui_options_values">
         <item>@string/show_hd_key</item>
         <item>@string/show_dub_key</item>
         <item>@string/show_sub_key</item>

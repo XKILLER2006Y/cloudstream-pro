@@ -56,6 +56,7 @@ import com.lagradost.cloudstream3.utils.UIHelper.navigate
 import com.lagradost.cloudstream3.utils.UIHelper.setAppBarNoScrollFlagsOnTV
 import com.lagradost.cloudstream3.utils.UIHelper.toPx
 import java.net.URI
+import androidx.core.graphics.toColorInt
 
 const val DOWNLOAD_NAVIGATE_TO = "downloadpage"
 
@@ -144,14 +145,12 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
                 if (fabBg != 0) {
                     binding.downloadStreamButton.setBackgroundResource(fabBg)
                 }
-                val monochromeColor = android.graphics.Color.parseColor(
-                    if (isLight) "#111318" else "#F5F6F8"
-                )
+                val monochromeColor = (if (isLight) "#111318" else "#F5F6F8").toColorInt()
                 val accentTint = android.content.res.ColorStateList.valueOf(monochromeColor)
                 binding.downloadStreamButton.iconTint = accentTint
                 binding.downloadStreamButton.setTextColor(monochromeColor)
                 binding.openLocalVideoButton.backgroundTintList = android.content.res.ColorStateList.valueOf(
-                    android.graphics.Color.parseColor(if (isLight) "#F2FFFFFF" else "#E014151A")
+                    (if (isLight) "#F2FFFFFF" else "#E014151A").toColorInt()
                 )
             } catch (_: Throwable) {}
         }
@@ -351,10 +350,8 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
             steamImageviewHolder.isVisible = isLayout(TV)
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            binding.downloadList.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
-                handleScroll(scrollY - oldScrollY)
-            }
+        binding.downloadList.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
+            handleScroll(scrollY - oldScrollY)
         }
 
         context?.let { downloadViewModel.updateHeaderList(it) }

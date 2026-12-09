@@ -12,9 +12,7 @@
     <string name="result_poster_img_des">Poster</string>
     <string name="search_poster_img_des">Poster</string>
     <string name="episode_poster_img_des">Poster tập phim</string>
-    <string name="home_main_poster_img_des">Poster chính</string>
-    <string name="home_next_random_img_des">Tập tiếp theo ngẫu nhiên</string>
-    <string name="go_back_img_des">Thoát</string>
+<string name="go_back_img_des">Thoát</string>
     <string name="home_change_provider_img_des">Thay đổi Nguồn phim</string>
     <string name="preview_background_img_des">Xem trước hình nền</string>
     <!-- TRANSLATE, BUT DON'T FORGET FORMAT -->
@@ -32,8 +30,7 @@
     <string name="search_hint">Tìm kiếm…</string>
     <string name="search_hint_site" formatted="true">Tìm kiếm %s…</string>
     <string name="no_data">Không có dữ liệu</string>
-    <string name="episode_more_options_des">Thêm tuỳ chọn</string>
-    <string name="next_episode">Tập tiếp theo</string>
+<string name="next_episode">Tập tiếp theo</string>
     <string name="result_tags">Thể loại</string>
     <string name="result_share">Chia sẻ</string>
     <string name="result_open_in_browser">Phát bằng Trình duyệt</string>
@@ -63,8 +60,7 @@
     <string name="download_canceled">Tải xuống đã hủy</string>
     <string name="download_done">Tải xuống thành công</string>
     <string name="stream">Luồng mạng</string>
-    <string name="error_loading_links_toast">Lỗi tải liên kết</string>
-    <string name="download_storage_text">Bộ nhớ trong</string>
+<string name="download_storage_text">Bộ nhớ trong</string>
     <string name="app_dubbed_text">Lồng tiếng</string>
     <string name="app_subbed_text">Phụ đề</string>
     <string name="popup_delete_file">Xóa Tệp</string>
@@ -76,16 +72,13 @@
     <string name="home_play">Phát</string>
     <string name="home_info">Thông tin</string>
     <string name="filter_bookmarks">Lọc danh sách của tôi</string>
-    <string name="error_bookmarks_text">Danh sách của tôi</string>
-    <string name="action_remove_from_bookmarks">Xóa</string>
-    <string name="action_add_to_bookmarks">Đặt trạng thái xem</string>
+<string name="action_add_to_bookmarks">Đặt trạng thái xem</string>
     <string name="sort_apply">Áp dụng</string>
     <string name="sort_copy">Sao chép</string>
     <string name="sort_close">Đóng</string>
     <string name="sort_clear">Xóa</string>
     <string name="sort_save">Lưu</string>
-    <string name="player_speed">Tốc độ phát</string>
-    <string name="subtitles_settings">Cài đặt phụ đề</string>
+<string name="subtitles_settings">Cài đặt phụ đề</string>
     <string name="subs_text_color">Màu chữ</string>
     <string name="subs_outline_color">Màu viền</string>
     <string name="subs_background_color">Màu nền</string>
@@ -94,9 +87,7 @@
     <string name="subs_subtitle_elevation">Độ nâng phụ đề</string>
     <string name="subs_font">Kiểu chữ</string>
     <string name="subs_font_size">Kích thước chữ</string>
-    <string name="search_provider_text_providers">Tìm kiếm theo nguồn phim</string>
-    <string name="search_provider_text_types">Tìm kiếm theo thể loại</string>
-    <string name="benene_count_text">%d lượt ủng hộ đã gửi đến nhà phát triển</string>
+<string name="benene_count_text">%d lượt ủng hộ đã gửi đến nhà phát triển</string>
     <string name="benene_count_text_none">Không có lượt ủng hộ đã nhận</string>
     <string name="subs_auto_select_language">Tự động chọn ngôn ngữ</string>
     <string name="subs_download_languages">Ngôn ngữ tải xuống</string>
@@ -133,22 +124,18 @@
     <string name="double_tap_to_seek_amount_settings">Thời lượng tua (Giây)</string>
     <string name="double_tap_to_seek_settings_des">Nhấn hai lần vào cạnh trái hoặc phải để tua về trước hoặc sau</string>
     <string name="double_tap_to_pause_settings_des">Nhấn vào giữa hai lần để tạm dừng</string>
-    <string name="use_system_brightness_settings">Sử dụng độ sáng hệ thống</string>
-    <string name="use_system_brightness_settings_des">Dùng độ sáng hệ thống thay cho lớp phủ tối trong trình phát ứng dụng</string>
-    <string name="episode_sync_settings">Cập nhật tiến trình xem</string>
+<string name="episode_sync_settings">Cập nhật tiến trình xem</string>
     <string name="episode_sync_settings_des">Tự động đồng bộ tiến trình hiện tại của bạn</string>
     <string name="restore_settings">Khôi phục dữ liệu từ bản sao lưu</string>
     <string name="backup_settings">Sao lưu dữ liệu</string>
-    <string name="restore_success">Đã tải tệp sao lưu</string>
-    <string name="restore_failed_format" formatted="true">Không thể khôi phục dữ liệu từ %s</string>
+<string name="restore_failed_format" formatted="true">Không thể khôi phục dữ liệu từ %s</string>
     <string name="backup_success">Dữ liệu đã lưu</string>
     <string name="backup_failed">Thiếu quyền truy cập bộ nhớ. Vui lòng thử lại.</string>
     <string name="backup_failed_error_format">Lỗi khi sao lưu %s</string>
     <string name="search">Tìm kiếm</string>
     <string name="category_account">Tài khoản và Bảo mật</string>
     <string name="category_updates">Cập nhật và Sao lưu</string>
-    <string name="settings_info">Thông tin</string>
-    <string name="advanced_search">Tìm kiếm nâng cao</string>
+<string name="advanced_search">Tìm kiếm nâng cao</string>
     <string name="advanced_search_des">Cung cấp cho bạn kết quả tìm kiếm được phân loại theo từng nguồn phim</string>
     <string name="show_fillers_settings">Hiển thị tập phụ cho anime</string>
     <string name="show_trailers_settings">Hiển thị trailer</string>
@@ -159,15 +146,12 @@
     <string name="updates_settings_des">Tự động tìm kiếm bản cập nhật mới sau khi khởi động ứng dụng.</string>
     <string name="github">Github</string>
     <string name="lightnovel">Ứng dụng đọc tiểu thuyết của cùng nhà phát triển</string>
-    <string name="anim">Ứng dụng xem Anime của cùng nhà phát triển</string>
-    <string name="discord">Tham gia cộng đồng trên Discord</string>
+<string name="discord">Tham gia cộng đồng trên Discord</string>
     <string name="benene">Gửi ủng hộ tới nhà phát triển</string>
     <string name="benene_des">Gửi ủng hộ</string>
     <string name="app_language">Ngôn ngữ ứng dụng</string>
-    <string name="no_chromecast_support_toast">Nguồn phim này chưa hỗ trợ Chromecast</string>
-    <string name="no_links_found_toast">Không tìm thấy liên kết</string>
-    <string name="copy_link_toast">Đã sao chép liên kết vào bảng nhớ tạm</string>
-    <string name="play_episode_toast">Phát Tập phim</string>
+<string name="no_links_found_toast">Không tìm thấy liên kết</string>
+<string name="play_episode_toast">Phát Tập phim</string>
     <string name="subs_default_reset_toast">Đặt lại giá trị mặc định</string>
     <string name="season">Mùa</string>
     <string name="no_season">Không có mùa nào</string>
@@ -183,20 +167,13 @@
     <string name="cancel">Hủy bỏ</string>
     <string name="pause">Tạm dừng</string>
     <string name="resume">Tiếp tục</string>
-    <string name="go_back_30">-30</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="delete_message">%s sẽ bị xoá vĩnh viễn \nBạn có chắc chắn không?</string>
-    <string name="resume_time_left" formatted="true">%d phút\ncòn lại</string>
-    <string name="status_ongoing">Đang chiếu</string>
+<string name="status_ongoing">Đang chiếu</string>
     <string name="status_completed">Hoàn thành</string>
-    <string name="status">Trạng Thái</string>
-    <string name="year">Năm</string>
-    <string name="rating">Đánh giá</string>
-    <string name="duration">Thời lượng</string>
-    <string name="site">Nguồn</string>
-    <string name="synopsis">Tóm tắt phim</string>
-    <string name="queued">Hàng chờ</string>
-    <string name="no_subtitles">Không có phụ đề</string>
+<string name="year">Năm</string>
+<string name="synopsis">Tóm tắt phim</string>
+<string name="no_subtitles">Không có phụ đề</string>
     <string name="action_default">Mặc định</string>
     <string name="free_storage">Còn trống</string>
     <string name="used_storage">Đã sử dụng</string>
@@ -230,8 +207,7 @@
     <string name="render_error">Lỗi kết xuất</string>
     <string name="unexpected_error">Lỗi trình phát bất ngờ</string>
     <string name="storage_error">Lỗi tải xuống. Hãy kiểm tra quyền truy cập bộ nhớ</string>
-    <string name="episode_action_chromecast_episode">Truyền tập phim</string>
-    <string name="episode_action_chromecast_mirror">Truyền nguồn thay thế</string>
+<string name="episode_action_chromecast_mirror">Truyền nguồn thay thế</string>
     <string name="episode_action_play_in_app">Phát bằng ứng dụng</string>
     <string name="episode_action_play_in_format">Phát bằng %s</string>
     <string name="episode_action_auto_download">Tự động tải xuống</string>
@@ -252,10 +228,8 @@
     <string name="dont_show_again">Không hiện lại</string>
     <string name="skip_update">Bỏ qua bản cập nhật này</string>
     <string name="update">Cập nhật</string>
-    <string name="watch_quality_pref">Chất lượng xem ưu tiên (WiFi)</string>
-    <string name="limit_title">Số ký tự tối đa tiêu đề trình phát</string>
-    <string name="limit_title_rez">Hiển thị thông tin trình phát</string>
-    <string name="video_buffer_size_settings">Kích thước bộ đệm video</string>
+<string name="limit_title">Số ký tự tối đa tiêu đề trình phát</string>
+<string name="video_buffer_size_settings">Kích thước bộ đệm video</string>
     <string name="video_buffer_length_settings">Thời lượng bộ đệm video</string>
     <string name="video_buffer_disk_settings">Bộ nhớ đệm video trên thiết bị</string>
     <string name="video_buffer_clear_settings">Xoá bộ nhớ đệm hình ảnh và video</string>
@@ -267,8 +241,7 @@
     <string name="remove_site_pref">Xoá trang web</string>
     <string name="add_site_summary">Thêm bản sao của trang hiện có bằng một URL khác</string>
     <string name="download_path_pref">Đường dẫn tải xuống</string>
-    <string name="nginx_url_pref">Địa chỉ máy chủ Nginx</string>
-    <string name="display_subbed_dubbed_settings">Hiển thị Anime Lồng tiếng/Phụ đề</string>
+<string name="display_subbed_dubbed_settings">Hiển thị Anime Lồng tiếng/Phụ đề</string>
     <string name="resize_fit">Vừa màn hình</string>
     <string name="resize_fill">Kéo dãn</string>
     <string name="resize_zoom">Phóng to</string>
@@ -279,8 +252,7 @@
     <string name="provider_lang_settings">Ngôn ngữ mở rộng</string>
     <string name="app_layout">Bố cục ứng dụng</string>
     <string name="preferred_media_settings">Thể loại ưu tiên</string>
-    <string name="enable_nsfw_on_providers">Kích hoạt NSFW trên các Tiện ích mở rộng được hỗ trợ</string>
-    <string name="subtitles_encoding">Mã hoá phụ đề</string>
+<string name="subtitles_encoding">Mã hoá phụ đề</string>
     <string name="category_providers">Nguồn phim</string>
     <string name="category_ui">Giao diện</string>
     <string name="automatic">Tự động</string>
@@ -299,16 +271,14 @@
     <string name="example_site_name">Tên trang mới</string>
     <string name="example_site_url">https://example.com</string>
     <string name="example_lang_name">Mã ngôn ngữ (vi)</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="account">tài khoản</string>
+<string name="account">tài khoản</string>
     <string name="logout">Đăng xuất</string>
     <string name="login">Đăng nhập</string>
     <string name="switch_account">Đổi tài khoản</string>
     <string name="add_account">Thêm tài khoản</string>
     <string name="create_account">Tạo tài khoản</string>
     <string name="add_sync">Thêm theo dõi</string>
-    <string name="added_sync_format" formatted="true">Đã thêm %s</string>
-    <string name="upload_sync">Đồng bộ</string>
+<string name="upload_sync">Đồng bộ</string>
     <string name="sync_score">Đánh giá</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="sync_total_episodes_none">/??</string>
@@ -318,10 +288,7 @@
     <!-- ============ -->
     <string name="none">Không có</string>
     <string name="normal">Bình thường</string>
-    <string name="all">Tất cả</string>
-    <string name="max">Tối đa</string>
-    <string name="min">Tối thiểu</string>
-    <string name="subtitles_outline">Viền</string>
+<string name="subtitles_outline">Viền</string>
     <string name="subtitles_depressed">Chìm</string>
     <string name="subtitles_shadow">Đổ bóng</string>
     <string name="subtitles_raised">Nâng</string>
@@ -367,8 +334,7 @@
     <string name="quality_webrip">Web</string>
     <string name="poster_image">Ảnh Poster</string>
     <string name="category_player">Trình phát</string>
-    <string name="resolution_and_title">Độ phân giải và Tên</string>
-    <string name="title">Tên</string>
+<string name="title">Tên</string>
     <string name="resolution">Độ phân giải</string>
     <string name="error_invalid_id">Id không hợp lệ</string>
     <string name="error_invalid_data">Lỗi dữ liệu</string>
@@ -377,8 +343,7 @@
     <string name="subtitles_remove_captions">Xóa bỏ chú thích chi tiết trong phụ đề</string>
     <string name="subtitles_remove_bloat">Xóa quảng cáo trong phụ đề</string>
     <string name="subtitles_filter_lang">Lọc theo ngôn ngữ ưu tiên</string>
-    <string name="extras">Thêm</string>
-    <string name="trailer">Trailer</string>
+<string name="trailer">Trailer</string>
     <string name="network_adress_example">https://example.com/example.mp4</string>
     <string name="referer">Đề xuất (tuỳ chọn)</string>
     <string name="next">Tiếp theo</string>
@@ -390,8 +355,7 @@
     <string name="setup_done">Hoàn tất</string>
     <string name="extensions">Tiện ích mở rộng</string>
     <string name="add_repository">Thêm kho nguồn phim</string>
-    <string name="repository_name_hint">Tên kho nguồn phim (Tùy chọn)</string>
-    <string name="repository_url_hint">URL kho nguồn phim hoặc Mã ngắn</string>
+<string name="repository_url_hint">URL kho nguồn phim hoặc Mã ngắn</string>
     <string name="plugin_loaded">Tiện ích mở rộng đã tải</string>
     <string name="plugin_deleted">Tiện ích mở rộng đã xoá</string>
     <string name="plugin_load_fail" formatted="true">Không tải được %s</string>
@@ -409,28 +373,23 @@
     <string name="plugins_disabled" formatted="true">Đã vô hiệu: %d</string>
     <string name="plugins_not_downloaded" formatted="true">Chưa tải xuống: %d</string>
     <string name="blank_repo_message">CloudStream không có sẵn trang web nào. Bạn cần cài đặt các trang web từ kho lưu trữ. \n \nHãy tham gia Discord của chúng tôi hoặc tìm kiếm trực tuyến.</string>
-    <string name="view_public_repositories_button">Xem các kho nguồn phim của cộng đồng</string>
-    <string name="view_public_repositories_button_short">Danh sách công khai</string>
-    <string name="uppercase_all_subtitles">In hoa toàn bộ phụ đề</string>
+<string name="uppercase_all_subtitles">In hoa toàn bộ phụ đề</string>
     <string name="download_all_plugins_from_repo">Cảnh báo: CloudStream không chịu trách nhiệm về các tiện ích mở rộng bên thứ ba và không cung cấp bất kỳ sự hỗ trợ nào!</string>
     <string name="single_plugin_disabled" formatted="true">%s (Đã vô hiệu)</string>
     <string name="tracks">Âm thanh &amp; video</string>
     <string name="audio_tracks">Âm thanh</string>
     <string name="video_tracks">Video</string>
-    <string name="apply_on_restart">Khởi động lại ứng dụng để thấy các thay đổi.</string>
-    <string name="safe_mode_title">Chế độ an toàn được bật</string>
+<string name="safe_mode_title">Chế độ an toàn được bật</string>
     <string name="safe_mode_description">Tất cả tiện ích mở rộng đã được tắt do ứng dụng bị ngừng bất thường để giúp bạn tìm ra vấn đề gây lỗi.</string>
     <string name="safe_mode_crash_info">Xem thông tin sự cố</string>
     <string name="history">Lịch sử</string>
     <string name="action_mark_as_watched">Đánh dấu là đã xem</string>
-    <string name="automatic_plugin_download">Tự động tải xuống tiện ích mở rộng</string>
-    <string name="redo_setup_process">Làm lại tiến trình thiết lập</string>
+<string name="redo_setup_process">Làm lại tiến trình thiết lập</string>
     <string name="apk_installer_settings">Trình cài đặt APK</string>
     <string name="apk_installer_settings_des">Một số thiết bị không hỗ trợ trình cài đặt gói mới. Hãy thử chọn chế độ tương thích cũ nếu các bản cập nhật không thể cài đặt.</string>
     <string name="season_format">%1$s %2$d%3$s</string>
     <string name="play_trailer_button">Phát Trailer</string>
-    <string name="automatic_plugin_download_summary">Tự động cài đặt tất cả tiện ích mở rộng chưa được cài đặt từ những kho nguồn phim đã thêm.</string>
-    <string name="update_started">Cập nhật đã bắt đầu</string>
+<string name="update_started">Cập nhật đã bắt đầu</string>
     <string name="pref_category_links">Liên kết</string>
     <string name="hls_playlist">Danh sách HLS</string>
     <string name="player_pref">Trình phát ưu tiên</string>
@@ -448,8 +407,7 @@
     <string name="pref_category_player_features">Tính năng trình phát</string>
     <string name="pref_category_subtitles">Phụ đề</string>
     <string name="pref_category_player_layout">Bố cục</string>
-    <string name="pref_category_defaults">Mặc định</string>
-    <string name="pref_category_looks">Giao diện</string>
+<string name="pref_category_looks">Giao diện</string>
     <string name="pref_category_ui_features">Tính năng</string>
     <string name="plugins_updated" formatted="true">Đã cập nhật %d plugin</string>
     <string name="extension_description">Mô tả</string>
@@ -496,9 +454,7 @@
     <string name="empty_library_logged_in_message">Danh sách này trống. Vui lòng thử chuyển sang danh sách khác.</string>
     <string name="sort_alphabetical_a">Chữ cái (A đến Z)</string>
     <string name="select_library">Chọn Thư viện</string>
-    <string name="test_log">Nhật ký</string>
-    <string name="watch_quality_pref_data">Chất lượng xem ưu tiên (Dữ liệu di động)</string>
-    <string name="test_failed">Thất bại</string>
+<string name="test_failed">Thất bại</string>
     <string name="test_passed">Thành công</string>
     <string name="start">Bắt đầu</string>
     <string name="category_provider_test">Kiểm tra nguồn phim</string>
@@ -526,18 +482,15 @@
     <string name="wifi">Wi-Fi</string>
     <string name="use">Sử dụng</string>
     <string name="edit">Điều chỉnh</string>
-    <string name="profiles">Hồ sơ</string>
-    <string name="help">Trợ giúp</string>
+<string name="help">Trợ giúp</string>
     <string name="profile_background_des">Nền hồ sơ</string>
     <string name="quality_profile_help">Tại đây bạn có thể thay đổi cách sắp xếp các nguồn. Nếu video có mức độ ưu tiên cao hơn thì video đó sẽ xuất hiện cao hơn trong lựa chọn nguồn. Tổng ưu tiên nguồn và ưu tiên chất lượng là ưu tiên video. \n \nNguồn A: 3 \nChất lượng B: 7 \nSẽ có mức độ ưu tiên video kết hợp là 10. \n \nLƯU Ý: Nếu tổng là 10 hoặc nhiều hơn, trình phát sẽ tự động bỏ tải khi liên kết đó được tải!</string>
     <string name="qualities">Chất lượng</string>
     <string name="already_voted">Bạn đã bình chọn</string>
-    <string name="disable">Tắt</string>
-    <string name="no_repository_found_error">Không tìm thấy kho nguồn phim, hãy kiểm tra URL và thử lại với VPN</string>
+<string name="no_repository_found_error">Không tìm thấy kho nguồn phim, hãy kiểm tra URL và thử lại với VPN</string>
     <string name="no_plugins_found_error">Không tìm thấy tiện ích mở rộng</string>
     <string name="unable_to_inflate">Không thể khởi tạo UI, đây là một LỖI LỚN và cần được báo cáo ngay lập tức tới %s</string>
-    <string name="automatic_plugin_download_mode_title">Chọn chế độ lọc tiện ích mở rộng tải xuống</string>
-    <string name="favorite_removed">%s đã xóa khỏi mục yêu thích</string>
+<string name="favorite_removed">%s đã xóa khỏi mục yêu thích</string>
     <string name="favorites_list_name">Yêu thích</string>
     <string name="favorite_added">%s đã thêm vào mục yêu thích</string>
     <string name="duplicate_message_multiple" formatted="true">Các mục có thể trùng lặp đã được tìm thấy trong thư viện của bạn: \n \n%s \n \nBạn vẫn muốn thêm mục này, thay thế những mục hiện có hay hủy hành động?</string>
@@ -552,8 +505,7 @@
     <string name="duplicate_replace">Thay thế</string>
     <string name="duplicate_add">Thêm vào</string>
     <string name="action_subscribe">Đăng ký</string>
-    <string name="action_remove_from_favorites">Xóa khỏi mục yêu thích</string>
-    <string name="select_an_account">Chọn hồ sơ của bạn</string>
+<string name="select_an_account">Chọn hồ sơ của bạn</string>
     <string name="duplicate_message_single">Có vẻ như một mục có khả năng trùng lặp đã tồn tại trong thư viện của bạn: \'%s.\' \n \nBạn vẫn muốn thêm mục này, thay thế mục hiện có hay hủy hành động?</string>
     <string name="enter_pin">Nhập mã PIN</string>
     <string name="pin">PIN</string>
@@ -613,9 +565,7 @@
     <string name="device_pin_error_message">Không lấy được mã PIN, vui lòng thử xác thực cục bộ</string>
     <string name="downloads_empty">Không có tải xuống nào.</string>
     <string name="auth_locally">Xác thực cục bộ</string>
-    <string name="episode_action_cast_mirror">Truyền nguồn thay thế</string>
-    <string name="play_from_beginning_img_des">Phát từ đầu</string>
-    <string name="open_local_video">Mở video có sẵn</string>
+<string name="open_local_video">Mở video có sẵn</string>
     <string name="test_warning">Cảnh báo</string>
     <string name="sort_release_date_new">Ngày phát hành (Mới đến Cũ)</string>
     <string name="downloads_delete_select">Chọn mục để xoá</string>
@@ -657,8 +607,7 @@
     <string name="sort_button_rating">Xếp hạng %s</string>
     <string name="sort_button_date">Ngày %s</string>
     <string name="sort_button_episode">Tập %s</string>
-    <string name="update_plugins">Cập nhật tiện ích mở rộng</string>
-    <string name="no_plugins_updated_manually">Không có tiện ích mở rộng nào được cập nhật.</string>
+<string name="no_plugins_updated_manually">Không có tiện ích mở rộng nào được cập nhật.</string>
     <string name="sort_episodes_date_oldest">Ngày phát sóng (Cũ nhất)</string>
     <string name="plugins_updated_manually">Đã cập nhật thành công %d tiện ích mở rộng</string>
     <string name="sort_episodes_rating_high_low">Xếp hạng (Cao nhất)</string>
@@ -704,8 +653,7 @@
     <string name="action_reload">Đã tải lại</string>
     <string name="reload_provider">Tải lại nguồn phim</string>
     <string name="name">Tên</string>
-    <string name="resolution_and_name">Độ phân giải và tên</string>
-    <string name="episode_action_play_mirror">Phát nguồn thay thế</string>"
+<string name="episode_action_play_mirror">Phát nguồn thay thế</string>"
     <string name="subs_subtitle_alignment">Căn chỉnh phụ đề</string>
     <string name="bottom_left">Dưới trái</string>
     <string name="bottom_center">Dưới giữa</string>

@@ -199,6 +199,17 @@
                             android:id="@+id/media_route_button_holder"
                             android:layout_gravity="center_vertical|end">
 
+                        <ImageView
+                                android:id="@+id/tv_cast_button"
+                                android:layout_width="44dp"
+                                android:layout_height="44dp"
+                                android:padding="10dp"
+                                android:layout_gravity="end|center_vertical"
+                                android:background="?android:attr/selectableItemBackgroundBorderless"
+                                android:src="@drawable/ic_cast_24"
+                                android:contentDescription="@string/cast_to_tv_title"
+                                app:tint="?attr/textColor" />
+
                         <androidx.mediarouter.app.MediaRouteButton
                                 android:layout_gravity="end|center_vertical"
                                 android:id="@+id/media_route_button"

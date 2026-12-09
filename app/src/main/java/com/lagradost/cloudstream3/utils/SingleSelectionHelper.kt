@@ -10,6 +10,8 @@ import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.graphics.toColorInt
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.marginLeft
@@ -91,9 +93,7 @@ object SingleSelectionHelper {
         }
         GlassHelper.applyDialogSurface(dialog, binding.root, 28)
         if (GlassHelper.isLightTheme(this)) {
-            listView.divider = android.graphics.drawable.ColorDrawable(
-                android.graphics.Color.parseColor("#1F000000")
-            )
+            listView.divider = "#1F000000".toColorInt().toDrawable()
             listView.dividerHeight = 1
         }
 

@@ -12,11 +12,8 @@
     <string name="download_time_left_sec_format" formatted="true">%1$ds</string>
     <string name="search_poster_img_des">پۆستەر</string>
     <string name="episode_poster_img_des">پۆستەری ئەڵقە</string>
-    <string name="home_main_poster_img_des">پۆستەری سەرەکی</string>
-    <string name="home_next_random_img_des">داهاتوو بە هەڕەمەکی</string>
-    <string name="go_back_img_des">گەڕانەوە</string>
-    <string name="play_from_beginning_img_des">لە سەرەتاوە دەست پێ بکە</string>
-    <string name="home_change_provider_img_des">گۆڕینی دابینکەر</string>
+<string name="go_back_img_des">گەڕانەوە</string>
+<string name="home_change_provider_img_des">گۆڕینی دابینکەر</string>
     <string name="preview_background_img_des">پێشبینی پاشبنەما</string>
     <string name="player_speed_text_format" formatted="true">خێرای(x%.2f)</string>
     <string name="rated_format" formatted="true">هەڵسەنگاندن:%.1f</string>
@@ -33,8 +30,7 @@
     <string name="speech_recognition_unavailable">ناسینەوەی قسەکردن بەردەست نییە</string>
     <string name="begin_speaking">دەست بکە بە قسەکردن…</string>
     <string name="no_data">هیچ داتایەک نییە</string>
-    <string name="episode_more_options_des">هەڵبژاردنی زیاتر</string>
-    <string name="next_episode">ئەڵقەی داهاتوو</string>
+<string name="next_episode">ئەڵقەی داهاتوو</string>
     <string name="result_tags">ژانرەکان</string>
     <string name="result_share">شەیر</string>
     <string name="result_open_in_browser">بکەرەوە لە براوزەر</string>
@@ -76,9 +72,7 @@
     <string name="home_expanded_hide">شاردنەوە</string>
     <string name="home_info">زانیاری</string>
     <string name="filter_bookmarks">فلتەرکردنی ئاماژەکان</string>
-    <string name="error_bookmarks_text">ئاماژەکان</string>
-    <string name="action_remove_from_bookmarks">لابردن</string>
-    <string name="action_add_to_bookmarks">دۆخی تەماشاکردن دابنێ</string>
+<string name="action_add_to_bookmarks">دۆخی تەماشاکردن دابنێ</string>
     <string name="sort_apply">جێبەجێکردن</string>
     <string name="sort_copy">کۆپی</string>
     <string name="sort_close">داخستن</string>

@@ -11,9 +11,7 @@
     <string name="result_poster_img_des">Poster</string>
     <string name="search_poster_img_des">Poster</string>
     <string name="episode_poster_img_des">Poster epizode</string>
-    <string name="home_main_poster_img_des">Glavni poster</string>
-    <string name="home_next_random_img_des">Sljedeće slučajno odabrano</string>
-    <string name="go_back_img_des">Idi natrag</string>
+<string name="go_back_img_des">Idi natrag</string>
     <string name="home_change_provider_img_des">Promijeni pružatelja usluge</string>
     <string name="preview_background_img_des">Pregled slike pozadine</string>
     <!-- TRANSLATE, BUT DON'T FORGET FORMAT -->
@@ -31,8 +29,7 @@
     <string name="search_hint">Traži …</string>
     <string name="search_hint_site" formatted="true">Traži %s …</string>
     <string name="no_data">Nema podataka</string>
-    <string name="episode_more_options_des">Više opcija</string>
-    <string name="next_episode">Sljedeća epizoda</string>
+<string name="next_episode">Sljedeća epizoda</string>
     <string name="result_tags">Žanrovi</string>
     <string name="result_share">Dijeli</string>
     <string name="result_open_in_browser">Otvori u pregledniku</string>
@@ -62,8 +59,7 @@
     <string name="download_canceled">Preuzimanje otkazano</string>
     <string name="download_done">Preuzimanje dovršeno</string>
     <string name="stream">Mrežni stream</string>
-    <string name="error_loading_links_toast">Pogreška pri učitavanju poveznica</string>
-    <string name="download_storage_text">Interna pohrana</string>
+<string name="download_storage_text">Interna pohrana</string>
     <string name="app_dubbed_text">Sinkronizacija</string>
     <string name="app_subbed_text">Titlovi</string>
     <string name="popup_delete_file">Izbriši datoteku</string>
@@ -75,16 +71,13 @@
     <string name="home_play">Pokreni</string>
     <string name="home_info">Informacije</string>
     <string name="filter_bookmarks">Filtriraj oznake</string>
-    <string name="error_bookmarks_text">Oznake</string>
-    <string name="action_remove_from_bookmarks">Ukloni</string>
-    <string name="action_add_to_bookmarks">Postavi status gledanja</string>
+<string name="action_add_to_bookmarks">Postavi status gledanja</string>
     <string name="sort_apply">Primijeni</string>
     <string name="sort_copy">Kopiraj</string>
     <string name="sort_close">Zatvori</string>
     <string name="sort_clear">Izbriši</string>
     <string name="sort_save">Spremi</string>
-    <string name="player_speed">Brzina playera</string>
-    <string name="subtitles_settings">Postavke titlova</string>
+<string name="subtitles_settings">Postavke titlova</string>
     <string name="subs_text_color">Boja teksta</string>
     <string name="subs_outline_color">Boja konture</string>
     <string name="subs_background_color">Boja pozadine</string>
@@ -93,9 +86,7 @@
     <string name="subs_subtitle_elevation">Visina titlova</string>
     <string name="subs_font">Font</string>
     <string name="subs_font_size">Veličina fonta</string>
-    <string name="search_provider_text_providers">Traži koristeći pružatelje usluga</string>
-    <string name="search_provider_text_types">Traži koristeći vrste</string>
-    <string name="benene_count_text">%d banana dano programerima</string>
+<string name="benene_count_text">%d banana dano programerima</string>
     <string name="benene_count_text_none">Nisi dao ni jednu bananu</string>
     <string name="subs_auto_select_language">Automatski odabir jezika</string>
     <string name="subs_download_languages">Preuzmi jezike</string>
@@ -133,22 +124,18 @@
     <string name="double_tap_to_seek_amount_settings">Količina pomicanja u playeru (sekunde)</string>
     <string name="double_tap_to_seek_settings_des">Dodirni dvaput desnu ili lijevu stranu za pomicanje prema naprijed ili natrag</string>
     <string name="double_tap_to_pause_settings_des">Dodirni dvaput u sredinu za pauziranje</string>
-    <string name="use_system_brightness_settings">Koristi svjetlinu sustava</string>
-    <string name="use_system_brightness_settings_des">Koristi svjetlinu sustava u playeru aplikacija umjesto tamnog preklopa</string>
-    <string name="episode_sync_settings">Ažuriraj napredak gledanja</string>
+<string name="episode_sync_settings">Ažuriraj napredak gledanja</string>
     <string name="episode_sync_settings_des">Automatski sinkronizira vaš trenutni napredak u filmu ili epizodi</string>
     <string name="restore_settings">Obnovi podatke iz sigurnosne kopije</string>
     <string name="backup_settings">Sigurnosno kopiranje podataka</string>
-    <string name="restore_success">Datoteka sigurnosne kopije je učitana</string>
-    <string name="restore_failed_format" formatted="true">Obnavljanje podataka iz datoteke %s nije uspjelo</string>
+<string name="restore_failed_format" formatted="true">Obnavljanje podataka iz datoteke %s nije uspjelo</string>
     <string name="backup_success">Podaci pohranjeni</string>
     <string name="backup_failed">Nedostaju dozvole za pohranu, pokušaj ponovo.</string>
     <string name="backup_failed_error_format">Pogreška pri sigurnosnom kopiranju %s</string>
     <string name="search">Traži</string>
     <string name="category_account">Računi i sigurnost</string>
     <string name="category_updates">Ažuriranja i sigurnosna kopija</string>
-    <string name="settings_info">Informacije</string>
-    <string name="advanced_search">Napredna pretraga</string>
+<string name="advanced_search">Napredna pretraga</string>
     <string name="advanced_search_des">Daje rezultate pretrage odvojene prema pružatelju usluga</string>
     <string name="show_fillers_settings">Prikaži dodatnu epizodu za anime</string>
     <string name="show_trailers_settings">Prikaži trailere</string>
@@ -159,15 +146,12 @@
     <string name="updates_settings_des">Automatski traži nova ažuriranja nakon pokretanja aplikacije.</string>
     <string name="github">Github</string>
     <string name="lightnovel">Aplikacija za romane od istih programera</string>
-    <string name="anim">Anime aplikacija od istih programera</string>
-    <string name="discord">Pridruži se Discordu</string>
+<string name="discord">Pridruži se Discordu</string>
     <string name="benene">Daj bananu programerima</string>
     <string name="benene_des">Dane banane</string>
     <string name="app_language">Jezik aplikacije</string>
-    <string name="no_chromecast_support_toast">Ovaj pružatelj usluga nema podršku za Chromecast</string>
-    <string name="no_links_found_toast">Nisu pronađene poveznice</string>
-    <string name="copy_link_toast">Poveznica je kopirana u međuspremnik</string>
-    <string name="play_episode_toast">Pokreni epizodu</string>
+<string name="no_links_found_toast">Nisu pronađene poveznice</string>
+<string name="play_episode_toast">Pokreni epizodu</string>
     <string name="subs_default_reset_toast">Vrati na zadanu vrijednost</string>
     <string name="season">Sezona</string>
     <string name="no_season">Nema sezone</string>
@@ -183,20 +167,13 @@
     <string name="cancel">Odustani</string>
     <string name="pause">Pauziraj</string>
     <string name="resume">Nastavi</string>
-    <string name="go_back_30">−30</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="delete_message" formatted="true">Ovo će trajno izbrisati %s \nJeste li sigurni?</string>
-    <string name="resume_time_left" formatted="true">%dmin \npreostalo</string>
-    <string name="status_ongoing">U tijeku</string>
+<string name="status_ongoing">U tijeku</string>
     <string name="status_completed">Završeno</string>
-    <string name="status">Status</string>
-    <string name="year">Godina</string>
-    <string name="rating">Ocjena</string>
-    <string name="duration">Trajanje</string>
-    <string name="site">Stranica</string>
-    <string name="synopsis">Sinopsis</string>
-    <string name="queued">u redu čekanja</string>
-    <string name="no_subtitles">Bez titlova</string>
+<string name="year">Godina</string>
+<string name="synopsis">Sinopsis</string>
+<string name="no_subtitles">Bez titlova</string>
     <string name="action_default">Zadano</string>
     <string name="free_storage">Slobodno</string>
     <string name="used_storage">Iskorišteno</string>
@@ -230,8 +207,7 @@
     <string name="render_error">Pogreška u prikazu</string>
     <string name="unexpected_error">Neočekivana pogreška playera</string>
     <string name="storage_error">Pogreška tijekom preuzimanja, provjeri dozvole za pohranu</string>
-    <string name="episode_action_chromecast_episode">Chromecast epizoda</string>
-    <string name="episode_action_chromecast_mirror">Chromecast duplikat</string>
+<string name="episode_action_chromecast_mirror">Chromecast duplikat</string>
     <string name="episode_action_play_in_app">Pokreni u aplikaciji</string>
     <string name="episode_action_play_in_format">Pokreni u %s</string>
     <string name="episode_action_auto_download">Automatsko preuzimanje</string>
@@ -252,10 +228,8 @@
     <string name="dont_show_again">Nemoj više prikazivati</string>
     <string name="skip_update">Preskoči ovo ažuriranje</string>
     <string name="update">Ažuriraj</string>
-    <string name="watch_quality_pref">Preferirana kvaliteta gledanja (WiFi)</string>
-    <string name="limit_title">Maksimalni broj znakova u naslovu video playera</string>
-    <string name="limit_title_rez">Prikaži podatke playera</string>
-    <string name="video_buffer_size_settings">Veličina međuspremnika videa</string>
+<string name="limit_title">Maksimalni broj znakova u naslovu video playera</string>
+<string name="video_buffer_size_settings">Veličina međuspremnika videa</string>
     <string name="video_buffer_length_settings">Duljina međuspremnika videa</string>
     <string name="video_buffer_disk_settings">Predmemorija videa na disku</string>
     <string name="video_buffer_clear_settings">Izbriši predmemoriju videa i slika</string>
@@ -267,8 +241,7 @@
     <string name="remove_site_pref">Ukloni web stranicu</string>
     <string name="add_site_summary">Dodajte klon postojeće web-lokacije s drugim url-om</string>
     <string name="download_path_pref">Putanja preuzimanja</string>
-    <string name="nginx_url_pref">NGINX server URL</string>
-    <string name="display_subbed_dubbed_settings">Prikaži sinkronizirani anime ili s titlovima</string>
+<string name="display_subbed_dubbed_settings">Prikaži sinkronizirani anime ili s titlovima</string>
     <string name="resize_fit">Prilagodi veličini ekrana</string>
     <string name="resize_fill">Rastegni</string>
     <string name="resize_zoom">Zoom</string>
@@ -279,8 +252,7 @@
     <string name="provider_lang_settings">Jezici proširenja</string>
     <string name="app_layout">Izgled aplikacije</string>
     <string name="preferred_media_settings">Preferirani mediji</string>
-    <string name="enable_nsfw_on_providers">Omogući NSFW na podržanim proširenjima</string>
-    <string name="subtitles_encoding">Kodiranje titlova</string>
+<string name="subtitles_encoding">Kodiranje titlova</string>
     <string name="category_providers">Pružatelji usluga</string>
     <string name="category_ui">Raspored</string>
     <string name="automatic">Auto</string>
@@ -299,16 +271,14 @@
     <string name="example_site_name">NovoImeStranice</string>
     <string name="example_site_url">https://primjer.com</string>
     <string name="example_lang_name">Šifra jezika (hr)</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="account">račun</string>
+<string name="account">račun</string>
     <string name="logout">Odjava</string>
     <string name="login">Prijava</string>
     <string name="switch_account">Promijeni račun</string>
     <string name="add_account">Dodaj račun</string>
     <string name="create_account">Stvori račun</string>
     <string name="add_sync">Dodaj praćenje</string>
-    <string name="added_sync_format" formatted="true">Dodano %s</string>
-    <string name="upload_sync">Sinkroniziraj</string>
+<string name="upload_sync">Sinkroniziraj</string>
     <string name="sync_score">Ocijenjeno</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="sync_total_episodes_none">/??</string>
@@ -318,10 +288,7 @@
     <!-- ============ -->
     <string name="none">Nijedan</string>
     <string name="normal">Normalno</string>
-    <string name="all">Sve</string>
-    <string name="max">Maks.</string>
-    <string name="min">Min.</string>
-    <string name="subtitles_outline">Kontura</string>
+<string name="subtitles_outline">Kontura</string>
     <string name="subtitles_depressed">Udubljeno</string>
     <string name="subtitles_shadow">Sjena</string>
     <string name="subtitles_raised">Izdignuto</string>
@@ -367,8 +334,7 @@
     <string name="quality_webrip">Web</string>
     <string name="poster_image">Slika postera</string>
     <string name="category_player">Player</string>
-    <string name="resolution_and_title">Rezolucija i naslov</string>
-    <string name="title">Naslov</string>
+<string name="title">Naslov</string>
     <string name="resolution">Rezolucija</string>
     <string name="error_invalid_id">Nevažeći ID</string>
     <string name="error_invalid_data">Nevažeći podaci</string>
@@ -377,8 +343,7 @@
     <string name="subtitles_remove_captions">Ukloni titlove za gluhe osobe iz titlova</string>
     <string name="subtitles_remove_bloat">Ukloni oglase iz titlova</string>
     <string name="subtitles_filter_lang">Filtriraj po preferiranom jeziku medija</string>
-    <string name="extras">Dodatni sadržaji</string>
-    <string name="trailer">Trailer</string>
+<string name="trailer">Trailer</string>
     <string name="network_adress_example">https://primjer.com/primjer.mp4</string>
     <string name="referer">Referent (opcionalno)</string>
     <string name="next">Sljedeće</string>
@@ -390,8 +355,7 @@
     <string name="setup_done">Gotovo</string>
     <string name="extensions">Proširenja</string>
     <string name="add_repository">Dodaj repozitorij</string>
-    <string name="repository_name_hint">Ime repozitorija (Neobavezno)</string>
-    <string name="repository_url_hint">URL repozitorija ili kratki kod</string>
+<string name="repository_url_hint">URL repozitorija ili kratki kod</string>
     <string name="plugin_loaded">Dodatak učitan</string>
     <string name="plugin_deleted">Dodatak izbrisan</string>
     <string name="plugin_load_fail" formatted="true">Nije moguće učitati %s</string>
@@ -409,16 +373,13 @@
     <string name="plugins_disabled" formatted="true">Onemogućeno: %d</string>
     <string name="plugins_not_downloaded" formatted="true">Nepreuzeto: %d</string>
     <string name="blank_repo_message">CloudStream standardno nema instalirane web stranice. Stranice morate instalirati iz repozitorija. \n \nPridružite se našem Discordu ili tražite online.</string>
-    <string name="view_public_repositories_button">Prikaži repozitorije zajednice</string>
-    <string name="view_public_repositories_button_short">Javni popis</string>
-    <string name="uppercase_all_subtitles">Koristi velika slova za sve titlove</string>
+<string name="uppercase_all_subtitles">Koristi velika slova za sve titlove</string>
     <string name="download_all_plugins_from_repo">Upozorenje: CloudStream ne preuzima odgovornost za korištenje proširenja trećih strana i ne pruža podršku za njih!</string>
     <string name="single_plugin_disabled" formatted="true">%s (onemogućeno)</string>
     <string name="tracks">Zapisi</string>
     <string name="audio_tracks">Audio zapis</string>
     <string name="video_tracks">Video zapis</string>
-    <string name="apply_on_restart">Za prikaz promjena ponovo pokreni aplikaciju.</string>
-    <string name="safe_mode_title">Sigurnosni način rada uključen</string>
+<string name="safe_mode_title">Sigurnosni način rada uključen</string>
     <string name="safe_mode_description">Sva proširenja su isključena zbog rušenja aplikacije kako bi se pronašlo proširenje koje uzrokuje probleme.</string>
     <string name="safe_mode_crash_info">Pogledajte podatke o padu</string>
     <string name="extension_rating" formatted="true">Ocjena: %s</string>
@@ -430,10 +391,8 @@
     <string name="extension_types">Podržano</string>
     <string name="extension_language">Jezik</string>
     <string name="hls_playlist">HLS playlista</string>
-    <string name="automatic_plugin_download">Automatski instaliraj dodatke</string>
-    <string name="skip_type_credits">Zasluge</string>
-    <string name="automatic_plugin_download_summary">Automatski instaliraj sve neinstalirane dodatke iz dodanih repozitorija.</string>
-    <string name="player_pref">Preferirani video player</string>
+<string name="skip_type_credits">Zasluge</string>
+<string name="player_pref">Preferirani video player</string>
     <string name="player_settings_play_in_app">Interni player</string>
     <string name="extension_install_first">Najprije instaliraj proširenje</string>
     <string name="app_not_found_error">Aplikacija nije pronađena</string>
@@ -464,8 +423,7 @@
     <string name="pref_category_player_features">Značajke playera</string>
     <string name="pref_category_subtitles">Titlovi</string>
     <string name="pref_category_player_layout">Raspored</string>
-    <string name="pref_category_defaults">Zadane postavke</string>
-    <string name="pref_category_looks">Izgledi</string>
+<string name="pref_category_looks">Izgledi</string>
     <string name="pref_category_ui_features">Značajke</string>
     <string name="skip_type_format" formatted="true">Preskoči %s</string>
     <string name="skip_type_ed">Kraj</string>
@@ -503,8 +461,7 @@
     <string name="pref_category_android_tv">Android TV</string>
     <string name="test_passed">Uspjelo</string>
     <string name="restart">Pokreni ponovo</string>
-    <string name="test_log">Log</string>
-    <string name="start">Pokreni</string>
+<string name="start">Pokreni</string>
     <string name="test_failed">Neuspjelo</string>
     <string name="stop">Prekini</string>
     <string name="category_provider_test">Test pružatelja usluga</string>
@@ -518,21 +475,17 @@
     <string name="jsdelivr_proxy">GitHub Proxy</string>
     <string name="jsdelivr_enabled">Neuspješno dohvaćanje GitHuba. Uključuje se jsdelivr proxy …</string>
     <string name="jsdelivr_proxy_summary">Zaobilazi blokiranje neobrađenih GitHub URL-ova koristeći jsDelivr. Može uzrokovati kašnjenje ažuriranja nekoliko dana.</string>
-    <string name="watch_quality_pref_data">Preferirana kvaliteta gledanja (mobilni podaci)</string>
-    <string name="profile_number">Profil %d</string>
+<string name="profile_number">Profil %d</string>
     <string name="wifi">Wi-Fi</string>
     <string name="mobile_data">Mobilni podaci</string>
     <string name="set_default">Postavi standardnu vrijednost</string>
     <string name="use">Koristi</string>
     <string name="edit">Uredi</string>
-    <string name="profiles">Profili</string>
-    <string name="help">Pomoć</string>
+<string name="help">Pomoć</string>
     <string name="qualities">Kvalitete</string>
     <string name="profile_background_des">Pozadina profila</string>
     <string name="unable_to_inflate">Nije bilo moguće ispravno izraditi korisničko sučelje. Ovo je ZNAČAJNA POGREŠKA i treba se odmah prijaviti %s</string>
-    <string name="automatic_plugin_download_mode_title">Odaberi modus za filtriranje preuzimanja dodataka</string>
-    <string name="disable">Onemogući</string>
-    <string name="no_plugins_found_error">U repozitoriju nisu pronađeni dodaci</string>
+<string name="no_plugins_found_error">U repozitoriju nisu pronađeni dodaci</string>
     <string name="no_repository_found_error">Repozitorij nije pronađen. Provjeri URL i pokušaj VPN</string>
     <string name="quality_profile_help">Ovdje možete promijeniti način na koji su izvori poredani. Ako video ima viši prioritet, pojavit će se više u odabiru izvora. Zbroj prioriteta izvora i prioriteta kvalitete je prioritet videa. \n \nIzvor A: 3 \nKvaliteta B: 7 \nImat će kombinirani prioritet videa od 10. \n \nNAPOMENA: Ako je zbroj 10 ili više, video player će automatski preskočiti učitavanje kada se ta poveznica učita!</string>
     <string name="already_voted">Već si glasao/la</string>
@@ -551,8 +504,7 @@
     <string name="duplicate_replace">Zamjeni</string>
     <string name="duplicate_add">Dodaj</string>
     <string name="action_subscribe">Pretplata</string>
-    <string name="action_remove_from_favorites">Ukloni iz favorita</string>
-    <string name="select_an_account">Odaberite račun</string>
+<string name="select_an_account">Odaberite račun</string>
     <string name="duplicate_message_single" formatted="true">Čini se da potencijalno duplicirana stavka već postoji u vašoj biblioteci: \'%s.\' \n \nŽelite li ipak dodati ovu stavku koja zamjenjuje postojeću ili poništiti radnju?</string>
     <string name="enter_pin">Unesite PIN</string>
     <string name="pin">PIN</string>
@@ -599,8 +551,7 @@
     <string name="battery_dialog_message">Da biste osigurali neprekinuta preuzimanja i obavijesti za pretplaćene TV emisije, CloudStream treba dopuštenje za rad u pozadini. Pritiskom na \"U redu\" prikazat će vam se dijaloški okvir s zahtjevom. Molimo vas da pritisnete \"Dopusti\". \n\nNapominjemo da ovo dopuštenje ne znači da će CS3 trošiti vašu bateriju. Aplikacija će raditi u pozadini samo kada je to potrebno, primjerice prilikom primanja obavijesti ili preuzimanja videozapisa iz službenih proširenja.</string>
     <string name="biometric_warning">Vaši CloudStream podaci su sada spremljeni u sigurnosnu kopiju. Iako je vjerojatnost mala, neki se uređaji mogu ponašati drugačije. Ako izgubite pristup aplikaciji, potpuno izbrišite podatke aplikacije i obnovite ih pomoću sigurnosne kopije. Ispričavamo se zbog mogućih neugodnosti.</string>
     <string name="next_season_episode_format" formatted="true">Sezona %1$d epizoda %2$d izlazi za</string>
-    <string name="episode_action_cast_mirror">Cast duplikat</string>
-    <string name="player_settings_select_cast_device">Odaberi uređaj za emitiranje</string>
+<string name="player_settings_select_cast_device">Odaberi uređaj za emitiranje</string>
     <string name="cs3wiki">CloudStream Wiki</string>
     <string name="pref_category_accounts">Računi</string>
     <string name="pref_category_security">Sigurnost</string>
@@ -608,8 +559,7 @@
     <string name="open_local_video">Otvori lokalni video</string>
     <string name="device_pin_url_message">Posjeti <b>%s</b> na svom mobitelu ili računalu i unesi gore navedeni kod</string>
     <string name="dismiss">Odbaci</string>
-    <string name="play_from_beginning_img_des">Pokreni od početka</string>
-    <string name="downloads_empty">Trenutačno nema preuzimanja.</string>
+<string name="downloads_empty">Trenutačno nema preuzimanja.</string>
     <string name="device_pin_counter_text">Kod isteče za %1$d min %2$d s</string>
     <string name="qr_image">Slika QR koda</string>
     <string name="hide_player_control_names">Sakrij nazive kontrola playera</string>
@@ -659,8 +609,7 @@
     <string name="sort_button_episode">Ep %s</string>
     <string name="sort_button_rating">Ocjena %s</string>
     <string name="sort_button_date">Datum %s</string>
-    <string name="update_plugins">Ažuriraj dodatke</string>
-    <string name="no_plugins_updated_manually">Nijedan dodatak nije ažuriran.</string>
+<string name="no_plugins_updated_manually">Nijedan dodatak nije ažuriran.</string>
     <string name="update_plugins_manually">Ažuriraj podatke ručno</string>
     <string name="starting_plugin_update_manually">Pokreće se postupak ažuriranja dodataka!</string>
     <string name="player_notification_channel_name">Obavijesti reproduktora</string>
@@ -709,8 +658,7 @@
     <string name="episode_action_play_mirror">Pokreni duplikat</string>"
     <string name="show_episode_text">Tekst epizode</string>
     <string name="name">Ime</string>
-    <string name="resolution_and_name">Rezolucija i ime</string>
-    <string name="subs_subtitle_alignment">Poravnanje titlova</string>
+<string name="subs_subtitle_alignment">Poravnanje titlova</string>
     <string name="bottom_left">Dolje lijevo</string>
     <string name="bottom_center">Dolje u sredini</string>
     <string name="bottom_right">Dolje desno</string>

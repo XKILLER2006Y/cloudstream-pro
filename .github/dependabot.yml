@@ -10,11 +10,28 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
+    # 1.4.0-rc01 and later declare minSdk 24; this project ships API 23.
+    # Declined rather than merged: raising minSdk for a biometric prompt would
+    # drop Android 6.0 for the whole app.
+    ignore:
+      - dependency-name: "androidx.biometric:biometric"
     groups:
       gradle-minor-and-patch:
         update-types:
           - "minor"
           - "patch"
+        # The toolchain does not move as a side effect of a patch sweep.
+        # Bundled with 39 unrelated bumps it produced #8, which failed on AAR
+        # metadata - Compose 1.13.0 requires compileSdk 37.1 while the project
+        # compiles against 37.0 - and took every other safe bump down with it.
+        # These now arrive as their own PRs, behind a compile and a test run.
+        exclude-patterns:
+          - "org.jetbrains.kotlin*"
+          - "org.jetbrains.compose*"
+          - "com.android.tools.build*"
+          - "com.google.devtools.ksp*"
+          - "gradle"
+          - "gradle-wrapper"
 
   - package-ecosystem: "github-actions"
     directory: "/"

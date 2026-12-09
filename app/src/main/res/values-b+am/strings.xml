@@ -3,15 +3,13 @@
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s ክፍል %2$d</string>
     <string name="cast_format" formatted="true">ተዋናዮች: %s</string>
     <string name="player_speed_text_format" formatted="true">ፍጥነት(%.2fx)</string>
-    <string name="home_next_random_img_des">ቀጣይ በዘፈቀደ</string>
-    <string name="preview_background_img_des">ዳራ ቅድም እይታ</string>
+<string name="preview_background_img_des">ዳራ ቅድም እይታ</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dሰዓት %2$dደቂቃ</string>
     <string name="search_poster_img_des">ፖስተር</string>
     <string name="title_downloads">የወረዱ</string>
     <string name="new_update_format" formatted="true">አዲስ ማሻሻያ ተገኝቷል! \n%1$s -&gt; %2$s</string>
     <string name="go_back_img_des">ተመለስ</string>
-    <string name="episode_more_options_des">ተጨማሪ አማራጮች</string>
-    <string name="type_watching">በማየት ላይ</string>
+<string name="type_watching">በማየት ላይ</string>
     <string name="result_tags">ዘውጎች</string>
     <string name="episode_poster_img_des">የክፍሉ ፖስተር</string>
     <string name="search_hint_site" formatted="true">%sን ፈልግ…</string>
@@ -31,15 +29,12 @@
     <string name="skip_loading">መጫንን ዝለል</string>
     <string name="next_episode_format" formatted="true">ክፍል %d በ ይለቀቃል</string>
     <string name="result_share">ማጋሪያ</string>
-    <string name="home_main_poster_img_des">ዋና ፖስተር</string>
-    <string name="title_settings">ቅንብሮች</string>
+<string name="title_settings">ቅንብሮች</string>
     <string name="title_search">መፈለጊያ</string>
     <string name="loading">በመጫን ላይ…</string>
     <string name="app_name">CloudStream</string>
     <string name="play_with_app_name">በCloudStream አጫውት</string>
-    <string name="action_remove_from_bookmarks">ያስወግዱ</string>
-    <string name="error_bookmarks_text">ዕልባቶች</string>
-    <string name="download_started">ማውረድ ተጀምሯል</string>
+<string name="download_started">ማውረድ ተጀምሯል</string>
     <string name="play_movie_button">ሙቪ አጫውት</string>
     <string name="sort_clear">አጽዳ</string>
     <string name="subs_outline_color">የዳርቻ ቀለም</string>
@@ -48,13 +43,11 @@
     <string name="update_started">ማዘመን ተጀምሯል</string>
     <string name="sort_copy">ቅዳ</string>
     <string name="home_more_info">ተጨማሪ መረጃ</string>
-    <string name="error_loading_links_toast">አገናኞችን መጫን ላይ ስህተት</string>
-    <string name="subs_edge_type">የጠርዝ ዓይነት</string>
+<string name="subs_edge_type">የጠርዝ ዓይነት</string>
     <string name="download_done">ማውረድ ተከናውኗል</string>
     <string name="downloading">በማውረድ ላይ</string>
     <string name="play_episode">ክፍልን አጫውት</string>
-    <string name="player_speed">የአጫዋች ፍጥነት</string>
-    <string name="type_dropped">የተተወ</string>
+<string name="type_dropped">የተተወ</string>
     <string name="subs_background_color">የዳራ ቀለም</string>
     <string name="popup_pause_download">ማውረድ ለአፍታ አቁም</string>
     <string name="app_dubbed_text">ትርጉም ድምጽ</string>
@@ -94,8 +87,7 @@
     <string name="subs_auto_select_language">ቋንቋን በራስ ይምረጥ</string>
     <string name="continue_watching">መመልከትዎን ይቀጥሉ</string>
     <string name="subs_download_languages">ቋንቋዎችን ያውርዱ</string>
-    <string name="search_provider_text_providers">አቅራቢዎችን በመጠቀም ይፈልጉ</string>
-    <string name="benene_count_text">%d ሙዝ ለዴቭሎፐሮቹ ተሰጥቷል</string>
+<string name="benene_count_text">%d ሙዝ ለዴቭሎፐሮቹ ተሰጥቷል</string>
     <string name="vpn_might_be_needed">ይህ አቅራቢ በትክክል እንዲሰራ ቪፒኤን ሊያስፈልግ ይችላል</string>
     <string name="benene_count_text_none">ምንም ሙዝ አልተሰጠም</string>
     <string name="subs_subtitle_languages">የትርጉም ጽሑፍ ቋንቋ</string>
@@ -105,6 +97,5 @@
     <string name="torrent_plot">መግለጫ</string>
     <string name="action_remove_watching">ያስወግዱ</string>
     <string name="action_open_watching">ተጨማሪ መረጃ</string>
-    <string name="search_provider_text_types">ዓይነቶችን በመጠቀም ይፈልጉ</string>
-    <string name="subs_import_text" formatted="true">ቅርጸ-ቁምፊዎችን በ%s ውስጥ በማስቀመጥ ያጫኑ</string>
+<string name="subs_import_text" formatted="true">ቅርጸ-ቁምፊዎችን በ%s ውስጥ በማስቀመጥ ያጫኑ</string>
 </resources>

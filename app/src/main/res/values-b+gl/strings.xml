@@ -3,9 +3,7 @@
     <string name="next_episode_time_day_format" formatted="true">%1$dd %2$dh %3$dm</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dh %2$dm</string>
     <string name="next_episode_time_min_format" formatted="true">%dm</string>
-    <string name="home_main_poster_img_des">Póster Principal</string>
-    <string name="home_next_random_img_des">Seguinte ó azar</string>
-    <string name="app_dub_sub_episode_text_format" formatted="true">%1$s Ep %2$d</string>
+<string name="app_dub_sub_episode_text_format" formatted="true">%1$s Ep %2$d</string>
     <string name="cast_format" formatted="true">Elenco: %s</string>
     <string name="next_episode_format" formatted="true">O episodio %d se lanzará en</string>
     <string name="result_poster_img_des">Póster</string>
@@ -20,8 +18,7 @@
     <string name="search_hint">Procurar…</string>
     <string name="search_hint_site" formatted="true">Procurar en %s…</string>
     <string name="no_data">Sen datos</string>
-    <string name="episode_more_options_des">Máis opcións</string>
-    <string name="next_episode">Seguinte episodio</string>
+<string name="next_episode">Seguinte episodio</string>
     <string name="result_tags">Xéneros</string>
     <string name="type_watching">Mirando</string>
     <string name="type_on_hold">En espera</string>
@@ -29,16 +26,13 @@
     <string name="type_dropped">Descartado</string>
     <string name="type_plan_to_watch">Planeando ver</string>
     <string name="type_re_watching">Remirando</string>
-    <string name="error_bookmarks_text">Marcadores</string>
-    <string name="action_remove_from_bookmarks">Borrar</string>
-    <string name="action_add_to_bookmarks">Seleccionar estado de visualización</string>
+<string name="action_add_to_bookmarks">Seleccionar estado de visualización</string>
     <string name="sort_apply">Aplicar</string>
     <string name="sort_copy">Copiar</string>
     <string name="sort_close">Cerrar</string>
     <string name="sort_clear">Limpar</string>
     <string name="sort_save">Gardar</string>
-    <string name="player_speed">Velocidade do reproductor</string>
-    <string name="subtitles_settings">Configurar Subtítulos</string>
+<string name="subtitles_settings">Configurar Subtítulos</string>
     <string name="subs_background_color">Cor de Fondo</string>
     <string name="subs_text_color">Cor de Texto</string>
     <string name="subs_outline_color">Cor de Contorno</string>
@@ -96,25 +90,21 @@
     <string name="normal_no_plot">Trama non atopada</string>
     <string name="torrent_no_plot">Descripción non atopada</string>
     <string name="show_log_cat">Amosar Logcat 🐈</string>
-    <string name="test_log">Rexistro</string>
-    <string name="picture_in_picture_des">Continúa a reprodución nun reproductor miniatura enriba doutras aplicacións</string>
+<string name="picture_in_picture_des">Continúa a reprodución nun reproductor miniatura enriba doutras aplicacións</string>
     <string name="play_with_app_name">Reproducir con CloudStream</string>
     <string name="title_search">Procurar</string>
     <string name="preview_background_img_des">Vista previa do fondo</string>
     <string name="player_speed_text_format" formatted="true">Velocidade (%.2fx)</string>
     <string name="pick_subtitle">Subtítulos</string>
     <string name="stream">Fluxo de datos</string>
-    <string name="error_loading_links_toast">Error Cargando Ligazón</string>
-    <string name="app_dubbed_text">Dobrado</string>
+<string name="app_dubbed_text">Dobrado</string>
     <string name="filter_bookmarks">Filtrar Marcadores</string>
     <string name="download_storage_text">Almacenamento Interno</string>
     <string name="subs_font_size">Tamaño de Fonte</string>
     <string name="home_info">Info</string>
     <string name="subs_subtitle_elevation">Elevación de Subtítulo</string>
-    <string name="search_provider_text_providers">Procurar usando proveedores</string>
-    <string name="benene_count_text">%d Bananas dadas aos desenvolvedores</string>
-    <string name="search_provider_text_types">Procurar por tipos</string>
-    <string name="picture_in_picture">Imaxe en Imaxe</string>
+<string name="benene_count_text">%d Bananas dadas aos desenvolvedores</string>
+<string name="picture_in_picture">Imaxe en Imaxe</string>
     <string name="player_subtitles_settings_des">Configuración de subtítulos do reprodutor</string>
     <string name="chromecast_subtitles_settings">Subtítulos de Chromecast</string>
     <string name="chromecast_subtitles_settings_des">Configuración de subtítulos de Chromecast</string>
@@ -130,12 +120,10 @@
     <string name="double_tap_to_seek_amount_settings">Tempo de rebobinado do reprodutor (segundos)</string>
     <string name="double_tap_to_seek_settings_des">Toque dúas veces no lado dereito ou esquerdo para rebobinar cara adiante ou cara atrás</string>
     <string name="double_tap_to_pause_settings_des">Toque dúas veces no medio para pausar</string>
-    <string name="use_system_brightness_settings">Usar brillo do sistema</string>
-    <string name="episode_sync_settings">Actualizar progreso do visto</string>
+<string name="episode_sync_settings">Actualizar progreso do visto</string>
     <string name="restore_settings">Restaurar datos dende o respaldo</string>
     <string name="backup_settings">Crear respaldo de datos</string>
-    <string name="restore_success">Arquivo de respaldo cargado</string>
-    <string name="restore_failed_format" formatted="true">Fallou a restauración dos datos dende o arquivo %s</string>
+<string name="restore_failed_format" formatted="true">Fallou a restauración dos datos dende o arquivo %s</string>
     <string name="backup_success">Datos gardados</string>
     <string name="backup_failed">Faltan permisos de almacenamento. Por favor tenteo de novo.</string>
     <string name="backup_failed_error_format">Error respaldando de %s</string>
@@ -143,31 +131,23 @@
     <string name="library">Biblioteca</string>
     <string name="category_account">Contas e seguridade</string>
     <string name="category_updates">Actualizacións e copias de seguridade</string>
-    <string name="settings_info">Info</string>
-    <string name="advanced_search">Procura Avanzada</string>
+<string name="advanced_search">Procura Avanzada</string>
     <string name="advanced_search_des">Da os resultados da procura separados por proveedor</string>
     <string name="player_size_settings">Botón de cambio de tamaño do reprodutor</string>
     <string name="player_size_settings_des">Eliminar bordes negros</string>
     <string name="player_subtitles_settings">Subtítulos</string>
     <string name="episode_sync_settings_des">Sincronizar automáticamente o progreso do episodio actual</string>
-    <string name="use_system_brightness_settings_des">Use o brillo do sistema no reprodutor da aplicación en lugar dunha superposición oscura</string>
-    <string name="show_fillers_settings">Mostrar episodio de recheo para Anime</string>
+<string name="show_fillers_settings">Mostrar episodio de recheo para Anime</string>
     <string name="show_trailers_settings">Mostrar Trailers</string>
     <string name="kitsu_settings">Mostrar pósters de Kitsu</string>
     <string name="pref_filter_search_quality">Ocultar calidade de video nos resultados da procura</string>
     <string name="automatic_plugin_updates">Actualicación automática de complementos</string>
-    <string name="automatic_plugin_download">Descarga automática de complementos</string>
-    <string name="automatic_plugin_download_mode_title">Selecciona o modo para filtrar a descarga dos complementos</string>
-    <string name="automatic_plugin_download_summary">Instala automáticamente todos os complementos aínda non instalados dos repositorios engadidos.</string>
-    <string name="updates_settings">Mostrar actualizacións da aplicación</string>
+<string name="updates_settings">Mostrar actualizacións da aplicación</string>
     <string name="subs_default_reset_toast">Reiniciar aos valores predefinidos</string>
-    <string name="go_back_30">-30</string>
-    <string name="audio_book_singular">Audiolibro</string>
+<string name="audio_book_singular">Audiolibro</string>
     <string name="test_warning">Advertencia</string>
-    <string name="site">Páxina Web</string>
-    <string name="downloads_empty">Non hay descargas dispoñíbeis</string>
-    <string name="anim">Aplicativo de Anime dos mesmos desenvolvedores</string>
-    <string name="discord">Únete o Discord</string>
+<string name="downloads_empty">Non hay descargas dispoñíbeis</string>
+<string name="discord">Únete o Discord</string>
     <string name="speed_setting_summary">Engade unha opción de velocidade no reproductor</string>
     <string name="lightnovel">Aplicativo de novela lixeira dos mesmos desenvolvedores</string>
     <string name="no_episodes_found">Non se atoparon capítulos</string>
@@ -197,23 +177,18 @@
     <string name="source_error">Erro na fonte</string>
     <string name="action_default">Por defecto</string>
     <string name="start">Comezar</string>
-    <string name="duration">Duración</string>
-    <string name="asian_drama_singular">Drama asiático</string>
+<string name="asian_drama_singular">Drama asiático</string>
     <string name="toast_copied">¡Copiado!</string>
     <string name="video_source">Fonte</string>
     <string name="unexpected_error">Erro inesperado do reproductor</string>
     <string name="episode">Capítulo</string>
     <string name="music_singular">Música</string>
     <string name="episode_short">C</string>
-    <string name="resume_time_left" formatted="true">%dm\nrestantes</string>
-    <string name="status_ongoing">En curso</string>
-    <string name="queued">En cola</string>
-    <string name="status_completed">Rematado</string>
-    <string name="status">Estado</string>
-    <string name="year">Ano</string>
+<string name="status_ongoing">En curso</string>
+<string name="status_completed">Rematado</string>
+<string name="year">Ano</string>
     <string name="no_subtitles">Sen subtítulos</string>
-    <string name="rating">Puntuación</string>
-    <string name="asian_drama">Dramas asiáticos</string>
+<string name="asian_drama">Dramas asiáticos</string>
     <string name="livestreams">Transmisións en vivo</string>
     <string name="others">Outros</string>
     <string name="episode_action_reload_links">Recargar ligazóns</string>
@@ -224,8 +199,7 @@
     <string name="backup_frequency">Frecuencia da copia de seguridade</string>
     <string name="subscribe_tooltip">Notificación de novo capítulo</string>
     <string name="repo_copy_label">Nome do repositorio e a sua URL</string>
-    <string name="play_from_beginning_img_des">Reproducir dende o comezo</string>
-    <string name="open_local_video">Abrir vídeo localmente</string>
+<string name="open_local_video">Abrir vídeo localmente</string>
     <string name="apk_installer_settings">Instalador de APK</string>
     <string name="next_season_episode_format" formatted="true">A temporada %1$d e o capítulo %2$d se estrearán en</string>
     <string name="downloads_delete_select">Escolla os elementos para eliminar</string>
@@ -253,10 +227,8 @@
     <string name="other_singular">Vídeo</string>
     <string name="remote_error">Erro remoto</string>
     <string name="storage_error">Erro de descarga, comproba os permisos de almacenamento</string>
-    <string name="episode_action_chromecast_episode">Capítulo no Chromecast</string>
-    <string name="episode_action_chromecast_mirror">Duplicar no Chromecast</string>
-    <string name="episode_action_cast_mirror">Transmitir en espello</string>
-    <string name="episode_action_play_in_app">Reproducir na aplicación</string>
+<string name="episode_action_chromecast_mirror">Duplicar no Chromecast</string>
+<string name="episode_action_play_in_app">Reproducir na aplicación</string>
     <string name="episode_action_auto_download">Descarga automática</string>
     <string name="episode_upcoming_format" formatted="true">Próximamente en %s</string>
     <string name="delete_file">Borrar arquivo</string>
@@ -267,10 +239,8 @@
     <string name="episode_action_play_in_format">Reproducir en %s</string>
     <string name="github">Github</string>
     <string name="benene">Dalle unha banana ós desenvolvedores</string>
-    <string name="no_chromecast_support_toast">Este provedor non ten soporte para Chromecast</string>
-    <string name="no_links_found_toast">Ligazóns non atopadas</string>
-    <string name="copy_link_toast">Ligazón copiada ó portapapeis</string>
-    <string name="play_episode_toast">Reproducir capítulo</string>
+<string name="no_links_found_toast">Ligazóns non atopadas</string>
+<string name="play_episode_toast">Reproducir capítulo</string>
     <string name="season">Temporada</string>
     <string name="episodes_range">%1$d-%2$d</string>
     <string name="episode_format" formatted="true">%1$d %2$s</string>

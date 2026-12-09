@@ -244,7 +244,6 @@ class TestViewModel2 : ViewModel(), StateContainer<TestState> by DefaultStateCon
     }
 
     override fun onCleared() {
-        super.onCleared()
         runAllJob?.cancel()
         runAllJob = null
         CoroutineScope(Dispatchers.IO).launch {

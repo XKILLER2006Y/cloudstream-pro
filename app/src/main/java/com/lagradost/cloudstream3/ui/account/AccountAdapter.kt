@@ -2,6 +2,7 @@ package com.lagradost.cloudstream3.ui.account
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.isVisible
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.databinding.AccountListItemAddBinding
@@ -32,7 +33,7 @@ class AccountAdapter(
         fun View.setRippleForeground() {
             val outValue = TypedValue()
             context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, outValue, true)
-            foreground = context.getDrawable(outValue.resourceId)
+            foreground = AppCompatResources.getDrawable(context, outValue.resourceId)
         }
     }
 

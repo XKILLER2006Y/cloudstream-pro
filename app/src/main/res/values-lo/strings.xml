@@ -13,11 +13,8 @@
     <string name="result_poster_img_des">ໂປສເຕີ</string>
     <string name="search_poster_img_des">ໂປສເຕີ</string>
     <string name="episode_poster_img_des">ໂປສເຕີຕອນ</string>
-    <string name="home_main_poster_img_des">ໂປສເຕີຫຼັກ</string>
-    <string name="home_next_random_img_des">ສຸ່ມຖັດໄປ</string>
-    <string name="go_back_img_des">ກັບຄືນ</string>
-    <string name="play_from_beginning_img_des">ຫຼິ້ນແຕ່ເລີ່ມຕົ້ນ</string>
-    <string name="home_change_provider_img_des">ປ່ຽນຜູ້ໃຫ້ບໍລິການ</string>
+<string name="go_back_img_des">ກັບຄືນ</string>
+<string name="home_change_provider_img_des">ປ່ຽນຜູ້ໃຫ້ບໍລິການ</string>
     <string name="preview_background_img_des">ຕົວຢ່າງພື້ນຫຼັງ</string>
     <string name="player_speed_text_format" formatted="true">ຄວາມໄວ (%.2fx)</string>
     <string name="rated_format" formatted="true">ຄະແນນ: %.1f</string>
@@ -36,8 +33,7 @@
     <string name="speech_recognition_unavailable">ບໍ່ສາມາດໃຊ້ການຮັບຮູ້ສຽງໄດ້</string>
     <string name="begin_speaking">ເລີ່ມເວົ້າ…</string>
     <string name="no_data">ບໍ່ມີຂໍ້ມູນ</string>
-    <string name="episode_more_options_des">ຕົວເລືອກເພີ່ມເຕີມ</string>
-    <string name="next_episode">ຕອນຕໍ່ໄປ</string>
+<string name="next_episode">ຕອນຕໍ່ໄປ</string>
     <string name="result_tags">ປະເພດ</string>
     <string name="result_share">ແບ່ງປັນ</string>
     <string name="result_open_in_browser">ເປີດໃນບຣາວເຊີ</string>
@@ -78,8 +74,7 @@
     <string name="update_started">ເລີ່ມການອັບເດດ</string>
     <string name="stream">ສະຕຣີມຜ່ານເຄືອຂ່າຍ</string>
     <string name="open_local_video">ເປີດວິດີໂອໃນເຄື່ອງ</string>
-    <string name="error_loading_links_toast">ເກີດຂໍ້ຜິດພາດໃນການໂຫຼດລິ້ງ</string>
-    <string name="links_reloaded_toast">ໂຫຼດລິ້ງໃໝ່ແລ້ວ</string>
+<string name="links_reloaded_toast">ໂຫຼດລິ້ງໃໝ່ແລ້ວ</string>
     <string name="download_storage_text">ໜ່ວຍຄວາມຈຳພາຍໃນ</string>
     <string name="app_dubbed_text">ພາກ</string>
     <string name="app_subbed_text">ຊັບ</string>
@@ -92,9 +87,7 @@
     <string name="home_play">ຫຼິ້ນ</string>
     <string name="home_info">ຂໍ້ມູນ</string>
     <string name="filter_bookmarks">ກັ່ນຕອງບຸກມາກ</string>
-    <string name="error_bookmarks_text">ບຸກມາກ</string>
-    <string name="action_remove_from_bookmarks">ລຶບອອກ</string>
-    <string name="action_add_to_bookmarks">ຕັ້ງສະຖານະການເບິ່ງ</string>
+<string name="action_add_to_bookmarks">ຕັ້ງສະຖານະການເບິ່ງ</string>
     <string name="sort_apply">ນຳໃຊ້</string>
     <string name="sort_copy">ຄັດລອກ</string>
     <string name="sort_close">ປິດ</string>
@@ -105,8 +98,7 @@
     <string name="subscribe_tooltip">ແຈ້ງເຕືອນຕອນໃໝ່</string>
     <string name="result_search_tooltip">ຄົ້ນຫາໃນສ່ວນເສີມອື່ນໆ</string>
     <string name="recommendations_tooltip">ສະແດງລາຍການແນະນຳ</string>
-    <string name="player_speed">ຄວາມໄວເຄື່ອງຫຼິ້ນ</string>
-    <string name="subtitles_settings">ຕັ້ງຄ່າຄຳບັນຍາຍ</string>
+<string name="subtitles_settings">ຕັ້ງຄ່າຄຳບັນຍາຍ</string>
     <string name="subs_text_color">ສີຂໍ້ຄວາມ</string>
     <string name="subs_outline_color">ສີຂອບຂໍ້ຄວາມ</string>
     <string name="subs_background_color">ສີພື້ນຫຼັງ</string>
@@ -115,9 +107,7 @@
     <string name="subs_subtitle_elevation">ລະດັບຄວາມສູງຂອງຄຳບັນຍາຍ</string>
     <string name="subs_font">ຟອນທ໌</string>
     <string name="subs_font_size">ຂະໜາດຟອນທ໌</string>
-    <string name="search_provider_text_providers">ຄົ້ນຫາໂດຍໃຊ້ຜູ້ໃຫ້ບໍລິການ</string>
-    <string name="search_provider_text_types">ຄົ້ນຫາໂດຍໃຊ້ປະເພດ</string>
-    <string name="benene_count_text">ມອບ Benene ໃຫ້ຜູ້ພັດທະນາແລ້ວ %d ອັນ</string>
+<string name="benene_count_text">ມອບ Benene ໃຫ້ຜູ້ພັດທະນາແລ້ວ %d ອັນ</string>
     <string name="benene_count_text_none">ຍັງບໍ່ໄດ້ມອບ Benene</string>
     <string name="subs_auto_select_language">ເລືອກພາສາອັດຕະໂນມັດ</string>
     <string name="subs_download_languages">ພາສາທີ່ຈະດາວໂຫຼດ</string>
@@ -135,8 +125,7 @@
     <string name="normal_no_plot">ບໍ່ພົບເນື້ອເລື່ອງ</string>
     <string name="torrent_no_plot">ບໍ່ພົບຄຳອະທິບາຍ</string>
     <string name="show_log_cat">ສະແດງ Logcat 🐈</string>
-    <string name="test_log">ບັນທຶກ (Log)</string>
-    <string name="picture_in_picture">ຮູບຊ້ອນຮູບ (PiP)</string>
+<string name="picture_in_picture">ຮູບຊ້ອນຮູບ (PiP)</string>
     <string name="picture_in_picture_des">ຫຼິ້ນຕໍ່ເນື່ອງໃນເຄື່ອງຫຼິ້ນຂະໜາດນ້ອຍເທິງແອັບຯອື່ນໆ</string>
     <string name="player_size_settings">ປຸ່ມປັບຂະໜາດເຄື່ອງຫຼິ້ນ</string>
     <string name="player_size_settings_des">ລຶບຂອບສີດຳອອກ</string>
@@ -157,17 +146,14 @@
     <string name="double_tap_to_seek_amount_settings">ໄລຍະເວລາການເລື່ອນ (ວິນາທີ)</string>
     <string name="double_tap_to_seek_settings_des">ແຕະສອງຄັ້ງທາງດ້ານຂວາ ຫຼື ຊ້າຍ ເພື່ອເລື່ອນໄປໜ້າ ຫຼື ຖອຍຫຼັງ</string>
     <string name="double_tap_to_pause_settings_des">ແຕະສອງຄັ້ງຢູ່ເຄິ່ງກາງເພື່ອຢຸດ</string>
-    <string name="use_system_brightness_settings">ໃຊ້ຄວາມສະຫວ່າງຂອງລະບົບ</string>
-    <string name="use_system_brightness_settings_des">ໃຊ້ຄວາມສະຫວ່າງຂອງລະບົບໃນເຄື່ອງຫຼິ້ນແທນການໃຊ້ແຜ່ນມົວສີດຳ</string>
-    <string name="extra_brightness_settings">ຄວາມສະຫວ່າງພິເສດ</string>
+<string name="extra_brightness_settings">ຄວາມສະຫວ່າງພິເສດ</string>
     <string name="extra_brightness_settings_des">ເປີດໃຊ້ຟິວເຕີຄວາມສະຫວ່າງເມື່ອຄວາມສະຫວ່າງໜ້າຈໍເກີນ 100%</string>
     <string name="episode_sync_settings">ອັບເດດຄວາມຄືບໜ້າການເບິ່ງ</string>
     <string name="episode_sync_settings_des">ຊິງຄ໌ຄວາມຄືບໜ້າຂອງຕອນປັດຈຸບັນໂດຍອັດຕະໂນມັດ</string>
     <string name="restore_settings">ກູ້ຄືນຂໍ້ມູນຈາກຂໍ້ມູນສຳຮອງ</string>
     <string name="backup_settings">ສຳຮອງຂໍ້ມູນ</string>
     <string name="backup_frequency">ຄວາມຖີ່ໃນການສຳຮອງຂໍ້ມູນ</string>
-    <string name="restore_success">ໂຫຼດໄຟລ໌ສຳຮອງແລ້ວ</string>
-    <string name="restore_failed_format" formatted="true">ບໍ່ສາມາດກູ້ຄືນຂໍ້ມູນຈາກໄຟລ໌ %s</string>
+<string name="restore_failed_format" formatted="true">ບໍ່ສາມາດກູ້ຄືນຂໍ້ມູນຈາກໄຟລ໌ %s</string>
     <string name="backup_success">ບັນທຶກຂໍ້ມູນແລ້ວ</string>
     <string name="backup_failed">ບໍ່ມີສິດໃນການເຂົ້າເຖິງບ່ອນເກັບຂໍ້ມູນ. ກະລຸນາລອງໃໝ່.</string>
     <string name="backup_failed_error_format">ເກີດຂໍ້ຜິດພາດໃນການສຳຮອງຂໍ້ມູນ %s</string>
@@ -175,8 +161,7 @@
     <string name="library">ຄັງເກັບ</string>
     <string name="category_account">ບັນຊີ ແລະ ຄວາມປອດໄພ</string>
     <string name="category_updates">ອັບເດດ ແລະ ສຳຮອງຂໍ້ມູນ</string>
-    <string name="settings_info">ຂໍ້ມູນ</string>
-    <string name="advanced_search">ການຄົ້ນຫາຂັ້ນສູງ</string>
+<string name="advanced_search">ການຄົ້ນຫາຂັ້ນສູງ</string>
     <string name="advanced_search_des">ສະແດງຜົນການຄົ້ນຫາແຍກຕາມຜູ້ໃຫ້ບໍລິການ</string>
     <string name="search_suggestions">ຄຳແນະນຳການຄົ້ນຫາ</string>
     <string name="search_suggestions_des">ສະແດງຄຳແນະນຳໃນຂະນະທີ່ພິມຄົ້ນຫາ</string>
@@ -188,10 +173,7 @@
     <string name="show_cast_in_details">ສະແດງລາຍຊື່ນັກສະແດງ</string>
     <string name="pref_filter_search_quality">ເຊື່ອງຄຸນນະພາບວິດີໂອທີ່ເລືອກໃນຜົນການຄົ້ນຫາ</string>
     <string name="automatic_plugin_updates">ອັບເດດປລັກອິນອັດຕະໂນມັດ</string>
-    <string name="automatic_plugin_download">ດາວໂຫຼດປລັກອິນອັດຕະໂນມັດ</string>
-    <string name="automatic_plugin_download_mode_title">ເລືອກໂໝດການກັ່ນຕອງການດາວໂຫຼດປລັກອິນ</string>
-    <string name="automatic_plugin_download_summary">ຕິດຕັ້ງປລັກອິນທັງໝົດທີ່ຍັງບໍ່ໄດ້ຕິດຕັ້ງຈາກ repository ທີ່ເພີ່ມໄວ້ໂດຍອັດຕະໂນມັດ.</string>
-    <string name="updates_settings">ສະແດງການອັບເດດແອັບຯ</string>
+<string name="updates_settings">ສະແດງການອັບເດດແອັບຯ</string>
     <string name="updates_settings_des">ຄົ້ນຫາການອັບເດດໃໝ່ໂດຍອັດຕະໂນມັດຫຼັງຈາກເປີດແອັບຯ.</string>
     <string name="redo_setup_process">ຕັ້ງຄ່າໃໝ່ທັງໝົດ</string>
     <string name="install_prerelease">ຕິດຕັ້ງເວີຊັນທົດລອງ (Pre-release)</string>
@@ -201,15 +183,12 @@
     <string name="apk_installer_settings_des">ບາງອຸປະກອນບໍ່ຮອງຮັບຕົວຕິດຕັ້ງແພັກເກດແບບໃໝ່. ລອງໃຊ້ຕົວເລືອກແບບເກົ່າ (Legacy) ຖ້າບໍ່ສາມາດອັບເດດໄດ້.</string>
     <string name="github">Github</string>
     <string name="lightnovel">ແອັບຯ Light novel ໂດຍຜູ້ພັດທະນາດຽວກັນ</string>
-    <string name="anim">ແອັບຯ Anime ໂດຍຜູ້ພັດທະນາດຽວກັນ</string>
-    <string name="discord">ເຂົ້າຮ່ວມ Discord</string>
+<string name="discord">ເຂົ້າຮ່ວມ Discord</string>
     <string name="benene">ມອບ Benene ໃຫ້ຜູ້ພັດທະນາ</string>
     <string name="benene_des">ມອບ Benene ແລ້ວ</string>
     <string name="app_language">ພາສາຂອງແອັບຯ</string>
-    <string name="no_chromecast_support_toast">ຜູ້ໃຫ້ບໍລິການນີ້ບໍ່ຮອງຮັບ Chromecast</string>
-    <string name="no_links_found_toast">ບໍ່ພົບລິ້ງ</string>
-    <string name="copy_link_toast">ຄັດລອກລິ້ງລົງໃນຄລິບບອດແລ້ວ</string>
-    <string name="play_episode_toast">ຫຼິ້ນຕອນນີ້</string>
+<string name="no_links_found_toast">ບໍ່ພົບລິ້ງ</string>
+<string name="play_episode_toast">ຫຼິ້ນຕອນນີ້</string>
     <string name="subs_default_reset_toast">ຄືນຄ່າເປັນຄ່າເລີ່ມຕົ້ນ</string>
     <string name="season">ຊີຊັນ</string>
     <string name="season_format">%1$s %2$d%3$s</string>
@@ -233,25 +212,18 @@
     <string name="test_passed">ສຳເລັດ</string>
     <string name="test_warning">ຄຳເຕືອນ</string>
     <string name="resume">ຫຼິ້ນຕໍ່</string>
-    <string name="go_back_30">-30</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="delete_message" formatted="true">ນີ້ຈະລຶບ %s ຢ່າງຖາວອນ\nທ່ານແນ່ໃຈບໍ່?</string>
     <string name="delete_message_multiple" formatted="true">ທ່ານແນ່ໃຈບໍ່ວ່າຕ້ອງການລຶບລາຍການຕໍ່ໄປນີ້ຢ່າງຖາວອນ?\n\n%s</string>
     <string name="delete_message_series_episodes" formatted="true">ທ່ານແນ່ໃຈບໍ່ວ່າຕ້ອງການລຶບຕອນຕໍ່ໄປນີ້ໃນ %1$s ຢ່າງຖາວອນ?\n\n%2$s</string>
     <string name="delete_message_series_section" formatted="true">ທ່ານຈະລຶບທຸກຕອນໃນຊີຣີຕໍ່ໄປນີ້ຢ່າງຖາວອນ:\n\n%s</string>
     <string name="delete_message_series_only" formatted="true">ທ່ານແນ່ໃຈບໍ່ວ່າຕ້ອງການລຶບທຸກຕອນໃນຊີຣີຕໍ່ໄປນີ້ຢ່າງຖາວອນ?\n\n%s</string>
-    <string name="resume_time_left" formatted="true">ເຫຼືອອີກ\n%d ນາທີ</string>
-    <string name="resume_remaining" formatted="true">ເຫຼືອອີກ\n%s</string>
+<string name="resume_remaining" formatted="true">ເຫຼືອອີກ\n%s</string>
     <string name="status_ongoing">ກຳລັງສາຍ</string>
     <string name="status_completed">ຈົບແລ້ວ</string>
-    <string name="status">ສະຖານະ</string>
-    <string name="year">ປີ</string>
-    <string name="rating">ຄະແນນ</string>
-    <string name="duration">ຄວາມຍາວ</string>
-    <string name="site">ເວັບໄຊທ໌</string>
-    <string name="synopsis">ເລື່ອງຫຍໍ້</string>
-    <string name="queued">ຢູ່ໃນຄິວ</string>
-    <string name="no_subtitles">ບໍ່ມີຄຳບັນຍາຍ</string>
+<string name="year">ປີ</string>
+<string name="synopsis">ເລື່ອງຫຍໍ້</string>
+<string name="no_subtitles">ບໍ່ມີຄຳບັນຍາຍ</string>
     <string name="action_default">ຄ່າເລີ່ມຕົ້ນ</string>
     <string name="free_storage">ວ່າງ</string>
     <string name="used_storage">ໃຊ້ໄປແລ້ວ</string>
@@ -291,10 +263,8 @@
     <string name="unsupported_error">ຂໍ້ຜິດພາດ: ບໍ່ຮອງຮັບ</string>
     <string name="unexpected_error">ເກີດຂໍ້ຜິດພາດທີ່ບໍ່ຄາດຄິດໃນເຄື່ອງຫຼິ້ນ</string>
     <string name="storage_error">ການດາວໂຫຼດຜິດພາດ, ກະລຸນາກວດສອບສິດການເຂົ້າເຖິງບ່ອນເກັບຂໍ້ມູນ</string>
-    <string name="episode_action_chromecast_episode">Chromecast ຕອນນີ້</string>
-    <string name="episode_action_chromecast_mirror">Chromecast mirror</string>
-    <string name="episode_action_cast_mirror">Cast mirror</string>
-    <string name="episode_action_play_in_app">ຫຼິ້ນໃນແອັບຯ</string>
+<string name="episode_action_chromecast_mirror">Chromecast mirror</string>
+<string name="episode_action_play_in_app">ຫຼິ້ນໃນແອັບຯ</string>
     <string name="episode_action_play_mirror">ຫຼິ້ນ mirror</string>"
     <string name="episode_action_play_in_format">ຫຼິ້ນໃນ %s</string>
     <string name="episode_action_auto_download">ດາວໂຫຼດອັດຕະໂນມັດ</string>
@@ -317,11 +287,8 @@
     <string name="dont_show_again">ບໍ່ຕ້ອງສະແດງອີກ</string>
     <string name="skip_update">ຂ້າມການອັບເດດນີ້</string>
     <string name="update">ອັບເດດ</string>
-    <string name="watch_quality_pref">ຄຸນນະພາບການເບິ່ງທີ່ຕ້ອງການ (WiFi)</string>
-    <string name="watch_quality_pref_data">ຄຸນນະພາບການເບິ່ງທີ່ຕ້ອງການ (ເນັດມືຖື)</string>
-    <string name="limit_title">ຈຳນວນຕົວອັກສອນສູງສຸດຂອງຊື່ໃນເຄື່ອງຫຼິ້ນ</string>
-    <string name="limit_title_rez">ສະແດງຂໍ້ມູນເຄື່ອງຫຼິ້ນ</string>
-    <string name="video_buffer_size_settings">ຂະໜາດບັບເຟີວິດີໂອ</string>
+<string name="limit_title">ຈຳນວນຕົວອັກສອນສູງສຸດຂອງຊື່ໃນເຄື່ອງຫຼິ້ນ</string>
+<string name="video_buffer_size_settings">ຂະໜາດບັບເຟີວິດີໂອ</string>
     <string name="video_buffer_length_settings">ຄວາມຍາວບັບເຟີວິດີໂອ</string>
     <string name="video_buffer_disk_settings">ແຄດວິດີໂອໃນພື້ນທີ່ເກັບຂໍ້ມູນ</string>
     <string name="video_buffer_clear_settings">ລ້າງແຄດວິດີໂອ ແລະ ຮູບພາບ</string>
@@ -340,8 +307,7 @@
     <string name="remove_site_pref">ລຶບເວັບໄຊທ໌</string>
     <string name="add_site_summary">ເພີ່ມເວັບໄຊທ໌ທີ່ຄືກັບເວັບໄຊທ໌ທີ່ມີຢູ່ແລ້ວ ແຕ່ໃຊ້ URL ອື່ນ</string>
     <string name="download_path_pref">ບ່ອນເກັບໄຟລ໌ດາວໂຫຼດ</string>
-    <string name="nginx_url_pref">NGINX server URL</string>
-    <string name="display_subbed_dubbed_settings">ສະແດງອານິເມະ ພາກສຽງ/ຄຳບັນຍາຍ</string>
+<string name="display_subbed_dubbed_settings">ສະແດງອານິເມະ ພາກສຽງ/ຄຳບັນຍາຍ</string>
     <string name="resize_fit">ພໍດີກັບໜ້າຈໍ</string>
     <string name="resize_fill">ຍືດໃຫ້ເຕັມ</string>
     <string name="resize_zoom">ຊູມ</string>
@@ -360,8 +326,7 @@
     <string name="pref_category_player_features">ຄຸນສົມບັດເຄື່ອງຫຼິ້ນ</string>
     <string name="pref_category_subtitles">ຄຳບັນຍາຍ</string>
     <string name="pref_category_player_layout">ຮູບແບບການສະແດງຜົນ</string>
-    <string name="pref_category_defaults">ຄ່າເລີ່ມຕົ້ນ</string>
-    <string name="pref_category_looks">ຮູບລັກສະນະ</string>
+<string name="pref_category_looks">ຮູບລັກສະນະ</string>
     <string name="pref_category_ui_features">ຄຸນສົມບັດ</string>
     <string name="category_general">ທົ່ວໄປ</string>
     <string name="tv_layout_clock_settings">ສະແດງໂມງເວລາຈິງ</string>
@@ -371,8 +336,7 @@
     <string name="provider_lang_settings">ພາສາຂອງສ່ວນເສີມ</string>
     <string name="app_layout">ຮູບແບບແອັບ</string>
     <string name="preferred_media_settings">ສື່ທີ່ມັກ</string>
-    <string name="enable_nsfw_on_providers">ເປີດເນື້ອຫາ 18+ (NSFW) ໃນສ່ວນເສີມທີ່ຮອງຮັບ</string>
-    <string name="subtitles_encoding">ການເຂົ້າລະຫັດຄຳບັນຍາຍ</string>
+<string name="subtitles_encoding">ການເຂົ້າລະຫັດຄຳບັນຍາຍ</string>
     <string name="category_providers">ຜູ້ໃຫ້ບໍລິການ</string>
     <string name="category_provider_test">ທົດສອບຜູ້ໃຫ້ບໍລິການ</string>
     <string name="test_extensions">ທົດສອບສ່ວນເສີມທັງໝົດ</string>
@@ -393,8 +357,7 @@
     <string name="example_site_name">ຊື່ເວັບໄຊໃໝ່</string>
     <string name="example_site_url">https://example.com</string>
     <string name="example_lang_name">ລະຫັດພາສາ (lo)</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="account">ບັນຊີ</string>
+<string name="account">ບັນຊີ</string>
     <string name="logout">ອອກຈາກລະບົບ</string>
     <string name="login">ເຂົ້າສູ່ລະບົບ</string>
     <string name="auth_locally">ຢືນຢັນຕົວຕົນພາຍໃນເຄື່ອງ</string>
@@ -402,21 +365,16 @@
     <string name="add_account">ເພີ່ມບັນຊີ</string>
     <string name="create_account">ສ້າງບັນຊີ</string>
     <string name="add_sync">ເພີ່ມການຕິດຕາມ</string>
-    <string name="added_sync_format" formatted="true">ເພີ່ມ %s ແລ້ວ</string>
-    <string name="upload_sync">ຊິງຄ໌ຂໍ້ມູນ</string>
+<string name="upload_sync">ຊິງຄ໌ຂໍ້ມູນ</string>
     <string name="sync_score">ໃຫ້ຄະແນນແລ້ວ</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="sync_total_episodes_none">/??</string>
     <string name="sync_total_episodes_some" formatted="true">/%d</string>
     <string name="authenticated_user" formatted="true">%s ຢືນຢັນຕົວຕົນແລ້ວ</string>
     <string name="authenticated_user_fail" formatted="true">ບໍ່ສາມາດເຂົ້າສູ່ລະບົບໄດ້ທີ່ %s</string>
-    <string name="disable">ປິດໃຊ້ງານ</string>
-    <string name="none">ບໍ່ມີ</string>
+<string name="none">ບໍ່ມີ</string>
     <string name="normal">ປົກກະຕິ</string>
-    <string name="all">ທັງໝົດ</string>
-    <string name="max">ສູງສຸດ</string>
-    <string name="min">ຕ່ຳສຸດ</string>
-    <string name="subtitles_outline">ເສັ້ນຂອບ</string>
+<string name="subtitles_outline">ເສັ້ນຂອບ</string>
     <string name="subtitles_depressed">ຍຸບລົງ</string>
     <string name="subtitles_shadow">ເງົາ</string>
     <string name="subtitles_raised">ນູນຂຶ້ນ</string>
@@ -458,8 +416,7 @@
     <string name="poster_image">ຮູບໂປສເຕີ</string>
     <string name="qr_image">ຮູບ QR Code</string>
     <string name="category_player">ເຄື່ອງຫຼິ້ນ</string>
-    <string name="resolution_and_title">ຄວາມລະອຽດ ແລະ ຊື່</string>
-    <string name="title">ຊື່</string>
+<string name="title">ຊື່</string>
     <string name="resolution">ຄວາມລະອຽດ</string>
     <string name="video_info">ຂໍ້ມູນສື່</string>
     <string name="error_invalid_id">ID ບໍ່ຖືກຕ້ອງ</string>
@@ -469,8 +426,7 @@
     <string name="subtitles_remove_captions">ເອົາຄຳອະທິບາຍສຽງອອກຈາກຄຳບັນຍາຍ</string>
     <string name="subtitles_remove_bloat">ເອົາສ່ວນເກີນອອກຈາກຄຳບັນຍາຍ</string>
     <string name="subtitles_filter_lang">ກັ່ນຕອງຕາມພາສາສື່ທີ່ມັກ</string>
-    <string name="extras">ເພີ່ມເຕີມ</string>
-    <string name="trailer">ຕົວຢ່າງໜັງ</string>
+<string name="trailer">ຕົວຢ່າງໜັງ</string>
     <string name="network_adress_example">https://example.com/example.mp4</string>
     <string name="referer">Referer (ທາງເລືອກ)</string>
     <string name="next">ຖັດໄປ</string>
@@ -482,8 +438,7 @@
     <string name="setup_done">ສຳເລັດ</string>
     <string name="extensions">ສ່ວນເສີມ</string>
     <string name="add_repository">ເພີ່ມບ່ອນເກັບຂໍ້ມູນ (Repository)</string>
-    <string name="repository_name_hint">ຊື່ບ່ອນເກັບຂໍ້ມູນ (ທາງເລືອກ)</string>
-    <string name="repository_url_hint">URL ບ່ອນເກັບຂໍ້ມູນ ຫຼື ລະຫັດສັ້ນ</string>
+<string name="repository_url_hint">URL ບ່ອນເກັບຂໍ້ມູນ ຫຼື ລະຫັດສັ້ນ</string>
     <string name="plugin_loaded">ໂຫຼດປລັກອິນແລ້ວ</string>
     <string name="plugin_downloaded">ດາວໂຫຼດປລັກອິນແລ້ວ</string>
     <string name="plugin_deleted">ລົບປລັກອິນແລ້ວ</string>
@@ -506,16 +461,13 @@
     <string name="plugins_not_downloaded" formatted="true">ຍັງບໍ່ໄດ້ດາວໂຫຼດ: %d</string>
     <string name="plugins_updated" formatted="true">ອັບເດດແລ້ວ %d ປລັກອິນ</string>
     <string name="blank_repo_message">CloudStream ບໍ່ມີເວັບໄຊຕິດຕັ້ງມາໃຫ້ແຕ່ທຳອິດ. ເຈົ້າຕ້ອງຕິດຕັ້ງເວັບໄຊຈາກບ່ອນເກັບຂໍ້ມູນ (Repositories). \n \nເຂົ້າຮ່ວມ Discord ຂອງພວກເຮົາ ຫຼື ຄົ້ນຫາທາງອອນລາຍ.</string>
-    <string name="view_public_repositories_button">ເບິ່ງບ່ອນເກັບຂໍ້ມູນຂອງຊຸມຊົນ</string>
-    <string name="view_public_repositories_button_short">ລາຍການສາທາລະນະ</string>
-    <string name="uppercase_all_subtitles">ເຮັດໃຫ້ຄຳບັນຍາຍທັງໝົດເປັນຕົວພິມໃຫຍ່</string>
+<string name="uppercase_all_subtitles">ເຮັດໃຫ້ຄຳບັນຍາຍທັງໝົດເປັນຕົວພິມໃຫຍ່</string>
     <string name="download_all_plugins_from_repo">ຄຳເຕືອນ: CloudStream ບໍ່ມີສ່ວນຮັບຜິດຊອບໃດໆໃນການໃຊ້ສ່ວນເສີມຈາກບຸກຄົນທີສາມ ແລະ ບໍ່ມີການຊ່ວຍເຫຼືອສຳລັບພວກມັນ!</string>
     <string name="single_plugin_disabled" formatted="true">%s (ປິດໃຊ້ງານ)</string>
     <string name="tracks">ແທຣັກ</string>
     <string name="audio_tracks">ແທຣັກສຽງ</string>
     <string name="video_tracks">ແທຣັກວິດີໂອ</string>
-    <string name="apply_on_restart">ເລີ່ມແອັບໃໝ່ເພື່ອເບິ່ງການປ່ຽນແປງ.</string>
-    <string name="restart">ເລີ່ມໃໝ່</string>
+<string name="restart">ເລີ່ມໃໝ່</string>
     <string name="stop">ຢຸດ</string>
     <string name="safe_mode_title">ເປີດໂໝດປອດໄພ</string>
     <string name="safe_mode_description">ສ່ວນເສີມທັງໝົດຖືກປິດເນື່ອງຈາກແອັບຂັດຂ້ອງ ເພື່ອຊ່ວຍໃຫ້ເຈົ້າຫາຕົວທີ່ເຮັດໃຫ້ເກີດບັນຫາ.</string>
@@ -613,8 +565,7 @@
     <string name="edit">ແກ້ໄຂ</string>
     <string name="source_priority">ລຳດັບຄວາມສຳຄັນຂອງແຫຼ່ງຂໍ້ມູນ</string>
     <string name="source_priority_help">ຕັດສິນໃຈວ່າຈະໃຫ້ຈັດຮຽງແຫຼ່ງວິດີໂອແນວໃດໃນເຄື່ອງຫຼິ້ນ</string>
-    <string name="profiles">ໂປຣໄຟລ໌</string>
-    <string name="help">ຊ່ວຍເຫຼືອ</string>
+<string name="help">ຊ່ວຍເຫຼືອ</string>
     <string name="quality_profile_help">ຢູ່ບ່ອນນີ້ ເຈົ້າສາມາດປ່ຽນວິທີການຈັດຮຽງແຫຼ່ງຂໍ້ມູນ. ຖ້າວິດີໂອມີລຳດັບຄວາມສຳຄັນສູງກວ່າ ມັນຈະປາກົດຢູ່ທາງເທິງໃນການເລືອກແຫຼ່ງຂໍ້ມູນ. ຜົນລວມຂອງລຳດັບຄວາມສຳຄັນຂອງແຫຼ່ງຂໍ້ມູນ ແລະ ຄຸນນະພາບ ແມ່ນລຳດັບຄວາມສຳຄັນຂອງວິດີໂອ. \n\nແຫຼ່ງຂໍ້ມູນ A: 3 \nຄຸນນະພາບ B: 7 \nຈະມີລຳດັບຄວາມສຳຄັນລວມແມ່ນ 10. \n\nໝາຍເຫດ: ຖ້າຜົນລວມແມ່ນ 10 ຫຼື ຫຼາຍກວ່າ, ເຄື່ອງຫຼິ້ນຈະຂ້າມການໂຫຼດໂດຍອັດຕະໂນມັດເມື່ອລິ້ງນັ້ນຖືກໂຫຼດ!</string>
     <string name="qualities">ຄຸນນະພາບ</string>
     <string name="profile_background_des">ພື້ນຫຼັງໂປຣໄຟລ໌</string>
@@ -624,8 +575,7 @@
     <string name="favorite_added">ເພີ່ມ %s ເຂົ້າໃນລາຍການທີ່ມັກແລ້ວ</string>
     <string name="favorite_removed">ເອົາ %s ອອກຈາກລາຍການທີ່ມັກແລ້ວ</string>
     <string name="action_add_to_favorites">ເພີ່ມເຂົ້າໃນລາຍການທີ່ມັກ</string>
-    <string name="action_remove_from_favorites">ເອົາອອກຈາກລາຍການທີ່ມັກ</string>
-    <string name="duplicate_title">ພົບລາຍການທີ່ອາດຈະຊ້ຳກັນ</string>
+<string name="duplicate_title">ພົບລາຍການທີ່ອາດຈະຊ້ຳກັນ</string>
     <string name="duplicate_add">ເພີ່ມ</string>
     <string name="duplicate_replace">ແທນທີ່</string>
     <string name="duplicate_replace_all">ແທນທີ່ທັງໝົດ</string>
@@ -683,8 +633,7 @@
     <string name="software_decoding_desc">ການຖອດລະຫັດດ້ວຍຊອບແວຊ່ວຍໃຫ້ຫຼິ້ນໄຟລ໌ທີ່ອຸປະກອນບໍ່ຮອງຮັບໄດ້, ແຕ່ອາດເຮັດໃຫ້ກະຕຸກ ຫຼື ບໍ່ສະຖຽນໃນຄວາມລະອຽດສູງ.</string>
     <string name="volume_exceeded_100">ລະດັບສຽງເກີນ 100% ແລ້ວ</string>
     <string name="slide_up_again_to_exceed_100">ເລື່ອນຂຶ້ນອີກຄັ້ງເພື່ອໃຫ້ສຽງດັງເກີນ 100%</string>
-    <string name="update_plugins">ອັບເດດປລັກອິນ</string>
-    <string name="update_plugins_manually">ອັບເດດປລັກອິນດ້ວຍຕົນເອງ</string>
+<string name="update_plugins_manually">ອັບເດດປລັກອິນດ້ວຍຕົນເອງ</string>
     <string name="starting_plugin_update_manually">ເລີ່ມຂະບວນການອັບເດດປລັກອິນ!</string>
     <string name="plugins_updated_manually">ອັບເດດ %d ປລັກອິນສຳເລັດແລ້ວ</string>
     <string name="no_plugins_updated_manually">ບໍ່ມີປລັກອິນໃດຖືກອັບເດດ.</string>
@@ -718,8 +667,7 @@
     <string name="reload_provider">ໂຫຼດຜູ້ໃຫ້ບໍລິການໃໝ່</string>
     <string name="name">ຊື່</string>
     <string name="source_name">ຊື່ແຫຼ່ງຂໍ້ມູນ</string>
-    <string name="resolution_and_name">ຄວາມລະອຽດ ແລະ ຊື່</string>
-    <string name="download_all">ດາວໂຫຼດທັງໝົດ</string>
+<string name="download_all">ດາວໂຫຼດທັງໝົດ</string>
     <string name="cancel_all">ຍົກເລີກທັງໝົດ</string>
     <string name="download_episode_range">ເຈົ້າຕ້ອງການດາວໂຫຼດຕອນ %s ບໍ່?</string>
     <string name="cancel_queue_message">ເຈົ້າຕ້ອງການຍົກເລີກການດາວໂຫຼດທີ່ຄ້າງຢູ່ໃນຄິວທັງໝົດບໍ່?</string>

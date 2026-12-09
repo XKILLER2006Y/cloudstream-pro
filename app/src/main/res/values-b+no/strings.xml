@@ -4,9 +4,7 @@
     <string name="result_poster_img_des">Plakat</string>
     <string name="search_poster_img_des">Plakat</string>
     <string name="episode_poster_img_des">Episode Plakat</string>
-    <string name="home_main_poster_img_des">Main Plakat</string>
-    <string name="home_next_random_img_des">Neste tilfeldig</string>
-    <string name="go_back_img_des">Gå tilbake</string>
+<string name="go_back_img_des">Gå tilbake</string>
     <string name="home_change_provider_img_des">Bytt leverandør</string>
     <string name="preview_background_img_des">Forhåndsvisning Bakgrunn</string>
     <!-- TRANSLATE, BUT DON'T FORGET FORMAT -->
@@ -20,8 +18,7 @@
     <string name="title_settings">Innstillinger</string>
     <string name="search_hint">Søk…</string>
     <string name="no_data">Ingen data tilgjengelig</string>
-    <string name="episode_more_options_des">Flere valg</string>
-    <string name="next_episode">Neste episode</string>
+<string name="next_episode">Neste episode</string>
     <string name="result_tags">Sjangere</string>
     <string name="result_share">Dele</string>
     <string name="result_open_in_browser">Åpne i nettleseren</string>
@@ -48,8 +45,7 @@
     <string name="download_failed">Nedlasting mislyktes</string>
     <string name="download_canceled">Nedlasting avbrutt</string>
     <string name="download_done">Last ned Ferdig</string>
-    <string name="error_loading_links_toast">feil ved lasting av lenker</string>
-    <string name="download_storage_text">Intern lagring</string>
+<string name="download_storage_text">Intern lagring</string>
     <string name="app_dubbed_text">Dubbet</string>
     <string name="app_subbed_text">Subbed</string>
     <string name="popup_delete_file">Slett fil</string>
@@ -61,11 +57,8 @@
     <string name="home_play">Spille</string>
     <string name="home_info">Informasjon</string>
     <string name="filter_bookmarks">Filtrer bokmerker</string>
-    <string name="error_bookmarks_text">Bokmerker</string>
-    <string name="action_remove_from_bookmarks">Ta bort</string>
-    <string name="sort_apply">Søke om</string>
-    <string name="player_speed">Spillerhastighet</string>
-    <string name="subtitles_settings">Innstillinger for teksting</string>
+<string name="sort_apply">Søke om</string>
+<string name="subtitles_settings">Innstillinger for teksting</string>
     <string name="subs_text_color">Tekstfarge</string>
     <string name="subs_outline_color">Konturfarge</string>
     <string name="subs_background_color">Bakgrunnsfarge</string>
@@ -74,9 +67,7 @@
     <string name="subs_subtitle_elevation">Undertekst høyde</string>
     <string name="subs_font">Skrift</string>
     <string name="subs_font_size">Skriftstørrelse</string>
-    <string name="search_provider_text_providers">Søk med leverandører</string>
-    <string name="search_provider_text_types">Søk med typer</string>
-    <string name="benene_count_text">%d Benenes gitt til utvikler</string>
+<string name="benene_count_text">%d Benenes gitt til utvikler</string>
     <string name="benene_count_text_none">Nei Benenes gitt</string>
     <string name="subs_auto_select_language">Velg språk automatisk</string>
     <string name="subs_download_languages">Last ned språk</string>
@@ -102,26 +93,20 @@
     <string name="swipe_to_change_settings_des">Sveip opp eller ned på venstre eller høyre side for å endre lysstyrke eller volum</string>
     <string name="double_tap_to_seek_settings">Dobbelttrykk til å søke</string>
     <string name="double_tap_to_seek_settings_des">Trykk to ganger på høyre eller venstre for å søke fremover eller bakover</string>
-    <string name="use_system_brightness_settings">Bruk systemets lysstyrke</string>
-    <string name="use_system_brightness_settings_des">Bruk systemlysstyrke i appspilleren i stedet for et mørkt overlegg</string>
-    <string name="search">Søk</string>
-    <string name="settings_info">Informasjon</string>
-    <string name="advanced_search">Avansert søk</string>
+<string name="search">Søk</string>
+<string name="advanced_search">Avansert søk</string>
     <string name="advanced_search_des">Gir deg søkeresultatene atskilt etter leverandør</string>
     <string name="show_fillers_settings">Vis filler-episode til anime</string>
     <string name="updates_settings">Vis appoppdateringer</string>
     <string name="updates_settings_des">Søk automatisk etter nye oppdateringer etter at appen har startet.</string>
     <string name="github">Github</string>
     <string name="lightnovel">Light novel app av samme devs</string>
-    <string name="anim">Anime app av samme devs</string>
-    <string name="discord">Bli med Discord</string>
+<string name="discord">Bli med Discord</string>
     <string name="benene">Gi en benene til devs</string>
     <string name="benene_des">Gitt benene</string>
     <string name="app_language">appspråk</string>
-    <string name="no_chromecast_support_toast">Denne leverandøren har ingen Chromecast-støtte</string>
-    <string name="no_links_found_toast">Ingen lenker funnet</string>
-    <string name="copy_link_toast">Linken er kopiert til utklippstavlen</string>
-    <string name="play_episode_toast">spille episode</string>
+<string name="no_links_found_toast">Ingen lenker funnet</string>
+<string name="play_episode_toast">spille episode</string>
     <string name="subs_default_reset_toast">tilbakestill standardverdien</string>
     <string name="season">Sesong</string>
     <string name="no_season">Ingen sesong</string>
@@ -137,14 +122,9 @@
     <string name="delete_message">Dette vil slette %s \nEr du sikker?</string>
     <string name="status_ongoing">Pågående</string>
     <string name="status_completed">Fullført</string>
-    <string name="status">Posisjon</string>
-    <string name="year">År</string>
-    <string name="rating">Vurdering</string>
-    <string name="duration">Varighet</string>
-    <string name="site">Nettstedet</string>
-    <string name="synopsis">Om</string>
-    <string name="queued">I kø</string>
-    <string name="no_subtitles">Ingen undertekster</string>
+<string name="year">År</string>
+<string name="synopsis">Om</string>
+<string name="no_subtitles">Ingen undertekster</string>
     <string name="action_default">Misligholde</string>
     <string name="free_storage">Tilgjengelig</string>
     <string name="used_storage">Brukt</string>
@@ -159,8 +139,7 @@
     <string name="render_error">Gjengivelsesfeil</string>
     <string name="unexpected_error">Uventet spillerfeil</string>
     <string name="storage_error">Nedlastingsfeil, sjekk lagringstillatelser</string>
-    <string name="episode_action_chromecast_episode">Støpt Episode</string>
-    <string name="episode_action_chromecast_mirror">Støpt Speil</string>
+<string name="episode_action_chromecast_mirror">Støpt Speil</string>
     <string name="episode_action_play_in_app">Spill i appen</string>
     <string name="episode_action_play_in_format">Spill i %s</string>
     <string name="episode_action_auto_download">Automatisk nedlasting</string>
@@ -174,8 +153,7 @@
     <string name="video_skip_op">Hoppe OP</string>
     <string name="dont_show_again">Ikke vis igjen</string>
     <string name="update">Oppdater</string>
-    <string name="watch_quality_pref">Foretrukket avspillingskvalitet (WiFi)</string>
-    <string name="dns_pref">DNS rundt HTTPS</string>
+<string name="dns_pref">DNS rundt HTTPS</string>
     <string name="dns_pref_summary">Nyttig til omgå Internettleverandør hinder</string>
     <string name="display_subbed_dubbed_settings">Vis dubbet/subbed Anime</string>
     <string name="resize_fit">Tilpass til skjermen</string>
@@ -208,8 +186,7 @@
     <string name="chromecast_subtitles_settings_des">Innstillinger for Chromecast-innstillinger</string>
     <string name="double_tap_to_seek_amount_settings">Blafringsmengde</string>
     <string name="restore_settings">Gjenopprett data fra sikkerhetskopi</string>
-    <string name="go_back_30">-30</string>
-    <string name="documentaries_singular">Dokumentar</string>
+<string name="documentaries_singular">Dokumentar</string>
     <string name="documentaries">Dokumentarer</string>
     <string name="asian_drama">Asiatiske drama</string>
     <string name="livestreams">Direktestrømmer</string>
@@ -245,15 +222,13 @@
     <string name="yes">Ja</string>
     <string name="no">Nei</string>
     <string name="remove_site_pref">Fjern siden</string>
-    <string name="max">Maks</string>
-    <string name="movies_singular">Film</string>
+<string name="movies_singular">Film</string>
     <string name="episode_action_download_subtitle">Last ned undertekster</string>
     <string name="season_format">%1$s %2$d%3$s</string>
     <string name="add_site_pref">Klon siden</string>
     <string name="random_button_settings_desc">Vis tilfeldig-knapp på hjemmesiden</string>
     <string name="torrent_singular">Torrent</string>
-    <string name="min">Min</string>
-    <string name="tv_series_singular">Serie</string>
+<string name="tv_series_singular">Serie</string>
     <string name="other_singular">Video</string>
     <string name="category_providers">Tilbydere</string>
     <string name="category_ui">Tilpasning</string>
@@ -266,8 +241,7 @@
     <string name="none">Ingen</string>
     <string name="video_tracks">Videospor</string>
     <string name="add_sync">Legg til sporing</string>
-    <string name="all">Alle</string>
-    <string name="extension_description">Beskrivelse</string>
+<string name="extension_description">Beskrivelse</string>
     <string name="add_account">Legg til konto</string>
     <string name="normal">Normal</string>
     <string name="double_tap_to_pause_settings">Dobbelttrykk for å sette på pause</string>
@@ -288,18 +262,15 @@
     <string name="autoplay_next_settings_des">Start neste episode når den som spiller slutter</string>
     <string name="episode_sync_settings">Oppdater visningsframdrift</string>
     <string name="kitsu_settings">Vis plakater fra Kitsu</string>
-    <string name="automatic_plugin_download">Last ned programtillegg automatisk</string>
-    <string name="cartoons_singular">Tegnefilm</string>
+<string name="cartoons_singular">Tegnefilm</string>
     <string name="show_title">Navn</string>
-    <string name="nginx_url_pref">NGINX-tjenernettadresse</string>
-    <string name="download_path_pref">Nedlastingssti</string>
+<string name="download_path_pref">Nedlastingssti</string>
     <string name="subtitles_encoding">Undertekst-koding</string>
     <string name="example_email">Hei@verden.no</string>
     <string name="example_site_name">MinKuleSide</string>
     <string name="example_site_url">eksempel.no</string>
     <string name="login">Logg inn</string>
-    <string name="added_sync_format" formatted="true">La til %s</string>
-    <string name="subtitles_outline">Omriss</string>
+<string name="subtitles_outline">Omriss</string>
     <string name="subtitles_depressed">Nedsenket</string>
     <string name="player_loaded_subtitles" formatted="true">Lastet inn %s</string>
     <string name="subtitle_offset_extra_hint_none_format">Ingen undertekstforsinkelse</string>
@@ -309,8 +280,7 @@
     <string name="next">Neste</string>
     <string name="referer">Referanse</string>
     <string name="plugin_deleted">Programtillegg slettet</string>
-    <string name="repository_name_hint">Pakkebrønnsnavn</string>
-    <string name="repository_url_hint">Pakkebrønnsnettadresse</string>
+<string name="repository_url_hint">Pakkebrønnsnettadresse</string>
     <string name="add_repository">Legg til pakkebrønn</string>
     <string name="is_adult">18+</string>
     <string name="plugin_load_fail" formatted="true">Kunne ikke laste inn %s</string>
@@ -320,8 +290,7 @@
     <string name="plugins_updated" formatted="true">Oppdaterte %d programtillegg</string>
     <string name="setup_extensions_subtext">Last ned listen over sider du vil bruke</string>
     <string name="delete_repository_plugins">Dette vil også slette alle pakkebrønnsprogramtillegg</string>
-    <string name="view_public_repositories_button">Vis gemenskapspakkebrønner</string>
-    <string name="download_all_plugins_from_repo">Last ned alle programtilleggene fra denne pakkebrønnen?</string>
+<string name="download_all_plugins_from_repo">Last ned alle programtilleggene fra denne pakkebrønnen?</string>
     <string name="single_plugin_disabled" formatted="true">%s (avskrudd)</string>
     <string name="tracks">Spor</string>
     <string name="app_not_found_error">Fant ikke programmet</string>
@@ -341,19 +310,15 @@
     <string name="example_username">MittKuleBrukernavn</string>
     <string name="skip_setup">Hopp over oppsett</string>
     <string name="preferred_media_subtext">Hva du ønsker å se</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="provider_languages_tip">Se videoer på disse språkene</string>
+<string name="provider_languages_tip">Se videoer på disse språkene</string>
     <string name="setup_done">Ferdig</string>
     <string name="plugin_singular">programtillegg</string>
     <string name="safe_mode_title">Trygt modus påslått</string>
     <string name="action_add_to_bookmarks">Sett visningsstatus</string>
     <string name="episode_sync_settings_des">Synkroniser automatisk fremdriften din for gjeldende episode</string>
     <string name="episodes_range">%1$d-%2$d</string>
-    <string name="view_public_repositories_button_short">Offentlig liste</string>
-    <string name="plugin">programtillegg</string>
-    <string name="resume_time_left" formatted="true">%dm \nigjen</string>
-    <string name="limit_title_rez">Videooppløsning</string>
-    <string name="subtitle_offset">Synkroniser undertekster</string>
+<string name="plugin">programtillegg</string>
+<string name="subtitle_offset">Synkroniser undertekster</string>
     <string name="subtitle_offset_title">Undertekstforsinkelse</string>
     <string name="subtitles_example_text">Sær golfer med kølle vant sexquiz på WC i hjemby</string>
     <string name="quality_blueray">Blu-ray</string>
@@ -362,8 +327,7 @@
     <string name="resolution">Oppløsning</string>
     <string name="poster_image">Plakatbilde</string>
     <string name="quality_dvd">DVD</string>
-    <string name="resolution_and_title">Oppløsning og navn</string>
-    <string name="title">Navn</string>
+<string name="title">Navn</string>
     <string name="error_invalid_id">Ugyldig ID</string>
     <string name="error">Feil</string>
     <string name="app_layout_subtext">Endre programutseende for å passe din enhet</string>
@@ -385,8 +349,7 @@
     <string name="video_buffer_disk_settings">Videohurtiglager på disk</string>
     <string name="video_buffer_clear_settings">Tøm video- og bildehurtiglager</string>
     <string name="add_site_summary">Legg til en klone av en eksisterende side, med en annen nettadresse</string>
-    <string name="automatic_plugin_download_summary">Installer automatisk alle plugins som ikke er installert fra de tilføyde depotene.</string>
-    <string name="show_hd">Kvalitetsetikett</string>
+<string name="show_hd">Kvalitetsetikett</string>
     <string name="poster_ui_settings">Slå av/på grensesnittselementer på plakat</string>
     <string name="skip_update">Hopp over denne oppdateringen</string>
     <string name="video_ram_description">Kan forårsake krasj hvis satt for høyt på enheter med lite minne, for eksempel en Android TV.</string>
@@ -401,8 +364,7 @@
     <string name="network_adress_example">Lenke til strøm</string>
     <string name="anime_singular">@string/anime</string>
     <string name="pref_filter_search_quality">Skjul valgt videokvalitet i søkeresultater</string>
-    <string name="restore_success">Lastet inn sikkerhetkopifil</string>
-    <string name="category_updates">Oppdateringer og sikkerhetskopier</string>
+<string name="category_updates">Oppdateringer og sikkerhetskopier</string>
     <string name="ova_singular">@string/ova</string>
     <string name="confirm_exit_dialog">Avslutt?</string>
     <string name="nsfw_singular">Sensurerbart</string>
@@ -421,22 +383,19 @@
     <string name="ova">OVA</string>
     <string name="limit_title">Maks. antall tegn for navn i videospiller</string>
     <string name="enable_skip_op_from_database_des">Vis oppsprett for å hoppe over begynnelse/slutt</string>
-    <string name="enable_nsfw_on_providers">Skru på sensurerbart innhold for støttede tilbydere</string>
-    <string name="quality_cam">Cam</string>
+<string name="quality_cam">Cam</string>
     <string name="quality_ts">TS</string>
     <string name="quality_tc">TC</string>
     <string name="subtitles_remove_captions">Fjern døveteksting fra undertekster</string>
     <string name="subtitles_remove_bloat">Fjern unødvendig informasjon fra undertekster</string>
-    <string name="extras">Ekstra</string>
-    <string name="subtitles_filter_lang">Filtrer etter foretrukket mediaspråk</string>
+<string name="subtitles_filter_lang">Filtrer etter foretrukket mediaspråk</string>
     <string name="skip_type_recap">Tilbakeblikk</string>
     <string name="quality_sd">SD</string>
     <string name="trailer">Forfilm</string>
     <string name="batch_download_finish_format" formatted="true">Lastet ned %1$d %2$s</string>
     <string name="bottom_title_settings_des">Navn under plakat</string>
     <string name="batch_download_start_format" formatted="true">Begynte nedlasting av %1$d %2$s …</string>
-    <string name="apply_on_restart">Bruk etter omstart av programmet</string>
-    <string name="quality_cam_rip">Cam</string>
+<string name="quality_cam_rip">Cam</string>
     <string name="quality_cam_hd">Cam</string>
     <string name="quality_hq">HQ</string>
     <string name="quality_hd">HD</string>
@@ -455,8 +414,7 @@
     <string name="pref_category_gestures">Håndvendinger</string>
     <string name="pref_category_player_features">Avspillerfunksjoner</string>
     <string name="pref_category_player_layout">Tilpasning</string>
-    <string name="pref_category_defaults">Forvalg</string>
-    <string name="pref_category_looks">Utseende</string>
+<string name="pref_category_looks">Utseende</string>
     <string name="pref_category_ui_features">Funksjoner</string>
     <string name="apk_installer_legacy">Gammeldags</string>
     <string name="apk_installer_package_installer">PakkeInstallatør</string>
@@ -480,16 +438,14 @@
     <string name="category_provider_test">Tilbyder-test</string>
     <string name="library">Bibliotek</string>
     <string name="browser">Nettleser</string>
-    <string name="test_log">Logg</string>
-    <string name="sort_updated_new">Oppdatert (ny til gammel)</string>
+<string name="sort_updated_new">Oppdatert (ny til gammel)</string>
     <string name="android_tv_interface_off_seek_settings">Skjult avspiller — blafringsmengde</string>
     <string name="subscription_list_name">Abonnert</string>
     <string name="android_tv_interface_on_seek_settings">Vist avspiller — blafringsmengde</string>
     <string name="sort_updated_old">Oppdatert (gammel til ny)</string>
     <string name="test_passed">Vellykket</string>
     <string name="subscription_episode_released">Episode %d sluppet!</string>
-    <string name="watch_quality_pref_data">Foretrukket visningskvalitet (mobildata)</string>
-    <string name="stop">Stopp</string>
+<string name="stop">Stopp</string>
     <string name="action_remove_from_watched">Fjern fra sette</string>
     <string name="subscription_deleted">Abonnement på %s opphevet</string>
     <string name="pref_category_android_tv">Android TV</string>
@@ -508,8 +464,7 @@
     <string name="safe_mode_file">Fant fil for trygt modus. \nLaster ikke inn noen utvidelser ved oppstart til filen er fjernet.</string>
     <string name="empty_library_no_accounts_message">Biblioteket ditt er tomt :( \nLogg inn på en bibliotekkonto eller legg til programmer i ditt lokale bibliotek.</string>
     <string name="edit">Rediger</string>
-    <string name="profiles">Profiler</string>
-    <string name="favorites_list_name">Favoritter</string>
+<string name="favorites_list_name">Favoritter</string>
     <string name="lock_profile">Lås profil</string>
     <string name="use">Bruk</string>
     <string name="help">Hjelp</string>

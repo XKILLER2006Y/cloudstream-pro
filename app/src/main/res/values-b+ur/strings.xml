@@ -4,9 +4,7 @@
     <string name="next_episode_format" formatted="true">قسط %d جاری کیا جائے گا</string>
     <string name="search_poster_img_des">پروموشنل تصویر</string>
     <string name="episode_poster_img_des">قسط کا پوسٹر</string>
-    <string name="home_main_poster_img_des">مرکزی پوسٹر</string>
-    <string name="home_next_random_img_des">اگلا بے ترتیب</string>
-    <string name="go_back_img_des">رجوع</string>
+<string name="go_back_img_des">رجوع</string>
     <string name="home_change_provider_img_des">ذریعہ تبدیل کریں</string>
     <string name="preview_background_img_des">پس منظر کا دیکھنا</string>
     <string name="rated_format" formatted="true">درجہ بندی: %.1f</string>
@@ -24,8 +22,7 @@
     <string name="title_settings">ترتیبات</string>
     <string name="search_hint">تلاش کریں…</string>
     <string name="search_hint_site" formatted="true">فراہم کنندہ میں تلاش کریں%s…</string>
-    <string name="episode_more_options_des">مزید آپشنز</string>
-    <string name="next_episode">اگلا قسط</string>
+<string name="next_episode">اگلا قسط</string>
     <string name="result_open_in_browser">براؤزر میں کھولیں</string>
     <string name="skip_loading">لوڈنگ چھوڑیں</string>
     <string name="loading">لوڈ ہو رہا ہے…</string>
@@ -49,8 +46,7 @@
     <string name="download_failed">ڈاؤن لوڈ نہیں ہو پا رہا</string>
     <string name="download_canceled">ڈاؤن لوڈ منسوخ ہو گیا</string>
     <string name="stream">نیٹ ورک سٹریم</string>
-    <string name="error_loading_links_toast">لنک میں مسئلہ</string>
-    <string name="app_dubbed_text">ڈب</string>
+<string name="app_dubbed_text">ڈب</string>
     <string name="app_subbed_text">سبد</string>
     <string name="popup_delete_file">فائل کو ڈیلیٹ کریں</string>
     <string name="no_data">کوئی مواد نہیں</string>
@@ -61,16 +57,13 @@
     <string name="home_play">چلائیں</string>
     <string name="home_info">معلومات</string>
     <string name="filter_bookmarks">بک مارکس کو فلٹر کریں</string>
-    <string name="error_bookmarks_text">بک مارکس</string>
-    <string name="action_remove_from_bookmarks">ریمو</string>
-    <string name="action_add_to_bookmarks">واچ اسٹیٹس کو سیٹ کریں</string>
+<string name="action_add_to_bookmarks">واچ اسٹیٹس کو سیٹ کریں</string>
     <string name="sort_apply">لاگو کریں</string>
     <string name="sort_copy">کاپی</string>
     <string name="sort_close">بند کریں</string>
     <string name="sort_clear">صاف کریں</string>
     <string name="sort_save">محفوظ کریں</string>
-    <string name="player_speed">چلانے کی رفتار</string>
-    <string name="subtitles_settings">Subtitles کی رفتار</string>
+<string name="subtitles_settings">Subtitles کی رفتار</string>
     <string name="subs_text_color">لکھائی کا رنگ</string>
     <string name="subs_outline_color">آؤٹ لائن کا رنگ</string>
     <string name="subs_background_color">پس منظر کا رنگ</string>
@@ -79,8 +72,7 @@
     <string name="subs_subtitle_elevation">ترجمہ کی اونچائی</string>
     <string name="subs_font">لکھائی</string>
     <string name="subs_font_size">حرف کا سائز</string>
-    <string name="search_provider_text_types">انواع کا استعمال کرتے ہوئے تلاش کریں</string>
-    <string name="benene_count_text">%d ایپ بنانے والے کیلئے 🍌</string>
+<string name="benene_count_text">%d ایپ بنانے والے کیلئے 🍌</string>
     <string name="benene_count_text_none">کیلے نہیں</string>
     <string name="subs_auto_select_language">زبان خود بخود منتخب کریں</string>
     <string name="subs_download_languages">زبانیں ڈاؤن لوڈ کریں</string>
@@ -110,19 +102,15 @@
     <string name="double_tap_to_seek_settings">آگے یا پیچھے جانے کے لیے سکرین پر دو بار تھپتھپائیں</string>
     <string name="double_tap_to_pause_settings">روکنے کے لیے دو بار تھپتھپائیں</string>
     <string name="double_tap_to_seek_settings_des">آگے یا پیچھے کی طرف جانے کے لیے دائیں یا بائیں جانب دو بار تھپتھپائیں</string>
-    <string name="use_system_brightness_settings">سسٹم کی Brightness کا استعمال کریں</string>
-    <string name="use_system_brightness_settings_des">ڈارک overlay کے بجائے ایپ پلیئر میں سسٹم کی Brightness کا استعمال کریں</string>
-    <string name="restore_settings">بیک اپ سے ڈیٹا کو بحال کریں</string>
+<string name="restore_settings">بیک اپ سے ڈیٹا کو بحال کریں</string>
     <string name="backup_settings">ڈیٹا کا بیک اپ لیں</string>
-    <string name="restore_success">بیک اپ فائل اپ لوڈ کر دی گئی ہے</string>
-    <string name="restore_failed_format" formatted="true">فائل سے ڈیٹا درآمد کرنا ناکام %s</string>
+<string name="restore_failed_format" formatted="true">فائل سے ڈیٹا درآمد کرنا ناکام %s</string>
     <string name="backup_success">ذخیرہ شدہ ڈیٹا</string>
     <string name="backup_failed_error_format">بیک اپ بنانا ناکام ہوگیا %s</string>
     <string name="episode_sync_settings">دیکھنے کی پیشرفت کو اپ ڈیٹ کریں</string>
     <string name="search">تلاش کریں</string>
     <string name="category_account">اکاؤنٹس اور سیکیورٹی</string>
-    <string name="settings_info">معلومات</string>
-    <string name="advanced_search_des">آپ کو فراہم کنندہ کے ذریعہ علیحدہ کردہ تلاش کے نتائج فراہم کرتا ہے</string>
+<string name="advanced_search_des">آپ کو فراہم کنندہ کے ذریعہ علیحدہ کردہ تلاش کے نتائج فراہم کرتا ہے</string>
     <string name="pref_filter_search_quality">تلاش کے نتائج میں منتخب ویڈیو کوالٹی چھپائیں</string>
     <string name="automatic_plugin_updates">خودکار پلگ ان اپ ڈیٹس</string>
     <string name="updates_settings">ایپ کی تازہ کاریاں نمایش کریں</string>
@@ -130,15 +118,12 @@
     <string name="apk_installer_settings">APK انسٹالر</string>
     <string name="github">Github</string>
     <string name="lightnovel">یہ لائٹ ناول ایپ وہی ڈویلپرز نے تیار کی ہے جو اس ایپ کو ڈویلپ کیا ہے</string>
-    <string name="anim">یہ اینمی ایپ وہی ڈویلپرز نے تیار کی ہے جو اس ایپ کو ڈویلپ کیا ہے</string>
-    <string name="discord">ڈسکارڈ میں شامل ہوں</string>
+<string name="discord">ڈسکارڈ میں شامل ہوں</string>
     <string name="benene">شکریہ ڈویلپرز کو! آپ کا کام شاندار ہے</string>
     <string name="benene_des">تعریفیں</string>
     <string name="app_language">ایپ کی زبان</string>
-    <string name="no_chromecast_support_toast">اس فراہم کنندہ کے پاس کروم کاسٹ سپورٹ نہیں ہے</string>
-    <string name="no_links_found_toast">کوئی لنکس نہیں ملے</string>
-    <string name="copy_link_toast">کلپ بورڈ میں نقل ہوا</string>
-    <string name="play_episode_toast">قسط چلائیں</string>
+<string name="no_links_found_toast">کوئی لنکس نہیں ملے</string>
+<string name="play_episode_toast">قسط چلائیں</string>
     <string name="subs_default_reset_toast">طے شدہ قدر پر ری سیٹ کریں</string>
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s قسط %2$d</string>
     <string name="result_poster_img_des">پوسٹر</string>
@@ -151,8 +136,7 @@
     <string name="download_done">ڈاؤن لوڈ ہو گیا</string>
     <string name="download_storage_text">انٹرنل سٹوریج</string>
     <string name="popup_pause_download">ڈاؤن لوڈ کو روکیں</string>
-    <string name="search_provider_text_providers">ذرائع کا استعمال کرتے ہوئے تلاش کریں</string>
-    <string name="vpn_might_be_needed">اس فراہم کنندہ کو مناسب طریقے سے کام کرنے کے لیے VPN کی ضرورت پڑ سکتی ہے</string>
+<string name="vpn_might_be_needed">اس فراہم کنندہ کو مناسب طریقے سے کام کرنے کے لیے VPN کی ضرورت پڑ سکتی ہے</string>
     <string name="subs_hold_to_reset_to_default">ڈیفالٹ سیٹنگز پر ری سیٹ کرنے کے لیے دبائیں اور تھامیں</string>
     <string name="provider_info_meta">سائٹ کی طرف سے میٹا ڈیٹا فراہم نہیں کیا گیا ہے، اور اگر ویڈیو سائٹ میں موجود نہیں ہے تو وہ لوڈ ہونے میں ناکام ہو جائے گا.</string>
     <string name="player_subtitles_settings_des">پلیئر کے ترجمہ کی ترتیبات</string>
@@ -167,9 +151,7 @@
     <string name="advanced_search">اعلی درجے کی تلاش</string>
     <string name="show_trailers_settings">ٹریلر نمایش کریں</string>
     <string name="show_fillers_settings">anime کے لیے فلر ایپیسوڈ دکھائیں</string>
-    <string name="automatic_plugin_download">پلگ ان خود بخود ڈاؤن لوڈ کریں</string>
-    <string name="automatic_plugin_download_summary">شامل کردہ ذخیروں سے خود بخود تمام ابھی تک انسٹال نہیں ہوئے پلگ ان انسٹال کریں۔</string>
-    <string name="updates_settings_des">اپلیکیشن کو شروع کرنے کے بعد خود بخود نئی اپ ڈیٹس کی تلاش کریں۔</string>
+<string name="updates_settings_des">اپلیکیشن کو شروع کرنے کے بعد خود بخود نئی اپ ڈیٹس کی تلاش کریں۔</string>
     <string name="apk_installer_settings_des">کچھ فون نئے پیکیج انسٹالر کو سپورٹ نہیں کرتے ہیں. اگر اپ ڈیٹس انسٹال نہیں ہوتے ہیں تو لیگیسی آپشن کو آزمائیں.</string>
     <string name="season">سیزن</string>
     <string name="season_format">%1$s %2$d%3$s</string>
@@ -186,20 +168,13 @@
     <string name="cancel">منسوخ کریں</string>
     <string name="pause">توقف</string>
     <string name="resume">از سر نو شروع کریں</string>
-    <string name="go_back_30">-30</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="delete_message" formatted="true">یہ مستقل طور پر حذف ہوجائے گا %s \nتمھيں يقين ہے?</string>
-    <string name="resume_time_left" formatted="true">%dm \nباقی</string>
-    <string name="status_ongoing">احوال</string>
+<string name="status_ongoing">احوال</string>
     <string name="status_completed">مکمل</string>
-    <string name="status">حالت</string>
-    <string name="year">سال</string>
-    <string name="rating">درجہ بندی</string>
-    <string name="duration">دورانیہ</string>
-    <string name="site">سائٹ</string>
-    <string name="synopsis">خلاصہ</string>
-    <string name="queued">قطار میں</string>
-    <string name="no_subtitles">کوئی سب ٹائٹلز نہیں</string>
+<string name="year">سال</string>
+<string name="synopsis">خلاصہ</string>
+<string name="no_subtitles">کوئی سب ٹائٹلز نہیں</string>
     <string name="action_default">ڈیفالٹ</string>
     <string name="free_storage">مفت</string>
     <string name="used_storage">استعمال شُدہ</string>
@@ -230,8 +205,7 @@
     <string name="render_error">Renderer error</string>
     <string name="unexpected_error">Unexpected player error</string>
     <string name="storage_error">ڈاؤن لوڈ error، اپپ کی storage permissions چیک کریں</string>
-    <string name="episode_action_chromecast_episode">Chromecast قسط</string>
-    <string name="episode_action_chromecast_mirror">Chromecast mirror</string>
+<string name="episode_action_chromecast_mirror">Chromecast mirror</string>
     <string name="episode_action_play_in_app">ایپ میں چلائیں</string>
     <string name="episode_action_play_in_format">%s میں چلائیں</string>
     <string name="episode_action_download_mirror">ڈاؤنلوڈ mirror</string>
@@ -251,10 +225,8 @@
     <string name="dont_show_again">دوبارہ نہ دکھائیں</string>
     <string name="skip_update">اس اپ ڈیٹ کو چھوڑ دیں</string>
     <string name="update">اپ ڈیٹ</string>
-    <string name="watch_quality_pref">ترجیحی ویڈیو کوالٹی (Wifi)</string>
-    <string name="limit_title">ویڈیو پلیئر کے عنوان کے زیادہ سے زیادہ حروف</string>
-    <string name="limit_title_rez">ویڈیو پلیئر resolution</string>
-    <string name="video_buffer_size_settings">ویڈیو buffer سائز</string>
+<string name="limit_title">ویڈیو پلیئر کے عنوان کے زیادہ سے زیادہ حروف</string>
+<string name="video_buffer_size_settings">ویڈیو buffer سائز</string>
     <string name="video_buffer_length_settings">ویڈیو buffer لمبائی</string>
     <string name="video_buffer_disk_settings">ڈسک پر ویڈیو cache</string>
     <string name="video_buffer_clear_settings">ویڈیو اور تصویری cache صاف کریں</string>
@@ -263,8 +235,7 @@
     <string name="dns_pref_summary">ISP blocks کو bypass کرنے کے لئے مفید</string>
     <string name="add_site_pref">Clone site</string>
     <string name="download_path_pref">ڈاؤنلوڈ کی جگہ</string>
-    <string name="nginx_url_pref">NGINX server URL</string>
-    <string name="display_subbed_dubbed_settings">ڈسپلے Dubbed/Subbed Anime</string>
+<string name="display_subbed_dubbed_settings">ڈسپلے Dubbed/Subbed Anime</string>
     <string name="resize_zoom">Zoom</string>
     <string name="legal_notice">دستبرداری</string>
     <string name="pref_category_links">لنکس</string>
@@ -277,8 +248,7 @@
     <string name="pref_category_player_features">پلیئر کی خصوصیات</string>
     <string name="pref_category_subtitles">سب ٹائٹلز</string>
     <string name="pref_category_player_layout">لے آؤٹ</string>
-    <string name="pref_category_defaults">طے شدہ</string>
-    <string name="pref_category_looks">لگتا ہے</string>
+<string name="pref_category_looks">لگتا ہے</string>
     <string name="pref_category_ui_features">خصوصیات</string>
     <string name="category_general">عمومی</string>
     <string name="random_button_settings">بے ترتیب بٹن</string>
@@ -286,8 +256,7 @@
     <string name="provider_lang_settings">ایکسٹینشن کی زبانیں</string>
     <string name="app_layout">ایپ لے آؤٹ</string>
     <string name="preferred_media_settings">ترجیحی میڈیا</string>
-    <string name="enable_nsfw_on_providers">سپورٹڈ ایکسٹینشن پر NSFW فعال کریں</string>
-    <string name="subtitles_encoding">سب ٹائٹل انکوڈنگ</string>
+<string name="subtitles_encoding">سب ٹائٹل انکوڈنگ</string>
     <string name="category_providers">فراہم کنندگان</string>
     <string name="category_ui">لے آؤٹ</string>
     <string name="automatic">خودکار</string>
@@ -314,10 +283,7 @@
     <string name="authenticated_user_fail" formatted="true">%s پر لاگ ان نہیں ہو سکا</string>
     <string name="none">کچھ نہیں</string>
     <string name="normal">عام</string>
-    <string name="all">سب</string>
-    <string name="max">زیادہ سے زیادہ</string>
-    <string name="min">کم از کم</string>
-    <string name="subtitles_outline">خاکہ</string>
+<string name="subtitles_outline">خاکہ</string>
     <string name="subtitles_shadow">سایہ</string>
     <string name="subtitle_offset">ذیلی ہم وقت سازی کریں</string>
     <string name="subtitle_offset_hint">1000 ms</string>
@@ -332,27 +298,22 @@
     <string name="resize_fit">اسکرین پر فٹ کریں</string>
     <string name="resize_fill">اسکرین پر کھینچ کر دکھائیں</string>
     <string name="create_account">اکاؤنٹ بنائیں</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="switch_account">اکاؤنٹ سوئچ کریں</string>
+<string name="switch_account">اکاؤنٹ سوئچ کریں</string>
     <string name="add_sync">ٹریکنگ شامل کریں</string>
     <string name="upload_sync">تواقت</string>
     <string name="subtitles_depressed">دپرسڈ</string>
     <string name="add_account">اکاؤنٹ شامل کریں</string>
-    <string name="added_sync_format" formatted="true">شامل کیا گیا %s</string>
-    <string name="sync_score">ریٹیڈ</string>
+<string name="sync_score">ریٹیڈ</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="subtitles_raised">اٹھایا</string>
     <string name="subtitle_offset_extra_hint_before_format">اگر سب ٹائٹلز %d ms بہت جلد دکھائے جائیں تو اسے استعمال کریں</string>
     <string name="skip_type_credits">کریڈٹس</string>
-    <string name="extras">اضافی</string>
-    <string name="actor_main">مرکزی</string>
+<string name="actor_main">مرکزی</string>
     <string name="sort">ترتیب</string>
-    <string name="resolution_and_title">قرارداد اور عنوان</string>
-    <string name="quality_hdr">HDR</string>
+<string name="quality_hdr">HDR</string>
     <string name="subscription_deleted">%s سے ان سبسکرائب کیا گیا</string>
     <string name="is_adult">18+</string>
-    <string name="test_log">لاگ</string>
-    <string name="network_adress_example">https://example.com/example.mp4</string>
+<string name="network_adress_example">https://example.com/example.mp4</string>
     <string name="pref_category_android_tv">اینڈرائیڈ ٹی وی</string>
     <string name="previous">پچھلا</string>
     <string name="trailer">ٹریلر</string>
@@ -406,8 +367,7 @@
     <string name="single_plugin_disabled" formatted="true">%s (غیر فعال)</string>
     <string name="tracks">ٹریکس</string>
     <string name="audio_tracks">آڈیو ٹریکس</string>
-    <string name="apply_on_restart">تبدیلیاں دیکھنے کے لیے ایپ کو دوبارہ اسٹارٹ کریں۔</string>
-    <string name="safe_mode_title">سیف موڈ آن</string>
+<string name="safe_mode_title">سیف موڈ آن</string>
     <string name="extension_rating" formatted="true">درجہ بندی: %s</string>
     <string name="extension_description">تفصیل</string>
     <string name="extension_version">ورژن</string>
@@ -445,8 +405,7 @@
     <string name="category_provider_test">فراہم کنندہ ٹیسٹ</string>
     <string name="stop">رک جاؤ</string>
     <string name="subscription_in_progress_notification">سبسکرائب شدہ شوز کو اپ ڈیٹ کرنا</string>
-    <string name="watch_quality_pref_data">ترجیحی ویڈیو کوالٹی (موبائل ڈیٹا)</string>
-    <string name="jsdelivr_proxy">GitHub Proxy</string>
+<string name="jsdelivr_proxy">GitHub Proxy</string>
     <string name="pref_category_bypass">آئی ایس پی بائی پاسز</string>
     <string name="subscription_new">%s کو سبسکرائب کیا</string>
     <string name="jsdelivr_proxy_summary">Bypass blocking of raw github URLs using jsDelivr. اپ ڈیٹس میں کچھ دنوں کی تاخیر ہو سکتی ہے</string>
@@ -466,8 +425,7 @@
     <string name="history">تاریخ</string>
     <string name="open_with">کے ساتھ کھولیں</string>
     <string name="error_invalid_id">غلط ID</string>
-    <string name="repository_name_hint">ذخیرہ کا نام (اختیاری)</string>
-    <string name="skip_type_ed">ختم ہونے والا</string>
+<string name="skip_type_ed">ختم ہونے والا</string>
     <string name="skip_type_op">کھل رہا ہے</string>
     <string name="confirm_exit_dialog">کیا آپ کو یقین ہے کہ آپ ہیاں سے نکلنا چاہتے ہیں؟</string>
     <string name="quality_sd">ایس ڈی</string>
@@ -478,10 +436,8 @@
     <string name="revert">واپس لوٹنا</string>
     <string name="add_repository">ذخیرہ شامل کریں</string>
     <string name="preferred_media_subtext">آپ کیا دیکھنا چاہتے ہیں</string>
-    <string name="view_public_repositories_button">‪کمیونٹی ریپوزٹریز دیکھیں</string>
-    <string name="plugins_not_downloaded" formatted="true">ڈاؤن لوڈ نہیں ہوا: %d</string>
-    <string name="view_public_repositories_button_short">عوامی فہرست</string>
-    <string name="player_load_subtitles">فائل سے لوڈ کریں</string>
+<string name="plugins_not_downloaded" formatted="true">ڈاؤن لوڈ نہیں ہوا: %d</string>
+<string name="player_load_subtitles">فائل سے لوڈ کریں</string>
     <string name="video_tracks">ویڈیو ٹریکس</string>
     <string name="hls_playlist">HLS پلے لسٹ</string>
     <string name="poster_image">پوسٹر کی تصویر</string>
@@ -506,18 +462,15 @@
     <string name="update_notification_installing">ایپ اپ ڈیٹ انسٹال ہو رہا ہے…</string>
     <string name="empty_library_logged_in_message">یہ فہرست خالی ہے۔ کسی اور پر سوئچ کرنے کی کوشش کریں۔</string>
     <string name="mobile_data">موبائل ڈیٹا</string>
-    <string name="profiles">پروفائلز</string>
-    <string name="unable_to_inflate">یو آئی درست طریقے سے تخلیق نہیں کی جاسکتی تھی، یہ ایک بڑا بگ ہے اور فوراً رپورٹ کیا جانا چاہئے%s</string>
+<string name="unable_to_inflate">یو آئی درست طریقے سے تخلیق نہیں کی جاسکتی تھی، یہ ایک بڑا بگ ہے اور فوراً رپورٹ کیا جانا چاہئے%s</string>
     <string name="edit">ترتیب دیں</string>
     <string name="wifi">وائی فائی</string>
     <string name="profile_background_des">پروفائل پس منظر</string>
     <string name="help">مدد</string>
     <string name="profile_number">پروفائل %d</string>
-    <string name="automatic_plugin_download_mode_title">پلگ انز کو ڈاؤن لوڈ کرنے کے لئے موڈ منتخب کریں</string>
-    <string name="qualities">کوالٹیز</string>
+<string name="qualities">کوالٹیز</string>
     <string name="use">استعمال کریں</string>
-    <string name="disable">غیرفعال کریں</string>
-    <string name="no_repository_found_error">مخزن نہیں ملا، URL کو چیک کریں اور VPN استعمال کریں</string>
+<string name="no_repository_found_error">مخزن نہیں ملا، URL کو چیک کریں اور VPN استعمال کریں</string>
     <string name="already_voted">آپ نے پہلے ہی ووٹ دیا ہے</string>
     <string name="no_plugins_found_error">مخزن میں کوئی پلگ انز نہیں ملا</string>
     <string name="set_default">ترجیحی تعین کریں</string>
@@ -525,8 +478,7 @@
     <string name="favorites_list_name">پسندیدہ</string>
     <string name="favorite_added">%s کو پسندیدہ میں شامل کیا گیا</string>
     <string name="favorite_removed">%s کو پسندیدہ سے ختم کیا گیا</string>
-    <string name="action_remove_from_favorites">پسندیدہ سے ختم کریں</string>
-    <string name="enter_pin">پن ڈالیں</string>
+<string name="enter_pin">پن ڈالیں</string>
     <string name="action_add_to_favorites">پسندیدہ میں شامل کریں</string>
     <string name="enter_pin_with_name" formatted="true">%s کے لیے PIN درج کریں</string>
     <string name="select_an_account">ایک اکاؤنٹ منتخب کریں</string>
@@ -585,8 +537,7 @@
     <string name="recommendations_tooltip">سفارشات دکھائیں</string>
     <string name="biometric_warning">آپ کے CloudStream ڈیٹا کا اب بیک اپ لیا گیا ہے۔ اگرچہ اس کا امکان بہت کم ہے، لیکن مختلف ڈیوائس مختلف طریقے سے کام کر سکتے ہیں۔ اگر آپ ایپ تک رسائی حاصل کرنے سے قاصر ہیں تو، ایپ کا ڈیٹا مکمل طور پر صاف کریں اور بیک اپ سے بحال کریں۔ اس سے ہونے والی کسی بھی تکلیف کے لیے ہم بہت معذرت خواہ ہیں۔</string>
     <string name="next_season_episode_format" formatted="true">سیزن %1$d کی قسط %2$d جاری ہوگی</string>
-    <string name="play_from_beginning_img_des">شروع سےپلے کریں</string>
-    <string name="speech_recognition_unavailable">کلام شناسی دستیاب نہیں</string>
+<string name="speech_recognition_unavailable">کلام شناسی دستیاب نہیں</string>
     <string name="begin_speaking">بولنا شروع کریں…</string>
     <string name="torrent_info">یہ ویڈیو ایک ٹورنٹ ہے،یعنی آپ کی ویڈیو سرگرمی کا سراغ آپ تک لگایا جاسکتا ہے۔\nآگے بڑھنے سے پہلے یہ بات یقینی بنائیں کہ آپ ٹورنٹنگ کو صحیح سے جانتے ہیں</string>
     <string name="downloads_delete_select">ڈیلیٹ کرنے کے لئے چیزیں چنیں</string>

@@ -11,9 +11,7 @@
     <string name="result_poster_img_des">Poster</string>
     <string name="search_poster_img_des">Poster</string>
     <string name="episode_poster_img_des">Poster Episod</string>
-    <string name="home_main_poster_img_des">Poster Principal</string>
-    <string name="home_next_random_img_des">Următorul la Întâmplare</string>
-    <string name="go_back_img_des">Înapoi</string>
+<string name="go_back_img_des">Înapoi</string>
     <string name="home_change_provider_img_des">Schimbă furnizorul</string>
     <string name="preview_background_img_des">Previzualizare în fundal</string>
     <!-- TRANSLATE, BUT DON'T FORGET FORMAT -->
@@ -30,8 +28,7 @@
     <string name="search_hint">Căutare…</string>
     <string name="search_hint_site" formatted="true">Căutați %s…</string>
     <string name="no_data">Fără date</string>
-    <string name="episode_more_options_des">Mai multe opțiunii</string>
-    <string name="next_episode">Episodul următor</string>
+<string name="next_episode">Episodul următor</string>
     <string name="result_tags">Gen</string>
     <string name="result_share">Distribuie</string>
     <string name="result_open_in_browser">Deschide în browser</string>
@@ -59,8 +56,7 @@
     <string name="download_canceled">Descărcare anulată</string>
     <string name="download_done">Descărcare finalizată</string>
     <string name="stream">Stream de rețea</string>
-    <string name="error_loading_links_toast">Eroare la încărcarea linkurilor</string>
-    <string name="download_storage_text">Stocare internă</string>
+<string name="download_storage_text">Stocare internă</string>
     <string name="app_dubbed_text">Dub</string>
     <string name="app_subbed_text">Sub</string>
     <string name="popup_delete_file">Șterge fișierul</string>
@@ -72,16 +68,13 @@
     <string name="home_play">Începe</string>
     <string name="home_info">Informații</string>
     <string name="filter_bookmarks">Filtrează marcajele</string>
-    <string name="error_bookmarks_text">Marcaje</string>
-    <string name="action_remove_from_bookmarks">Eliminează</string>
-    <string name="action_add_to_bookmarks">Adaugă</string>
+<string name="action_add_to_bookmarks">Adaugă</string>
     <string name="sort_apply">Aplică</string>
     <string name="sort_copy">Copiază</string>
     <string name="sort_close">Închide</string>
     <string name="sort_clear">Elimină</string>
     <string name="sort_save">Salvează</string>
-    <string name="player_speed">Viteză video</string>
-    <string name="subtitles_settings">Setări de subtitrare</string>
+<string name="subtitles_settings">Setări de subtitrare</string>
     <string name="subs_text_color">Culoarea textului</string>
     <string name="subs_outline_color">Culoare de contur</string>
     <string name="subs_background_color">Culoarea de fundal</string>
@@ -90,9 +83,7 @@
     <string name="subs_subtitle_elevation">Elevație subtitlu</string>
     <string name="subs_font">Font</string>
     <string name="subs_font_size">Dimensiune</string>
-    <string name="search_provider_text_providers">Căutare în funcție de furnizor</string>
-    <string name="search_provider_text_types">Căutare în funcție de tip</string>
-    <string name="benene_count_text">%d banane oferite dezvoltatorilor</string>
+<string name="benene_count_text">%d banane oferite dezvoltatorilor</string>
     <string name="benene_count_text_none">Nu s-au oferit banane</string>
     <string name="subs_auto_select_language">Selectare automată a limbii</string>
     <string name="subs_download_languages">Descarcă limbi străine</string>
@@ -128,22 +119,18 @@
     <string name="double_tap_to_seek_settings_des">Atingeți de două ori partea stângă sau dreaptă a ecranului pentru a derula rapid înainte sau înapoi videoclipul</string>
     <string name="double_tap_to_pause_settings_des">Atingeți de două ori în mijloc pentru a pune pauză</string>
     <string name="double_tap_to_seek_amount_settings">Cantitatea de căutare al player-ului (secunde)</string>
-    <string name="use_system_brightness_settings">Utilizați luminozitatea sistemului</string>
-    <string name="use_system_brightness_settings_des">Utilizați luminozitatea sistemului în playerul aplicației în loc de o suprapunere întunecată</string>
-    <!--<string name="episode_sync_settings">Update watch progress</string>-->
+<!--<string name="episode_sync_settings">Update watch progress</string>-->
     <string name="episode_sync_settings_des">Sincronizează automat episoadele vizionate</string>
     <string name="restore_settings">Recuperează datele din copia de rezervă</string>
     <string name="backup_settings">Copie de rezervă a datelor</string>
-    <string name="restore_success">Fișier de rezervă încărcat</string>
-    <string name="restore_failed_format" formatted="true">Imposibilitatea de a restaura datele din %s</string>
+<string name="restore_failed_format" formatted="true">Imposibilitatea de a restaura datele din %s</string>
     <string name="backup_success">Date stocate</string>
     <string name="backup_failed">Permisiunea de arhivare lipșe, vă rugăm să încercați din nou.</string>
     <string name="backup_failed_error_format">Eroare de backup %s</string>
     <string name="search">Căutare</string>
     <string name="category_account">Conturi și Securitate</string>
     <string name="category_updates">Actualizări și copii de rezervă</string>
-    <string name="settings_info">Informații</string>
-    <string name="advanced_search">Căutare avansată</string>
+<string name="advanced_search">Căutare avansată</string>
     <string name="advanced_search_des">Împărțiți rezultatele căutării în funcție de furnizor</string>
     <string name="show_fillers_settings">Afișează etichetele [filler] pentru anime</string>
     <string name="show_trailers_settings">Arată trailerul</string>
@@ -152,15 +139,12 @@
     <string name="updates_settings_des">Căutați automat noi actualizări după pornirea aplicației.</string>
     <string name="github">GitHub</string>
     <string name="lightnovel">&gt;Aplicație Light Novel realizată de aceiași dezvoltator</string>
-    <string name="anim">Aplicație Anime realizată de aceiași dezvoltatorilor</string>
-    <string name="discord">Alăturați-vă pe Discord</string>
+<string name="discord">Alăturați-vă pe Discord</string>
     <string name="benene">Oferiți dezvoltatorilor o banană</string>
     <string name="benene_des">Oferă o banană</string>
     <string name="app_language">Limba aplicației</string>
-    <string name="no_chromecast_support_toast">Acest furnizor nu are suport pentru Chromecast</string>
-    <string name="no_links_found_toast">Nu s-au găsit link-uri</string>
-    <string name="copy_link_toast">Link copiat în clipboard</string>
-    <string name="play_episode_toast">Redare episod</string>
+<string name="no_links_found_toast">Nu s-au găsit link-uri</string>
+<string name="play_episode_toast">Redare episod</string>
     <string name="subs_default_reset_toast">Restabilirea la valorile implicite</string>
     <string name="season">Sezonul</string>
     <string name="no_season">Nu există sezon</string>
@@ -174,20 +158,13 @@
     <string name="cancel">Anulează</string>
     <string name="pause">Pauză</string>
     <string name="resume">Continuă</string>
-    <string name="go_back_30">-30</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="delete_message" formatted="true">Sunteți pe cale să ștergeți definitiv %s \nSunteți sigur?</string>
-    <string name="resume_time_left" formatted="true">%dm \nrămas</string>
-    <string name="status_ongoing">În curs de desfășurare</string>
+<string name="status_ongoing">În curs de desfășurare</string>
     <string name="status_completed">Finalizat</string>
-    <string name="status">Status</string>
-    <string name="year">Anul</string>
-    <string name="rating">Recenzie</string>
-    <string name="duration">Durată</string>
-    <string name="site">Site</string>
-    <string name="synopsis">Rezumat</string>
-    <string name="queued">În coada de așteptare</string>
-    <string name="no_subtitles">Nu există subtitrare</string>
+<string name="year">Anul</string>
+<string name="synopsis">Rezumat</string>
+<string name="no_subtitles">Nu există subtitrare</string>
     <string name="action_default">Implicit</string>
     <string name="free_storage">Liber</string>
     <string name="used_storage">Folosit</string>
@@ -215,8 +192,7 @@
     <string name="render_error">Eroare de randare</string>
     <string name="unexpected_error">Eroare neașteptată a playerului</string>
     <string name="storage_error">Eroare de descărcare; verificați permisiunile de stocare</string>
-    <string name="episode_action_chromecast_episode">Chromecast</string>
-    <string name="episode_action_chromecast_mirror">Chromecast alternativ</string>
+<string name="episode_action_chromecast_mirror">Chromecast alternativ</string>
     <string name="episode_action_play_in_app">Redă în Aplicație</string>
     <string name="episode_action_play_in_format">Redă în %s</string>
     <string name="episode_action_auto_download">Auto-descărcare</string>
@@ -237,10 +213,8 @@
     <string name="dont_show_again">Nu se mai arată din nou</string>
     <string name="skip_update">Treci peste această actualizare</string>
     <string name="update">Actualizare</string>
-    <string name="watch_quality_pref">Calitatea preferată (WiFi)</string>
-    <string name="limit_title">Limitarea caracterelor de titlu în player</string>
-    <string name="limit_title_rez">Rezoluția playerului video</string>
-    <string name="video_buffer_size_settings">Dimensiunea cache-ului video</string>
+<string name="limit_title">Limitarea caracterelor de titlu în player</string>
+<string name="video_buffer_size_settings">Dimensiunea cache-ului video</string>
     <string name="video_buffer_length_settings">Lungimea buffer-ului video</string>
     <string name="video_buffer_disk_settings">Dimensiunea cache-ului video pe disc</string>
     <string name="video_buffer_clear_settings">Ștergeți memoria cache de imagine și video</string>
@@ -252,8 +226,7 @@
     <string name="remove_site_pref">Eliminați site-ul</string>
     <string name="add_site_summary">Adăugați o copie a unui site existent, cu o adresă URL diferită</string>
     <string name="download_path_pref">Locul descărcării</string>
-    <string name="nginx_url_pref">Adresa URL a serverului NGNIX</string>
-    <string name="display_subbed_dubbed_settings">Afișarea anime-urilor dublate/subtitrate</string>
+<string name="display_subbed_dubbed_settings">Afișarea anime-urilor dublate/subtitrate</string>
     <string name="resize_fit">Adaptare la ecran</string>
     <string name="resize_fill">Întindere</string>
     <string name="resize_zoom">Mărire</string>
@@ -282,16 +255,14 @@
     <string name="example_site_name">NouNumeSite</string>
     <string name="example_site_url">https://exemplu.com</string>
     <string name="example_lang_name">Cod limbă (RO)</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="account">Cont</string>
+<string name="account">Cont</string>
     <string name="logout">Deconectare</string>
     <string name="login">Conectare</string>
     <string name="switch_account">Schimbă cont</string>
     <string name="add_account">Adaugă cont</string>
     <string name="create_account">Creează cont</string>
     <string name="add_sync">Adăugați tracking</string>
-    <string name="added_sync_format" formatted="true">Adaugat: %s</string>
-    <string name="upload_sync">Sincronizare</string>
+<string name="upload_sync">Sincronizare</string>
     <string name="sync_score">Recenzie</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="sync_total_episodes_none">/??</string>
@@ -301,10 +272,7 @@
     <!-- ============ -->
     <string name="none">Nu există</string>
     <string name="normal">Normal</string>
-    <string name="all">Tot</string>
-    <string name="max">Maxim</string>
-    <string name="min">Minim</string>
-    <string name="subtitles_outline">Contur</string>
+<string name="subtitles_outline">Contur</string>
     <string name="subtitles_depressed">Deprimat</string>
     <string name="subtitles_shadow">Umbră</string>
     <string name="subtitles_raised">Relief</string>
@@ -350,15 +318,14 @@
     <string name="quality_webrip">Web</string>
     <string name="poster_image">Poster</string>
     <string name="category_player">Player</string>
-    <string name="resolution_and_title">Titlu și rezoluție</string>
-    <string name="title">Titlu</string>
+<string name="title">Titlu</string>
     <string name="resolution">Rezoluție</string>
     <string name="error_invalid_id">ID-ul invalid</string>
     <string name="error_invalid_data">Date invalide</string>
     <string name="error">Eroare</string>
     <!--<string name="subtitles_remove_captions">Remove closed captions from subtitles</string>-->
     <!--<string name="subtitles_remove_bloat">Remove bloat from subtitles</string>-->
-    <!--<string name="extras">Extra</string>-->
+    <!---->
     <string name="trailer">Trailer</string>
     <string name="history">Istoric</string>
     <string name="action_mark_as_watched">Marcați ca vizionat</string>
@@ -371,12 +338,10 @@
     <string name="pref_filter_search_quality">Ascundeți calitatea video selectată în rezultatele căutării</string>
     <string name="play_livestream_button">Redare Livestream</string>
     <string name="library">Librărie</string>
-    <string name="test_log">Log</string>
-    <string name="browser">Browser</string>
+<string name="browser">Browser</string>
     <string name="play_with_app_name">Joacă cu CloudStream</string>
     <string name="automatic_plugin_updates">Actualizare plugin automată</string>
-    <string name="automatic_plugin_download">Descarcă plugin-uri automat</string>
-    <string name="others">Altele</string>
+<string name="others">Altele</string>
     <string name="test_passed">Trecut</string>
     <string name="start">Start</string>
     <string name="episode_format" formatted="true">%1$d %2$s</string>
@@ -390,11 +355,9 @@
     <string name="android_tv_interface_on_seek_settings_summary">Suma de căutare utilizată atunci când jucătorul este vizibil</string>
     <string name="live_singular">Livestream</string>
     <string name="android_tv_interface_off_seek_settings_summary">Cantitatea de căutare folosită când jucătorul este ascuns</string>
-    <string name="watch_quality_pref_data">Calitatea preferată (Date Mobile)</string>
-    <string name="other_singular">Video</string>
+<string name="other_singular">Video</string>
     <string name="apk_installer_settings">Instalator APK</string>
-    <string name="automatic_plugin_download_summary">Instalează automat toate plugin-urile neinstalate din depozite adăugate.</string>
-    <string name="season_format">%1$s %2$d%3$s</string>
+<string name="season_format">%1$s %2$d%3$s</string>
     <string name="apk_installer_settings_des">Unele telefoane nu acceptă noul program de instalare a pachetului. Încercați opțiunea veche dacă nu se instalează actualizările.</string>
     <string name="redo_setup_process">Refaceți procesul de configurare</string>
     <string name="skip_setup">Treci peste partea de configurare</string>
@@ -413,8 +376,7 @@
     <string name="skip_type_ed">Încheiere</string>
     <string name="subscription_deleted">Dezabonat de la %s</string>
     <string name="plugins_not_downloaded" formatted="true">Nu s-a descărcat: %d</string>
-    <string name="view_public_repositories_button">Vezi depozite din comunitate</string>
-    <string name="apk_installer_package_installer">Instalator de pachete</string>
+<string name="apk_installer_package_installer">Instalator de pachete</string>
     <string name="extension_status">Stare</string>
     <string name="plugin_load_fail" formatted="true">Nu se poate încărca %s</string>
     <string name="audio_tracks">Piste audio</string>
@@ -445,11 +407,9 @@
     <string name="setup_done">Terminat</string>
     <string name="extension_version">Versiune</string>
     <string name="pref_category_backup">Backup</string>
-    <string name="extras">Suplimente</string>
-    <string name="sort_updated_new">Actualizat (Nou la Vechi)</string>
+<string name="sort_updated_new">Actualizat (Nou la Vechi)</string>
     <string name="app_layout_subtext">Schimbați aspectul aplicației pentru a se potrivi dispozitivului dvs</string>
-    <string name="repository_name_hint">Nume de depozit</string>
-    <string name="single_plugin_disabled" formatted="true">%s (Dezactivat)</string>
+<string name="single_plugin_disabled" formatted="true">%s (Dezactivat)</string>
     <string name="no">Nu</string>
     <string name="subscription_new">Abonat la %s</string>
     <string name="delayed_update_notice">Aplicația va fi actualizată la ieșire</string>
@@ -473,15 +433,13 @@
     <string name="safe_mode_file">Fișier Mod Sigur găsit! \nNu încarcă nicio extensie la pornire până când fișierul nu este eliminat.</string>
     <string name="action_remove_from_watched">Scoateți de la urmărit</string>
     <string name="sort_updated_old">Actualizat (Vechi la Nou)</string>
-    <string name="apply_on_restart">Reporniți aplicația pentru a vedea schimbările.</string>
-    <string name="extension_description">Descriere</string>
+<string name="extension_description">Descriere</string>
     <string name="plugin_downloaded">Plugin Descărcat</string>
     <string name="confirm_exit_dialog">Sunteți sigur că vreți să ieșiți?</string>
     <string name="empty_library_logged_in_message">Se pare că această listă este goală, încercați să treceți la o alta.</string>
     <string name="sort_by">Sortați după</string>
     <string name="player_settings_play_in_app">Player intern</string>
-    <string name="pref_category_defaults">Prestabile</string>
-    <string name="repository_url_hint">URL-ul depozitului</string>
+<string name="repository_url_hint">URL-ul depozitului</string>
     <string name="stop">Oprește</string>
     <string name="pref_category_looks">Aspecturi</string>
     <string name="plugin_deleted">Plugin Șters</string>
@@ -489,8 +447,7 @@
     <string name="update_notification_failed">Nu s-a putut instala noua versiune a aplicației</string>
     <string name="tracks">Piste</string>
     <string name="restart">Repornește</string>
-    <string name="enable_nsfw_on_providers">Activează conținutul pentru adulți pe extensiile suportate</string>
-    <string name="jsdelivr_enabled">Nu s-a putut ajunge la GitHub. Se activează proxy-ul jsDelivr…</string>
+<string name="jsdelivr_enabled">Nu s-a putut ajunge la GitHub. Se activează proxy-ul jsDelivr…</string>
     <string name="jsdelivr_proxy">Proxy GitHub</string>
     <string name="jsdelivr_proxy_summary">Ocolește blocarea URL-urilor brute de pe GitHub folosind jsDelivr. Poate cauza întârzieri în actualizări cu câteva zile.</string>
     <string name="next">Următorul</string>
@@ -501,8 +458,7 @@
     <string name="download_all_plugins_from_repo">Descărcați toate plugin-urile din acest depozit?</string>
     <string name="subscription_in_progress_notification">Se actualizează emisiunile abonate</string>
     <string name="subscription_list_name">Abonat</string>
-    <string name="view_public_repositories_button_short">Lista publică</string>
-    <string name="apk_installer_legacy">Moştenit</string>
+<string name="apk_installer_legacy">Moştenit</string>
     <string name="category_provider_test">Test de furnizor</string>
     <string name="category_providers">Furnizori</string>
     <string name="network_adress_example">https://example.com/example.mp4</string>
@@ -523,13 +479,11 @@
     <string name="player_pref">Player video preferat</string>
     <string name="pref_category_app_updates">Actualizări al aplicației</string>
     <string name="pref_category_subtitles">Subtitrări</string>
-    <string name="disable">Dezactivați</string>
-    <string name="quality_profile_help">Aici puteți schimba modul în care sunt ordonate sursele. Dacă un videoclip are o prioritate mai mare, acesta va apărea mai sus în selecția surselor. Suma dintre prioritatea sursei și prioritatea calității reprezintă prioritatea video. \n \nSursa A: 3 \nCalitate B: 7 \nVa avea o prioritate video combinată de 10. \n \nNOTĂ: Dacă suma este 10 sau mai mare, playerul va sări automat peste încărcare atunci când este încărcat link-ul respectiv!</string>
+<string name="quality_profile_help">Aici puteți schimba modul în care sunt ordonate sursele. Dacă un videoclip are o prioritate mai mare, acesta va apărea mai sus în selecția surselor. Suma dintre prioritatea sursei și prioritatea calității reprezintă prioritatea video. \n \nSursa A: 3 \nCalitate B: 7 \nVa avea o prioritate video combinată de 10. \n \nNOTĂ: Dacă suma este 10 sau mai mare, playerul va sări automat peste încărcare atunci când este încărcat link-ul respectiv!</string>
     <string name="no_plugins_found_error">Nu s-a găsit plugin-uri în depozit</string>
     <string name="no_repository_found_error">Nu s-a găsit depozitul, verificați URL-ul și încercați cu un VPN</string>
     <string name="edit">Editați</string>
-    <string name="profiles">Profiluri</string>
-    <string name="help">Ajutor</string>
+<string name="help">Ajutor</string>
     <string name="profile_number">Profilul %d</string>
     <string name="wifi">Wi-FI</string>
     <string name="mobile_data">Date mobile</string>
@@ -538,14 +492,12 @@
     <string name="set_default">Setați ca implicit</string>
     <string name="use">Utilizați</string>
     <string name="unable_to_inflate">UI nu a putut fi creată corect, acesta este un BUG MAJOR și trebuie raportat imediat %s</string>
-    <string name="automatic_plugin_download_mode_title">Selectați modul de filtrare a descărcării plugin-urilor</string>
-    <string name="already_voted">Ați votat deja</string>
+<string name="already_voted">Ați votat deja</string>
     <string name="duplicate_message_multiple" formatted="true">Elemente potențial duplicate au fost găsite în biblioteca ta: \n \n%s \n \nÎn ciuda acestui fapt, ai dori să adaugi acest alement, să le înlocuiești pe cele existente, sau să anulezi acțiunea?</string>
     <string name="favorite_added">%s a fost adăugat la favoriți/te</string>
     <string name="favorite_removed">%s a fost eliminat din favoriți/te</string>
     <string name="action_add_to_favorites">Adaugă la favoriți/te</string>
-    <string name="action_remove_from_favorites">Elimină din favoriți/te</string>
-    <string name="duplicate_message_single" formatted="true">Se pare că un element potențial duplicat deja există în biblioteca ta: \'%s.\' \n \nÎn ciuda aceasta, ai dori să adaugi acest element, să îl înlocuiești pe cel existent, sau să anulezi acțiunea?</string>
+<string name="duplicate_message_single" formatted="true">Se pare că un element potențial duplicat deja există în biblioteca ta: \'%s.\' \n \nÎn ciuda aceasta, ai dori să adaugi acest element, să îl înlocuiești pe cel existent, sau să anulezi acțiunea?</string>
     <string name="enter_pin_with_name" formatted="true">Introduce PIN-ul pentru %s</string>
     <string name="enter_current_pin">Introduce PIN-ul actual</string>
     <string name="enter_pin">Introduce PIN-ul</string>
@@ -605,9 +557,7 @@
     <string name="cs3wiki">CloudStream Wiki</string>
     <string name="next_season_episode_format" formatted="true">Sezonul %1$d Episod %2$d va fi lansat în</string>
     <string name="player_settings_select_cast_device">Selectați divece-ul pe care doriți să faceți cast</string>
-    <string name="episode_action_cast_mirror">Cast mirror</string>
-    <string name="play_from_beginning_img_des">Redă de la început</string>
-    <string name="downloads_empty">Nu există descărcări.</string>
+<string name="downloads_empty">Nu există descărcări.</string>
     <string name="downloads_delete_select">Selectionati elementele de sters</string>
     <string name="select_all">Selectionati totul</string>
     <string name="deselect_all">Deselectionati totul</string>

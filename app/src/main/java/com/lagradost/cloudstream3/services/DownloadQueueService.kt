@@ -346,11 +346,8 @@ class DownloadQueueService : Service() {
                     ) {
                         super.onCapabilitiesChanged(network, networkCapabilities)
                         val hasInternet = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                        val isValidated = if (SDK_INT >= 23) {
-                            networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-                        } else {
-                            true
-                        }
+                        val isValidated = networkCapabilities
+                            .hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
                         if (hasInternet && isValidated && (!isNetworkConnected || autoPausedIds.isNotEmpty())) {
                             Log.d(TAG, "NetworkCallback onCapabilitiesChanged: internet validated")
                             triggerAutoResume()

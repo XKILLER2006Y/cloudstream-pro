@@ -536,7 +536,6 @@ class HomeViewModel : ViewModel() {
         MainActivity.mainPluginsLoadedEvent -= afterMainPluginsLoadedCallback
         MainActivity.reloadHomeEvent -= reloadHomeCallback
         MainActivity.reloadAccountEvent -= reloadAccountCallback
-        super.onCleared()
     }
 
     fun queryTextSubmit(query: String) {

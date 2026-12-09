@@ -9,8 +9,7 @@
     <string name="search_hint">Αναζήτηση…</string>
     <string name="search_poster_img_des">Αφίσα</string>
     <string name="no_data">Χωρίς δεδομένα</string>
-    <string name="episode_more_options_des">Περισσότερες Επιλογές</string>
-    <string name="go_back_img_des">Πίσω</string>
+<string name="go_back_img_des">Πίσω</string>
     <string name="next_episode">Επόμενο Επεισόδιο</string>
     <string name="result_poster_img_des">Αφίσα</string>
     <string name="result_tags">Κατηγορίες</string>
@@ -33,8 +32,7 @@
     <string name="play_episode">Αναπαραγωγή επεισοδίου</string>
     <!--<string name="need_storage">Απαιτείται άδεια για την λήψη επεισοδίου</string>-->
     <string name="download">Λήψη</string>
-    <string name="error_loading_links_toast">Σφάλμα φόρτωσης συνδέσμων</string>
-    <string name="download_storage_text">Εσωτερικός χώρος αποθήκευσης</string>
+<string name="download_storage_text">Εσωτερικός χώρος αποθήκευσης</string>
     <!--<string name="options">Επιλογές</string>-->
     <string name="app_dubbed_text">Dub</string>
     <string name="app_subbed_text">Sub</string>
@@ -45,18 +43,13 @@
     <string name="show_log_cat">Εμφάνιση Logcat 🐈</string>
     <string name="home_more_info">Περαιτέρω πληροφορίες</string>
     <string name="home_expanded_hide">Απόκρυψη</string>
-    <string name="home_main_poster_img_des">Κύρια αφίσα</string>
-    <string name="home_play">Αναπαραγωγή</string>
+<string name="home_play">Αναπαραγωγή</string>
     <string name="home_info">Πληροφορίες</string>
-    <string name="home_next_random_img_des">Next Random</string>
-    <string name="home_change_provider_img_des">Αλλαγή Παρόχου</string>
+<string name="home_change_provider_img_des">Αλλαγή Παρόχου</string>
     <string name="filter_bookmarks">Φιλτράρισμα Σελιδοδεικτών</string>
-    <string name="error_bookmarks_text">Σελιδοδείκτες</string>
-    <string name="action_remove_from_bookmarks">Αφαίρεση</string>
-    <string name="play_episode_toast">Αναπαραγωγή επεισοδίου</string>
+<string name="play_episode_toast">Αναπαραγωγή επεισοδίου</string>
     <string name="sort_apply">Υποβολή</string>
-    <string name="player_speed">Ταχύτητα αναπαραγωγής</string>
-    <string name="subtitles_settings">Ρυθμίσεις υπότιτλων</string>
+<string name="subtitles_settings">Ρυθμίσεις υπότιτλων</string>
     <string name="subs_text_color">Χρώμα κειμένου</string>
     <string name="subs_outline_color">Χρώμα περιγράμματος</string>
     <string name="subs_background_color">Χρώμα φόντου</string>
@@ -66,9 +59,7 @@
     <string name="subs_default_reset_toast">Επαναφορά στις προεπιλεγμένες τιμές</string>
     <string name="preview_background_img_des">Προεπισκόπηση φόντου</string>
     <string name="subs_font">Γραμματοσειρά</string>
-    <string name="search_provider_text_providers">Αναζήτηση βάσει παρόχων</string>
-    <string name="search_provider_text_types">Αναζήτηση βάσει τύπων</string>
-    <string name="benene_count_text">%d μπανάνες δόθηκαν στους προγραμματιστές</string>
+<string name="benene_count_text">%d μπανάνες δόθηκαν στους προγραμματιστές</string>
     <string name="benene_count_text_none">Καμία μπανάνα δεν δόθηκε</string>
     <string name="subs_auto_select_language">Αυτόματη επιλογή γλώσσας</string>
     <string name="subs_download_languages">Λήψη γλωσσών</string>
@@ -97,29 +88,24 @@
     <string name="double_tap_to_seek_settings">Διπλό πάτημα για αναζήτηση</string>
     <string name="double_tap_to_seek_settings_des">Διπλό πάτημα στα αριστερά ή δεξιά για αναζήτηση προς τα μπροστά ή πίσω</string>
     <string name="search">Αναζήτηση</string>
-    <string name="settings_info">Πληροφορίες</string>
-    <string name="advanced_search">Προχωρημένη Αναζήτηση</string>
+<string name="advanced_search">Προχωρημένη Αναζήτηση</string>
     <string name="advanced_search_des">Δίνει τα αποτελέσματα αναζήτησης ταξινομημένα ανά πάροχο</string>
     <string name="updates_settings">Εμφάνιση ενημερώσεων</string>
     <string name="updates_settings_des">Αυτόματη αναζήτηση νέων ενημερώσεων κατά την εκκίνηση της εφαρμογής.</string>
     <string name="github">GitHub</string>
     <string name="lightnovel">Εφαρμογή βιβλίων από τους ίδιους προγραμματιστές</string>
-    <string name="anim">Εφαρμογή άνιμε από τους ίδιους προγραμματιστές</string>
-    <string name="discord">Βρείτε μας στο Discord</string>
+<string name="discord">Βρείτε μας στο Discord</string>
     <string name="benene">Δώστε μία μπανάνα στους προγραμματιστές</string>
     <string name="benene_des">Μπανάνα δόθηκε</string>
     <string name="player_speed_text_format" formatted="true">Ταχύτητα (%.2fx)</string>
     <string name="rated_format" formatted="true">Βαθμολογία: %.1f</string>
     <string name="new_update_format" formatted="true">Νέα διαθέσιμη ενημέρωση! \n%1$s -&gt; %2$s</string>
     <string name="double_tap_to_pause_settings_des">Πατήστε δύο φορές στη μέση για παύση</string>
-    <string name="use_system_brightness_settings">Χρήση φωτεινότητας συστήματος</string>
-    <string name="use_system_brightness_settings_des">Χρήση φωτεινότητας συστήματος στο ενσωματωμένο πρόγραμμα αναπαραγωγής, αντί εφαρμογής προεπιλεγμένου σκούρου επικαλύμματος</string>
-    <string name="episode_sync_settings">Ενημέρωση προόδου παρακολούθησης</string>
+<string name="episode_sync_settings">Ενημέρωση προόδου παρακολούθησης</string>
     <string name="episode_sync_settings_des">Αυτόματος συγχρονισμός της προόδου του τρέχοντος επεισοδίου</string>
     <string name="restore_settings">Επαναφορά δεδομένων από αντίγραφο ασφαλείας</string>
     <string name="backup_settings">Αντίγραφα ασφαλείας</string>
-    <string name="restore_success">Τα αντίγραφα ασφαλείας φορτώθηκαν</string>
-    <string name="restore_failed_format" formatted="true">Η επαναφορά αντιγράφων ασφαλείας απέτυχε από το αρχείο %s</string>
+<string name="restore_failed_format" formatted="true">Η επαναφορά αντιγράφων ασφαλείας απέτυχε από το αρχείο %s</string>
     <string name="backup_success">Τα δεδομένα αποθηκεύτηκαν</string>
     <string name="backup_failed">Δεν έχει δοθεί άδεια για πρόσβαση στον αποθηκευτικό χώρο. Παρακαλώ προσπαθήστε ξανά.</string>
     <string name="backup_failed_error_format">Σφάλμα δημιουργίας αντιγράφων ασφαλείας %s</string>
@@ -130,10 +116,8 @@
     <string name="kitsu_settings">Εμφάνιση αφισών από Kitsu</string>
     <string name="pref_filter_search_quality">Απόκρυψη επιλεγμένης ποιότητας βίντεο στα αποτελέσματα αναζήτησης</string>
     <string name="app_language">Γλώσσα εφαρμογής</string>
-    <string name="no_chromecast_support_toast">Αυτός ο πάροχος δεν έχει υποστήριξη για Chromecast</string>
-    <string name="no_links_found_toast">Δεν βρέθηκαν διαθέσιμοι σύνδεσμοι</string>
-    <string name="copy_link_toast">Ο σύνδεσμος αντιγράφηκε στο πρόχειρο</string>
-    <string name="season">Κύκλος</string>
+<string name="no_links_found_toast">Δεν βρέθηκαν διαθέσιμοι σύνδεσμοι</string>
+<string name="season">Κύκλος</string>
     <string name="season_format">%1$s %2$d%3$s</string>
     <string name="no_season">Κανένας κύκλος</string>
     <string name="episode">Επεισόδιο</string>
@@ -149,15 +133,10 @@
     <string name="pause">Παύση</string>
     <string name="resume">Συνέχιση</string>
     <string name="delete_message" formatted="true">Αυτό θα διαγράψει μόνιμα το %s \nΕίστε σίγουροι πως θέλετε να προχωρήσετε;</string>
-    <string name="resume_time_left" formatted="true">%dm \nαπομένουν</string>
-    <string name="status_ongoing">Σε εξέλιξη</string>
-    <string name="status">Κατάσταση</string>
-    <string name="year">Έτος</string>
-    <string name="duration">Διάρκεια</string>
-    <string name="site">Ιστότοπος</string>
-    <string name="synopsis">Περίληψη</string>
-    <string name="queued">προστέθηκε στην ουρά</string>
-    <string name="no_subtitles">Δεν υπάρχουν διαθέσιμοι υπότιτλοι</string>
+<string name="status_ongoing">Σε εξέλιξη</string>
+<string name="year">Έτος</string>
+<string name="synopsis">Περίληψη</string>
+<string name="no_subtitles">Δεν υπάρχουν διαθέσιμοι υπότιτλοι</string>
     <string name="action_default">Προεπιλεγμένοι υπότιτλοι</string>
     <string name="free_storage">Ελεύθερος</string>
     <string name="used_storage">Σε χρήση</string>
@@ -182,8 +161,7 @@
     <string name="render_error">Σφάλμα απόδοσης</string>
     <string name="unexpected_error">Απρόσμενο σφάλμα αναπαραγωγής</string>
     <string name="storage_error">Σφάλμα λήψης, επιβεβαιώστε ότι η άδεια αποθήκευσης είναι ενεργοποιημένη</string>
-    <string name="episode_action_chromecast_episode">Chromecast επεισόδιο</string>
-    <string name="episode_action_play_in_app">Αναπαραγωγή εντός της εφαρμογής</string>
+<string name="episode_action_play_in_app">Αναπαραγωγή εντός της εφαρμογής</string>
     <string name="episode_action_play_in_format">Αναπαραγωγή σε %s</string>
     <string name="episode_action_auto_download">Αυτόματη λήψη</string>
     <string name="episode_action_download_mirror">Λήψη mirror</string>
@@ -201,10 +179,8 @@
     <string name="dont_show_again">Να μην εμφανιστεί ξανά</string>
     <string name="skip_update">Παράλειψη της τρέχουσας ενημέρωσης</string>
     <string name="update">Ενημέρωση</string>
-    <string name="watch_quality_pref">Προτιμώμενη ποιότητας παρακολούθησης (WiFi)</string>
-    <string name="limit_title">Μέγιστος αριθμός χαρακτήρων τίτλου</string>
-    <string name="limit_title_rez">Ανάλυση προγράμματος αναπαραγωγής βίντεο</string>
-    <string name="video_buffer_size_settings">Μέγεθος buffer για βίντεο</string>
+<string name="limit_title">Μέγιστος αριθμός χαρακτήρων τίτλου</string>
+<string name="video_buffer_size_settings">Μέγεθος buffer για βίντεο</string>
     <string name="video_buffer_length_settings">Μήκος buffer για βίντεο</string>
     <string name="video_buffer_disk_settings">Μέγεθος προσωρινής μνήμης βίντεο στον δίσκο</string>
     <string name="video_buffer_clear_settings">Εκκαθάριση προσωρινής μνήμης βίντεο και εικόνων</string>
@@ -226,8 +202,7 @@
     <string name="provider_lang_settings">Γλώσσες παρόχων</string>
     <string name="app_layout">Διάταξη εφαρμογής</string>
     <string name="preferred_media_settings">Προτιμώμενα μέσα</string>
-    <string name="enable_nsfw_on_providers">Ενεργοποίηση ακατάλληλου περιεχομένου σε υποστηριζόμενους παρόχους</string>
-    <string name="subtitles_encoding">Κωδικοποίηση υποτίτλων</string>
+<string name="subtitles_encoding">Κωδικοποίηση υποτίτλων</string>
     <string name="category_providers">Πάροχοι</string>
     <string name="category_ui">Διάταξη</string>
     <string name="automatic">Αυτόματο</string>
@@ -246,17 +221,13 @@
     <string name="add_account">Προσθήκη λογαριασμού</string>
     <string name="create_account">Δημιουργία λογαριασμού</string>
     <string name="add_sync">Προσθήκη παρακολούθησης</string>
-    <string name="added_sync_format" formatted="true">Προστέθηκε %s</string>
-    <string name="upload_sync">Συγχρονισμός</string>
+<string name="upload_sync">Συγχρονισμός</string>
     <string name="sync_score">Βαθμολογήθηκε</string>
     <string name="authenticated_user" formatted="true">Πιστοποιήθηκε %s</string>
     <string name="authenticated_user_fail" formatted="true">Αποτυχία σύνδεσης στο %s</string>
     <string name="none">Τίποτα</string>
     <string name="normal">Κανονικά</string>
-    <string name="all">Όλα</string>
-    <string name="max">Μέγιστο</string>
-    <string name="min">Ελάχιστο</string>
-    <string name="subtitles_outline">Περίγραμμα</string>
+<string name="subtitles_outline">Περίγραμμα</string>
     <string name="subtitles_depressed">Σε κατάθλιψη</string>
     <string name="subtitles_shadow">Σκιά</string>
     <string name="subtitles_raised">Ανεβασμένοι</string>
@@ -279,8 +250,7 @@
     <string name="coming_soon">Έρχεται σύντομα…</string>
     <string name="poster_image">Εικόνα Poster</string>
     <string name="category_player">Πρόγραμμα αναπαραγωγής</string>
-    <string name="resolution_and_title">Ανάλυση και τίτλος</string>
-    <string name="title">Τίτλος</string>
+<string name="title">Τίτλος</string>
     <string name="resolution">Ανάλυση</string>
     <string name="error_invalid_id">Μη έγκυρο ID</string>
     <string name="error_invalid_data">Μη έγκυρα δεδομένα</string>
@@ -289,8 +259,7 @@
     <string name="subtitles_remove_captions">Αφαίρεση closed captions (για άτομα με προβλήματα ακοής) από τους υπότιτλους</string>
     <string name="subtitles_remove_bloat">Αφαίρεση bloat από τους υπότιτλους</string>
     <string name="subtitles_filter_lang">Φιλτράρισμα ανά την προτεινόμενη γλώσσα του μέσου</string>
-    <string name="extras">Έξτρα</string>
-    <string name="trailer">Τρέιλερ</string>
+<string name="trailer">Τρέιλερ</string>
     <string name="network_adress_example">Https://Παράδειγμα.com/Παράδειγμα.mp4</string>
     <string name="referer">Παραπομπή (προαιρετική)</string>
     <string name="next">Επόμενο</string>
@@ -302,8 +271,7 @@
     <string name="setup_done">Έγινε</string>
     <string name="extensions">Extensions</string>
     <string name="add_repository">Προσθήκη αποθετηρίου</string>
-    <string name="repository_name_hint">Όνομα αποθετηρίου(προαιρετικό)</string>
-    <string name="repository_url_hint">Σύνδεσμος αποθετηρίου ή σύντομος κωδικός αποθετηρίου</string>
+<string name="repository_url_hint">Σύνδεσμος αποθετηρίου ή σύντομος κωδικός αποθετηρίου</string>
     <string name="plugin_loaded">Το πρόσθετο φορτώθηκε</string>
     <string name="plugin_deleted">Το πρόσθετο διαγράφηκε</string>
     <string name="plugin_load_fail" formatted="true">Αποτυχία φόρτωσης του %s</string>
@@ -321,16 +289,13 @@
     <string name="plugins_not_downloaded" formatted="true">Δεν κατέβηκε: %d</string>
     <string name="plugins_updated" formatted="true">Ενημερώθηκαν %d πρόσθετα</string>
     <string name="blank_repo_message">Το CloudStream δεν έχει προεγκατεστημένους ιστότοπους. Πρέπει να εγκαταστήσετε ιστότοπους μέσω ορισμένων αποθετηρίων. \n \nΒρείτε μας στο Discord ή ψάξτε στο διαδίκτυο.</string>
-    <string name="view_public_repositories_button">Προβολή αποθετηρίων κοινότητας</string>
-    <string name="view_public_repositories_button_short">Δημόσια λίστα</string>
-    <string name="uppercase_all_subtitles">Κεφαλοποίηση υποτίτλων</string>
+<string name="uppercase_all_subtitles">Κεφαλοποίηση υποτίτλων</string>
     <string name="download_all_plugins_from_repo">Προειδοποίηση: Το CloudStream 3 δεν αναλαμβάνει καμία ευθύνη για τη χρήση επεκτάσεων τρίτων και δεν παρέχει καμία υποστήριξη για αυτές!</string>
     <string name="single_plugin_disabled" formatted="true">%s (Απενεργοποιήθηκε)</string>
     <string name="tracks">Κομμάτια</string>
     <string name="audio_tracks">Ηχητικά κομμάτια</string>
     <string name="video_tracks">Κομμάτια βίντεο</string>
-    <string name="apply_on_restart">Κάντε επανεκκίνηση της εφαρμογής για να δείτε τις αλλαγές.</string>
-    <string name="safe_mode_title">Η ασφαλής λειτουργία ενεργοποιήθηκε</string>
+<string name="safe_mode_title">Η ασφαλής λειτουργία ενεργοποιήθηκε</string>
     <string name="safe_mode_description">Όλα τα extensions απενεργοποιήθηκαν , ώστε να μπορέσετε να διαπιστώσετε ποιο από αυτά προκάλεσε τη κατάρρευση.</string>
     <string name="safe_mode_crash_info">Προβολή πληροφορίας κατάρρευσης</string>
     <string name="extension_rating" formatted="true">Βαθμολογία: %s</string>
@@ -370,8 +335,7 @@
     <string name="double_tap_to_pause_settings">Διπλό πάτημα για παύση</string>
     <string name="double_tap_to_seek_amount_settings">Μέγεθος αναζήτησης στο πρόγραμμα αναπαραγωγής (σε δευτερόλεπτα)</string>
     <string name="automatic_plugin_updates">Αυτόματη ενημέρωση plugin</string>
-    <string name="automatic_plugin_download">Αυτόματη λήψη plugin</string>
-    <string name="dns_pref">DNS μέσω HTTPS</string>
+<string name="dns_pref">DNS μέσω HTTPS</string>
     <string name="example_site_url">https://παράδειγμα.com</string>
     <string name="quality_hq">HQ</string>
     <string name="quality_ts">TS</string>
@@ -391,8 +355,7 @@
     <string name="nsfw">NSFW</string>
     <string name="nsfw_singular">NSFW</string>
     <string name="episode_action_chromecast_mirror">Chromecast mirror</string>
-    <string name="nginx_url_pref">Σύνδεσμος NGINX σέρβερ</string>
-    <string name="example_site_name">ΝεοΟνομαΙστοτοπου</string>
+<string name="example_site_name">ΝεοΟνομαΙστοτοπου</string>
     <string name="sync_total_episodes_none">/??</string>
     <string name="sync_total_episodes_some" formatted="true">/%d</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
@@ -409,8 +372,7 @@
     <string name="stream">Μετάδοση</string>
     <string name="download_done">Η λήψη ολοκληρώθηκε</string>
     <string name="autoplay_next_settings">Αυτόματη αναπαραγωγή επόμενου επεισοδίου</string>
-    <string name="automatic_plugin_download_summary">Αυτόματη εγκατάσταση όλων των μη-εγκατεστημένων plugin από τους προστιθεμένους παρόχους.</string>
-    <string name="anime">Άνιμε</string>
+<string name="anime">Άνιμε</string>
     <string name="no_update_found">Δεν βρέθηκε ενημέρωση</string>
     <string name="check_for_update">Έλεγχος για ενημέρωση</string>
     <string name="example_password">κωδικός123</string>
@@ -428,9 +390,7 @@
     <string name="skip_type_ed">Τίτλοι τέλους</string>
     <string name="skip_type_recap">Ανακεφαλαίωση</string>
     <string name="skip_type_mixed_ed">Ανάμεικτοι τίτλοι τέλους</string>
-    <string name="go_back_30">-30</string>
-    <string name="rating">Κριτική</string>
-    <string name="ova_singular">OVA</string>
+<string name="ova_singular">OVA</string>
     <string name="pref_category_app_updates">Ενημερώσεις εφαρμογής</string>
     <string name="pref_category_backup">Αντίγραφο ασφαλείας</string>
     <string name="pref_category_extensions">Extensions</string>
@@ -439,9 +399,7 @@
     <string name="pref_category_player_features">Χαρακτηριστικά προγράμματος αναπαραγωγής</string>
     <string name="pref_category_subtitles">Υπότιτλοι</string>
     <string name="pref_category_player_layout">Δομή</string>
-    <string name="pref_category_defaults">Προεπιλεγμένα</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="subs_font_size">Μέγεθος γραμματοσειράς</string>
+<string name="subs_font_size">Μέγεθος γραμματοσειράς</string>
     <string name="anime_singular">Άνιμε</string>
     <string name="pref_category_links">Σύνδεσμοι</string>
     <string name="pref_category_looks">Εμφάνιση</string>
@@ -484,16 +442,14 @@
     <string name="open_with">Άνοιγμα με</string>
     <string name="empty_library_no_accounts_message">Η βιβλιοθήκη σας είναι άδεια :( \nΣυνδεθείτε με έναν λογαριασμό βιβλιοθήκης ή προσθέστε σειρές στην τοπική βιβλιοθήκη σας.</string>
     <string name="safe_mode_file">Βρέθηκε αρχείο Ασφαλούς Λειτουργίας! \nΔεν πρόκειται να φορτωθούν extensions κατά το ξεκίνημα μέχρι να διαγραφεί το αρχείο.</string>
-    <string name="test_log">Αρχείο Καταγραφής</string>
-    <string name="test_failed">Απέτυχε</string>
+<string name="test_failed">Απέτυχε</string>
     <string name="test_passed">Πέτυχε</string>
     <string name="start">Εκκίνηση</string>
     <string name="no_plugins_found_error">Δε βρέθηκαν επεκτάσεις στο αποθετήριο</string>
     <string name="no_repository_found_error">Δε βρέθηκε αποθετήριο, ελέγξτε την URL και δοκιμάστε VPN</string>
     <string name="quality_profile_help">Από εδώ μπορείτε να αλλάξετε τον τρόπο σειράς των πηγών. Εάν ένα βίντεο έχει υψηλότερη προτεραιότητα, θα εμφανίζεται ψηλότερα στην επιλογή πηγής. Το άθροισμα της προτεραιότητας πηγής και της ποιότητας, είναι η προτεραιότητα του βίντεο. \n \nΠηγή Α: 3 \nΠοιότητα Β: 7 \nΘα έχει συνδυασμένη προτεραιότητα βίντεο 10. \n \nΣΗΜΕΙΩΣΗ: Εάν το άθροισμα είναι 10 ή περισσότερο, η συσκευή αναπαραγωγής θα παραλείψει αυτόματα τη φόρτωση όταν φορτωθεί αυτός ο σύνδεσμος!</string>
     <string name="category_provider_test">Δοκιμή παρόχου</string>
-    <string name="watch_quality_pref_data">Προτιμώμενη ποιότητας παρακολούθησης (Δεδομένα τηλεφώνου)</string>
-    <string name="jsdelivr_proxy">Διακομιστής μεσολάβησης GitHub</string>
+<string name="jsdelivr_proxy">Διακομιστής μεσολάβησης GitHub</string>
     <string name="pref_category_android_tv">Android TV</string>
     <string name="subscription_in_progress_notification">Ενημέρωση εγγεγραμμένων εκπομπών</string>
     <string name="subscription_new">Έγινε εγγραφή σε %s</string>
@@ -513,11 +469,8 @@
     <string name="set_default">Ορισμός προεπιλογής</string>
     <string name="use">Χρήση</string>
     <string name="edit">Επεξεργασία</string>
-    <string name="profiles">Προφίλ</string>
-    <string name="unable_to_inflate">Το UI δεν ήταν σε θέση να δημιουργηθεί σωστά, είναι ένα σφάλμα και θα πρέπει να αναφερθεί αμέσως %s</string>
-    <string name="automatic_plugin_download_mode_title">Επιλέξτε κατάσταση για φιλτράρισμα επεκτάσεων για λήψη</string>
-    <string name="disable">Απενεργοποιημένο</string>
-    <string name="stop">Τέλος</string>
+<string name="unable_to_inflate">Το UI δεν ήταν σε θέση να δημιουργηθεί σωστά, είναι ένα σφάλμα και θα πρέπει να αναφερθεί αμέσως %s</string>
+<string name="stop">Τέλος</string>
     <string name="backup_frequency">Συχνότητα δημιουργίας αντιγράφων ασφαλείας</string>
     <string name="links_reloaded_toast">Οι σύνδεσμοι επαναφορτώθηκαν</string>
     <string name="toast_copied">αντιγράφηκε!</string>
@@ -530,8 +483,7 @@
     <string name="action_subscribe">Εγγραφή</string>
     <string name="duplicate_replace_all">Αντικατάσταση Όλων</string>
     <string name="use_default_account">Χρησιμοποίηση Βασικού λογαριασμού</string>
-    <string name="action_remove_from_favorites">Αφαίρεση από τα Αγαπημένα</string>
-    <string name="android_tv_interface_off_seek_settings">Κρυμμένο Πλέιερ - Δευτερόλεπτα Σκιπ</string>
+<string name="android_tv_interface_off_seek_settings">Κρυμμένο Πλέιερ - Δευτερόλεπτα Σκιπ</string>
     <string name="android_tv_interface_off_seek_settings_summary">Δευτερόλεπτα Σκιπ όταν ο αναπαραγωγέας είναι κρυφός</string>
     <string name="ok">Εντάξει</string>
     <string name="battery_dialog_title">Απενεργοποιήση της εξοικονόμησης της μπαταρίας</string>
@@ -578,8 +530,7 @@
     <string name="favorite">Αγαπημένο</string>
     <string name="resume_remaining" formatted="true">%s \nαπομένουν</string>
     <string name="biometric_unsupported">Βιομετρική αυθεντικοποίηση δεν υποστηρίζεται από τη συσκευή</string>
-    <string name="episode_action_cast_mirror">Καστ ταινίας</string>
-    <string name="battery_dialog_message">Για να εξασφαλιστούν αδιάκοπες λήψεις και ειδοποιήσεις για αναγραφόμενες τηλεοπτικές εκπομπές, το CloudStream χρειάζεται άδεια για να τρέξει στο παρασκήνιο. Πατώντας OK, θα εμφανιστεί ένας διάλογος αιτήματος. Παρακαλώ πατήστε \\\"Επιτρέπω\\\".\n\nΠαρακαλώ σημειώστε, αυτή η άδεια δεν σημαίνει ότι το CS3 θα αποστραγγίσει την μπαταρία σας. Θα λειτουργεί στο παρασκήνιο μόνο όταν είναι απαραίτητο, όπως κατά τη λήψη ειδοποιήσεων ή τη λήψη βίντεο από επίσημες επεκτάσεις.</string>
+<string name="battery_dialog_message">Για να εξασφαλιστούν αδιάκοπες λήψεις και ειδοποιήσεις για αναγραφόμενες τηλεοπτικές εκπομπές, το CloudStream χρειάζεται άδεια για να τρέξει στο παρασκήνιο. Πατώντας OK, θα εμφανιστεί ένας διάλογος αιτήματος. Παρακαλώ πατήστε \\\"Επιτρέπω\\\".\n\nΠαρακαλώ σημειώστε, αυτή η άδεια δεν σημαίνει ότι το CS3 θα αποστραγγίσει την μπαταρία σας. Θα λειτουργεί στο παρασκήνιο μόνο όταν είναι απαραίτητο, όπως κατά τη λήψη ειδοποιήσεων ή τη λήψη βίντεο από επίσημες επεκτάσεις.</string>
     <string name="biometric_setting_summary">Ξεκλείδωμα εφαρμογής με δακτυλικό αποτύπωμα, Face ID, PIN, Μοτίβο και Κωδικό.</string>
     <string name="biometric_prompt_description">Μετά από μερικές αποτυχημένες προσπάθειες, η άμεση θα κλείσει. Απλά επανεκκινήστε την εφαρμογή για να δοκιμάσετε ξανά.</string>
     <string name="edit_account">Επεξεργασία λογαριασμού</string>
@@ -602,8 +553,7 @@
     <string name="sort_episodes_number_desc">Επεισόδιο (φθίνουσα σειρά)</string>
     <string name="sort_episodes_rating_high_low">Βαθμολογία (υψηλότερη)</string>
     <string name="sort_button_rating">Βαθμολογία %s</string>
-    <string name="update_plugins">Ενημέρωση προσθέτων</string>
-    <string name="update_plugins_manually">Ενημέρωση πρόσθετων χειροκίνητα</string>
+<string name="update_plugins_manually">Ενημέρωση πρόσθετων χειροκίνητα</string>
     <string name="device_pin_error_message">Δεν μπορείτε να λάβετε τον κωδικό PIN της συσκευής, δοκιμάστε τοπική αυθεντικοποίηση</string>
     <string name="device_pin_expired_message">Ο κωδικός PIN έχει λήξει !</string>
     <string name="player_notification_channel_name">Ειδοποίησεις αναπαραγωγής</string>
@@ -612,8 +562,7 @@
     <string name="delete_format" formatted="true">Διαγραφή (%1$d | %2$s)</string>
     <string name="sort_release_date_new">Ημερομηνία κυκλοφορίας (από νέο σε παλιό)</string>
     <string name="preview_seekbar">Προεπισκόπηση Γραμμή αναζήτησης</string>
-    <string name="play_from_beginning_img_des">Παίξε από την αρχή</string>
-    <string name="cs3wiki">Το Wiki του CloudStream</string>
+<string name="cs3wiki">Το Wiki του CloudStream</string>
     <string name="hide_player_control_names">Απόκρυψη των ονομάτων των χειρισμών του παίκτη</string>
     <string name="auth_locally">Τοπική εξουσιοδότηση</string>
     <string name="speech_recognition_unavailable">Αναγνώριση ομιλίας μη διαθέσιμη</string>

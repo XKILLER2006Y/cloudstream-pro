@@ -13,11 +13,8 @@
     <string name="result_poster_img_des">Плакат</string>
     <string name="search_poster_img_des">Плакат</string>
     <string name="episode_poster_img_des">Плакат серыі</string>
-    <string name="home_main_poster_img_des">Асноўны плакат</string>
-    <string name="home_next_random_img_des">Наступны выпадковы</string>
-    <string name="go_back_img_des">Назад</string>
-    <string name="play_from_beginning_img_des">Прайграць з пачатку</string>
-    <string name="home_change_provider_img_des">Змяніць пастаўшчыка</string>
+<string name="go_back_img_des">Назад</string>
+<string name="home_change_provider_img_des">Змяніць пастаўшчыка</string>
     <string name="preview_background_img_des">Перадпрагляд фону</string>
     <string name="player_speed_text_format" formatted="true">Хуткасць (%.2fx)</string>
     <string name="rated_format" formatted="true">Ацэнка: %.1f</string>
@@ -35,8 +32,7 @@
     <string name="speech_recognition_unavailable">Распазнаванне маўлення недаступна</string>
     <string name="begin_speaking">Пачніце размаўляць…</string>
     <string name="no_data">Няма дадзеных</string>
-    <string name="episode_more_options_des">Больш параметраў</string>
-    <string name="next_episode">Наступная серыя</string>
+<string name="next_episode">Наступная серыя</string>
     <string name="result_tags">Жанры</string>
     <string name="result_share">Абагуліць</string>
     <string name="result_open_in_browser">Адкрыць у браўзеры</string>
@@ -76,8 +72,7 @@
     <string name="update_started">Пачалося абнаўленне</string>
     <string name="stream">Сеткавая трансляцыя</string>
     <string name="open_local_video">Адкрыць лакальнае відэа</string>
-    <string name="error_loading_links_toast">Памылка пры загрузцы спасылак</string>
-    <string name="links_reloaded_toast">Спасылкі перазагружаны</string>
+<string name="links_reloaded_toast">Спасылкі перазагружаны</string>
     <string name="download_storage_text">Унутранае сховішча</string>
     <string name="app_dubbed_text">Дуб</string>
     <string name="app_subbed_text">Суб</string>
@@ -90,9 +85,7 @@
     <string name="home_play">Прайграць</string>
     <string name="home_info">Звесткі</string>
     <string name="filter_bookmarks">Фільтр закладак</string>
-    <string name="error_bookmarks_text">Закладкі</string>
-    <string name="action_remove_from_bookmarks">Выдаліць</string>
-    <string name="action_add_to_bookmarks">Задаць статус прагляду</string>
+<string name="action_add_to_bookmarks">Задаць статус прагляду</string>
     <string name="sort_apply">Прымяніць</string>
     <string name="sort_copy">Скапіраваць</string>
     <string name="sort_close">Закрыць</string>
@@ -103,8 +96,7 @@
     <string name="subscribe_tooltip">Паведамленне аб новай серыі</string>
     <string name="result_search_tooltip">Пошук у іншых пашырэннях</string>
     <string name="recommendations_tooltip">Паказваць рэкамендацыі</string>
-    <string name="player_speed">Хуткасць прайгравальніка</string>
-    <string name="subtitles_settings">Налады субцітраў</string>
+<string name="subtitles_settings">Налады субцітраў</string>
     <string name="subs_text_color">Колер тэксту</string>
     <string name="subs_outline_color">Колер контуру</string>
     <string name="subs_background_color">Колер фону</string>
@@ -113,9 +105,7 @@
     <string name="subs_subtitle_elevation">Уздым субцітраў</string>
     <string name="subs_font">Шрыфт</string>
     <string name="subs_font_size">Памер шрыфту</string>
-    <string name="search_provider_text_providers">Пошук праз пастаўшчыкоў</string>
-    <string name="search_provider_text_types">Пошук праз тыпы</string>
-    <string name="benene_count_text">%d бенена(ў) дадзена распрацоўшчыкам</string>
+<string name="benene_count_text">%d бенена(ў) дадзена распрацоўшчыкам</string>
     <string name="benene_count_text_none">Бененаў не дадзена</string>
     <string name="subs_auto_select_language">Выбраць мову аўтаматычна</string>
     <string name="subs_download_languages">Спампаваць мовы</string>
@@ -133,8 +123,7 @@
     <string name="normal_no_plot">Сюжэту не знойдзена</string>
     <string name="torrent_no_plot">Апісання не знойдзена</string>
     <string name="show_log_cat">Паказаць Logcat 🐈</string>
-    <string name="test_log">Журнал</string>
-    <string name="picture_in_picture">Відарыс у відарысе</string>
+<string name="picture_in_picture">Відарыс у відарысе</string>
     <string name="picture_in_picture_des">Працягвае прайграванне ў мініяцюры зверху іншых праграм</string>
     <string name="player_size_settings">Кнопка змены памеру прайгравальніка</string>
     <string name="player_size_settings_des">Прыбраць чорныя межы</string>
@@ -155,15 +144,12 @@
     <string name="double_tap_to_seek_amount_settings">Крок перамоткі (у секундах)</string>
     <string name="double_tap_to_seek_settings_des">Двойчы націсніце справа ці злева, каб перайсці наперад ці назад</string>
     <string name="double_tap_to_pause_settings_des">Двойчы націсніце пасярэдзіне, каб прыпыніць прайграванне</string>
-    <string name="use_system_brightness_settings">Выкарыстоўваць сістэмную яркасць</string>
-    <string name="use_system_brightness_settings_des">Выкарыстоўваць сістэмную яркасць у прайгравальніку замест цёмнага накладання</string>
-    <string name="episode_sync_settings">Абнаўляць працэс прагляду</string>
+<string name="episode_sync_settings">Абнаўляць працэс прагляду</string>
     <string name="episode_sync_settings_des">Аўтаматычна сінхранізаваць прагрэс бягучай серыі</string>
     <string name="restore_settings">Аднавіць дадзеныя з рэзервовай копіі</string>
     <string name="backup_settings">Рэзервовае капіраванне дадзеных</string>
     <string name="backup_frequency">Частата рэзервовага капіравання</string>
-    <string name="restore_success">Загружаны файл рэзервовай копіі</string>
-    <string name="restore_failed_format" formatted="true">Не ўдалося аднавіць дадзеныя з файла %s</string>
+<string name="restore_failed_format" formatted="true">Не ўдалося аднавіць дадзеныя з файла %s</string>
     <string name="backup_success">Дадзеныя захаваны</string>
     <string name="backup_failed">Няма дазволу да сховішча. Паспрабуйце ізноў.</string>
     <string name="backup_failed_error_format">Памылка пры рэзервовым капіраванні %s</string>
@@ -171,24 +157,20 @@
     <string name="library">Бібліятэка</string>
     <string name="category_account">Уліковыя запісы і бяспека</string>
     <string name="category_updates">Абнаўленні і рэзервовае капіраванне</string>
-    <string name="settings_info">Звесткі</string>
-    <string name="advanced_search">Пашыраны пошук</string>
+<string name="advanced_search">Пашыраны пошук</string>
     <string name="advanced_search_des">Паказвае пошукавыя вынікі, падзеленыя па пастаўшчыкам</string>
     <string name="show_fillers_settings">Паказваць серыі-запаўняльнікі для анімэ</string>
     <string name="show_trailers_settings">Паказваць трэйлеры</string>
     <string name="kitsu_settings">Паказваць плакаты з Kitsu</string>
     <string name="pref_filter_search_quality">Схаваць выбраную якасць відэа з вынікаў пошуку</string>
     <string name="automatic_plugin_updates">Аўтаматычнае абнаўленне ўбудоў</string>
-    <string name="automatic_plugin_download">Аўтаматычная спампоўка ўбудоў</string>
-    <string name="apk_installer_settings_des">Некаторыя прылады не падтрымліваюць новы ўсталёўшчык пакетаў. Калі абнаўленні не ўсталёўваюцца, паспрабуйце ранейшую версію.</string>
+<string name="apk_installer_settings_des">Некаторыя прылады не падтрымліваюць новы ўсталёўшчык пакетаў. Калі абнаўленні не ўсталёўваюцца, паспрабуйце ранейшую версію.</string>
     <string name="github">Github</string>
-    <string name="automatic_plugin_download_mode_title">Выберыце рэжым фільтравання спампоўвання убудоў</string>
-    <string name="search_suggestions">Прапановы пошуку</string>
+<string name="search_suggestions">Прапановы пошуку</string>
     <string name="search_suggestions_des">Паказваць прапановы пошуку падчас уводу тэксту</string>
     <string name="clear_suggestions">Ачысціць прапановы</string>
     <string name="show_cast_in_details">Паказваць склад акцёраў</string>
-    <string name="automatic_plugin_download_summary">Аўтаматычна ўсталёўваць усе яшчэ не ўсталяваныя ўбудовы з даданых рэпазіторыяў.</string>
-    <string name="updates_settings">Паказваць абнаўленні праграмы</string>
+<string name="updates_settings">Паказваць абнаўленні праграмы</string>
     <string name="updates_settings_des">Аўтаматычна правяраць на новыя абнаўленні пасля адкрыцця праграмы.</string>
     <string name="redo_setup_process">Паўтарыць наладжванне</string>
     <string name="install_prerelease">Усталяваць перадфінальную версію</string>
@@ -196,15 +178,12 @@
     <string name="prerelease_install_failed">Не ўдалося ўсталяваць перадфінальную версію.</string>
     <string name="apk_installer_settings">Усталёўшчык APK</string>
     <string name="lightnovel">Лёгкая праграма для раманаў ад тых жа распрацоўшчыкаў</string>
-    <string name="anim">Праграма для анімэ ад тых жа распрацоўшчыкаў</string>
-    <string name="discord">Далучайцеся да Discord</string>
+<string name="discord">Далучайцеся да Discord</string>
     <string name="benene">Даць распрацоўшчыкам бенен</string>
     <string name="benene_des">Дадзена бененаў</string>
     <string name="app_language">Мова праграмы</string>
-    <string name="no_chromecast_support_toast">У гэтага пастаўшчыка няма падтрымкі Chromecast</string>
-    <string name="no_links_found_toast">Спасылак не знойдзена</string>
-    <string name="copy_link_toast">Спасылка скапіравана да буфера абмену</string>
-    <string name="play_episode_toast">Прайграць серыю</string>
+<string name="no_links_found_toast">Спасылак не знойдзена</string>
+<string name="play_episode_toast">Прайграць серыю</string>
     <string name="subs_default_reset_toast">Скінуць да пачатковага значэння</string>
     <string name="season">Сезон</string>
     <string name="season_format">%1$s %2$d%3$s</string>
@@ -228,25 +207,18 @@
     <string name="test_passed">Пройдзена</string>
     <string name="test_warning">Увага</string>
     <string name="resume">Узнавіць</string>
-    <string name="go_back_30">-30</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="delete_message" formatted="true">Гэта выдаліць %s назаўсёды\nВы ўпэўнены?</string>
     <string name="delete_message_multiple" formatted="true">Вы ўпэўнены, што хочаце назаўсёды выдаліць наступныя элементы?\n\n%s</string>
     <string name="delete_message_series_episodes" formatted="true">Вы ўпэўнены, што хочаце назаўсёды выдаліць наступныя серыі «%1$s»?\n\n%2$s</string>
     <string name="delete_message_series_section" formatted="true">Вы таксама назаўсёды выдаліце ўсе серыі гэтага серыяла:\n\n%s</string>
     <string name="delete_message_series_only" formatted="true">Вы ўпэўнены, што хочаце назаўсёды выдаліце ўсе серыі гэтага серыяла:\n\n%s</string>
-    <string name="resume_time_left" formatted="true">%dхв\nзасталося</string>
-    <string name="resume_remaining" formatted="true">%s\nзасталося</string>
+<string name="resume_remaining" formatted="true">%s\nзасталося</string>
     <string name="status_ongoing">Бягучы</string>
     <string name="status_completed">Завершана</string>
-    <string name="status">Стан</string>
-    <string name="year">Год</string>
-    <string name="rating">Рэйтынг</string>
-    <string name="duration">Працягласць</string>
-    <string name="site">Вэб-сайт</string>
-    <string name="synopsis">Сціслы агляд</string>
-    <string name="queued">у чарзе</string>
-    <string name="no_subtitles">Субцітраў няма</string>
+<string name="year">Год</string>
+<string name="synopsis">Сціслы агляд</string>
+<string name="no_subtitles">Субцітраў няма</string>
     <string name="action_default">Прадвызначаны</string>
     <string name="free_storage">Свабодна</string>
     <string name="used_storage">Ужыта</string>
@@ -285,12 +257,10 @@
     <string name="unsupported_error">Непадтрыманая памылка</string>
     <string name="unexpected_error">Нечаканая памылка прайгравальніка</string>
     <string name="storage_error">Памылка спампоўвання, праверце дазвол на сховішча</string>
-    <string name="episode_action_chromecast_episode">Глядзець праз Chromecast</string>
-    <string name="episode_action_chromecast_mirror">Люстэрка Chromecast</string>
+<string name="episode_action_chromecast_mirror">Люстэрка Chromecast</string>
     <string name="extra_brightness_settings">Дадатковая яркасць</string>
     <string name="extra_brightness_settings_des">Уключыць фільтр яркасці калі яркасць дысплэя больш за 100%</string>
-    <string name="episode_action_cast_mirror">Трансляцыя праз люстэрку</string>
-    <string name="episode_action_play_in_app">Глядзець у праграме</string>
+<string name="episode_action_play_in_app">Глядзець у праграме</string>
     <string name="episode_action_play_mirror">Глядзець праз люстэрку</string>"
     <string name="episode_action_play_in_format">Глядзець у %s</string>
     <string name="episode_action_auto_download">Аўтаспампоўка</string>
@@ -313,11 +283,8 @@
     <string name="dont_show_again">Не паказваць зноў</string>
     <string name="skip_update">Прапусціць гэта абнаўленне</string>
     <string name="update">Абнавіць</string>
-    <string name="watch_quality_pref">Прыярытэтная якасць прагляду (WiFi)</string>
-    <string name="watch_quality_pref_data">Прыярытэтная якасць прагляду (Мабільная перадача дадзеных)</string>
-    <string name="limit_title">Максімальная колькасць сімвалаў у загалоўку праглядальніка</string>
-    <string name="limit_title_rez">Паказваць інфармацыю ў прайгравальніку</string>
-    <string name="video_buffer_size_settings">Памер буфера відэа</string>
+<string name="limit_title">Максімальная колькасць сімвалаў у загалоўку праглядальніка</string>
+<string name="video_buffer_size_settings">Памер буфера відэа</string>
     <string name="video_buffer_length_settings">Даўжыня буфера відэа</string>
     <string name="video_buffer_disk_settings">Кэш відэа на дыску</string>
     <string name="video_buffer_clear_settings">Ачысціць кэш відэа і відарысаў</string>
@@ -336,8 +303,7 @@
     <string name="remove_site_pref">Выдаліць вэб-сайт</string>
     <string name="add_site_summary">Дадайце копію існуючага вэб-сайта з іншым URL-адрасам</string>
     <string name="download_path_pref">Шлях спампоўкі</string>
-    <string name="nginx_url_pref">URL-адрас сервера NGINX</string>
-    <string name="display_subbed_dubbed_settings">Паказваць метку «Дубляж»/«Субцітры» для анімэ</string>
+<string name="display_subbed_dubbed_settings">Паказваць метку «Дубляж»/«Субцітры» для анімэ</string>
     <string name="resize_fit">Умясціць у экран</string>
     <string name="resize_fill">Запоўніць</string>
     <string name="resize_zoom">Маштабаваць</string>
@@ -356,8 +322,7 @@
     <string name="pref_category_player_features">Функцыі прайгравальніка</string>
     <string name="pref_category_subtitles">Субцітры</string>
     <string name="pref_category_player_layout">Макет</string>
-    <string name="pref_category_defaults">Прадвызначэнні</string>
-    <string name="pref_category_looks">Выгляд</string>
+<string name="pref_category_looks">Выгляд</string>
     <string name="pref_category_ui_features">Функцыі</string>
     <string name="category_general">Агульныя</string>
     <string name="random_button_settings">Кнопка «Выпадковае»</string>
@@ -365,8 +330,7 @@
     <string name="provider_lang_settings">Мовы пашырэнняў</string>
     <string name="app_layout">Макет праграмы</string>
     <string name="preferred_media_settings">Прыярытэтнае медыя</string>
-    <string name="enable_nsfw_on_providers">Уключыць NSFW на пашырэннях, дзе гэта падтрымліваецца</string>
-    <string name="subtitles_encoding">Кадзіраванне субцітраў</string>
+<string name="subtitles_encoding">Кадзіраванне субцітраў</string>
     <string name="category_providers">Пастаўшчыкі</string>
     <string name="category_provider_test">Праверка пастаўшчыкоў</string>
     <string name="test_extensions">Праверыць усе пашырэнні</string>
@@ -387,8 +351,7 @@
     <string name="example_site_name">НоваяНазваСайта</string>
     <string name="example_site_url">https://pryklad.by</string>
     <string name="example_lang_name">Код мовы (be)</string>
-    <string name="login_format" formatted="true">%2$s%1$s</string>
-    <string name="account">уліковы запіс</string>
+<string name="account">уліковы запіс</string>
     <string name="logout">Выйсці</string>
     <string name="login">Увайсці</string>
     <string name="auth_locally">Лакальная праверка сапраўднасці</string>
@@ -396,21 +359,16 @@
     <string name="add_account">Дадаць уліковы запіс</string>
     <string name="create_account">Стварыць уліковы запіс</string>
     <string name="add_sync">Дадаць адсочванне</string>
-    <string name="added_sync_format" formatted="true">Дададзена %s</string>
-    <string name="upload_sync">Сінхранізаваць</string>
+<string name="upload_sync">Сінхранізаваць</string>
     <string name="sync_score">Ацэнка</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="sync_total_episodes_none">/??</string>
     <string name="sync_total_episodes_some" formatted="true">/%d</string>
     <string name="authenticated_user" formatted="true">%s праверана на сапраўднасць</string>
     <string name="authenticated_user_fail" formatted="true">Не ўдалося ўвайсці ў %s</string>
-    <string name="disable">Выключыць</string>
-    <string name="none">Нічога</string>
+<string name="none">Нічога</string>
     <string name="normal">Звычайны</string>
-    <string name="all">Усё</string>
-    <string name="max">Макс.</string>
-    <string name="min">Мін.</string>
-    <string name="subtitles_outline">Контур</string>
+<string name="subtitles_outline">Контур</string>
     <string name="subtitles_depressed">Заніжаныя</string>
     <string name="subtitles_shadow">Цень</string>
     <string name="subtitles_raised">Паднятыя</string>
@@ -452,8 +410,7 @@
     <string name="poster_image">Відарыс плаката</string>
     <string name="qr_image">Відарыс QR-кода</string>
     <string name="category_player">Прайгравальнік</string>
-    <string name="resolution_and_title">Раздзяляльнасць і загаловак</string>
-    <string name="title">Загаловак</string>
+<string name="title">Загаловак</string>
     <string name="resolution">Раздзяляльнасць</string>
     <string name="video_info">Звесткі пра медыя</string>
     <string name="error_invalid_id">Памылковы ID</string>
@@ -463,8 +420,7 @@
     <string name="subtitles_remove_captions">Прыбраць схаваныя цітры з субцітраў</string>
     <string name="subtitles_remove_bloat">Прыбраць раздуванне з субцітраў</string>
     <string name="subtitles_filter_lang">Фільтраваць па прыярытэтнай мове медыя</string>
-    <string name="extras">Дадатковае</string>
-    <string name="trailer">Трэйлер</string>
+<string name="trailer">Трэйлер</string>
     <string name="network_adress_example">https://pryklad.by/pryklad.mp4</string>
     <string name="referer">Referer (неабавязкова)</string>
     <string name="next">Далей</string>
@@ -476,8 +432,7 @@
     <string name="setup_done">Гатова</string>
     <string name="extensions">Пашырэнні</string>
     <string name="add_repository">Дадаць рэпазіторый</string>
-    <string name="repository_name_hint">Назва рэпазіторыя (неабавязкова)</string>
-    <string name="repository_url_hint">URL-адрас рэпазіторыя або кароткі код</string>
+<string name="repository_url_hint">URL-адрас рэпазіторыя або кароткі код</string>
     <string name="plugin_loaded">Убудова загружана</string>
     <string name="plugin_downloaded">Убудова спампавана</string>
     <string name="plugin_deleted">Убудова выдалена</string>
@@ -500,16 +455,13 @@
     <string name="plugins_not_downloaded" formatted="true">Не спампавана: %d</string>
     <string name="plugins_updated" formatted="true">Абноўлена %d убудоў</string>
     <string name="blank_repo_message">Прадвызначана на CloudStream няма ўсталяваных вэб-сайтаў. Вам трэба ўсталяваць вэб-сайты з рэпазіторыяў. \n \nДалучыцеся да нашага сервера Discord або пашукайце ў сетцы.</string>
-    <string name="view_public_repositories_button">Праглядзець рэпазіторыі ад супольнасці</string>
-    <string name="view_public_repositories_button_short">Публічны спіс</string>
-    <string name="uppercase_all_subtitles">Усе субцітры верхнім рэгістрам</string>
+<string name="uppercase_all_subtitles">Усе субцітры верхнім рэгістрам</string>
     <string name="download_all_plugins_from_repo">Увага: CloudStream не нясе адказнасці за выкарыстанне старонніх пашырэнняў і не пастаўляе для іх ніякай падтрымцы!</string>
     <string name="single_plugin_disabled" formatted="true">%s (выключана)</string>
     <string name="tracks">Трэкі</string>
     <string name="audio_tracks">Аўдыятрэкі</string>
     <string name="video_tracks">Відэатрэкі</string>
-    <string name="apply_on_restart">Перазапусціце праграму, каб убачыць змены.</string>
-    <string name="restart">Перазапусціць</string>
+<string name="restart">Перазапусціць</string>
     <string name="stop">Спыніць</string>
     <string name="safe_mode_title">Бяспечны рэжым уключаны</string>
     <string name="safe_mode_description">Усе пашырэнні былі выключаны праз збой, каб вы змаглі знайсці, якое з іх выклікае праблемы.</string>
@@ -598,8 +550,7 @@
     <string name="set_default">Выбраць як прадвызначаны</string>
     <string name="use">Выкарыстоўваць</string>
     <string name="edit">Рэдагаваць</string>
-    <string name="profiles">Профілі</string>
-    <string name="help">Даведка</string>
+<string name="help">Даведка</string>
     <string name="quality_profile_help">Тут можна змяніць парадак крыніц. Калі ў відэа большы прыярытэт, яно будзе паказвацца вышэй пры выбары крыніцы. Прыярытэтам відэа з\'яўляецца сума прыярытэту крыніцы і прыярытэту якасці.\n\nКрыніца А: 3\nЯкасць Б: 7\nПрыярытэт відэа будзе 10.\n\nЗАЎВАГА: Калі сума раўняецца 10 ці болей прайгравальнік аўтаматычна прапусціць загрузку для гэтай спасылцы!</string>
     <string name="qualities">Якасці</string>
     <string name="profile_background_des">Фон профілю</string>
@@ -609,8 +560,7 @@
     <string name="favorite_added">%s дададзена ў абранае</string>
     <string name="favorite_removed">%s прыбрана з абранага</string>
     <string name="action_add_to_favorites">Дадаць у абранае</string>
-    <string name="action_remove_from_favorites">Прыбраць з абранага</string>
-    <string name="duplicate_title">Знойдзены магчымы дублікат</string>
+<string name="duplicate_title">Знойдзены магчымы дублікат</string>
     <string name="duplicate_add">Дадаць</string>
     <string name="duplicate_replace">Замяніць</string>
     <string name="duplicate_replace_all">Замяніць усё</string>
@@ -668,8 +618,7 @@
     <string name="software_decoding_desc">Праграмная дэкадзіроўка дазваляе прайгравальніку паказваць відэафайлы, якія не падтрымліваюцца на вашай прыладзе, але можа выклікаць затрымкі або рабіць прайграванне нестабільным на высокіх раздзяляльнасцях.</string>
     <string name="volume_exceeded_100">Гучнасць перавысіла 100%</string>
     <string name="slide_up_again_to_exceed_100">Правядзіце пальцам уверх яшчэ раз, каб зрабіць гучнасць больш за 100%</string>
-    <string name="update_plugins">Абнавіць убудовы</string>
-    <string name="update_plugins_manually">Абнавіць убудовы ўручную</string>
+<string name="update_plugins_manually">Абнавіць убудовы ўручную</string>
     <string name="starting_plugin_update_manually">Пачынаецца абнаўленне ўбудоў!</string>
     <string name="plugins_updated_manually">Абноўлена %d убудова(ы/ў)!</string>
     <string name="no_plugins_updated_manually">Ніводнай убудовы не было абноўлена.</string>
@@ -703,8 +652,7 @@
     <string name="reload_provider">Перазагрузіць пастаўшчыка</string>
     <string name="name">Назва</string>
     <string name="source_name">Назва крыніцы</string>
-    <string name="resolution_and_name">Раздзяляльнасць і назва</string>
-    <string name="subs_subtitle_alignment">Выраўноўванне</string>
+<string name="subs_subtitle_alignment">Выраўноўванне</string>
     <string name="bottom_left">Знізу злева</string>
     <string name="bottom_center">Знізу па цэнтру</string>
     <string name="bottom_right">Знізу справа</string>

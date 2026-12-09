@@ -7,8 +7,7 @@
     <string name="title_search">தேடு</string>
     <string name="title_downloads">பதிவிறக்கம்</string>
     <string name="no_data">தரவு இல்லை</string>
-    <string name="episode_more_options_des">மேலும் விருப்பங்கள்</string>
-    <string name="next_episode">அடுத்த அத்தியாயம்</string>
+<string name="next_episode">அடுத்த அத்தியாயம்</string>
     <string name="result_tags">வகைகள்</string>
     <string name="result_share">பங்கு</string>
     <string name="result_open_in_browser">உலாவியில் திற</string>
@@ -36,17 +35,14 @@
     <string name="popup_pause_download">இடைநிறுத்தம் பதிவிறக்கம்</string>
     <string name="home_more_info">மேலும் செய்தி</string>
     <string name="home_expanded_hide">மறை</string>
-    <string name="action_remove_from_bookmarks">அகற்று</string>
-    <string name="sort_clear">தெளிவான</string>
+<string name="sort_clear">தெளிவான</string>
     <string name="sort_save">சேமி</string>
     <string name="subs_text_color">உரை நிறம்</string>
     <string name="subs_outline_color">வெளிப்புற நிறம்</string>
     <string name="subs_background_color">பின்னணி நிறம்</string>
     <string name="subs_subtitle_elevation">வசன உயரம்</string>
     <string name="subs_font">எழுத்துரு</string>
-    <string name="search_provider_text_providers">வழங்குபவர்கள் பயன்படுத்தி தேடுங்கள்</string>
-    <string name="search_provider_text_types">வகைகளைப் பயன்படுத்தி தேடுங்கள்</string>
-    <string name="subs_download_languages">மொழிகளைப் பதிவிறக்கவும்</string>
+<string name="subs_download_languages">மொழிகளைப் பதிவிறக்கவும்</string>
     <string name="subs_subtitle_languages">வசன மொழி</string>
     <string name="continue_watching">தொடர்ந்து பார்த்துக் கொள்ளுங்கள்</string>
     <string name="vpn_might_be_needed">முறையாக இயங்க vpn பயன்படுத்தவும்</string>
@@ -69,16 +65,13 @@
     <string name="play_livestream_button">லைவ்ச்ட்ரீம் விளையாடுங்கள்</string>
     <string name="play_trailer_button">டிரெய்லரை இயக்கு</string>
     <string name="pick_source">மூலங்கள்</string>
-    <string name="error_loading_links_toast">இணைப்புகளை ஏற்றுவதில் பிழை</string>
-    <string name="home_play">விளையாடுங்கள்</string>
+<string name="home_play">விளையாடுங்கள்</string>
     <string name="download_canceled">பதிவிறக்கம் ரத்து செய்யப்பட்டது</string>
     <string name="subtitles_settings">வசன அமைப்புகள்</string>
     <string name="popup_resume_download">பதிவிறக்கத்தை மீண்டும் தொடங்குங்கள்</string>
     <string name="filter_bookmarks">புக்மார்க்குகளை வடிகட்டவும்</string>
     <string name="home_info">செய்தி</string>
-    <string name="player_speed">பிளேயர் விரைவு</string>
-    <string name="error_bookmarks_text">புக்மார்க்குகள்</string>
-    <string name="sort_apply">இடு</string>
+<string name="sort_apply">இடு</string>
     <string name="sort_copy">நகலெடு</string>
     <string name="sort_close">மூடு</string>
     <string name="subs_font_size">எழுத்துரு அளவு</string>
@@ -86,8 +79,7 @@
     <string name="action_open_watching">மேலும் செய்தி</string>
     <string name="subs_auto_select_language">தானாக தேர்ந்தெடுக்கப்பட்ட மொழி</string>
     <string name="double_tap_to_seek_settings_des">முன்னோக்கி அல்லது பின்னோக்கி தேட வலது அல்லது இடது பக்கத்தில் இரண்டு முறை தட்டவும்</string>
-    <string name="use_system_brightness_settings">மொபைலில் பிரகாசத்தை பயன்படுத்த</string>
-    <string name="subs_hold_to_reset_to_default">இயல்புநிலைக்கு மீட்டமைக்க பிடிக்கவும்</string>
+<string name="subs_hold_to_reset_to_default">இயல்புநிலைக்கு மீட்டமைக்க பிடிக்கவும்</string>
     <string name="vpn_torrent">முறையாக இயங்க vpn பரிந்துரைக்கப்பட்டது</string>
     <string name="player_size_settings_des">கருப்பு எல்லைகளை அகற்றவும்</string>
     <string name="torrent_plot">விவரம்</string>
@@ -102,12 +94,10 @@
     <string name="swipe_to_change_settings_des">ஒளி அல்லது அளவை மாற்ற இடது அல்லது வலது பக்கத்தில் மேலே அல்லது கீழே சறுக்கி விடுங்கள்</string>
     <string name="double_tap_to_pause_settings">இடைநிறுத்த இரட்டை தட்டு</string>
     <string name="chromecast_subtitles_settings_des">Chromecast வசன வரிகள் அமைப்புகள்</string>
-    <string name="use_system_brightness_settings_des">இருண்ட மேலடுக்கு பதிலாக ஆப் பிளேயரில் கணினி பிரகாசத்தைப் பயன்படுத்தவும்</string>
-    <string name="next_episode_format" formatted="true">அத்தியாயம் %d-இன் வெளியீட்டு நேரம்</string>
+<string name="next_episode_format" formatted="true">அத்தியாயம் %d-இன் வெளியீட்டு நேரம்</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dம %2$dநி</string>
     <string name="next_episode_time_min_format" formatted="true">%dநி</string>
-    <string name="home_next_random_img_des">அடுத்து ஏதாவது</string>
-    <string name="browser">உலாவி</string>
+<string name="browser">உலாவி</string>
     <string name="duration_format" formatted="true">%d நிமி</string>
     <string name="play_with_app_name">CloudStream-உடன் இயக்கு</string>
     <string name="new_update_format" formatted="true">புதிய புதுப்பிப்பு உள்ளது\n%1$s-&gt;%2$s</string>
@@ -115,8 +105,7 @@
     <string name="search_poster_img_des">போச்டர்</string>
     <string name="episode_poster_img_des">எபிசோட்டின் போச்டர்</string>
     <string name="result_poster_img_des">போச்டர்</string>
-    <string name="home_main_poster_img_des">முதன்மையான போச்டர்</string>
-    <string name="app_dub_sub_episode_text_format" formatted="true">%1$s ep %2$d</string>
+<string name="app_dub_sub_episode_text_format" formatted="true">%1$s ep %2$d</string>
     <string name="plugin_load_fail" formatted="true">%s ஏற்ற முடியவில்லை</string>
     <string name="next_episode_time_day_format" formatted="true">%1$dd %2$dh %3$dm</string>
     <string name="pref_category_subtitles">வசன வரிகள்</string>
@@ -125,11 +114,9 @@
     <string name="profile_number">சுயவிவரம் %d</string>
     <string name="wifi">வைஃபை</string>
     <string name="example_lang_name">மொழி குறியீடு (en)</string>
-    <string name="test_log">பதிவு</string>
-    <string name="show_dub">டப் சிட்டை</string>
+<string name="show_dub">டப் சிட்டை</string>
     <string name="episode_sync_settings">வாட்ச் முன்னேற்றத்தைப் புதுப்பிக்கவும்</string>
-    <string name="restore_success">ஏற்றப்பட்ட காப்புப்பிரதி கோப்பு</string>
-    <string name="provider_lang_settings">விரிவாக்க மொழிகள்</string>
+<string name="provider_lang_settings">விரிவாக்க மொழிகள்</string>
     <string name="category_account">கணக்குகள் மற்றும் பாதுகாப்பு</string>
     <string name="hls_playlist">எச்.எல்.எச் பிளேலிச்ட்</string>
     <string name="skip_type_mixed_ed">கலப்பு முடிவு</string>
@@ -139,15 +126,13 @@
     <string name="swipe_to_seek_settings">தேட ச்வைப்</string>
     <string name="backup_settings">தரவை காப்புப் பிரதி எடுக்கவும்</string>
     <string name="advanced_search">மேம்பட்ட தேடல்</string>
-    <string name="automatic_plugin_download">செருகுநிரல்களை தானாக பதிவிறக்கவும்</string>
-    <string name="episodes_range">%1$d-%2$d</string>
+<string name="episodes_range">%1$d-%2$d</string>
     <string name="go_forward_30">+30</string>
     <string name="delete_message" formatted="true">இது %s நிரந்தரமாக நீக்கும\n நீ சொல்வது உறுதியா?</string>
     <string name="year">ஆண்டு</string>
     <string name="unexpected_error">எதிர்பாராத பிளேயர் பிழை</string>
     <string name="episode_action_play_in_app">பயன்பாட்டில் விளையாடுங்கள்</string>
-    <string name="episode_action_chromecast_episode">Chromecast அத்தியாயம்</string>
-    <string name="video_disk_description">ஆண்ட்ராய்டு டிவி போன்ற குறைந்த சேமிப்பு இடங்களைக் கொண்ட சாதனங்களில் மிக அதிகமாக அமைக்கப்பட்டால் சிக்கல்களை ஏற்படுத்துகிறது.</string>
+<string name="video_disk_description">ஆண்ட்ராய்டு டிவி போன்ற குறைந்த சேமிப்பு இடங்களைக் கொண்ட சாதனங்களில் மிக அதிகமாக அமைக்கப்பட்டால் சிக்கல்களை ஏற்படுத்துகிறது.</string>
     <string name="pref_category_actions">செயல்கள்</string>
     <string name="bottom_title_settings_des">தலைப்பை சுவரொட்டியின் கீழ் வைக்கவும்</string>
     <string name="coming_soon">விரைவில் வருகிறது…</string>
@@ -175,22 +160,18 @@
     <string name="pin_error_incorrect">தவறான முள். தயவு செய்து மீண்டும் முயற்சிக்கவும்.</string>
     <string name="show_title">தலைப்பு</string>
     <string name="plugin_deleted">சொருகி நீக்கப்பட்டது</string>
-    <string name="site">தளம்</string>
-    <string name="safe_mode_title">பாதுகாப்பான பயன்முறை</string>
+<string name="safe_mode_title">பாதுகாப்பான பயன்முறை</string>
     <string name="benene_des">கொடுக்கப்பட்ட பெனீன்</string>
     <string name="movies">திரைப்படங்கள்</string>
     <string name="no">இல்லை</string>
     <string name="discord">முரண்பாட்டில் சேரவும்</string>
     <string name="asian_drama">ஆசிய நாடகங்கள்</string>
     <string name="action_open_play">@string/home_play</string>
-    <string name="rating">செயல்வரம்பு</string>
-    <string name="search">தேடல்</string>
+<string name="search">தேடல்</string>
     <string name="show_trailers_settings">டிரெய்லர்களைக் காட்டு</string>
     <string name="no_links_found_toast">இணைப்புகள் எதுவும் கிடைக்கவில்லை</string>
-    <string name="copy_link_toast">கிளிப்போர்டில் இணைப்பு நகலெடுக்கப்பட்டது</string>
-    <string name="season_short">கள்</string>
-    <string name="all">அனைத்தும்</string>
-    <string name="subtitle_offset_extra_hint_none_format">வசன நேரந்தவறுகை இல்லை</string>
+<string name="season_short">கள்</string>
+<string name="subtitle_offset_extra_hint_none_format">வசன நேரந்தவறுகை இல்லை</string>
     <string name="clipboard_too_large">அதிக உரை. கிளிப்போர்டில் சேமிக்க முடியவில்லை.</string>
     <string name="action_mark_as_watched">பார்த்தபடி குறி</string>
     <string name="others">மற்றவைகள்</string>
@@ -211,8 +192,7 @@
     <string name="home_source">மூலம்</string>
     <string name="quality_cam_hd">கேம்</string>
     <string name="poster_image">சுவரொட்டி படம்</string>
-    <string name="view_public_repositories_button_short">பொது பட்டியல்</string>
-    <string name="extension_version">பதிப்பு</string>
+<string name="extension_version">பதிப்பு</string>
     <string name="select_library">நூலகத்தைத் தேர்ந்தெடுக்கவும்</string>
     <string name="action_subscribe">பதிவு</string>
     <string name="edit_account">கணக்கைத் திருத்தவும்</string>
@@ -225,15 +205,13 @@
     <string name="asian_drama_singular">ஆசிய நாடகம்</string>
     <string name="nsfw_singular">NSFW</string>
     <string name="video_source">மூலம்</string>
-    <string name="watch_quality_pref_data">விருப்பமான கண்காணிப்பு தகுதி (மொபைல் தரவு)</string>
-    <string name="resize_zoom">பெரிதாக்கு</string>
+<string name="resize_zoom">பெரிதாக்கு</string>
     <string name="pref_category_bypass">ISP பைபாச்</string>
     <string name="pref_category_extensions">நீட்டிப்புகள்</string>
     <string name="pref_category_player_features">பிளேயர் நற்பொருத்தங்கள்</string>
     <string name="pref_category_ui_features">நற்பொருத்தங்கள்</string>
     <string name="category_general">பொது</string>
-    <string name="enable_nsfw_on_providers">ஆதரிக்கப்பட்ட நீட்டிப்புகளில் NSFW ஐ இயக்கவும்</string>
-    <string name="primary_color_settings">முதன்மை நிறம்</string>
+<string name="primary_color_settings">முதன்மை நிறம்</string>
     <string name="app_theme_settings">பயன்பாட்டு கருப்பொருள்</string>
     <string name="bottom_title_settings">சுவரொட்டி தலைப்பு இடம்</string>
     <string name="authenticated_user" formatted="true">%s அங்கீகரிக்கப்பட்டவை</string>
@@ -244,8 +222,7 @@
     <string name="player_load_subtitles">கோப்பிலிருந்து ஏற்றவும்</string>
     <string name="player_load_subtitles_online">இணையத்திலிருந்து ஏற்றவும்</string>
     <string name="category_player">ஆட்டக்காரர்</string>
-    <string name="resolution_and_title">தீர்மானம் மற்றும் தலைப்பு</string>
-    <string name="title">தலைப்பு</string>
+<string name="title">தலைப்பு</string>
     <string name="subtitles_remove_captions">வசன வரிகளிலிருந்து மூடிய தலைப்புகளை அகற்றவும்</string>
     <string name="subtitles_remove_bloat">வசனங்களிலிருந்து வீக்கத்தை அகற்று</string>
     <string name="previous">முந்தைய</string>
@@ -276,10 +253,8 @@
     <string name="no_season">பருவம் இல்லை</string>
     <string name="episode">அத்தியாயம்</string>
     <string name="resume">தற்குறிப்பு</string>
-    <string name="go_back_30">-30</string>
-    <string name="other_singular">ஒளிதோற்றம்</string>
-    <string name="limit_title_rez">பிளேயர் தகவலைக் காட்டு</string>
-    <string name="video_buffer_size_settings">வீடியோ இடையக அளவு</string>
+<string name="other_singular">ஒளிதோற்றம்</string>
+<string name="video_buffer_size_settings">வீடியோ இடையக அளவு</string>
     <string name="add_site_pref">நகலி தளம்</string>
     <string name="jsdelivr_proxy">அறிவிலிமையம் பதிலாள்</string>
     <string name="jsdelivr_proxy_summary">JSdelivr ஐப் பயன்படுத்தி மூல அறிவிலிமையம் முகவரி களின் பைபாச். புதுப்பிப்புகள் சில நாட்களுக்கு தாமதமாகிவிடும்.</string>
@@ -298,15 +273,13 @@
     <string name="edit">தொகு</string>
     <string name="nsfw">NSFW</string>
     <string name="android_tv_interface_off_seek_settings">பிளேயர் மறைக்கப்பட்டுள்ளது - தொகையைத் தேடுங்கள்</string>
-    <string name="nginx_url_pref">Nginx சேவையக முகவரி</string>
-    <string name="actor_background">பின்னணி</string>
+<string name="actor_background">பின்னணி</string>
     <string name="confirm_exit_dialog">நிச்சயமாக நீங்கள் வெளியேற வேண்டுமா?</string>
     <string name="video_buffer_clear_settings">வீடியோ மற்றும் பட தற்காலிக சேமிப்பை அழிக்கவும்</string>
     <string name="action_remove_from_watched">பார்த்ததிலிருந்து அகற்று</string>
     <string name="apk_installer_settings">APK நிறுவி</string>
     <string name="pref_category_android_tv">ஆண்ட்ராய்டு டிவி</string>
-    <string name="max">அதிகபட்சம்</string>
-    <string name="quality_cam_rip">கேம்</string>
+<string name="quality_cam_rip">கேம்</string>
     <string name="normal">சாதாரண</string>
     <string name="tracks">தடங்கள்</string>
     <string name="github">கிதப்</string>
@@ -315,12 +288,10 @@
     <string name="dns_pref">Https க்கு மேல் dns</string>
     <string name="episode_sync_settings_des">உங்கள் தற்போதைய அத்தியாயம் முன்னேற்றத்தை தானாக ஒத்திசைக்கவும்</string>
     <string name="synopsis">சுருக்கம்</string>
-    <string name="no_chromecast_support_toast">இந்த வழங்குநருக்கு Chromecast உதவி இல்லை</string>
-    <string name="next">அடுத்தது</string>
+<string name="next">அடுத்தது</string>
     <string name="error">பிழை</string>
     <string name="app_layout">பயன்பாட்டு தளவமைப்பு</string>
-    <string name="pref_category_defaults">இயல்புநிலை</string>
-    <string name="quality_ts">டி.எச்</string>
+<string name="quality_ts">டி.எச்</string>
     <string name="account">கணக்கு</string>
     <string name="subtitles_encoding">வசன குறியீட்டு</string>
     <string name="app_language">பயன்பாட்டு மொழி</string>
@@ -335,8 +306,7 @@
     <string name="profile_background_des">சுயவிவர பின்னணி</string>
     <string name="already_voted">நீங்கள் ஏற்கனவே வாக்களித்து விட்டீர்கள்</string>
     <string name="favorites_list_name">பிடித்தவை</string>
-    <string name="action_remove_from_favorites">பிடித்தவைகளிலிருந்து அகற்று</string>
-    <string name="duplicate_title">சாத்தியமான நகல் காணப்படுகிறது</string>
+<string name="duplicate_title">சாத்தியமான நகல் காணப்படுகிறது</string>
     <string name="unfavorite">மாறாத</string>
     <string name="biometric_authentication_title">கிளவுட்ச்ட்ரீமைத் திறக்கவும்</string>
     <string name="biometric_setting">பயோமெட்ரிக்சுடன் பூட்டு</string>
@@ -347,8 +317,7 @@
     <string name="play_episode_toast">அத்தியாயம் விளையாடுங்கள்</string>
     <string name="subs_default_reset_toast">இயல்புநிலை மதிப்புக்கு மீட்டமைக்கவும்</string>
     <string name="season">பருவம்</string>
-    <string name="status">நிலை</string>
-    <string name="free_storage">இலவசம்</string>
+<string name="free_storage">இலவசம்</string>
     <string name="tv_series">தொலைக்காட்சி தொடர்</string>
     <string name="anime">அனிம்</string>
     <string name="dont_show_again">மீண்டும் காட்ட வேண்டாம்</string>
@@ -360,15 +329,13 @@
     <string name="resolution">பகுத்தல்</string>
     <string name="empty_library_no_accounts_message">உங்கள் நூலகம் காலியாக உள்ளது :( \n நூலகக் கணக்கில் உள்நுழைக அல்லது உங்கள் உள்ளக நூலகத்தில் காட்சிகளைச் சேர்க்கவும்.</string>
     <string name="action_unsubscribe">குழுவிலகவும்</string>
-    <string name="profiles">சுயவிவரங்கள்</string>
-    <string name="pin_error_length">முள் 4 எழுத்துகளாக இருக்க வேண்டும்</string>
+<string name="pin_error_length">முள் 4 எழுத்துகளாக இருக்க வேண்டும்</string>
     <string name="select_an_account">ஒரு கணக்கைத் தேர்ந்தெடுக்கவும்</string>
     <string name="manage_accounts">கணக்குகளை நிர்வகிக்கவும்</string>
     <string name="plugin">செருகுநிரல்கள்</string>
     <string name="error_invalid_url">தவறான வலைதள முகவரி</string>
     <string name="automatic_plugin_updates">தானியங்கி சொருகி புதுப்பிப்புகள்</string>
-    <string name="automatic_plugin_download_mode_title">பதிவிறக்கத்தை வடிகட்ட பயன்முறையைத் தேர்ந்தெடுக்கவும்</string>
-    <string name="reset_btn">மீட்டமை</string>
+<string name="reset_btn">மீட்டமை</string>
     <string name="no_plugins_found_error">களஞ்சியத்தில் செருகுநிரல்கள் எதுவும் காணப்படவில்லை</string>
     <string name="next_season_episode_format" formatted="true">சீசன் %1$d எபிசோட் %2$d வெளியிடப்படும்</string>
     <string name="update_started">புதுப்பிப்பு தொடங்கியது</string>
@@ -377,8 +344,7 @@
     <string name="speed_setting_summary">பிளேயரில் வேக விருப்பத்தை சேர்க்கிறது</string>
     <string name="restore_failed_format" formatted="true">கோப்பு %s இலிருந்து தரவை மீட்டெடுப்பதில் தோல்வி</string>
     <string name="library">நூலகம்</string>
-    <string name="settings_info">செய்தி</string>
-    <string name="advanced_search_des">வழங்குநரால் பிரிக்கப்பட்ட தேடல் முடிவுகளை உங்களுக்கு வழங்குகிறது</string>
+<string name="advanced_search_des">வழங்குநரால் பிரிக்கப்பட்ட தேடல் முடிவுகளை உங்களுக்கு வழங்குகிறது</string>
     <string name="pref_filter_search_quality">தேடல் முடிவுகளில் தேர்ந்தெடுக்கப்பட்ட வீடியோ தரத்தை மறைக்கவும்</string>
     <string name="updates_settings">பயன்பாட்டு புதுப்பிப்புகளைக் காட்டு</string>
     <string name="updates_settings_des">பயன்பாட்டைத் தொடங்கிய பின் புதிய புதுப்பிப்புகளைத் தானாகவே தேடுங்கள்.</string>
@@ -393,9 +359,7 @@
     <string name="start">தொடங்கு</string>
     <string name="test_passed">கடந்து சென்றது</string>
     <string name="status_ongoing">நடந்து கொண்டிருக்கிறது</string>
-    <string name="duration">காலம்</string>
-    <string name="queued">வரிசையில்</string>
-    <string name="used_storage">பயன்படுத்தப்பட்டது</string>
+<string name="used_storage">பயன்படுத்தப்பட்டது</string>
     <string name="app_storage">பயன்பாடு</string>
     <string name="documentaries">ஆவணப்படங்கள்</string>
     <string name="livestreams">லைவ்ச்ட்ரீம்கள்</string>
@@ -406,9 +370,7 @@
     <string name="home_change_provider_img_des">வழங்குநரை மாற்றவும்</string>
     <string name="preview_background_img_des">முன்னோட்டம் பின்னணி</string>
     <string name="show_fillers_settings">அனிமேசுக்கு நிரப்பு அத்தியாயத்தைக் காட்டு</string>
-    <string name="automatic_plugin_download_summary">கூடுதல் களஞ்சியங்களிலிருந்து இன்னும் நிறுவப்படாத அனைத்து செருகுநிரல்களையும் தானாக நிறுவவும்.</string>
-    <string name="anim">அதே தேவ்சின் அனிம் பயன்பாடு</string>
-    <string name="episodes">அத்தியாயங்கள்</string>
+<string name="episodes">அத்தியாயங்கள்</string>
     <string name="status_completed">முடிந்தது</string>
     <string name="no_subtitles">வசன வரிகள் இல்லை</string>
     <string name="cartoons">கார்ட்டூன்கள்</string>
@@ -426,8 +388,7 @@
     <string name="episode_action_download_subtitle">வசன வரிகள் பதிவிறக்கவும்</string>
     <string name="show_sub">துணை சிட்டை</string>
     <string name="video_aspect_ratio_resize">மறுஅளவிடுங்கள்</string>
-    <string name="watch_quality_pref">விருப்பமான கடிகார தகுதி (வைஃபை)</string>
-    <string name="limit_title">வீடியோ பிளேயர் தலைப்பு மேக்ச் சார்ச்</string>
+<string name="limit_title">வீடியோ பிளேயர் தலைப்பு மேக்ச் சார்ச்</string>
     <string name="remove_site_pref">தளத்தை அகற்று</string>
     <string name="download_path_pref">பாதை பதிவிறக்க</string>
     <string name="video_buffer_length_settings">வீடியோ இடையக நீளம்</string>
@@ -455,8 +416,7 @@
     <string name="example_password">கடவுச்சொல் 123</string>
     <string name="example_username">பயனர்பெயர்</string>
     <string name="example_ip">127.0.0.1</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="login">புகுபதிகை</string>
+<string name="login">புகுபதிகை</string>
     <string name="add_account">கணக்கு சேர்க்க</string>
     <string name="create_account">உங்கள் கணக்கை துவங்குங்கள்</string>
     <string name="add_sync">கண்காணிப்பைச் சேர்க்கவும்</string>
@@ -465,10 +425,8 @@
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="sync_total_episodes_none">/??</string>
     <string name="authenticated_user_fail" formatted="true">%s இல் உள்நுழைய முடியவில்லை</string>
-    <string name="disable">முடக்கு</string>
-    <string name="none">எதுவுமில்லை</string>
-    <string name="min">மணித்துளி</string>
-    <string name="subtitles_outline">அவுட்லைன்</string>
+<string name="none">எதுவுமில்லை</string>
+<string name="subtitles_outline">அவுட்லைன்</string>
     <string name="subtitles_depressed">மனச்சோர்வு</string>
     <string name="subtitles_shadow">நிழல்</string>
     <string name="subtitles_raised">எழுப்பப்பட்ட</string>
@@ -490,14 +448,11 @@
     <string name="error_invalid_id">தவறான ஐடி</string>
     <string name="error_invalid_data">தவறான தரவு</string>
     <string name="subtitles_filter_lang">விருப்பமான ஊடக மொழியால் வடிகட்டவும்</string>
-    <string name="extras">கூடுதல்</string>
-    <string name="trailer">டிரெய்லர்</string>
+<string name="trailer">டிரெய்லர்</string>
     <string name="network_adress_example">https://example.com/example.mp4</string>
     <string name="referer">குறிப்பாளர் (விரும்பினால்)</string>
     <string name="provider_languages_tip">இந்த மொழிகளில் வீடியோக்களைப் பாருங்கள்</string>
-    <string name="view_public_repositories_button">சமூக களஞ்சியங்களைக் காண்க</string>
-    <string name="apply_on_restart">மாற்றங்களைக் காண பயன்பாட்டை மறுதொடக்கம் செய்யுங்கள்.</string>
-    <string name="safe_mode_crash_info">செயலிழப்பு தகவலைக் காண்க</string>
+<string name="safe_mode_crash_info">செயலிழப்பு தகவலைக் காண்க</string>
     <string name="delete_repository">களஞ்சியத்தை நீக்கு</string>
     <string name="blank_repo_message">கிளவுட்ச்ட்ரீமில் இயல்புநிலையாக எந்தத் தளங்களும் நிறுவப்படவில்லை. நீங்கள் களஞ்சியங்களிலிருந்து தளங்களை நிறுவ வேண்டும். \n\n எங்கள் முரண்பாட்டில் சேரவும் அல்லது ஆன்லைனில் தேடுங்கள்.</string>
     <string name="extension_status">நிலை</string>
@@ -517,8 +472,7 @@
     <string name="biometric_unsupported">இந்த சாதனத்தில் பயோமெட்ரிக் ஏற்பு ஆதரிக்கப்படவில்லை</string>
     <string name="biometric_setting_summary">கைரேகை, முகம் ஐடி, முள், முறை மற்றும் கடவுச்சொல் மூலம் பயன்பாட்டைத் திறக்கவும்.</string>
     <string name="biometric_prompt_description">தோல்வியுற்ற சில முயற்சிகளுக்குப் பிறகு, வரியில் மூடப்படும். மீண்டும் முயற்சிக்க பயன்பாட்டை மறுதொடக்கம் செய்யுங்கள்.</string>
-    <string name="episode_action_cast_mirror">காச்ட் மிரர்</string>
-    <string name="no_update_found">புதுப்பிப்பு எதுவும் கிடைக்கவில்லை</string>
+<string name="no_update_found">புதுப்பிப்பு எதுவும் கிடைக்கவில்லை</string>
     <string name="example_site_name">செய்தித் பெயர்</string>
     <string name="example_site_url">https://example.com</string>
     <string name="switch_account">கணக்கை மாற்றவும்</string>
@@ -529,8 +483,7 @@
     <string name="app_layout_subtext">உங்கள் சாதனத்திற்கு ஏற்றவாறு பயன்பாட்டின் தோற்றத்தை மாற்றவும்</string>
     <string name="preferred_media_subtext">உனக்கு என்ன பார்க்க வேண்டும்</string>
     <string name="add_repository">களஞ்சியத்தைச் சேர்க்கவும்</string>
-    <string name="repository_name_hint">களஞ்சிய பெயர் (விரும்பினால்)</string>
-    <string name="is_adult">18+</string>
+<string name="is_adult">18+</string>
     <string name="plugins_not_downloaded" formatted="true">பதிவிறக்கம் செய்யப்படவில்லை: %d</string>
     <string name="plugins_updated" formatted="true">புதுப்பிக்கப்பட்டது %d செருகுநிரல்கள்</string>
     <string name="player_settings_play_in_app">உள் வீரர்</string>
@@ -587,18 +540,15 @@
     <string name="confirm_before_exiting_title">வெளியேறுவதற்கு முன் உறுதிப்படுத்தவும்</string>
     <string name="favorite_added">%s பிடித்தவைகளில் சேர்க்கப்படுகின்றன</string>
     <string name="favorite_removed">%s பிடித்தவைகளிலிருந்து அகற்றப்பட்டன</string>
-    <string name="play_from_beginning_img_des">முதலில் இருந்து ஆரம்பி</string>
-    <string name="pref_category_security">பாதுகாப்பு</string>
+<string name="pref_category_security">பாதுகாப்பு</string>
     <string name="sort_release_date_new">வெளியீட்டு தேதி (பழையது புதியது)</string>
     <string name="select_all">அனைத்தையும் தேர்ந்தெடுக்கவும்</string>
     <string name="downloads_delete_select">அழிப்பதற்கு தேர்ந்தெடுக்கவும்</string>
     <string name="delete_files">கோப்புகளை நீக்கு</string>
     <string name="delete_message_multiple" formatted="true">இந்தத் தரவுகளை நிரந்தரமாக நீக்கலாமா?\n\n%s</string>
     <string name="rated_format" formatted="true">மதிப்பிடப்பட்டது: %.1f</string>
-    <string name="added_sync_format" formatted="true">சேர்க்கப்பட்டது %s</string>
-    <string name="extension_rating" formatted="true">மதிப்பீடு: %s</string>
-    <string name="resume_time_left" formatted="true">%d.எம\n மீதமுள்ள</string>
-    <string name="unable_to_inflate">இடைமுகம் ஐ சரியாக உருவாக்க முடியவில்லை, இது ஒரு பெரிய பிழை மற்றும் உடனடியாக %s தெரிவிக்க வேண்டும்</string>
+<string name="extension_rating" formatted="true">மதிப்பீடு: %s</string>
+<string name="unable_to_inflate">இடைமுகம் ஐ சரியாக உருவாக்க முடியவில்லை, இது ஒரு பெரிய பிழை மற்றும் உடனடியாக %s தெரிவிக்க வேண்டும்</string>
     <string name="resume_remaining" formatted="true">%s\n மீதமுள்ள</string>
     <string name="batch_download_nothing_to_download_format" formatted="true">அனைத்து %s ஏற்கனவே பதிவிறக்கம் செய்யப்பட்டுள்ளன</string>
     <string name="single_plugin_disabled" formatted="true">%s (முடக்கப்பட்டவை)</string>
@@ -649,8 +599,7 @@
     <string name="software_decoding_desc">மென்பொருள் டிகோடிங் உங்கள் சாதனத்தால் ஆதரிக்கப்படாத வீடியோ கோப்புகளை பிளேயருக்கு இயக்க உதவுகிறது, ஆனால் உயர் தெளிவுத்திறனில் பின்னடைவு அல்லது நிலையற்ற பிளேபேக்கை ஏற்படுத்தலாம்.</string>
     <string name="volume_exceeded_100">தொகுதி 100% ஐ தாண்டியுள்ளது</string>
     <string name="slide_up_again_to_exceed_100">100% க்கு அப்பால் செல்ல மீண்டும் சறுக்கவும்</string>
-    <string name="update_plugins">செருகுநிரல்களைப் புதுப்பிக்கவும்</string>
-    <string name="update_plugins_manually">செருகுநிரல்களை கைமுறையாக புதுப்பிக்கவும்</string>
+<string name="update_plugins_manually">செருகுநிரல்களை கைமுறையாக புதுப்பிக்கவும்</string>
     <string name="starting_plugin_update_manually">சொருகி புதுப்பிப்பு செயல்முறையைத் தொடங்குகிறது!</string>
     <string name="plugins_updated_manually">%d செருகுநிரல்(கள்) வெற்றிகரமாக புதுப்பிக்கப்பட்டது</string>
     <string name="no_plugins_updated_manually">செருகுநிரல்கள் எதுவும் புதுப்பிக்கப்படவில்லை.</string>
@@ -707,8 +656,7 @@
     <string name="reload_provider">மறுஏற்றம் வழங்குநர்</string>
     <string name="name">பெயர்</string>
     <string name="source_name">மூலப் பெயர்</string>
-    <string name="resolution_and_name">தீர்மானம் மற்றும் பெயர்</string>
-    <string name="download_all">அனைத்தையும் பதிவிறக்கவும்</string>
+<string name="download_all">அனைத்தையும் பதிவிறக்கவும்</string>
     <string name="cancel_all">அனைத்தையும் ரத்து வெற்றி</string>
     <string name="download_episode_range">அத்தியாயம் %s ஐ பதிவிறக்க விரும்புகிறீர்களா?</string>
     <string name="cancel_queue_message">வரிசைப்படுத்தப்பட்ட அனைத்து பதிவிறக்கங்களையும் ரத்துசெய்ய விரும்புகிறீர்களா?</string>

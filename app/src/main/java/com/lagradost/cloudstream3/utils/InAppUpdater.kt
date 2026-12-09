@@ -37,6 +37,7 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.IOException
 import java.io.InputStreamReader
+import androidx.core.net.toUri
 
 object InAppUpdater {
     private const val GITHUB_USER_NAME = "XKILLER2006Y"
@@ -286,7 +287,7 @@ object InAppUpdater {
         ) {
             val settingsIntent = Intent(
                 android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${context.packageName}")
+                "package:${context.packageName}".toUri()
             ).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }

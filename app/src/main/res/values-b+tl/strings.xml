@@ -7,9 +7,7 @@
     <string name="result_poster_img_des">Poster</string>
     <string name="search_poster_img_des">@string/result_poster_img_des</string>
     <string name="episode_poster_img_des">Episode Poster</string>
-    <string name="home_main_poster_img_des">Main Poster</string>
-    <string name="home_next_random_img_des">Next Random</string>
-    <string name="go_back_img_des">Go back</string>
+<string name="go_back_img_des">Go back</string>
     <string name="home_change_provider_img_des">Change Provider</string>
     <string name="preview_background_img_des">Preview Background</string>
     <!-- TRANSLATE, BUT DON'T FORGET FORMAT -->
@@ -23,8 +21,7 @@
     <string name="title_settings">Mga Settings</string>
     <string name="search_hint">Maghanap…</string>
     <string name="no_data">Walang datos</string>
-    <string name="episode_more_options_des">Opsyon</string>
-    <string name="next_episode">Susunod na Episode</string>
+<string name="next_episode">Susunod na Episode</string>
     <string name="result_tags">Genres</string>
     <string name="result_share">I-share</string>
     <string name="result_open_in_browser">Buksan sa browser</string>
@@ -51,8 +48,7 @@
     <string name="download_failed">Download Failed</string>
     <string name="download_canceled">Download Canceled</string>
     <string name="download_done">Download Done</string>
-    <string name="error_loading_links_toast">Error Loading Links</string>
-    <string name="download_storage_text">Internal Storage</string>
+<string name="download_storage_text">Internal Storage</string>
     <string name="app_dubbed_text">Dub</string>
     <string name="app_subbed_text">Sub</string>
     <string name="popup_delete_file">I-delete ang file</string>
@@ -64,11 +60,8 @@
     <string name="home_play">I-play</string>
     <string name="home_info">Impormasyon</string>
     <string name="filter_bookmarks">Filter Bookmarks</string>
-    <string name="error_bookmarks_text">Bookmark</string>
-    <string name="action_remove_from_bookmarks">Tanggalin</string>
-    <string name="sort_apply">Kumpirmahin</string>
-    <string name="player_speed">Bilis ng Playback</string>
-    <string name="subtitles_settings">Subtitle Setting</string>
+<string name="sort_apply">Kumpirmahin</string>
+<string name="subtitles_settings">Subtitle Setting</string>
     <string name="subs_text_color">Kulay ng Teksto</string>
     <string name="subs_outline_color">Kulay ng Outline</string>
     <string name="subs_background_color">Kulay ng Background</string>
@@ -77,9 +70,7 @@
     <string name="subs_subtitle_elevation">Subtitle Elevation</string>
     <string name="subs_font">Istilo ng Font</string>
     <string name="subs_font_size">Laki ng Font</string>
-    <string name="search_provider_text_providers">Search using providers</string>
-    <string name="search_provider_text_types">Search using types</string>
-    <string name="benene_count_text">%d Benenes na ibinigay sa mga devs</string>
+<string name="benene_count_text">%d Benenes na ibinigay sa mga devs</string>
     <string name="benene_count_text_none">Walang Benenes na binigay</string>
     <string name="subs_auto_select_language">Awtomatikong magpili ng lenggwahe</string>
     <string name="subs_download_languages">I-download ang mga Wika</string>
@@ -105,26 +96,20 @@
     <string name="swipe_to_change_settings_des">Swipe pataas/pababa sa kanan o kaliwang bahagi ng player upang dagdagan/bawasan ang brightness/volume</string>
     <string name="double_tap_to_seek_settings">Double tap to seek</string>
     <string name="double_tap_to_seek_settings_des">Tapikin ng dalawang beses sa kanan o kaliwang bahagi ng player upang mag-forward/backward</string>
-    <string name="use_system_brightness_settings">Gamitin ang brightness ng system</string>
-    <string name="use_system_brightness_settings_des">Gamitin ang brightness ng system para sa player</string>
-    <string name="search">Maghanap</string>
-    <string name="settings_info">Impormasyon</string>
-    <string name="advanced_search">Adbans na maghanap</string>
+<string name="search">Maghanap</string>
+<string name="advanced_search">Adbans na maghanap</string>
     <string name="advanced_search_des">Magbibigay ng pinaghiwa-hiwalay na resulta</string>
     <string name="show_fillers_settings">Ipakita ang filler episode sa anime</string>
     <string name="updates_settings">Ipakita kung may bagong update</string>
     <string name="updates_settings_des">Awtomatikong mag-check ng bagong update pagbukas ng app</string>
     <string name="github">Github</string>
     <string name="lightnovel">Light novel app ng parehong devs</string>
-    <string name="anim">Anime app ng parehong devs</string>
-    <string name="discord">Sumali sa Discord</string>
+<string name="discord">Sumali sa Discord</string>
     <string name="benene">Magbigay ng benene sa ang devs</string>
     <string name="benene_des">Sumali benene</string>
     <string name="app_language">Wika</string>
-    <string name="no_chromecast_support_toast">Walang chromecast support ang provider na ito</string>
-    <string name="no_links_found_toast">Walang link na nakita</string>
-    <string name="copy_link_toast">Link copied to clipboard</string>
-    <string name="play_episode_toast">Play Episode</string>
+<string name="no_links_found_toast">Walang link na nakita</string>
+<string name="play_episode_toast">Play Episode</string>
     <string name="subs_default_reset_toast">I-reset sa default value</string>
     <string name="season">Season</string>
     <string name="no_season">No season</string>
@@ -140,14 +125,9 @@
     <string name="delete_message">This will permanently delete %s \nAre you sure?</string>
     <string name="status_ongoing">Patuloy</string>
     <string name="status_completed">Tapos na</string>
-    <string name="status">Katayuan</string>
-    <string name="year">Taon</string>
-    <string name="rating">Marka</string>
-    <string name="duration">Tagal</string>
-    <string name="site">Site</string>
-    <string name="synopsis">Sinopsis</string>
-    <string name="queued">nakapila</string>
-    <string name="no_subtitles">walang subtitles</string>
+<string name="year">Taon</string>
+<string name="synopsis">Sinopsis</string>
+<string name="no_subtitles">walang subtitles</string>
     <string name="action_default">Default</string>
     <string name="free_storage">Bakante</string>
     <string name="used_storage">Gamit</string>
@@ -162,8 +142,7 @@
     <string name="render_error">Renderer error</string>
     <string name="unexpected_error">Unexpected player error</string>
     <string name="storage_error">Download error, check storage permissions</string>
-    <string name="episode_action_chromecast_episode">Chromecast Episode</string>
-    <string name="episode_action_chromecast_mirror">Chromecast Mirror</string>
+<string name="episode_action_chromecast_mirror">Chromecast Mirror</string>
     <string name="episode_action_play_in_app">I-play sa App</string>
     <string name="episode_action_play_in_format">I-play sa %s</string>
     <string name="episode_action_auto_download">Awtomatiking i-download</string>
@@ -177,8 +156,7 @@
     <string name="video_skip_op">Skip OP</string>
     <string name="dont_show_again">Huwag nang ipakita ulit</string>
     <string name="update">Update</string>
-    <string name="watch_quality_pref">Preferred watch quality</string>
-    <string name="dns_pref">DNS over HTTPS</string>
+<string name="dns_pref">DNS over HTTPS</string>
     <string name="dns_pref_summary">Mainam gamitin sa pag-bypass ng ISP blocks</string>
     <string name="display_subbed_dubbed_settings">Display Dubbed/Subbed Anime</string>
     <string name="resize_fit">Fit to screen</string>
@@ -197,8 +175,7 @@
     <string name="subs_import_text" formatted="true">Mag-Import ng font na nakalagay sa %s</string>
     <string name="show_log_cat">Ipakita ang Logcat 🐈</string>
     <string name="autoplay_next_settings">Kusang i-play ang next episode</string>
-    <string name="enable_nsfw_on_providers">Payagan ang NSFW sa mga suportadong providers</string>
-    <string name="next_episode_time_min_format" formatted="true">%dm</string>
+<string name="next_episode_time_min_format" formatted="true">%dm</string>
     <string name="cast_format" formatted="true">I-Cast: %s</string>
     <string name="next_episode_format" formatted="true">Episode %d ay ipapalabas sa loob ng</string>
     <string name="search_hint_site" formatted="true">Hanapin ang %s…</string>
@@ -217,20 +194,16 @@
     <string name="autoplay_next_settings_des">Simulan ang susunod na episode kapag natapos ang kasalukuyan</string>
     <string name="restore_settings">Ibalik ang data gamit ang backup</string>
     <string name="backup_settings">I-backup ang data</string>
-    <string name="restore_success">Nabuksan ang backup file</string>
-    <string name="backup_success">Naitabi ang Data</string>
+<string name="backup_success">Naitabi ang Data</string>
     <string name="backup_failed_error_format">Nagka error sa pag backup ng %s</string>
     <string name="show_trailers_settings">Ipakita ang trailers</string>
     <string name="kitsu_settings">Ipakita ang posters mula sa Kitsu</string>
     <string name="pref_filter_search_quality">Wag ipakita ang mga video quality sa search results</string>
     <string name="automatic_plugin_updates">Kusang i-update ang plugins</string>
-    <string name="automatic_plugin_download">Kusang i-download ang plugins</string>
-    <string name="bottom_title_settings">Lokasyon ng Poster title</string>
+<string name="bottom_title_settings">Lokasyon ng Poster title</string>
     <string name="bottom_title_settings_des">Ilagay ang title sa ibaba ng poster</string>
     <string name="logout">Mag log out</string>
-    <string name="automatic_plugin_download_summary">Kusang install ang mga di naka install na plugins mula sa repositories.</string>
-    <string name="go_back_30">-30</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="others">Iba pa</string>
     <string name="documentaries_singular">Dokumentaryo</string>
     <string name="episode_action_download_subtitle">I-download ang subtitles</string>
@@ -238,8 +211,7 @@
     <string name="random_button_settings_desc">Ipakita ang Random Button sa Homepage</string>
     <string name="example_lang_name">Language code (tl)</string>
     <string name="add_sync">Magdagdag ng tracking</string>
-    <string name="added_sync_format" formatted="true">Dinagdag ang %s</string>
-    <string name="backup_failed">Walang Storage permissions. Paki subukan muli.</string>
+<string name="backup_failed">Walang Storage permissions. Paki subukan muli.</string>
     <string name="documentaries">Dokumentaryo</string>
     <string name="no_episodes_found">Walang nakita na Episode</string>
     <string name="restore_failed_format" formatted="true">Nagkamali sa pagbalik ng data galing sa file na %s</string>

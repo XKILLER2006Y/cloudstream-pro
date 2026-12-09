@@ -3,8 +3,7 @@
     <string name="subtitles_settings">Preferenzi tas-sottotitli</string>
     <string name="subs_text_color">Kulur tal-kitba</string>
     <string name="subs_window_color">Kulur tat-Tieqa</string>
-    <string name="search_provider_text_types">Fittex bl-użu ta \'tipi</string>
-    <string name="subs_import_text" formatted="true">Importa fonts billi tpoġġihom ġo %s</string>
+<string name="subs_import_text" formatted="true">Importa fonts billi tpoġġihom ġo %s</string>
     <string name="vpn_torrent">Dan il-fornitur huwa torrent, VPN huwa rakkomandat</string>
     <string name="cast_format" formatted="true">Atturi: %s</string>
     <string name="next_episode_format" formatted="true">L-episodju %d ha johrog fil</string>
@@ -13,9 +12,7 @@
     <string name="result_poster_img_des">Kartellun</string>
     <string name="search_poster_img_des">Kartellun</string>
     <string name="episode_poster_img_des">Kartellun tal-episodju</string>
-    <string name="home_main_poster_img_des">Kartellun Principali</string>
-    <string name="home_next_random_img_des">Li jmiss bl\'addoċċ</string>
-    <string name="home_change_provider_img_des">Ibdel Il-fornitur</string>
+<string name="home_change_provider_img_des">Ibdel Il-fornitur</string>
     <string name="player_speed_text_format" formatted="true">veloċità (%.2fx)</string>
     <string name="rated_format" formatted="true">Klassifikazzjoni: %.1f</string>
     <string name="new_update_format" formatted="true">Aġġornament ġdid misjub! \n%1$s -&gt; %2$s</string>
@@ -29,8 +26,7 @@
     <string name="search_hint">Fittex…</string>
     <string name="search_hint_site" formatted="true">Fittex%s…</string>
     <string name="no_data">Bla dejta</string>
-    <string name="episode_more_options_des">Iktar Preferenzi</string>
-    <string name="next_episode">L-episodju li\'jmiss</string>
+<string name="next_episode">L-episodju li\'jmiss</string>
     <string name="result_tags">Ġeneri</string>
     <string name="result_share">Aqsam</string>
     <string name="result_open_in_browser">Iftah fil-brawser</string>
@@ -57,8 +53,7 @@
     <string name="download_done">Lest it-tniżżil</string>
     <string name="update_started">Beda l-aġġornament</string>
     <string name="stream">Network stream</string>
-    <string name="error_loading_links_toast">Tagħbija tal-Links falliet</string>
-    <string name="links_reloaded_toast">Links regaw gew mogħbija</string>
+<string name="links_reloaded_toast">Links regaw gew mogħbija</string>
     <string name="download_storage_text">Ħażna Interna</string>
     <string name="app_dubbed_text">Dub</string>
     <string name="home_play">Ibda</string>
@@ -74,15 +69,13 @@
     <string name="subscribe_tooltip">Notifika ta\' episodju ġdid</string>
     <string name="result_search_tooltip">Fittex f\'estensjonijiet oħra</string>
     <string name="recommendations_tooltip">Uri r-rakkomandazzjonijiet</string>
-    <string name="player_speed">Veloċità tal-Plejer</string>
-    <string name="subs_outline_color">Kulur tal-Kontorn</string>
+<string name="subs_outline_color">Kulur tal-Kontorn</string>
     <string name="subs_background_color">Kulur tal-Isfond</string>
     <string name="subs_edge_type">Tip tat-tarf</string>
     <string name="subs_subtitle_elevation">Elevazzjoni tas-Sottotitolu</string>
     <string name="subs_font">Font</string>
     <string name="subs_font_size">Daqs tal-font</string>
-    <string name="search_provider_text_providers">Fittex bl-użu ta\' fornituri</string>
-    <string name="benene_count_text">%d Benenes mogħtija lil devs</string>
+<string name="benene_count_text">%d Benenes mogħtija lil devs</string>
     <string name="benene_count_text_none">Ebda Benenes mogħtija</string>
     <string name="subs_auto_select_language">Agħżel il-Lingwa Awtomatikament</string>
     <string name="subs_download_languages">Niżżel Lingwi</string>
@@ -98,8 +91,7 @@
     <string name="normal_no_plot">Lebda Plot misjub</string>
     <string name="torrent_no_plot">Lebda Deskrizzjoni misjuba</string>
     <string name="show_log_cat">Uri Logcat 🐈</string>
-    <string name="test_log">ġurnal</string>
-    <string name="picture_in_picture">Stampa f-istampa</string>
+<string name="picture_in_picture">Stampa f-istampa</string>
     <string name="picture_in_picture_des">Ikompli d-daqq fi player minjatura fuq apps oħra</string>
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s Ep %2$d</string>
     <string name="next_episode_time_day_format" formatted="true">%1$dd %2$dh %3$dm</string>
@@ -118,7 +110,5 @@
     <string name="home_expanded_hide">Aħbi</string>
     <string name="filter_bookmarks">Iffiltra l-Bookmarks</string>
     <string name="download_started">Beda t-tniżżil</string>
-    <string name="error_bookmarks_text">Bookmarks</string>
-    <string name="action_remove_from_bookmarks">Neħħi</string>
-    <string name="download_failed">Falla t-tniżżil</string>
+<string name="download_failed">Falla t-tniżżil</string>
 </resources>

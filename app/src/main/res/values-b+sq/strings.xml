@@ -13,11 +13,8 @@
     <string name="result_poster_img_des">Posteri</string>
     <string name="search_poster_img_des">Posteri</string>
     <string name="episode_poster_img_des">Posteri i episodit</string>
-    <string name="home_main_poster_img_des">Posteri kryesor</string>
-    <string name="home_next_random_img_des">Tjetër rastësore</string>
-    <string name="go_back_img_des">Kthehu prapa</string>
-    <string name="play_from_beginning_img_des">Luaj nga fillimi</string>
-    <string name="home_change_provider_img_des">Ndrysho ofruesin</string>
+<string name="go_back_img_des">Kthehu prapa</string>
+<string name="home_change_provider_img_des">Ndrysho ofruesin</string>
     <string name="preview_background_img_des">Parashikim sfondi</string>
     <string name="player_speed_text_format" formatted="true">Shpejtësia (%.2fx)</string>
     <string name="rated_format" formatted="true">Vlerësuar: %.1f</string>
@@ -36,8 +33,7 @@
     <string name="speech_recognition_unavailable">Njohja e të folurit nuk është e disponueshme</string>
     <string name="begin_speaking">Fillo të flasësh…</string>
     <string name="no_data">Nuk ka të dhëna</string>
-    <string name="episode_more_options_des">Më shumë opsione</string>
-    <string name="next_episode">Episodi i radhës</string>
+<string name="next_episode">Episodi i radhës</string>
     <string name="result_tags">Zhanri</string>
     <string name="result_share">Shpërndaje</string>
     <string name="result_open_in_browser">Hap në Browser</string>
@@ -78,8 +74,7 @@
     <string name="update_started">Përditësimi filloi</string>
     <string name="stream">Transmetim në rrjet</string>
     <string name="open_local_video">Hap video lokale</string>
-    <string name="error_loading_links_toast">Gabim gjatë ngarkimit të lidhjeve</string>
-    <string name="links_reloaded_toast">Lidhjet u ringarkuan</string>
+<string name="links_reloaded_toast">Lidhjet u ringarkuan</string>
     <string name="download_storage_text">Memorie e brendshme</string>
     <string name="app_dubbed_text">Dublim</string>
     <string name="app_subbed_text">Titra</string>
@@ -92,9 +87,7 @@
     <string name="home_play">Luaj</string>
     <string name="home_info">Informacion</string>
     <string name="filter_bookmarks">Filtro të ruajturat</string>
-    <string name="error_bookmarks_text">Të ruajturat</string>
-    <string name="action_remove_from_bookmarks">Hiq</string>
-    <string name="action_add_to_bookmarks">Vendos statusin e shikueshmërisë</string>
+<string name="action_add_to_bookmarks">Vendos statusin e shikueshmërisë</string>
     <string name="sort_apply">Apliko</string>
     <string name="sort_copy">Kopjo</string>
     <string name="sort_close">Mbyll</string>
@@ -105,8 +98,7 @@
     <string name="subscribe_tooltip">Njoftimi i episodeve të reja</string>
     <string name="result_search_tooltip">Kërko në shtesat e tjera</string>
     <string name="recommendations_tooltip">Shfaq rekomandime</string>
-    <string name="player_speed">Shpejtësia e luajtësit</string>
-    <string name="subtitles_settings">Cilësimet e titrave</string>
+<string name="subtitles_settings">Cilësimet e titrave</string>
     <string name="subs_text_color">Ngjyra e tekstit</string>
     <string name="subs_outline_color">Ngjyra e konturit</string>
     <string name="subs_background_color">Ngjyra e sfondit</string>
@@ -115,9 +107,7 @@
     <string name="subs_subtitle_elevation">Lartësia e titrave</string>
     <string name="subs_font">Stili i shkrimit</string>
     <string name="subs_font_size">Madhësia e shkrimit</string>
-    <string name="search_provider_text_providers">Kërko duke përdorur ofruesit</string>
-    <string name="search_provider_text_types">Kërko duke përdorur tipet</string>
-    <string name="benene_count_text">%d Banane të dhëna për developer-at</string>
+<string name="benene_count_text">%d Banane të dhëna për developer-at</string>
     <string name="benene_count_text_none">Asnjë Banane e dhënë</string>
     <string name="subs_auto_select_language">Zgjedhje automatike e gjuhës</string>
     <string name="subs_download_languages">Shkarko gjuhët</string>
@@ -135,8 +125,7 @@
     <string name="normal_no_plot">Skenari nuk u gjet</string>
     <string name="torrent_no_plot">Përshkrimi nuk u gjet</string>
     <string name="show_log_cat">Shfaq regjistrin Logcat 🐈</string>
-    <string name="test_log">Rregjistër</string>
-    <string name="picture_in_picture">Imazh-brenda-imazhit</string>
+<string name="picture_in_picture">Imazh-brenda-imazhit</string>
     <string name="picture_in_picture_des">Vazhdo shikimin në një luajtës të vogël mbi aplikacionet e tjera</string>
     <string name="player_size_settings">Butoni për ndryshimin e madhësisë së luajtësit</string>
     <string name="player_size_settings_des">Hiq kufijtë e errët</string>
@@ -157,17 +146,14 @@
     <string name="double_tap_to_seek_amount_settings">Sasia e kalimit të luajtësit (sekonda)</string>
     <string name="double_tap_to_seek_settings_des">Shtyp dy herë në të djathtë ose të majtë për ta kaluar para ose mbrapa</string>
     <string name="double_tap_to_pause_settings_des">Shtyp dy herë në mes për të ndaluar</string>
-    <string name="use_system_brightness_settings">Përdor nivelin e ndriçimit të sitemit</string>
-    <string name="use_system_brightness_settings_des">Përdor ndriçimin e sistemit në luajtësin e aplikacionit në vend të një mbivendosjeje të errët</string>
-    <string name="extra_brightness_settings">Ndriçim ekstra</string>
+<string name="extra_brightness_settings">Ndriçim ekstra</string>
     <string name="extra_brightness_settings_des">Aktivizo filtrin e ndriçimit kur ndriçimi i ekranit kalon 100%</string>
     <string name="episode_sync_settings">Përditëso progresin e shikimit</string>
     <string name="episode_sync_settings_des">Sinkronizo automatikisht progresin e episodit aktual</string>
     <string name="restore_settings">Rikthe të dhënat nga kopja rezervë</string>
     <string name="backup_settings">Kopjo të dhënat</string>
     <string name="backup_frequency">Shpeshtësia e kopjimit rezervë</string>
-    <string name="restore_success">Kopja rezervë u ngarkua</string>
-    <string name="restore_failed_format" formatted="true">Dështoi rikthimi i të dhënave nga skedari %s</string>
+<string name="restore_failed_format" formatted="true">Dështoi rikthimi i të dhënave nga skedari %s</string>
     <string name="backup_success">Të dhënat u ruajtën</string>
     <string name="backup_failed">Lejet për ruajtje mungojnë. Ju lutem provoni përsëri.</string>
     <string name="backup_failed_error_format">Gabim gjatë kopjimit rezervë të %s</string>
@@ -175,8 +161,7 @@
     <string name="library">Bilblioteka</string>
     <string name="category_account">Llogaritë dhe Siguria</string>
     <string name="category_updates">Përditësimet dhe Kopja Rezervë</string>
-    <string name="settings_info">Informacion</string>
-    <string name="advanced_search">Kërkim i avancuar</string>
+<string name="advanced_search">Kërkim i avancuar</string>
     <string name="advanced_search_des">Tregon rezultatet e kërkimit të ndara sipas ofruesit</string>
     <string name="search_suggestions">Kërkime të sugjeruara</string>
     <string name="search_suggestions_des">Trego sugjerimet ndërkohë që shkruani</string>
@@ -188,10 +173,7 @@
     <string name="show_cast_in_details">Shfaq panelin e aktorëve</string>
     <string name="pref_filter_search_quality">Mos shfaq cilësinë e videos së përzgjedhur në rezultatet e kërkimit</string>
     <string name="automatic_plugin_updates">Përditësim automatik i shtesave</string>
-    <string name="automatic_plugin_download">Shkarkim automatik i shtesave</string>
-    <string name="automatic_plugin_download_mode_title">Zgjidh modalitetin për të filtruar shtesat që shkarkohen</string>
-    <string name="automatic_plugin_download_summary">Instalo automatikisht të gjitha shtesat që janë shtuar dhe ende nuk janë instaluar nga repository-t.</string>
-    <string name="updates_settings">Shfaq përditësimet e aplikacionit</string>
+<string name="updates_settings">Shfaq përditësimet e aplikacionit</string>
     <string name="updates_settings_des">Kërko automatikisht për përditësime të reja kur hapet aplikacioni.</string>
     <string name="redo_setup_process">Ribëj procesin e konfigurimit</string>
     <string name="install_prerelease">Instalo versione beta</string>
@@ -201,15 +183,12 @@
     <string name="apk_installer_settings_des">Disa pajisje nuk mbështesin instaluesin e ri të paketës. Provoni opsionin e vjetër nëse përditësimet nuk instalohen.</string>
     <string name="github">Github</string>
     <string name="lightnovel">Aplikacioni Light Novel nga të njëjtit developer-a</string>
-    <string name="anim">Aplikacioni i Anime-ve nga të njëjtit developer-a</string>
-    <string name="discord">Na u bashko në Discord</string>
+<string name="discord">Na u bashko në Discord</string>
     <string name="benene">Jep një banane për developer-at</string>
     <string name="benene_des">Banane të dhëna</string>
     <string name="app_language">Gjuha e aplikacionit</string>
-    <string name="no_chromecast_support_toast">Ky ofrues nuk suporton Chromecast</string>
-    <string name="no_links_found_toast">Nuk u gjetën lidhje</string>
-    <string name="copy_link_toast">Lidhja u kopjua në kujtesën e përkohshme</string>
-    <string name="play_episode_toast">Luaj Episodin</string>
+<string name="no_links_found_toast">Nuk u gjetën lidhje</string>
+<string name="play_episode_toast">Luaj Episodin</string>
     <string name="subs_default_reset_toast">Rikthe në vlerën fillestare</string>
     <string name="season">Sezoni</string>
     <string name="season_format">%1$s %2$d%3$s</string>
@@ -233,25 +212,18 @@
     <string name="test_passed">Kaloi</string>
     <string name="test_warning">Paralajmërim</string>
     <string name="resume">Vazhdo</string>
-    <string name="go_back_30">-30</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="delete_message" formatted="true">Kjo do të fshijë përgjithmonë %s\nJeni të sigurt?</string>
     <string name="delete_message_multiple" formatted="true">Jeni të sigurt që dëshironi të fshini përgjithmonë artikujt e mëposhtëm?\n\n%s</string>
     <string name="delete_message_series_episodes" formatted="true">Jeni të sigurt që dëshironi të fshini përgjithmonë episodet e mëposhtme në %1$s?\n\n%2$s</string>
     <string name="delete_message_series_section" formatted="true">Do të fshini gjithashtu përgjithmonë të gjitha episodet në seritë e mëposhtme:\n\n%s</string>
     <string name="delete_message_series_only" formatted="true">Jeni të sigurt që dëshironi të fshini përfundimisht të gjitha episodet në serinë e mëposhtme?\n\n%s</string>
-    <string name="resume_time_left" formatted="true">%dm\ntë mbetura</string>
-    <string name="resume_remaining" formatted="true">%s\ntë mbetura</string>
+<string name="resume_remaining" formatted="true">%s\ntë mbetura</string>
     <string name="status_ongoing">Në vazhdim</string>
     <string name="status_completed">Përfunduar</string>
-    <string name="status">Statusi</string>
-    <string name="year">Viti</string>
-    <string name="rating">Vlerësimi</string>
-    <string name="duration">Kohëzgjatja</string>
-    <string name="site">Faqja</string>
-    <string name="synopsis">Sinopsisi</string>
-    <string name="queued">në rradhë</string>
-    <string name="no_subtitles">Pa titra</string>
+<string name="year">Viti</string>
+<string name="synopsis">Sinopsisi</string>
+<string name="no_subtitles">Pa titra</string>
     <string name="action_default">Parazgjedhur</string>
     <string name="free_storage">Të lira</string>
     <string name="used_storage">Përdorur</string>
@@ -290,10 +262,8 @@
     <string name="unsupported_error">Gabim i pasuportueshëm</string>
     <string name="unexpected_error">Gabim i papritur i luajtësit</string>
     <string name="storage_error">Gabim në shkarkim, kontrolloni lejet e memories</string>
-    <string name="episode_action_chromecast_episode">Episod Chromecast-i</string>
-    <string name="episode_action_chromecast_mirror">Pasqyrim Chromecast</string>
-    <string name="episode_action_cast_mirror">Pasqyrim Cast</string>
-    <string name="episode_action_play_in_app">Luaj në aplikacion</string>
+<string name="episode_action_chromecast_mirror">Pasqyrim Chromecast</string>
+<string name="episode_action_play_in_app">Luaj në aplikacion</string>
     <string name="episode_action_play_mirror">Luaj pasqyrimin</string>"
     <string name="episode_action_play_in_format">Luaj në %s</string>
     <string name="episode_action_auto_download">Shkarko automatikisht</string>
@@ -316,11 +286,8 @@
     <string name="dont_show_again">Mos e shfaq përsëri</string>
     <string name="skip_update">Anashkalo këtë përditësim</string>
     <string name="update">Përditëso</string>
-    <string name="watch_quality_pref">Cilësia e preferuar e shikimit (WiFi)</string>
-    <string name="watch_quality_pref_data">Cilësia e preferuar e shikimit (Mobile Data)</string>
-    <string name="limit_title">Numri maksimal i karaktereve të titullit</string>
-    <string name="limit_title_rez">Shfaq informacionin e luajtësit</string>
-    <string name="video_buffer_size_settings">Madhësia e bufferit të videos</string>
+<string name="limit_title">Numri maksimal i karaktereve të titullit</string>
+<string name="video_buffer_size_settings">Madhësia e bufferit të videos</string>
     <string name="video_buffer_length_settings">Gjatësia e bufferit të videos</string>
     <string name="video_buffer_disk_settings">Video cache në disk</string>
     <string name="video_buffer_clear_settings">Pastro cache-në e videove dhe imazheve</string>
@@ -339,8 +306,7 @@
     <string name="remove_site_pref">Fshi faqen</string>
     <string name="add_site_summary">Shto një klonim të një faqeje ekzistuese, me një URL tjetër</string>
     <string name="download_path_pref">Destinacioni i shkarkimit</string>
-    <string name="nginx_url_pref">URL e serverit NGINX</string>
-    <string name="display_subbed_dubbed_settings">Shfaq Anime të Dubluar/me Titra</string>
+<string name="display_subbed_dubbed_settings">Shfaq Anime të Dubluar/me Titra</string>
     <string name="resize_fit">Përshtat me ekranin</string>
     <string name="resize_fill">Shtrij</string>
     <string name="resize_zoom">Zmadho</string>
@@ -359,8 +325,7 @@
     <string name="pref_category_player_features">Veçoritë e luajtësit</string>
     <string name="pref_category_subtitles">Titrat</string>
     <string name="pref_category_player_layout">Paraqitja</string>
-    <string name="pref_category_defaults">Parazgjedhjet</string>
-    <string name="pref_category_looks">Pamja</string>
+<string name="pref_category_looks">Pamja</string>
     <string name="pref_category_ui_features">Veçoritë</string>
     <string name="category_general">Të përgjithshme</string>
     <string name="random_button_settings">Buton i rastësishëm</string>
@@ -370,8 +335,7 @@
     <string name="provider_lang_settings">Gjuha e shtesave</string>
     <string name="app_layout">Paraqitja e aplikacionit</string>
     <string name="preferred_media_settings">Media e preferuar</string>
-    <string name="enable_nsfw_on_providers">Aktivizo NSFW për shtesat që e suportojnë</string>
-    <string name="subtitles_encoding">Enkodimi i titrave</string>
+<string name="subtitles_encoding">Enkodimi i titrave</string>
     <string name="category_providers">Ofruesit</string>
     <string name="category_provider_test">Testim i ofruesve</string>
     <string name="test_extensions">Testo të gjitha shtesat</string>
@@ -392,8 +356,7 @@
     <string name="example_site_name">EmriRiFaqes</string>
     <string name="example_site_url">https://shembull.com</string>
     <string name="example_lang_name">Kodi i gjuhës (al)</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="account">llogaria</string>
+<string name="account">llogaria</string>
     <string name="logout">Çkycu</string>
     <string name="login">Hyr</string>
     <string name="auth_locally">Autentifikohu lokalisht</string>
@@ -401,21 +364,16 @@
     <string name="add_account">Shto llogari</string>
     <string name="create_account">Krijo një llogari</string>
     <string name="add_sync">Shto gjurmim</string>
-    <string name="added_sync_format" formatted="true">U shtua %s</string>
-    <string name="upload_sync">Rifresko</string>
+<string name="upload_sync">Rifresko</string>
     <string name="sync_score">Vlerësuar</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="sync_total_episodes_none">/??</string>
     <string name="sync_total_episodes_some" formatted="true">/%d</string>
     <string name="authenticated_user" formatted="true">%s u autentifikua</string>
     <string name="authenticated_user_fail" formatted="true">Nuk mund të hysh në %s</string>
-    <string name="disable">Çaktivizuar</string>
-    <string name="none">Asnjë</string>
+<string name="none">Asnjë</string>
     <string name="normal">Normal</string>
-    <string name="all">Të gjitha</string>
-    <string name="max">Maksimumi</string>
-    <string name="min">Minimumi</string>
-    <string name="subtitles_outline">Kontur</string>
+<string name="subtitles_outline">Kontur</string>
     <string name="subtitles_depressed">Të zhytura</string>
     <string name="subtitles_shadow">Hije</string>
     <string name="subtitles_raised">Të ngritura</string>
@@ -457,8 +415,7 @@
     <string name="poster_image">Imazhi i posterit</string>
     <string name="qr_image">Imazhi i kodit QR</string>
     <string name="category_player">Luajtësi</string>
-    <string name="resolution_and_title">Rezolucioni dhe titulli</string>
-    <string name="title">Titulli</string>
+<string name="title">Titulli</string>
     <string name="resolution">Rezolucioni</string>
     <string name="video_info">Informacion i medias</string>
     <string name="error_invalid_id">ID e pavlefshme</string>
@@ -468,8 +425,7 @@
     <string name="subtitles_remove_captions">Hiq titrat e mbyllura</string>
     <string name="subtitles_remove_bloat">Hiq reklamat nga titrat</string>
     <string name="subtitles_filter_lang">Filtro sipas gjuhës së preferuar të medias</string>
-    <string name="extras">Ekstra</string>
-    <string name="trailer">Traileri</string>
+<string name="trailer">Traileri</string>
     <string name="network_adress_example">https://shembull.com/shembull.mp4</string>
     <string name="referer">Referues (opsional)</string>
     <string name="next">Tjetër</string>
@@ -481,8 +437,7 @@
     <string name="setup_done">U krye</string>
     <string name="extensions">Shtesat</string>
     <string name="add_repository">Shto repository</string>
-    <string name="repository_name_hint">Emri i repository-t (Opsional)</string>
-    <string name="repository_url_hint">URL-ja ose kodi i shkurtër i repository-t</string>
+<string name="repository_url_hint">URL-ja ose kodi i shkurtër i repository-t</string>
     <string name="plugin_loaded">Shtesa u ngarkua</string>
     <string name="plugin_downloaded">Shtesa u shkarkua</string>
     <string name="plugin_deleted">Shtesa u fshi</string>
@@ -494,19 +449,16 @@
     <string name="no_plugins_found_error">Asnjë shtesë nuk u gjet në repository</string>
     <string name="no_repository_found_error">Repository nuk u gjet, verifiko URL-në ose provoje me VPN</string>
     <string name="safe_mode_description">Të gjitha shtesat u ndaluan për shkak të një gabimi për të ndihmuar në gjetjen e shkaktarit.</string>
-    <string name="view_public_repositories_button_short">Lista publike</string>
-    <string name="blank_repo_message">CloudStream nuk vjen me faqe të instaluara. Duhet ti shtosh faqet nga repository-t.\n\nNa u bashko në Discord ose kërko në internet.</string>
+<string name="blank_repo_message">CloudStream nuk vjen me faqe të instaluara. Duhet ti shtosh faqet nga repository-t.\n\nNa u bashko në Discord ose kërko në internet.</string>
     <string name="extension_authors">Autorët</string>
     <string name="plugin_singular">shtesë</string>
     <string name="uppercase_all_subtitles">Titrat vetëm me shkronja të mëdha</string>
     <string name="player_pref">Luajtësi i preferuar i videove</string>
     <string name="extension_description">Përshkrimi</string>
-    <string name="view_public_repositories_button">Shiko repository-t e komunitetit</string>
-    <string name="safe_mode_title">Modaliteti i sigurt është aktive</string>
+<string name="safe_mode_title">Modaliteti i sigurt është aktive</string>
     <string name="plugins_not_downloaded" formatted="true">Të pa shkarkuara: %d</string>
     <string name="extension_install_first">Instalo shtesën para</string>
-    <string name="apply_on_restart">Rifillo aplikacionin për të parë ndryshimet.</string>
-    <string name="plugins_disabled" formatted="true">Çaktivizuar: %d</string>
+<string name="plugins_disabled" formatted="true">Çaktivizuar: %d</string>
     <string name="stop">Pauzë</string>
     <string name="tracks">Gjurmë</string>
     <string name="batch_download">Shkarkimi në grup përfundoi</string>
@@ -605,8 +557,7 @@
     <string name="edit">Ndrysho</string>
     <string name="source_priority">Prioriteti i burimit</string>
     <string name="source_priority_help">Vendos si duhet të renditen burimet e videos në luajtës</string>
-    <string name="profiles">Profilet</string>
-    <string name="help">Ndihmë</string>
+<string name="help">Ndihmë</string>
     <string name="quality_profile_help">Këtu mund të ndryshoni si renditen burimet. Nëse një video ka prioritet më të lartë, do të shfaqet më lart në përzgjedhjen e burimeve. Shuma e prioritetit të burimit dhe prioritetit të cilësisë është prioriteti i videos.\n\nBurimi A: 3\nCilësia B: 7\nDo të ketë një prioritet të kombinuar video-je prej 10.\n\nSHËNIM: Nëse shuma është 10 ose më shumë, luajtësi do të kapërcejë automatikisht ngarkimin kur të hapet ai link!</string>
     <string name="qualities">Cilësitë</string>
     <string name="profile_background_des">Sfondi i profilit</string>
@@ -616,8 +567,7 @@
     <string name="favorite_added">%s u shtua te të preferuarat</string>
     <string name="favorite_removed">%s u hoq nga të preferuarat</string>
     <string name="action_add_to_favorites">Shto te të preferuarat</string>
-    <string name="action_remove_from_favorites">Hiqe nga të preferuarat</string>
-    <string name="duplicate_title">U gjet dublikatë e mundshme</string>
+<string name="duplicate_title">U gjet dublikatë e mundshme</string>
     <string name="duplicate_add">Shto</string>
     <string name="duplicate_replace">Zëvendëso</string>
     <string name="duplicate_replace_all">Zëvendëso të gjitha</string>
@@ -675,8 +625,7 @@
     <string name="software_decoding_desc">Dekodimi me softuer i lejon player-it të luajë video që nuk mbështeten nga pajisja juaj, por mund të shkaktojë vonesa ose paqëndrueshmëri në rezolucione të larta.</string>
     <string name="volume_exceeded_100">Volumi është mbi 100%</string>
     <string name="slide_up_again_to_exceed_100">Rrëshqit lart përsëri për të kaluar mbi 100%</string>
-    <string name="update_plugins">Përditëso shtesat</string>
-    <string name="update_plugins_manually">Përditëso shtesat manualisht</string>
+<string name="update_plugins_manually">Përditëso shtesat manualisht</string>
     <string name="starting_plugin_update_manually">Filloi procesi i përditësimit të shtesave!</string>
     <string name="plugins_updated_manually">%d Shtes(a) u përditësuan me sukses</string>
     <string name="no_plugins_updated_manually">Nuk u përditësua asnjë shtesë.</string>
@@ -710,8 +659,7 @@
     <string name="reload_provider">Ringarko ofruesin</string>
     <string name="name">Emri</string>
     <string name="source_name">Emri i burimit</string>
-    <string name="resolution_and_name">Rezolucioni dhe emri</string>
-    <string name="download_all">Shkarko të gjitha</string>
+<string name="download_all">Shkarko të gjitha</string>
     <string name="cancel_all">Anulo të gjitha</string>
     <string name="download_episode_range">Dëshiron të shkarkosh episodin %s?</string>
     <string name="cancel_queue_message">Dëshiron të anulosh të gjitha shkarkimet në radhë?</string>

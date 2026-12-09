@@ -17,6 +17,8 @@ import com.lagradost.cloudstream3.network.GhostScanner
 import com.lagradost.cloudstream3.network.SourceHealthTier
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.GlassHelper
+import androidx.core.graphics.toColorInt
+import androidx.core.graphics.drawable.toDrawable
 
 /**
  * Liquid Glass adapter for in-player and Cast source pickers.
@@ -155,13 +157,13 @@ class PlayerSourceAdapter(
 
     private fun createSelectionBackground(): StateListDrawable {
         val activeDrawable = createPillDrawable(
-            fillColor = Color.parseColor(if (isLight) "#E6FFFFFF" else "#1AFFFFFF"),
-            strokeColor = Color.parseColor(if (isLight) "#1F111318" else "#2EFFFFFF"),
+            fillColor = (if (isLight) "#E6FFFFFF" else "#1AFFFFFF").toColorInt(),
+            strokeColor = (if (isLight) "#1F111318" else "#2EFFFFFF").toColorInt(),
             cornerRadiusDp = 14f,
         )
         return StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_activated), activeDrawable)
-            addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
+            addState(intArrayOf(), Color.TRANSPARENT.toDrawable())
         }
     }
 
@@ -175,10 +177,10 @@ class PlayerSourceAdapter(
 
     private fun applyQualityPillStyle(view: TextView, isHighDef: Boolean) {
         if (isHighDef) {
-            view.setTextColor(Color.parseColor(if (isLight) "#111318" else "#F4F6FA"))
+            view.setTextColor((if (isLight) "#111318" else "#F4F6FA").toColorInt())
             view.background = createPillDrawable(
-                fillColor = Color.parseColor(if (isLight) "#18111318" else "#24FFFFFF"),
-                strokeColor = Color.parseColor(if (isLight) "#2E111318" else "#40FFFFFF"),
+                fillColor = (if (isLight) "#18111318" else "#24FFFFFF").toColorInt(),
+                strokeColor = (if (isLight) "#2E111318" else "#40FFFFFF").toColorInt(),
                 cornerRadiusDp = 999f,
             )
         } else {
@@ -187,10 +189,10 @@ class PlayerSourceAdapter(
     }
 
     private fun applySubtlePillStyle(view: TextView) {
-        view.setTextColor(Color.parseColor(if (isLight) "#3C404B" else "#D1D5DB"))
+        view.setTextColor((if (isLight) "#3C404B" else "#D1D5DB").toColorInt())
         view.background = createPillDrawable(
-            fillColor = Color.parseColor(if (isLight) "#0D111318" else "#14FFFFFF"),
-            strokeColor = Color.parseColor(if (isLight) "#1A111318" else "#22FFFFFF"),
+            fillColor = (if (isLight) "#0D111318" else "#14FFFFFF").toColorInt(),
+            strokeColor = (if (isLight) "#1A111318" else "#22FFFFFF").toColorInt(),
             cornerRadiusDp = 999f,
         )
     }
@@ -198,97 +200,97 @@ class PlayerSourceAdapter(
     private fun resolveHealthVisuals(tier: SourceHealthTier): HealthVisuals? = when (tier) {
         SourceHealthTier.FAST -> if (isLight) {
             HealthVisuals(
-                dotColor = Color.parseColor("#059669"),
-                textColor = Color.parseColor("#047857"),
-                fillColor = Color.parseColor("#18059669"),
-                strokeColor = Color.parseColor("#38059669"),
+                dotColor = "#059669".toColorInt(),
+                textColor = "#047857".toColorInt(),
+                fillColor = "#18059669".toColorInt(),
+                strokeColor = "#38059669".toColorInt(),
             )
         } else {
             HealthVisuals(
-                dotColor = Color.parseColor("#34D399"),
-                textColor = Color.parseColor("#6EE7B7"),
-                fillColor = Color.parseColor("#1E34D399"),
-                strokeColor = Color.parseColor("#4034D399"),
+                dotColor = "#34D399".toColorInt(),
+                textColor = "#6EE7B7".toColorInt(),
+                fillColor = "#1E34D399".toColorInt(),
+                strokeColor = "#4034D399".toColorInt(),
             )
         }
 
         SourceHealthTier.GOOD -> if (isLight) {
             HealthVisuals(
-                dotColor = Color.parseColor("#10B981"),
-                textColor = Color.parseColor("#065F46"),
-                fillColor = Color.parseColor("#1410B981"),
-                strokeColor = Color.parseColor("#3010B981"),
+                dotColor = "#10B981".toColorInt(),
+                textColor = "#065F46".toColorInt(),
+                fillColor = "#1410B981".toColorInt(),
+                strokeColor = "#3010B981".toColorInt(),
             )
         } else {
             HealthVisuals(
-                dotColor = Color.parseColor("#34D399"),
-                textColor = Color.parseColor("#A7F3D0"),
-                fillColor = Color.parseColor("#1634D399"),
-                strokeColor = Color.parseColor("#3034D399"),
+                dotColor = "#34D399".toColorInt(),
+                textColor = "#A7F3D0".toColorInt(),
+                fillColor = "#1634D399".toColorInt(),
+                strokeColor = "#3034D399".toColorInt(),
             )
         }
 
         SourceHealthTier.FAIR -> if (isLight) {
             HealthVisuals(
-                dotColor = Color.parseColor("#D97706"),
-                textColor = Color.parseColor("#B45309"),
-                fillColor = Color.parseColor("#18D97706"),
-                strokeColor = Color.parseColor("#38D97706"),
+                dotColor = "#D97706".toColorInt(),
+                textColor = "#B45309".toColorInt(),
+                fillColor = "#18D97706".toColorInt(),
+                strokeColor = "#38D97706".toColorInt(),
             )
         } else {
             HealthVisuals(
-                dotColor = Color.parseColor("#FBBF24"),
-                textColor = Color.parseColor("#FDE68A"),
-                fillColor = Color.parseColor("#1CFBBF24"),
-                strokeColor = Color.parseColor("#40FBBF24"),
+                dotColor = "#FBBF24".toColorInt(),
+                textColor = "#FDE68A".toColorInt(),
+                fillColor = "#1CFBBF24".toColorInt(),
+                strokeColor = "#40FBBF24".toColorInt(),
             )
         }
 
         SourceHealthTier.SLOW -> if (isLight) {
             HealthVisuals(
-                dotColor = Color.parseColor("#EA580C"),
-                textColor = Color.parseColor("#C2410C"),
-                fillColor = Color.parseColor("#18EA580C"),
-                strokeColor = Color.parseColor("#38EA580C"),
+                dotColor = "#EA580C".toColorInt(),
+                textColor = "#C2410C".toColorInt(),
+                fillColor = "#18EA580C".toColorInt(),
+                strokeColor = "#38EA580C".toColorInt(),
             )
         } else {
             HealthVisuals(
-                dotColor = Color.parseColor("#FB923C"),
-                textColor = Color.parseColor("#FDBA74"),
-                fillColor = Color.parseColor("#1CFB923C"),
-                strokeColor = Color.parseColor("#40FB923C"),
+                dotColor = "#FB923C".toColorInt(),
+                textColor = "#FDBA74".toColorInt(),
+                fillColor = "#1CFB923C".toColorInt(),
+                strokeColor = "#40FB923C".toColorInt(),
             )
         }
 
         SourceHealthTier.DEAD -> if (isLight) {
             HealthVisuals(
-                dotColor = Color.parseColor("#DC2626"),
-                textColor = Color.parseColor("#B91C1C"),
-                fillColor = Color.parseColor("#16DC2626"),
-                strokeColor = Color.parseColor("#38DC2626"),
+                dotColor = "#DC2626".toColorInt(),
+                textColor = "#B91C1C".toColorInt(),
+                fillColor = "#16DC2626".toColorInt(),
+                strokeColor = "#38DC2626".toColorInt(),
             )
         } else {
             HealthVisuals(
-                dotColor = Color.parseColor("#F87171"),
-                textColor = Color.parseColor("#FCA5A5"),
-                fillColor = Color.parseColor("#1CF87171"),
-                strokeColor = Color.parseColor("#42F87171"),
+                dotColor = "#F87171".toColorInt(),
+                textColor = "#FCA5A5".toColorInt(),
+                fillColor = "#1CF87171".toColorInt(),
+                strokeColor = "#42F87171".toColorInt(),
             )
         }
 
         SourceHealthTier.PROBING -> if (isLight) {
             HealthVisuals(
-                dotColor = Color.parseColor("#6B7280"),
-                textColor = Color.parseColor("#4B5563"),
-                fillColor = Color.parseColor("#10111318"),
-                strokeColor = Color.parseColor("#20111318"),
+                dotColor = "#6B7280".toColorInt(),
+                textColor = "#4B5563".toColorInt(),
+                fillColor = "#10111318".toColorInt(),
+                strokeColor = "#20111318".toColorInt(),
             )
         } else {
             HealthVisuals(
-                dotColor = Color.parseColor("#9CA3AF"),
-                textColor = Color.parseColor("#9CA3AF"),
-                fillColor = Color.parseColor("#14FFFFFF"),
-                strokeColor = Color.parseColor("#24FFFFFF"),
+                dotColor = "#9CA3AF".toColorInt(),
+                textColor = "#9CA3AF".toColorInt(),
+                fillColor = "#14FFFFFF".toColorInt(),
+                strokeColor = "#24FFFFFF".toColorInt(),
             )
         }
 

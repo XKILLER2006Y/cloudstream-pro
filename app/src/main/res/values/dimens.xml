@@ -1,14 +1,11 @@
 <resources>
     <!-- Default screen margins, per the Android Design guidelines. -->
-    <dimen name="activity_horizontal_margin">16dp</dimen>
-    <dimen name="activity_vertical_margin">16dp</dimen>
-    <!-- Apple Continuous Squircle Geometry (18dp) -->
+<!-- Apple Continuous Squircle Geometry (18dp) -->
     <dimen name="rounded_image_radius">18dp</dimen>
     <dimen name="rounded_button_radius">22dp</dimen>
 
     <dimen name="navbar_height">0dp</dimen>
-    <dimen name="card_corner_radius">18dp</dimen>
-    <dimen name="result_padding">16dp</dimen>
+<dimen name="result_padding">16dp</dimen>
 
     <dimen name="loading_line_height">15dp</dimen>
     <dimen name="loading_radius">12dp</dimen>
@@ -35,6 +32,5 @@
     <dimen name="download_header_progress_size">35dp</dimen>
     <!-- Apple Liquid Glass Floating Dock Clearance & Smart FAB Margins -->
     <dimen name="fab_margin_bottom">96dp</dimen>
-    <dimen name="bottom_dock_clearance">124dp</dimen>
-    <dimen name="bottom_bar_dock_margin">76dp</dimen>
+<dimen name="bottom_bar_dock_margin">76dp</dimen>
 </resources>
