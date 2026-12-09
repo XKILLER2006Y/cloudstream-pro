@@ -21,7 +21,6 @@ object SecureStore {
 
     @Synchronized
     private fun getSecretKey(): SecretKey? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
         return try {
             val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
             if (!keyStore.containsAlias(KEY_ALIAS)) {

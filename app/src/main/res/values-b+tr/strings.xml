@@ -11,9 +11,7 @@
     <string name="result_poster_img_des">Afiş</string>
     <string name="search_poster_img_des">Afiş</string>
     <string name="episode_poster_img_des">Bölüm Afişi</string>
-    <string name="home_main_poster_img_des">Ana Afiş</string>
-    <string name="home_next_random_img_des">Sonraki Rastgele</string>
-    <string name="go_back_img_des">Geri dön</string>
+<string name="go_back_img_des">Geri dön</string>
     <string name="home_change_provider_img_des">Sağlayıcıyı Değiştir</string>
     <string name="preview_background_img_des">Arkaplanı Önizle</string>
     <!-- TRANSLATE, BUT DON'T FORGET FORMAT -->
@@ -31,8 +29,7 @@
     <string name="search_hint">Ara…</string>
     <string name="search_hint_site" formatted="true">%s sağlayıcısında ara…</string>
     <string name="no_data">Veri Yok</string>
-    <string name="episode_more_options_des">Daha Fazla Seçenek</string>
-    <string name="next_episode">Sonraki bölüm</string>
+<string name="next_episode">Sonraki bölüm</string>
     <string name="result_tags">Türler</string>
     <string name="result_share">Paylaş</string>
     <string name="result_open_in_browser">Tarayıcıda aç</string>
@@ -62,8 +59,7 @@
     <string name="download_canceled">İndirme İptal Edildi</string>
     <string name="download_done">İndirme Tamamlandı</string>
     <string name="stream">Ağ akışı</string>
-    <string name="error_loading_links_toast">Bağlantılar yüklenirken hata oluştu</string>
-    <string name="download_storage_text">Dahili Depolama</string>
+<string name="download_storage_text">Dahili Depolama</string>
     <string name="app_dubbed_text">Dublajlı</string>
     <string name="app_subbed_text">Altyazılı</string>
     <string name="popup_delete_file">Dosyayı Sil</string>
@@ -75,16 +71,13 @@
     <string name="home_play">Oynat</string>
     <string name="home_info">Bilgi</string>
     <string name="filter_bookmarks">Yer İmlerini Filtrele</string>
-    <string name="error_bookmarks_text">Yer imleri</string>
-    <string name="action_remove_from_bookmarks">Kaldır</string>
-    <string name="action_add_to_bookmarks">İzleme durumunu ayarla</string>
+<string name="action_add_to_bookmarks">İzleme durumunu ayarla</string>
     <string name="sort_apply">Uygula</string>
     <string name="sort_copy">Kopyala</string>
     <string name="sort_close">Kapat</string>
     <string name="sort_clear">Temizle</string>
     <string name="sort_save">Kaydet</string>
-    <string name="player_speed">Oynatıcı Hızı</string>
-    <string name="subtitles_settings">Altyazı Ayarları</string>
+<string name="subtitles_settings">Altyazı Ayarları</string>
     <string name="subs_text_color">Yazı Rengi</string>
     <string name="subs_outline_color">Dış Hat Rengi</string>
     <string name="subs_background_color">Arka Plan Rengi</string>
@@ -93,9 +86,7 @@
     <string name="subs_subtitle_elevation">Altyazı Yüksekliği</string>
     <string name="subs_font">Yazı Tipi</string>
     <string name="subs_font_size">Yazı Boyutu</string>
-    <string name="search_provider_text_providers">Sağlayıcıları kullanarak ara</string>
-    <string name="search_provider_text_types">Türleri kullanarak ara</string>
-    <string name="benene_count_text">Geliştiricilere %d muz verildi</string>
+<string name="benene_count_text">Geliştiricilere %d muz verildi</string>
     <string name="benene_count_text_none">Hiç muz verilmedi</string>
     <string name="subs_auto_select_language">Otomatik Seçilecek Dil</string>
     <string name="subs_download_languages">İndirilecek Diller</string>
@@ -133,22 +124,18 @@
     <string name="double_tap_to_seek_amount_settings">Atlanacak süre (Saniye)</string>
     <string name="double_tap_to_seek_settings_des">İleri ve geri atlamak için sağa ve sola iki kez dokun</string>
     <string name="double_tap_to_pause_settings_des">Durdurmak için ekranın ortasına çift dokun</string>
-    <string name="use_system_brightness_settings">Sistem parlaklığını kullan</string>
-    <string name="use_system_brightness_settings_des">Oynatıcıyı karartmak yerine sistem parlaklığını kullan</string>
-    <string name="episode_sync_settings">İzleme ilerlemesini güncelle</string>
+<string name="episode_sync_settings">İzleme ilerlemesini güncelle</string>
     <string name="episode_sync_settings_des">Mevcut bölüm ilerlemesini otomatik eşitle</string>
     <string name="restore_settings">Verileri yedekten geri yükle</string>
     <string name="backup_settings">Verileri yedekle</string>
-    <string name="restore_success">Yedek dosyası yüklendi</string>
-    <string name="restore_failed_format" formatted="true">Geri yükleme başarısız oldu: %s</string>
+<string name="restore_failed_format" formatted="true">Geri yükleme başarısız oldu: %s</string>
     <string name="backup_success">Başarıyla yedeklendi</string>
     <string name="backup_failed">Depolama izinleri eksik. Lütfen tekrar deneyin.</string>
     <string name="backup_failed_error_format">%s yedeklenirken hata</string>
     <string name="search">Ara</string>
     <string name="category_account">Hesaplar ve Güvenlik</string>
     <string name="category_updates">Güncellemeler ve Yedekleme</string>
-    <string name="settings_info">Bilgi</string>
-    <string name="advanced_search">Gelişmiş arama</string>
+<string name="advanced_search">Gelişmiş arama</string>
     <string name="advanced_search_des">Arama sonuçlarını sağlayıcıya göre ayırır</string>
     <string name="show_fillers_settings">Anime için dolgu bölümünü göster</string>
     <string name="show_trailers_settings">Fragmanları göster</string>
@@ -159,15 +146,12 @@
     <string name="updates_settings_des">Uygulama başlatıldıktan sonra güncellemeleri ara.</string>
     <string name="github">GitHub</string>
     <string name="lightnovel">Aynı geliştiricilerin Lightnovel Crawler uygulaması</string>
-    <string name="anim">Aynı geliştiricilerin anime uygulaması</string>
-    <string name="discord">Discord\'a katıl</string>
+<string name="discord">Discord\'a katıl</string>
     <string name="benene">Geliştiricilere muz ver</string>
     <string name="benene_des">Verilen muz</string>
     <string name="app_language">Uygulama dili</string>
-    <string name="no_chromecast_support_toast">Bu sağlayıcının Chromecast desteği yok</string>
-    <string name="no_links_found_toast">Bağlantı bulunamadı</string>
-    <string name="copy_link_toast">Bağlantı panoya kopyalandı</string>
-    <string name="play_episode_toast">Bölümü oynat</string>
+<string name="no_links_found_toast">Bağlantı bulunamadı</string>
+<string name="play_episode_toast">Bölümü oynat</string>
     <string name="subs_default_reset_toast">Varsayılan değere sıfırla</string>
     <string name="season">Sezon</string>
     <string name="season_format">%1$s %2$d%3$s</string>
@@ -184,20 +168,13 @@
     <string name="cancel">İptal</string>
     <string name="pause">Duraklat</string>
     <string name="resume">Sürdür</string>
-    <string name="go_back_30">-30</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="delete_message" formatted="true">%s tamamen silinecek \nEmin misiniz?</string>
-    <string name="resume_time_left" formatted="true">%dd \nkaldı</string>
-    <string name="status_ongoing">Devam ediyor</string>
+<string name="status_ongoing">Devam ediyor</string>
     <string name="status_completed">Tamamlandı</string>
-    <string name="status">Durum</string>
-    <string name="year">Yıl</string>
-    <string name="rating">Puan</string>
-    <string name="duration">Süre</string>
-    <string name="site">Site</string>
-    <string name="synopsis">Özet</string>
-    <string name="queued">Sıraya alındı</string>
-    <string name="no_subtitles">Altyazı yok</string>
+<string name="year">Yıl</string>
+<string name="synopsis">Özet</string>
+<string name="no_subtitles">Altyazı yok</string>
     <string name="action_default">Varsayılan</string>
     <string name="free_storage">Boş</string>
     <string name="used_storage">Kullanılan</string>
@@ -231,8 +208,7 @@
     <string name="render_error">İşleyici hatası</string>
     <string name="unexpected_error">Beklenmeyen oynatıcı hatası</string>
     <string name="storage_error">İndirme hatası, depolama izinlerini kontrol edin</string>
-    <string name="episode_action_chromecast_episode">Bölümü Chromecast ile yayınla</string>
-    <string name="episode_action_chromecast_mirror">Bağlantıyı Chromecast ile yayınla</string>
+<string name="episode_action_chromecast_mirror">Bağlantıyı Chromecast ile yayınla</string>
     <string name="episode_action_play_in_app">Burada oynat</string>
     <string name="episode_action_play_in_format">%s üzerinden oynat</string>
     <string name="episode_action_auto_download">Otomatik indir</string>
@@ -253,10 +229,8 @@
     <string name="dont_show_again">Bir daha gösterme</string>
     <string name="skip_update">Bu güncellemeyi atla</string>
     <string name="update">Güncelle</string>
-    <string name="watch_quality_pref">Tercih edilen görüntü kalitesi (WiFi)</string>
-    <string name="limit_title">Video oynatıcı başlığı karakter üst sınırı</string>
-    <string name="limit_title_rez">Oynatıcı bilgisini göster</string>
-    <string name="video_buffer_size_settings">Video arabellek boyutu</string>
+<string name="limit_title">Video oynatıcı başlığı karakter üst sınırı</string>
+<string name="video_buffer_size_settings">Video arabellek boyutu</string>
     <string name="video_buffer_length_settings">Video arabellek uzunluğu</string>
     <string name="video_buffer_disk_settings">Diskteki video önbelleği</string>
     <string name="video_buffer_clear_settings">Video ve resim önbelleğini temizle</string>
@@ -268,8 +242,7 @@
     <string name="remove_site_pref">Siteyi kaldır</string>
     <string name="add_site_summary">Mevcut bir sitenin farklı bir URL üstündeki kopyasını ekleyin</string>
     <string name="download_path_pref">İndirme konumu</string>
-    <string name="nginx_url_pref">NGINX sunucu URL\'si</string>
-    <string name="display_subbed_dubbed_settings">Dublajlı/Altyazılı animeleri görüntüle</string>
+<string name="display_subbed_dubbed_settings">Dublajlı/Altyazılı animeleri görüntüle</string>
     <string name="resize_fit">Ekrana sığdır</string>
     <string name="resize_fill">Uzat</string>
     <string name="resize_zoom">Yakınlaştır</string>
@@ -280,8 +253,7 @@
     <string name="provider_lang_settings">Uzantı dilleri</string>
     <string name="app_layout">Uygulama düzeni</string>
     <string name="preferred_media_settings">Tercih edilen medya</string>
-    <string name="enable_nsfw_on_providers">Desteklenen uzantılarda NSFW etkinleştir</string>
-    <string name="subtitles_encoding">Altyazı kodlaması</string>
+<string name="subtitles_encoding">Altyazı kodlaması</string>
     <string name="category_providers">Sağlayıcılar</string>
     <string name="category_ui">Düzen</string>
     <string name="automatic">Otomatik</string>
@@ -300,16 +272,14 @@
     <string name="example_site_name">YeniSiteAdı</string>
     <string name="example_site_url">https://ornek.com</string>
     <string name="example_lang_name">Dil kodu (tr)</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="account">hesap</string>
+<string name="account">hesap</string>
     <string name="logout">Çıkış yap</string>
     <string name="login">Giriş yap</string>
     <string name="switch_account">Hesap değiştir</string>
     <string name="add_account">Hesap ekle</string>
     <string name="create_account">Hesap oluştur</string>
     <string name="add_sync">Bölüm takibi ekle</string>
-    <string name="added_sync_format" formatted="true">%s eklendi</string>
-    <string name="upload_sync">Senkronize et</string>
+<string name="upload_sync">Senkronize et</string>
     <string name="sync_score">Puan</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="sync_total_episodes_none">/??</string>
@@ -319,10 +289,7 @@
     <!-- ============ -->
     <string name="none">Yok</string>
     <string name="normal">Normal</string>
-    <string name="all">Tümü</string>
-    <string name="max">Azami</string>
-    <string name="min">Asgari</string>
-    <string name="subtitles_outline">Dış hat</string>
+<string name="subtitles_outline">Dış hat</string>
     <string name="subtitles_depressed">Çökmüş</string>
     <string name="subtitles_shadow">Gölge</string>
     <string name="subtitles_raised">Yükseltilmiş</string>
@@ -368,8 +335,7 @@
     <string name="quality_webrip">Web</string>
     <string name="poster_image">Afiş Resmi</string>
     <string name="category_player">Oynatıcı</string>
-    <string name="resolution_and_title">Çözünürlük ve başlık</string>
-    <string name="title">Başlık</string>
+<string name="title">Başlık</string>
     <string name="resolution">Çözünürlük</string>
     <string name="error_invalid_id">Geçersiz ID</string>
     <string name="error_invalid_data">Geçersiz veri</string>
@@ -378,8 +344,7 @@
     <string name="subtitles_remove_captions">Altyazılardan seçmeli altyazıyı (CC) kaldır</string>
     <string name="subtitles_remove_bloat">Altyazılardaki reklamları kaldır</string>
     <string name="subtitles_filter_lang">Tercih edilen medya diline göre filtrele</string>
-    <string name="extras">Ek içerikler</string>
-    <string name="trailer">Fragman</string>
+<string name="trailer">Fragman</string>
     <string name="network_adress_example">https://ornek.com/ornek.mp4</string>
     <string name="referer">Yönlendiren (opsiyonel)</string>
     <string name="next">Sonraki</string>
@@ -391,8 +356,7 @@
     <string name="setup_done">Bitti</string>
     <string name="extensions">Eklentiler</string>
     <string name="add_repository">Depo ekle</string>
-    <string name="repository_name_hint">Depo adı (İsteğe bağlı)</string>
-    <string name="repository_url_hint">Depo URL veya Kısa Kodu</string>
+<string name="repository_url_hint">Depo URL veya Kısa Kodu</string>
     <string name="plugin_loaded">Eklenti Yüklendi</string>
     <string name="plugin_deleted">Eklenti Silindi</string>
     <string name="plugin_load_fail" formatted="true">%s yüklenemedi</string>
@@ -411,16 +375,13 @@
     <string name="plugins_not_downloaded" formatted="true">İndirilmeyen: %d</string>
     <string name="plugins_updated" formatted="true">%d eklentiler güncellendi</string>
     <string name="blank_repo_message">CloudStream, varsayılan olarak hiçbir site ile gelmez. Siteleri depolardan kurmanız gerekir. \n \nDiscord\'umuza katılın veya internet üzerinden arama yapın.</string>
-    <string name="view_public_repositories_button">Topluluk depolarını görüntüle</string>
-    <string name="view_public_repositories_button_short">Herkese açık liste</string>
-    <string name="uppercase_all_subtitles">Tüm altyazılar büyük harf</string>
+<string name="uppercase_all_subtitles">Tüm altyazılar büyük harf</string>
     <string name="download_all_plugins_from_repo">Uyarı: CloudStream 3.taraf uzantıların kullanımı için herhangi bir sorumluluk kabul etmez ve bunlar için herhangi bir destek sağlamaz!</string>
     <string name="single_plugin_disabled" formatted="true">%s (Devre dışı)</string>
     <string name="tracks">Parçalar</string>
     <string name="audio_tracks">Ses parçaları</string>
     <string name="video_tracks">Video parçaları</string>
-    <string name="apply_on_restart">Değişiklikleri görmek için uygulamayı yeniden başlatın.</string>
-    <string name="safe_mode_title">Güvenli mod açık</string>
+<string name="safe_mode_title">Güvenli mod açık</string>
     <string name="safe_mode_description">Çöküşe neden olan eklentiyi bulmaya yardımcı olabilmek için tüm eklentiler kapatıldı.</string>
     <string name="safe_mode_crash_info">Çökme bilgisini göster</string>
     <string name="extension_rating" formatted="true">Puan: %s</string>
@@ -441,19 +402,16 @@
     <string name="update_notification_installing">Uygulama güncellemesi kuruluyor…</string>
     <string name="redo_setup_process">Kurulum işlemini tekrarla</string>
     <string name="play_trailer_button">Fragmanı Oynat</string>
-    <string name="automatic_plugin_download_summary">Eklenmiş depolardan henüz kurulmamış tüm eklentileri otomatik olarak kur.</string>
-    <string name="update_started">Güncelleme Başladı</string>
+<string name="update_started">Güncelleme Başladı</string>
     <string name="apk_installer_settings_des">Bazı cihazlar yeni paket yükleyiciyi desteklemiyor. Güncellemeler yüklenmezse eski seçeneği deneyin.</string>
-    <string name="automatic_plugin_download">Eklentileri otomatik olarak indir</string>
-    <string name="apk_installer_settings">APK kurucu</string>
+<string name="apk_installer_settings">APK kurucu</string>
     <string name="pref_category_links">Bağlantılar</string>
     <string name="pref_category_app_updates">Uygulama güncellemeleri</string>
     <string name="pref_category_backup">Yedek</string>
     <string name="pref_category_player_features">Oynatıcı özellikleri</string>
     <string name="pref_category_subtitles">Altyazılar</string>
     <string name="pref_category_player_layout">Düzen</string>
-    <string name="pref_category_defaults">Varsayılanlar</string>
-    <string name="pref_category_extensions">Eklentiler</string>
+<string name="pref_category_extensions">Eklentiler</string>
     <string name="pref_category_cache">Önbellek</string>
     <string name="pref_category_looks">Görünüm</string>
     <string name="pref_category_ui_features">Özellikler</string>
@@ -503,8 +461,7 @@
     <string name="start">Başlat</string>
     <string name="test_passed">Başarılı</string>
     <string name="jsdelivr_proxy">GitHub vekil sunucu</string>
-    <string name="watch_quality_pref_data">Tercih edilen görüntü kalitesi (Mobil veri)</string>
-    <string name="android_tv_interface_on_seek_settings">Oynatıcı görünürken atlanacak süre</string>
+<string name="android_tv_interface_on_seek_settings">Oynatıcı görünürken atlanacak süre</string>
     <string name="android_tv_interface_off_seek_settings_summary">Oynatıcı gizli durumdayken atlanacak süre miktarı</string>
     <string name="jsdelivr_proxy_summary">jsDelivr kullanarak ham github URL\'lerinin engellenmesini atlayın. Güncellemelerin birkaç gün gecikmesine neden olabilir.</string>
     <string name="pref_category_android_tv">Android TV</string>
@@ -517,11 +474,9 @@
     <string name="subscription_list_name">Abone olunan</string>
     <string name="subscription_new">%s kanalına abone olundu</string>
     <string name="subscription_deleted">%s kanalı aboneliğinden çıkıldı</string>
-    <string name="test_log">Günlük</string>
-    <string name="android_tv_interface_on_seek_settings_summary">Oynatıcı görünür durumdayken atlanacak süre miktarı</string>
+<string name="android_tv_interface_on_seek_settings_summary">Oynatıcı görünür durumdayken atlanacak süre miktarı</string>
     <string name="wifi">Wi-Fi</string>
-    <string name="profiles">Profiller</string>
-    <string name="help">Yardım</string>
+<string name="help">Yardım</string>
     <string name="profile_number">Profil %d</string>
     <string name="use">Kullan</string>
     <string name="mobile_data">Mobil veri</string>
@@ -531,8 +486,7 @@
     <string name="qualities">Kaliteler</string>
     <string name="profile_background_des">Profil arkaplanı</string>
     <string name="unable_to_inflate">Kullanıcı arayüzü düzgün şekilde oluşturulamadı, bu BÜYÜK BİR HATADIR ve derhal bildirilmelidir %s</string>
-    <string name="automatic_plugin_download_mode_title">Eklenti indirmeyi filtrelemek için mod seç</string>
-    <string name="favorite_removed">%s favorilerden çıkarıldı</string>
+<string name="favorite_removed">%s favorilerden çıkarıldı</string>
     <string name="favorites_list_name">Favoriler</string>
     <string name="favorite_added">%s favorilere eklendi</string>
     <string name="logged_account" formatted="true">%s olarak giriş yapıldı</string>
@@ -553,10 +507,8 @@
     <string name="duplicate_replace">Değiştir</string>
     <string name="duplicate_add">Ekle</string>
     <string name="action_subscribe">Abone ol</string>
-    <string name="action_remove_from_favorites">Favorilerden çıkar</string>
-    <string name="select_an_account">Hesap Seç</string>
-    <string name="disable">Devre dışı bırak</string>
-    <string name="no_repository_found_error">Depo bulunamadı, bağlantı adresini kontrol edin veya VPN ile deneyin</string>
+<string name="select_an_account">Hesap Seç</string>
+<string name="no_repository_found_error">Depo bulunamadı, bağlantı adresini kontrol edin veya VPN ile deneyin</string>
     <string name="already_voted">Zaten oyladınız</string>
     <string name="no_plugins_found_error">Depoda eklenti bulunamadı</string>
     <string name="duplicate_message_single" formatted="true">Görünüşe göre potansiyel bir kopya kütüphanenizde zaten bulunuyor: \'%s\' \n \nYine de ekleyerek var olanı değiştirmek mi istersiniz, yoksa iptal etmek mi?</string>
@@ -600,8 +552,7 @@
     <string name="episode_upcoming_format" formatted="true">%s içinde yaklaşıyor</string>
     <string name="next_season_episode_format" formatted="true">%1$d. Sezon %2$d. Bölüm şu tarihte yayınlanacak</string>
     <string name="player_settings_select_cast_device">Yansıtılacak cihaz seç</string>
-    <string name="episode_action_cast_mirror">Ekran yansıtma</string>
-    <string name="cs3wiki">CloudStream bilgi</string>
+<string name="cs3wiki">CloudStream bilgi</string>
     <string name="pref_category_security">Güvenlik</string>
     <string name="pref_category_accounts">Hesaplar</string>
     <string name="auth_locally">Yerel Olarak Doğrula</string>
@@ -619,8 +570,7 @@
     <string name="sort_release_date_new">Yayınlanma Tarihi (Yeniden Eskiye)</string>
     <string name="sort_release_date_old">Yayınlanma Tarihi (Eskiden Yeniye)</string>
     <string name="hide_player_control_names">Oynatıcı kontrolünün adlarını gizle</string>
-    <string name="play_from_beginning_img_des">Baştan Oynat</string>
-    <string name="select_all">Tümünü Seç</string>
+<string name="select_all">Tümünü Seç</string>
     <string name="delete_message_multiple" formatted="true">Aşağıdaki öğeleri kalıcı olarak silmek istediğinizden emin misiniz? \n \n%s</string>
     <string name="delete_message_series_episodes" formatted="true">%1$s içindeki aşağıdaki bölümleri kalıcı olarak silmek istediğinizden emin misiniz? \n \n%2$s</string>
     <string name="delete_files">Dosyaları Silin</string>
@@ -659,8 +609,7 @@
     <string name="sort_button_episode">Bölüm %s</string>
     <string name="sort_button_rating">Puanlama %s</string>
     <string name="sort_button_date">Tarih %s</string>
-    <string name="update_plugins">Eklentileri Güncelle</string>
-    <string name="starting_plugin_update_manually">Eklenti güncellemesi başlıyor!</string>
+<string name="starting_plugin_update_manually">Eklenti güncellemesi başlıyor!</string>
     <string name="plugins_updated_manually">%d eklenti başarıyla güncellendi</string>
     <string name="no_plugins_updated_manually">Hiçbir eklenti güncellenmedi.</string>
     <string name="update_plugins_manually">Eklentileri el ile güncelle</string>
@@ -704,8 +653,7 @@
     <string name="action_reload">Yeniden yükle</string>
     <string name="reload_provider">Sağlayıcıyı yeniden yükle</string>
     <string name="name">Ad</string>
-    <string name="resolution_and_name">Çözünürlük ve ad</string>
-    <string name="bottom_left">Sol alt</string>
+<string name="bottom_left">Sol alt</string>
     <string name="bottom_center">Alt orta</string>
     <string name="bottom_right">Sağ alt</string>
     <string name="middle_left">Orta sol</string>

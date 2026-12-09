@@ -11,9 +11,7 @@
     <string name="result_poster_img_des">封面</string>
     <string name="search_poster_img_des">封面</string>
     <string name="episode_poster_img_des">剧集封面</string>
-    <string name="home_main_poster_img_des">主封面</string>
-    <string name="home_next_random_img_des">随机下一个</string>
-    <string name="go_back_img_des">返回</string>
+<string name="go_back_img_des">返回</string>
     <string name="home_change_provider_img_des">更改片源</string>
     <string name="preview_background_img_des">预览背景</string>
     <!-- TRANSLATE, BUT DON'T FORGET FORMAT -->
@@ -31,8 +29,7 @@
     <string name="search_hint">搜索…</string>
     <string name="search_hint_site" formatted="true">搜索 %s…</string>
     <string name="no_data">无数据</string>
-    <string name="episode_more_options_des">更多选项</string>
-    <string name="next_episode">下一集</string>
+<string name="next_episode">下一集</string>
     <string name="result_tags">类型</string>
     <string name="result_share">分享</string>
     <string name="result_open_in_browser">在浏览器中打开</string>
@@ -62,8 +59,7 @@
     <string name="download_canceled">下载取消</string>
     <string name="download_done">下载完毕</string>
     <string name="stream">播放</string>
-    <string name="error_loading_links_toast">加载链接错误</string>
-    <string name="download_storage_text">内部存储</string>
+<string name="download_storage_text">内部存储</string>
     <string name="app_dubbed_text">配音</string>
     <string name="app_subbed_text">字幕</string>
     <string name="popup_delete_file">删除文件</string>
@@ -75,16 +71,13 @@
     <string name="home_play">播放</string>
     <string name="home_info">信息</string>
     <string name="filter_bookmarks">筛选书签</string>
-    <string name="error_bookmarks_text">书签</string>
-    <string name="action_remove_from_bookmarks">移除</string>
-    <string name="action_add_to_bookmarks">设置观看状态</string>
+<string name="action_add_to_bookmarks">设置观看状态</string>
     <string name="sort_apply">应用</string>
     <string name="sort_copy">复制</string>
     <string name="sort_close">关闭</string>
     <string name="sort_clear">清除</string>
     <string name="sort_save">保存</string>
-    <string name="player_speed">播放速度</string>
-    <string name="subtitles_settings">字幕设置</string>
+<string name="subtitles_settings">字幕设置</string>
     <string name="subs_text_color">文本颜色</string>
     <string name="subs_outline_color">轮廓颜色</string>
     <string name="subs_background_color">背景颜色</string>
@@ -93,9 +86,7 @@
     <string name="subs_subtitle_elevation">字幕高度</string>
     <string name="subs_font">字体</string>
     <string name="subs_font_size">字体大小</string>
-    <string name="search_provider_text_providers">按片源搜索</string>
-    <string name="search_provider_text_types">按类型搜索</string>
-    <string name="benene_count_text">给开发者送 %d 根香蕉</string>
+<string name="benene_count_text">给开发者送 %d 根香蕉</string>
     <string name="benene_count_text_none">不送香蕉</string>
     <string name="subs_auto_select_language">自动选择语言</string>
     <string name="subs_download_languages">下载语言</string>
@@ -133,42 +124,34 @@
     <string name="double_tap_to_seek_amount_settings">双击控制进度时间 （秒）</string>
     <string name="double_tap_to_seek_settings_des">在左右侧双击快进或快退</string>
     <string name="double_tap_to_pause_settings_des">双击中间暂停</string>
-    <string name="use_system_brightness_settings">使用系统亮度</string>
-    <string name="use_system_brightness_settings_des">在应用播放器中使用系统亮度替代黑色遮罩</string>
-    <string name="episode_sync_settings">更新观看进度</string>
+<string name="episode_sync_settings">更新观看进度</string>
     <string name="episode_sync_settings_des">自动同步当前剧集进度</string>
     <string name="restore_settings">从备份中恢复数据</string>
     <string name="backup_settings">备份数据</string>
-    <string name="restore_success">已加载备份文件</string>
-    <string name="restore_failed_format" formatted="true">无法从 %s 文件中还原数据</string>
+<string name="restore_failed_format" formatted="true">无法从 %s 文件中还原数据</string>
     <string name="backup_success">数据已储存</string>
     <string name="backup_failed">缺少存储权限，请重试。</string>
     <string name="backup_failed_error_format">备份 %s 出错</string>
     <string name="search">搜索</string>
     <string name="category_account">账户和安全</string>
     <string name="category_updates">更新与备份</string>
-    <string name="settings_info">信息</string>
-    <string name="advanced_search">高级搜索</string>
+<string name="advanced_search">高级搜索</string>
     <string name="advanced_search_des">按片源分割搜索结果</string>
     <string name="show_fillers_settings">显示动画外传</string>
     <string name="show_trailers_settings">显示预告片</string>
     <string name="kitsu_settings">显示来自 Kitsu 的封面</string>
     <string name="pref_filter_search_quality">在搜索结果中隐藏选中视频画质</string>
     <string name="automatic_plugin_updates">自动更新插件</string>
-    <string name="automatic_plugin_download">自动下载插件</string>
-    <string name="updates_settings">显示应用更新</string>
+<string name="updates_settings">显示应用更新</string>
     <string name="updates_settings_des">启动应用后自动搜索更新。</string>
     <string name="github">Github</string>
     <string name="lightnovel">由相同开发者开发的轻小说应用</string>
-    <string name="anim">由相同开发者开发的动漫应用</string>
-    <string name="discord">加入 Discord</string>
+<string name="discord">加入 Discord</string>
     <string name="benene">给开发者送一根香蕉</string>
     <string name="benene_des">送香蕉</string>
     <string name="app_language">应用语言</string>
-    <string name="no_chromecast_support_toast">此片源不支持 Chromecast</string>
-    <string name="no_links_found_toast">未找到链接</string>
-    <string name="copy_link_toast">链接已复制到剪贴板</string>
-    <string name="play_episode_toast">播放剧集</string>
+<string name="no_links_found_toast">未找到链接</string>
+<string name="play_episode_toast">播放剧集</string>
     <string name="subs_default_reset_toast">重置为默认值</string>
     <string name="season">季</string>
     <string name="season_format">%1$s %2$d%3$s</string>
@@ -185,20 +168,13 @@
     <string name="cancel">取消</string>
     <string name="pause">暂停</string>
     <string name="resume">继续</string>
-    <string name="go_back_30">-30</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="delete_message" formatted="true">这将永久删除 %s \n您确定吗?</string>
-    <string name="resume_time_left" formatted="true">%d 分钟 \n剩余</string>
-    <string name="status_ongoing">连载中</string>
+<string name="status_ongoing">连载中</string>
     <string name="status_completed">已完结</string>
-    <string name="status">状态</string>
-    <string name="year">年份</string>
-    <string name="rating">评分</string>
-    <string name="duration">时间</string>
-    <string name="site">网站</string>
-    <string name="synopsis">简介</string>
-    <string name="queued">已加入队列</string>
-    <string name="no_subtitles">无字幕</string>
+<string name="year">年份</string>
+<string name="synopsis">简介</string>
+<string name="no_subtitles">无字幕</string>
     <string name="action_default">默认</string>
     <string name="free_storage">空闲</string>
     <string name="used_storage">已使用</string>
@@ -232,8 +208,7 @@
     <string name="render_error">渲染器错误</string>
     <string name="unexpected_error">意外的播放器错误</string>
     <string name="storage_error">下载错误，请检查存储权限</string>
-    <string name="episode_action_chromecast_episode">Chromecast 剧集</string>
-    <string name="episode_action_chromecast_mirror">Chromecast 镜像</string>
+<string name="episode_action_chromecast_mirror">Chromecast 镜像</string>
     <string name="episode_action_play_in_app">在应用中播放</string>
     <string name="episode_action_play_in_format">在 %s 中播放</string>
     <string name="episode_action_auto_download">自动下载</string>
@@ -254,10 +229,8 @@
     <string name="dont_show_again">不再显示</string>
     <string name="skip_update">跳过此更新</string>
     <string name="update">更新</string>
-    <string name="watch_quality_pref">首选播放画质（WiFi）</string>
-    <string name="limit_title">视频播放器标题最多字符</string>
-    <string name="limit_title_rez">显示播放器信息</string>
-    <string name="video_buffer_size_settings">视频缓冲大小</string>
+<string name="limit_title">视频播放器标题最多字符</string>
+<string name="video_buffer_size_settings">视频缓冲大小</string>
     <string name="video_buffer_length_settings">视频缓冲长度</string>
     <string name="video_buffer_disk_settings">视频缓存存储</string>
     <string name="video_buffer_clear_settings">清除视频与图像缓存</string>
@@ -269,8 +242,7 @@
     <string name="remove_site_pref">移除片源</string>
     <string name="add_site_summary">添加不同链接的已有片源复制</string>
     <string name="download_path_pref">下载路径</string>
-    <string name="nginx_url_pref">NGINX 服务器链接</string>
-    <string name="display_subbed_dubbed_settings">显示带配音/字幕的动漫</string>
+<string name="display_subbed_dubbed_settings">显示带配音/字幕的动漫</string>
     <string name="resize_fit">适应</string>
     <string name="resize_fill">拉伸</string>
     <string name="resize_zoom">缩放</string>
@@ -281,8 +253,7 @@
     <string name="provider_lang_settings">扩展语言</string>
     <string name="app_layout">应用布局</string>
     <string name="preferred_media_settings">首选类型</string>
-    <string name="enable_nsfw_on_providers">在支持的扩展程序中启用 NSFW 内容</string>
-    <string name="subtitles_encoding">字幕编码</string>
+<string name="subtitles_encoding">字幕编码</string>
     <string name="category_providers">片源</string>
     <string name="category_ui">布局</string>
     <string name="automatic">自动</string>
@@ -301,16 +272,14 @@
     <string name="example_site_name">网站名称</string>
     <string name="example_site_url">网站链接</string>
     <string name="example_lang_name">语言代码 (zh)</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="account">账户</string>
+<string name="account">账户</string>
     <string name="logout">注销</string>
     <string name="login">登录</string>
     <string name="switch_account">切换账户</string>
     <string name="add_account">添加账户</string>
     <string name="create_account">创建账户</string>
     <string name="add_sync">添加同步</string>
-    <string name="added_sync_format" formatted="true">已添加 %s</string>
-    <string name="upload_sync">同步</string>
+<string name="upload_sync">同步</string>
     <string name="sync_score">评分</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="sync_total_episodes_none">/??</string>
@@ -320,10 +289,7 @@
     <!-- ============ -->
     <string name="none">无</string>
     <string name="normal">普通</string>
-    <string name="all">全部</string>
-    <string name="max">最大</string>
-    <string name="min">最小</string>
-    <string name="subtitles_outline">轮廓</string>
+<string name="subtitles_outline">轮廓</string>
     <string name="subtitles_depressed">凹陷</string>
     <string name="subtitles_shadow">阴影</string>
     <string name="subtitles_raised">凸出</string>
@@ -369,8 +335,7 @@
     <string name="quality_webrip">Web</string>
     <string name="poster_image">封面图像</string>
     <string name="category_player">播放器</string>
-    <string name="resolution_and_title">分辨率与标题</string>
-    <string name="title">标题</string>
+<string name="title">标题</string>
     <string name="resolution">分辨率</string>
     <string name="error_invalid_id">无效 ID</string>
     <string name="error_invalid_data">无效数据</string>
@@ -379,8 +344,7 @@
     <string name="subtitles_remove_captions">移除隐藏式字幕</string>
     <string name="subtitles_remove_bloat">移除字幕广告</string>
     <string name="subtitles_filter_lang">按首选片源语言过滤</string>
-    <string name="extras">附加</string>
-    <string name="trailer">预告片</string>
+<string name="trailer">预告片</string>
     <string name="network_adress_example">播放链接</string>
     <string name="referer">参考者（可选项）</string>
     <string name="next">下一个</string>
@@ -392,8 +356,7 @@
     <string name="setup_done">完成</string>
     <string name="extensions">扩展</string>
     <string name="add_repository">添加仓库</string>
-    <string name="repository_name_hint">仓库名称（可选）</string>
-    <string name="repository_url_hint">仓库链接或短代码</string>
+<string name="repository_url_hint">仓库链接或短代码</string>
     <string name="plugin_loaded">插件已加载</string>
     <string name="plugin_deleted">插件已删除</string>
     <string name="plugin_load_fail" formatted="true">无法加载 %s</string>
@@ -412,16 +375,13 @@
     <string name="plugins_not_downloaded" formatted="true">未下载：%d</string>
     <string name="plugins_updated" formatted="true">已更新 %d 插件</string>
     <string name="blank_repo_message">CloudStream 默认不安装片源。您需要从仓库中安装片源。 \n \n加入我们的 Discord 或在网上搜索。</string>
-    <string name="view_public_repositories_button">查看社区仓库</string>
-    <string name="view_public_repositories_button_short">公开列表</string>
-    <string name="uppercase_all_subtitles">字幕全大写</string>
+<string name="uppercase_all_subtitles">字幕全大写</string>
     <string name="download_all_plugins_from_repo">警告： CloudStream 对使用第三方插件不承担任何责任，不提供任何支持！</string>
     <string name="single_plugin_disabled" formatted="true">%s（禁用）</string>
     <string name="tracks">轨道</string>
     <string name="audio_tracks">音频轨道</string>
     <string name="video_tracks">视频轨道</string>
-    <string name="apply_on_restart">重启生效。</string>
-    <string name="safe_mode_title">安全模式已启用</string>
+<string name="safe_mode_title">安全模式已启用</string>
     <string name="safe_mode_description">由于崩溃，所有扩展都已关闭，以帮助您找到导致问题的扩展。</string>
     <string name="safe_mode_crash_info">查看崩溃信息</string>
     <string name="extension_rating" formatted="true">评分：%s</string>
@@ -457,15 +417,13 @@
     <string name="update_notification_downloading">正在下载应用更新…</string>
     <string name="update_notification_installing">正在安装应用更新…</string>
     <string name="update_notification_failed">无法安装新版的应用</string>
-    <string name="automatic_plugin_download_summary">自动安装已添加的仓库内所有未安装的插件。</string>
-    <string name="apk_installer_settings">APK 安装器</string>
+<string name="apk_installer_settings">APK 安装器</string>
     <string name="apk_installer_settings_des">部分设备不支持新的软件包安装程序。如果未安装更新，请尝试使用传统选项。</string>
     <string name="apk_installer_legacy">传统</string>
     <string name="apk_installer_package_installer">软件包安装程序</string>
     <string name="play_trailer_button">播放预告片</string>
     <string name="pref_category_ui_features">功能</string>
-    <string name="pref_category_defaults">默认</string>
-    <string name="redo_setup_process">重置设置向导</string>
+<string name="redo_setup_process">重置设置向导</string>
     <string name="pref_category_player_layout">布局</string>
     <string name="pref_category_links">链接</string>
     <string name="pref_category_extensions">扩展</string>
@@ -512,28 +470,24 @@
     <string name="start">开始</string>
     <string name="subscription_episode_released">第 %d 集已发布！</string>
     <string name="test_passed">成功</string>
-    <string name="test_log">日志</string>
-    <string name="jsdelivr_proxy">GitHub 代理</string>
+<string name="jsdelivr_proxy">GitHub 代理</string>
     <string name="jsdelivr_enabled">无法访问 GitHub。正在开启 jsDelivr 代理…</string>
     <string name="jsdelivr_proxy_summary">使用 jsDelivr 绕过 raw github URL 的封锁。可能会延迟几天的更新。</string>
     <string name="pref_category_bypass">ISP 绕过</string>
     <string name="revert">还原</string>
-    <string name="watch_quality_pref_data">首选播放画质（移动数据）</string>
-    <string name="profile_number">简介 %d</string>
+<string name="profile_number">简介 %d</string>
     <string name="wifi">无线网络</string>
     <string name="set_default">设为默认</string>
     <string name="use">使用</string>
     <string name="edit">编辑</string>
-    <string name="profiles">配置文件</string>
-    <string name="help">帮助</string>
+<string name="help">帮助</string>
     <string name="mobile_data">移动流量</string>
     <string name="quality_profile_help">在这里，您可以更改源的排序方式。如果视频具有更高的优先级，它将在源选择中显示得更高。源优先级和质量优先级的总和就是视频优先级。 \n \n来源 A：3 \n质量 B： 7 \n组合视频优先级为 10。 \n \n注意：如果总和为 10 或更多，则加载该链接时播放器将自动跳过加载！</string>
     <string name="qualities">质量</string>
     <string name="profile_background_des">个人资料背景</string>
     <string name="pin">PIN</string>
     <string name="links_reloaded_toast">链接已重新加载</string>
-    <string name="disable">禁用</string>
-    <string name="pin_error_incorrect">PIN码不正确，请再试一次。</string>
+<string name="pin_error_incorrect">PIN码不正确，请再试一次。</string>
     <string name="pin_error_length">PIN码必须为4个字符</string>
     <string name="select_an_account">选择一个账户</string>
     <string name="manage_accounts">账户管理</string>
@@ -547,10 +501,8 @@
     <string name="auto_rotate_video">自动旋转</string>
     <string name="logged_account" formatted="true">以%s的身份登录</string>
     <string name="use_default_account">使用默认账户</string>
-    <string name="automatic_plugin_download_mode_title">选择过滤插件的下载模式</string>
-    <string name="favorites_list_name">收藏夹</string>
-    <string name="action_remove_from_favorites">从收藏夹删除</string>
-    <string name="enter_current_pin">输入当前 PIN</string>
+<string name="favorites_list_name">收藏夹</string>
+<string name="enter_current_pin">输入当前 PIN</string>
     <string name="backup_frequency">自动备份频率</string>
     <string name="no_repository_found_error">仓库未找到，请检查你的URL或尝试使用VPN</string>
     <string name="unable_to_inflate">无法正确的创建用户界面，这是一个重大BUG，应立即报告%s</string>
@@ -601,8 +553,7 @@
     <string name="cs3wiki">CloudStream Wiki</string>
     <string name="player_settings_select_cast_device">选择投射设备</string>
     <string name="next_season_episode_format" formatted="true">%1$d季%2$d集将在</string>
-    <string name="episode_action_cast_mirror">投射镜像</string>
-    <string name="downloads_empty">目前尚无下载。</string>
+<string name="downloads_empty">目前尚无下载。</string>
     <string name="open_local_video">打开本地视频</string>
     <string name="pref_category_security">安全</string>
     <string name="device_pin_url_message">访问智能手机或电脑上的 <b>%s</b> 并输入上述代码</string>
@@ -610,8 +561,7 @@
     <string name="preview_seekbar_desc">启用进度条预览缩略图</string>
     <string name="delete_plugin">删除插件</string>
     <string name="auth_locally">本地授权</string>
-    <string name="play_from_beginning_img_des">从头播放</string>
-    <string name="qr_image">二维码图像</string>
+<string name="qr_image">二维码图像</string>
     <string name="test_warning">警告</string>
     <string name="pref_category_accounts">账户</string>
     <string name="dismiss">取消</string>
@@ -654,8 +604,7 @@
     <string name="sort_episodes_date_oldest">播放日期（最旧）</string>
     <string name="sort_button_rating">得分 %s</string>
     <string name="sort_button_date">日期 %s</string>
-    <string name="update_plugins">更新插件</string>
-    <string name="plugins_updated_manually">成功更新了 %d 个插件</string>
+<string name="plugins_updated_manually">成功更新了 %d 个插件</string>
     <string name="no_plugins_updated_manually">没有插件被更新。</string>
     <string name="update_plugins_manually">手动更新插件</string>
     <string name="sort_episodes_number_asc">集数（升序）</string>
@@ -704,8 +653,7 @@
     <string name="reload_provider">重新加载视频源</string>
     <string name="episode_action_play_mirror">播放镜像</string>"
     <string name="name">名称</string>
-    <string name="resolution_and_name">分辨率和名称</string>
-    <string name="subs_subtitle_alignment">字幕对齐</string>
+<string name="subs_subtitle_alignment">字幕对齐</string>
     <string name="bottom_left">左下</string>
     <string name="bottom_center">底部居中</string>
     <string name="bottom_right">右下</string>

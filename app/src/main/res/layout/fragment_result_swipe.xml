@@ -62,6 +62,18 @@
                 android:animateLayoutChanges="true"
                 android:layout_gravity="center_vertical|end">
 
+            <ImageView
+                    android:id="@+id/tv_cast_button"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:padding="12dp"
+                    android:elevation="10dp"
+                    android:layout_gravity="end|center_vertical"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_cast_24"
+                    android:contentDescription="@string/cast_to_tv_title"
+                    app:tint="?attr/textColor" />
+
             <androidx.mediarouter.app.MediaRouteButton
                     android:layout_gravity="end|center_vertical"
                     android:id="@+id/media_route_button"
@@ -248,6 +260,10 @@
                     app:icon="@drawable/ic_baseline_bookmark_24"
                     style="@style/ExtendedFloatingActionButton"
                     tools:ignore="ContentDescription" />
+
+            <include
+                    android:id="@+id/dlna_mini_controller"
+                    layout="@layout/view_tv_cast_mini_controller" />
 
             <fragment
                     app:customCastBackgroundColor="?attr/primaryBlackBackground"

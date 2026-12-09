@@ -9,11 +9,7 @@
         <attr name="customCastBackgroundColor" format="color" />
     </declare-styleable>
 
-    <style name="customCastDefColor">
-        <item name="customCastBackgroundColor">?attr/colorPrimary</item>
-    </style>
-
-    <declare-styleable name="Focus">
+<declare-styleable name="Focus">
         <attr name="focusBackground" format="reference" />
     </declare-styleable>
 

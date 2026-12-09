@@ -98,6 +98,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import androidx.core.view.isNotEmpty
 
 class SearchFragment : BaseFragment<FragmentSearchBinding>(
     BaseFragment.BindingCreator.Bind(FragmentSearchBinding::bind)
@@ -252,7 +253,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         val firstGenreChip = visibleGenreChips.firstOrNull()
         val hasGenreChips = firstGenreChip != null
 
-        val hasProviderChips = binding.providerChipsScroll.isVisible && binding.providerChipsGroup.childCount > 0
+        val hasProviderChips = binding.providerChipsScroll.isVisible && binding.providerChipsGroup.isNotEmpty()
         val firstProviderChip = if (hasProviderChips) binding.providerChipsGroup.getChildAt(0) else null
 
         val chipGroup = binding.tvtypesChipsScroll.tvtypesChips

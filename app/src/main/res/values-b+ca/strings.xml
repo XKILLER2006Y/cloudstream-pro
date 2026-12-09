@@ -13,11 +13,8 @@
     <string name="result_poster_img_des">Cartell</string>
     <string name="search_poster_img_des">Cartell</string>
     <string name="episode_poster_img_des">Cartell de l\'episodi</string>
-    <string name="home_main_poster_img_des">Cartell principal</string>
-    <string name="home_next_random_img_des">Proper aleatori</string>
-    <string name="go_back_img_des">Tornar</string>
-    <string name="play_from_beginning_img_des">Reproduïr des del començament</string>
-    <string name="home_change_provider_img_des">Canvia el proveïdor</string>
+<string name="go_back_img_des">Tornar</string>
+<string name="home_change_provider_img_des">Canvia el proveïdor</string>
     <string name="preview_background_img_des">Fons de la previsualització</string>
     <string name="player_speed_text_format" formatted="true">Velocitat (%.2fx)</string>
     <string name="rated_format" formatted="true">Valoració: %.1f</string>
@@ -35,8 +32,7 @@
     <string name="speech_recognition_unavailable">Reconeixement de veu no disponible</string>
     <string name="begin_speaking">Comenci a parlar…</string>
     <string name="no_data">Sense dades</string>
-    <string name="episode_more_options_des">Més opcions</string>
-    <string name="next_episode">Proper episodi</string>
+<string name="next_episode">Proper episodi</string>
     <string name="result_tags">Gèneres</string>
     <string name="result_share">Comparteix</string>
     <string name="result_open_in_browser">Obre al navegador</string>
@@ -74,8 +70,7 @@
     <string name="update_started">Actualització iniciada</string>
     <string name="stream">Transmissió</string>
     <string name="open_local_video">Obre vídeo local</string>
-    <string name="error_loading_links_toast">Error carregant els enllaços</string>
-    <string name="links_reloaded_toast">S\'han tornat a carregar els enllaços</string>
+<string name="links_reloaded_toast">S\'han tornat a carregar els enllaços</string>
     <string name="download_storage_text">emmagatzematge intern</string>
     <string name="app_dubbed_text">Doblat</string>
     <string name="app_subbed_text">Sub.</string>
@@ -88,9 +83,7 @@
     <string name="home_play">Reprodueix</string>
     <string name="home_info">Informació</string>
     <string name="filter_bookmarks">Filtra els favorits</string>
-    <string name="error_bookmarks_text">Favorits</string>
-    <string name="action_remove_from_bookmarks">Elimina</string>
-    <string name="action_add_to_bookmarks">Defineix l\'estat de visualització</string>
+<string name="action_add_to_bookmarks">Defineix l\'estat de visualització</string>
     <string name="sort_apply">Aplica</string>
     <string name="sort_copy">Copia</string>
     <string name="sort_close">Tanca</string>
@@ -101,8 +94,7 @@
     <string name="subscribe_tooltip">Notificació d\'episodi nou</string>
     <string name="result_search_tooltip">Cerca en altres extensions</string>
     <string name="recommendations_tooltip">Mostra les recomanacions</string>
-    <string name="player_speed">Velocitat de reproducció</string>
-    <string name="subtitles_settings">Configuració dels subtítols</string>
+<string name="subtitles_settings">Configuració dels subtítols</string>
     <string name="subs_text_color">Color del text</string>
     <string name="subs_outline_color">Color de la vora</string>
     <string name="subs_background_color">Color del fons</string>
@@ -111,9 +103,7 @@
     <string name="subs_subtitle_elevation">alçada del subtítol</string>
     <string name="subs_font">Lletra</string>
     <string name="subs_font_size">Tamany de la lletra</string>
-    <string name="search_provider_text_providers">Cerca amb proveïdors</string>
-    <string name="search_provider_text_types">Cerca per tipus</string>
-    <string name="benene_count_text">%d bananes donades als desenvolupadors</string>
+<string name="benene_count_text">%d bananes donades als desenvolupadors</string>
     <string name="benene_count_text_none">No s\'han donat bananes</string>
     <string name="subs_auto_select_language">Selecciona l\'idioma automàticament</string>
     <string name="subs_download_languages">Descarrega els idiomes</string>
@@ -131,8 +121,7 @@
     <string name="normal_no_plot">No hi ha descripció de la trama</string>
     <string name="torrent_no_plot">No hi ha descripció</string>
     <string name="show_log_cat">Mostra el registre logcat 🐈</string>
-    <string name="test_log">Registre</string>
-    <string name="picture_in_picture">PIP (Imatge dins d\'imatge)</string>
+<string name="picture_in_picture">PIP (Imatge dins d\'imatge)</string>
     <string name="picture_in_picture_des">Continua la reproducció en una finestra en miniatura per sobre de altres aplicacions</string>
     <string name="player_size_settings">Botó de canvi de mida del reproductor</string>
     <string name="audio_book_singular">Audiollibre</string>
@@ -146,10 +135,8 @@
     <string name="unsupported_error">Error no suportat</string>
     <string name="unexpected_error">Error inesperat del reproductor</string>
     <string name="storage_error">Error de descàrrega, verifiqueu els permisos de emmagatzematge</string>
-    <string name="episode_action_chromecast_episode">Envia l\'episodi al Chromecast</string>
-    <string name="episode_action_chromecast_mirror">Duplica al Chromecast</string>
-    <string name="episode_action_cast_mirror">Transmet la duplicació del vídeo</string>
-    <string name="episode_action_play_in_app">Reprodueix a l\'aplicació</string>
+<string name="episode_action_chromecast_mirror">Duplica al Chromecast</string>
+<string name="episode_action_play_in_app">Reprodueix a l\'aplicació</string>
     <string name="episode_action_play_mirror">Reprodueix en duplicat</string>"
     <string name="episode_action_play_in_format">Reprodueix en %s</string>
     <string name="episode_action_auto_download">Descàrrega automàtica</string>
@@ -171,12 +158,8 @@
     <string name="dont_show_again">No el tornis a mostrar</string>
     <string name="skip_update">Omet aquesta actualització</string>
     <string name="update">Actualitza</string>
-    <string name="watch_quality_pref">Qualitat de vídeo preferida (WiFi)</string>
-    <string name="watch_quality_pref_data">Qualitat de vídeo preferida (dades mòbils)</string>
-    <string name="limit_title">Caràcters màxims al títol del reproductor</string>
-    <string name="limit_title_rez">Resolució del reproductor de vídeo</string>
-    <string name="pref_category_defaults">Valors per defecte</string>
-    <string name="pref_category_looks">Aspecte</string>
+<string name="limit_title">Caràcters màxims al títol del reproductor</string>
+<string name="pref_category_looks">Aspecte</string>
     <string name="pref_category_ui_features">Funcions</string>
     <string name="category_general">General</string>
     <string name="random_button_settings">Botó aleatori</string>
@@ -184,8 +167,7 @@
     <string name="provider_lang_settings">Idiomes de la extensió</string>
     <string name="app_layout">Disseny de l\'aplicació</string>
     <string name="preferred_media_settings">Mitjà preferit</string>
-    <string name="enable_nsfw_on_providers">Permet contingut per adults (NSFW) a les extensions compatibles</string>
-    <string name="subtitles_encoding">Codificació dels subtítols</string>
+<string name="subtitles_encoding">Codificació dels subtítols</string>
     <string name="category_providers">Proveïdors</string>
     <string name="category_provider_test">Comprova els proveïdors</string>
     <string name="test_extensions">Comprova totes les extensions</string>
@@ -206,8 +188,7 @@
     <string name="example_site_name">NomDelLloc</string>
     <string name="example_site_url">https://exemple.cat</string>
     <string name="example_lang_name">Codi d\'idioma (ca_ES)</string>
-    <string name="login_format" formatted="true">%1$s%2$s</string>
-    <string name="account">compte</string>
+<string name="account">compte</string>
     <string name="logout">Tanca la sessió</string>
     <string name="login">Inicia la sessió</string>
     <string name="auth_locally">Autenticació local</string>
@@ -215,21 +196,16 @@
     <string name="add_account">Afegeix un compte</string>
     <string name="create_account">Crea un compte</string>
     <string name="add_sync">Afegeix seguiment</string>
-    <string name="added_sync_format" formatted="true">Afegit %s</string>
-    <string name="upload_sync">Sincronitza</string>
+<string name="upload_sync">Sincronitza</string>
     <string name="sync_score">Valorat</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="sync_total_episodes_none">/ ??</string>
     <string name="sync_total_episodes_some" formatted="true">/ %d</string>
     <string name="authenticated_user" formatted="true">%s autenticat</string>
     <string name="authenticated_user_fail" formatted="true">No s\'ha pogut iniciar sessió a %s</string>
-    <string name="disable">Deshabilita</string>
-    <string name="none">Cap</string>
+<string name="none">Cap</string>
     <string name="normal">Normal</string>
-    <string name="all">Tot</string>
-    <string name="max">Màx</string>
-    <string name="min">Mín</string>
-    <string name="subtitles_outline">Vora</string>
+<string name="subtitles_outline">Vora</string>
     <string name="subtitles_depressed">Enfonsat</string>
     <string name="subtitles_shadow">Ombra</string>
     <string name="subtitles_raised">Elevat</string>
@@ -270,8 +246,7 @@
     <string name="poster_image">Imatge del cartell</string>
     <string name="qr_image">imatge del codi QR</string>
     <string name="category_player">Reproductor</string>
-    <string name="resolution_and_title">Resolució i títol</string>
-    <string name="title">Títol</string>
+<string name="title">Títol</string>
     <string name="resolution">Resolució</string>
     <string name="error_invalid_id">Identificador no vàlid</string>
     <string name="error_invalid_data">Dades no vàlides</string>
@@ -280,8 +255,7 @@
     <string name="subtitles_remove_captions">Elimina la transcripció de l\'àudio (CC) dels subtítols</string>
     <string name="subtitles_remove_bloat">Eliminar contingut irrellevant dels subtítols</string>
     <string name="subtitles_filter_lang">Filtra per l\'idioma preferit</string>
-    <string name="extras">Extres</string>
-    <string name="trailer">Tràiler</string>
+<string name="trailer">Tràiler</string>
     <string name="network_adress_example">https://exemple.cat/exemple.mp4</string>
     <string name="referer">Referit (opcional)</string>
     <string name="next">Següent</string>
@@ -296,8 +270,7 @@
     <string name="set_default">Estableix opció per defecte</string>
     <string name="use">Utilitza</string>
     <string name="edit">Edita</string>
-    <string name="profiles">Perfils</string>
-    <string name="help">Ajuda</string>
+<string name="help">Ajuda</string>
     <string name="quality_profile_help">Aqui pots modificar l\'ordre de les fonts. Si un vídeo té una prioritat superior, apareixerà abans a la selecció de fonts. La suma de la prioritat de font i la prioritat de qualitat és la prioritat de vídeo.\n\nFont: 3\nQualitat: 7\nTindría una prioritat de vídeo total de 10.\n\nNOTA: Si la suma és 10 o més, el reproductor ometrà autimàticament la càrrega quan es carregui l\'enllaç!</string>
     <string name="qualities">Qualitats</string>
     <string name="profile_background_des">Fons del perfil</string>
@@ -307,8 +280,7 @@
     <string name="favorite_added">%s afegit als favorits</string>
     <string name="favorite_removed">%s eliminat dels favorits</string>
     <string name="action_add_to_favorites">Afegir als favorits</string>
-    <string name="action_remove_from_favorites">Eliminar dels favorits</string>
-    <string name="duplicate_title">S\'ha trobat un possible duplicat</string>
+<string name="duplicate_title">S\'ha trobat un possible duplicat</string>
     <string name="duplicate_add">Afegir</string>
     <string name="duplicate_replace">Reemplaça</string>
     <string name="duplicate_replace_all">Reemplaça-ho tot</string>

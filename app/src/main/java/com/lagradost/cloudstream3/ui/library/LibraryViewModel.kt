@@ -170,6 +170,5 @@ class LibraryViewModel : ViewModel() {
         sortJob?.cancel()
         sortJob = null
         MainActivity.reloadLibraryEvent -= ::reloadPages
-        super.onCleared()
     }
 }

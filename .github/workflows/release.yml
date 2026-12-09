@@ -15,6 +15,11 @@ on:
         type: boolean
         required: false
         default: true
+      dry_run:
+        description: "Assemble and verify only - no attestation, no upload, no publish"
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: "standalone-release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
@@ -29,12 +34,12 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
@@ -43,7 +48,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Decode signing keystore
         env:
@@ -107,19 +112,67 @@ jobs:
           (cd release-assets && sha256sum *.apk > SHA256SUMS.txt)
           ls -lh release-assets
 
-      - name: Attest APK build provenance
+      # This workflow used to upload whatever *.apk appeared and never looked at
+      # its signature, so an unsigned or wrong-key artifact could be published
+      # with the run green. Verified by dry run 48231778027: both variants sign
+      # with the keystore below, so the gate starts from a known-good baseline.
+      # A different signer is not a warning - it means no existing install can
+      # ever update to this build.
+      - name: Verify the published APKs are signed by the expected identity
         if: env.HAS_SIGNING == 'true'
-        uses: actions/attest-build-provenance@v2
+        env:
+          EXPECTED_CERT_SHA256: ed88fbb000fd5faa56c9e0ad1e566ef88152c8f79d99c26a531e4d90b92cb0b4
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          APKSIGNER=$(find "$SDK/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found under $SDK"
+            exit 1
+          fi
+
+          shopt -s nullglob
+          apks=(release-assets/*.apk)
+          if [ ${#apks[@]} -eq 0 ]; then
+            echo "::error::no APK to verify in release-assets"
+            exit 1
+          fi
+
+          failed=0
+          for apk in "${apks[@]}"; do
+            echo "=== $apk ==="
+            if ! "$APKSIGNER" verify --print-certs "$apk" > /tmp/certs.txt 2>&1; then
+              echo "::error::$apk is not verifiably signed"
+              cat /tmp/certs.txt
+              failed=1
+              continue
+            fi
+            cert=$(grep 'certificate SHA-256 digest' /tmp/certs.txt | head -n 1 | awk '{print $NF}')
+            dn=$(sed -n 's/.*certificate DN: //p' /tmp/certs.txt | head -n 1)
+            echo "  signer: $dn"
+            echo "  sha256: $cert"
+            if [ "$cert" != "$EXPECTED_CERT_SHA256" ]; then
+              echo "::error::$apk is signed by $cert, expected $EXPECTED_CERT_SHA256 - existing installs cannot update to it"
+              failed=1
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then exit 1; fi
+          echo "every published APK is signed by the expected identity"
+
+      - name: Attest APK build provenance
+        if: env.HAS_SIGNING == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: "release-assets/*.apk"
 
       - name: Upload APK artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cloudstream-pro-release-apks
           path: "release-assets/*"
 
       - name: Publish GitHub Release
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}

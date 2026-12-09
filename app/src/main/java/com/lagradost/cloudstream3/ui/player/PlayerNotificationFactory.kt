@@ -21,6 +21,7 @@ import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
 import com.lagradost.cloudstream3.utils.downloader.DownloadUtils.getImageBitmapFromUrl
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import androidx.core.net.toUri
 
 /**
  * Builds the Media3 playback notification for [GeneratorPlayer].
@@ -76,7 +77,7 @@ internal object PlayerNotificationFactory {
             builder.setArtist(artist)
         }
         if (!artworkUrl.isNullOrBlank()) {
-            runCatching { android.net.Uri.parse(artworkUrl) }.getOrNull()?.let { uri ->
+            runCatching { artworkUrl.toUri() }.getOrNull()?.let { uri ->
                 builder.setArtworkUri(uri)
             }
         }
@@ -91,11 +92,7 @@ internal object PlayerNotificationFactory {
     ): PendingIntent {
         val intent = Intent(action).setPackage(context.packageName)
         intent.putExtra(EXTRA_INSTANCE_ID, instanceId)
-        val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
+        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
         return PendingIntent.getBroadcast(context, instanceId, intent, pendingFlags)
     }

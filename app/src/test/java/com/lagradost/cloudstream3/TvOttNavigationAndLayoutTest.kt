@@ -241,32 +241,48 @@ class TvOttNavigationAndLayoutTest {
 
     @Test
     fun phase3_ott_player_binge_card_and_skip_capsule_exist() {
-        val skipCapsuleFile = findResFile("drawable", "bg_ott_skip_capsule.xml")
-        assertTrue("bg_ott_skip_capsule.xml must exist", skipCapsuleFile.exists())
-        val skipContent = skipCapsuleFile.readText()
-        assertTrue("bg_ott_skip_capsule must have corners", skipContent.contains("android:radius"))
-
         val playerLayoutFile = findResFile("layout", "player_custom_layout.xml")
         assertTrue("player_custom_layout.xml must exist", playerLayoutFile.exists())
         val layoutContent = playerLayoutFile.readText()
+        // The skip capsule is a MaterialButton with its own corner radius and hairline stroke;
+        // the old bg_ott_skip_capsule drawable was removed with the unused resources.
+        assertTrue("player_custom_layout must define skip_chapter_button", layoutContent.contains("@+id/skip_chapter_button"))
+        assertTrue("skip_chapter_button must stay a rounded capsule", layoutContent.contains("app:cornerRadius=\"21dp\""))
+        assertTrue("skip_chapter_button must keep its hairline stroke", layoutContent.contains("app:strokeWidth=\"1.2dp\""))
         assertTrue("player_custom_layout must define player_binge_card", layoutContent.contains("@+id/player_binge_card"))
         assertTrue("player_custom_layout must define player_binge_play_now", layoutContent.contains("@+id/player_binge_play_now"))
-        assertTrue("player_custom_layout must define skip_chapter_button", layoutContent.contains("@+id/skip_chapter_button"))
     }
 
     @Test
     fun phase4_liquid_glass_floating_dock_and_badges_exist() {
-        val dockFile = findResFile("drawable", "ios_liquid_glass_floating_dock.xml")
-        assertTrue("ios_liquid_glass_floating_dock.xml must exist", dockFile.exists())
+        // The floating dock is drawn at runtime by LiquidGlassNavBar, not by a static drawable.
+        val dockWidget = listOf(
+            File("app/src/main/java/com/lagradost/cloudstream3/ui/widget/LiquidGlassNavBar.kt"),
+            File("src/main/java/com/lagradost/cloudstream3/ui/widget/LiquidGlassNavBar.kt"),
+        ).firstOrNull { it.exists() } ?: File("app/src/main/java/com/lagradost/cloudstream3/ui/widget/LiquidGlassNavBar.kt")
+        assertTrue("LiquidGlassNavBar.kt must exist", dockWidget.exists())
+        val dockContent = dockWidget.readText()
+        assertTrue("LiquidGlassNavBar must keep the backdrop pipeline", dockContent.contains("enum class BackdropPipeline"))
+        assertTrue("LiquidGlassNavBar must round the dock pill", dockContent.contains("drawRoundRect"))
 
-        val badgeGlassFile = findResFile("drawable", "bg_ott_badge_glass.xml")
-        assertTrue("bg_ott_badge_glass.xml must exist", badgeGlassFile.exists())
+        val navBgFile = findResFile("drawable", "liquid_glass_nav_bg.xml")
+        assertTrue("liquid_glass_nav_bg.xml must exist", navBgFile.exists())
 
         val badgeQualityFile = findResFile("drawable", "bg_ott_badge_quality.xml")
         assertTrue("bg_ott_badge_quality.xml must exist", badgeQualityFile.exists())
+        val stylesContent = findResFile("values", "styles.xml").readText()
+        assertTrue(
+            "bg_ott_badge_quality must stay wired to a style",
+            stylesContent.contains("@drawable/bg_ott_badge_quality"),
+        )
 
         val heroScrimFile = findResFile("drawable", "bg_hero_scrim_netflix.xml")
         assertTrue("bg_hero_scrim_netflix.xml must exist", heroScrimFile.exists())
+        val resultLayout = findResFile("layout", "fragment_result.xml").readText()
+        assertTrue(
+            "bg_hero_scrim_netflix must stay wired to the result hero",
+            resultLayout.contains("@drawable/bg_hero_scrim_netflix"),
+        )
     }
 
     // =========================================================================

@@ -242,11 +242,7 @@ object LiquidGlassHaptics {
         }
 
         val constant = when (kind) {
-            PRESS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                HapticFeedbackConstants.CONTEXT_CLICK
-            } else {
-                HapticFeedbackConstants.VIRTUAL_KEY
-            }
+            PRESS -> HapticFeedbackConstants.CONTEXT_CLICK
             LONG -> HapticFeedbackConstants.LONG_PRESS
             else -> HapticFeedbackConstants.CLOCK_TICK
         }

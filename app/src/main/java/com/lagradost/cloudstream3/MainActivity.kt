@@ -133,6 +133,7 @@ import com.lagradost.cloudstream3.utils.ApkInstaller
 import com.lagradost.cloudstream3.utils.AppContextUtils.getApiDubstatusSettings
 import com.lagradost.cloudstream3.utils.AppContextUtils.html
 import com.lagradost.cloudstream3.utils.AppContextUtils.isCastApiAvailable
+import com.lagradost.cloudstream3.utils.LocalNetworkPermission
 import com.lagradost.cloudstream3.utils.AppContextUtils.isLtr
 import com.lagradost.cloudstream3.utils.AppContextUtils.isNetworkAvailable
 import com.lagradost.cloudstream3.utils.AppContextUtils.isRtl
@@ -655,9 +656,11 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
         override fun onSessionStarted(session: Session, sessionId: String) {
             invalidateOptionsMenu()
+            com.lagradost.cloudstream3.cast.TvCastManager.onChromecastSessionStarted()
         }
 
         override fun onSessionStartFailed(session: Session, i: Int) {
+            com.lagradost.cloudstream3.cast.TvCastManager.onChromecastSessionStartFailed()
         }
 
         override fun onSessionEnding(session: Session) {
@@ -665,6 +668,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
         override fun onSessionResumed(session: Session, wasSuspended: Boolean) {
             invalidateOptionsMenu()
+            com.lagradost.cloudstream3.cast.TvCastManager.onChromecastSessionStarted()
         }
 
         override fun onSessionResumeFailed(session: Session, i: Int) {
@@ -674,6 +678,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         }
 
         override fun onSessionEnded(session: Session, error: Int) {
+            com.lagradost.cloudstream3.cast.TvCastManager.onChromecastSessionEnded(applicationContext)
         }
 
         override fun onSessionResuming(session: Session, s: String) {
@@ -689,6 +694,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         try {
             if (isCastApiAvailable()) {
                 mSessionManager?.addSessionManagerListener(mSessionManagerListener)
+                com.lagradost.cloudstream3.cast.TvCastManager.reattachChromecastSession(this)
             }
         } catch (e: Exception) {
             logError(e)
@@ -1237,6 +1243,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         val settingsManager = PreferenceManager.getDefaultSharedPreferences(this)
 
         setLastError(this)
+        LocalNetworkPermission.register(this)
 
         val settingsForProvider = SettingsJson()
         settingsForProvider.enableAdult =
@@ -1253,7 +1260,14 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         try {
             if (isCastApiAvailable()) {
                 CastContext.getSharedInstance(this) { it.run() }
-                    .addOnSuccessListener { mSessionManager = it.sessionManager }
+                    .addOnSuccessListener { castCtx ->
+                        val sm = castCtx.sessionManager
+                        mSessionManager = sm
+                        runCatching {
+                            sm.removeSessionManagerListener(mSessionManagerListener)
+                            sm.addSessionManagerListener(mSessionManagerListener)
+                        }
+                    }
             }
         } catch (t: Throwable) {
             logError(t)
@@ -1336,6 +1350,11 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         }
 
         binding?.apply {
+            com.lagradost.cloudstream3.cast.TvCastMiniControllerHelper.bind(
+                findViewById(R.id.dlna_mini_controller),
+                this@MainActivity,
+                this@MainActivity
+            )
             GlassHelper.refreshCache(this@MainActivity)
             val isLiquidGlass = GlassHelper.isLiquidGlassEnabled(this@MainActivity)
             val dockPalette = LiquidGlassNavBar.resolveDockPalette(GlassHelper.isLightTheme(this@MainActivity))
@@ -2213,37 +2232,33 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
     private fun enforceHighRefreshRate() {
         if (com.lagradost.cloudstream3.ui.settings.Globals.isLayout(com.lagradost.cloudstream3.ui.settings.Globals.TV)) return
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-            try {
-                val display = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                    this.display ?: window.context.display
-                } else {
-                    @Suppress("DEPRECATION")
-                    window.windowManager.defaultDisplay
-                } ?: return
+        try {
+            val display = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                this.display ?: window.context.display
+            } else {
+                @Suppress("DEPRECATION")
+                window.windowManager.defaultDisplay
+            } ?: return
 
-                val maxMode = display.supportedModes?.maxByOrNull { it.refreshRate }
-                if (maxMode != null && maxMode.refreshRate > 65.0f) {
-                    val params = window.attributes
-                    params.preferredDisplayModeId = maxMode.modeId
-                    params.preferredRefreshRate = maxMode.refreshRate
-                    window.attributes = params
-                }
-            } catch (_: Throwable) {}
-        }
+            val maxMode = display.supportedModes?.maxByOrNull { it.refreshRate }
+            if (maxMode != null && maxMode.refreshRate > 65.0f) {
+                val params = window.attributes
+                params.preferredDisplayModeId = maxMode.modeId
+                params.preferredRefreshRate = maxMode.refreshRate
+                window.attributes = params
+            }
+        } catch (_: Throwable) {}
     }
 
     private fun restoreDefaultRefreshRate() {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-            try {
-                val params = window.attributes
-                if (params.preferredDisplayModeId != 0 || params.preferredRefreshRate != 0f) {
-                    params.preferredDisplayModeId = 0
-                    params.preferredRefreshRate = 0f
-                    window.attributes = params
-                }
-            } catch (_: Throwable) {}
-        }
+        try {
+            val params = window.attributes
+            if (params.preferredDisplayModeId != 0 || params.preferredRefreshRate != 0f) {
+                params.preferredDisplayModeId = 0
+                params.preferredRefreshRate = 0f
+                window.attributes = params
+            }
+        } catch (_: Throwable) {}
     }
 
 }

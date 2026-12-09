@@ -25,8 +25,7 @@
     <string name="quality_profile_help">Dito maaari mong baguhin kung paano inayos ang mga pinagmulan. Kung ang isang video ay may mas mataas na priyoridad, ito ay lalabas na mas mataas sa pagpili ng pinagmulan. Ang kabuuan ng priyoridad ng source at priyoridad sa quality ay ang priyoridad ng video. \n\nSource A: 3 \nQuality B: 7 \nMagkakaroon ng pinagsamang priyoridad ng video na 10. \n\nTANDAAN: Kung ang kabuuan ay 10 o higit pa ang player ay awtomatikong lalaktawan ang paglo-load kapag na-load ang link na iyon!</string>
     <string name="unable_to_inflate">Hindi magawa nang tama ang UI, isa itong MAJOR BUG at dapat na iulat kaagad %s</string>
     <string name="action_add_to_favorites">Idagdag sa mga paborito &lt;3</string>
-    <string name="action_remove_from_favorites">Alisin sa mga paborito &lt;/3</string>
-    <string name="duplicate_title">May Natagpuan na Nag-doble</string>
+<string name="duplicate_title">May Natagpuan na Nag-doble</string>
     <string name="duplicate_message_single" formatted="true">Lumalabas na mayroong potensyal na nag-doble na item sa iyong library: \'%s.\' \n\nGusto mo pa rin bang idagdag ang item na ito, palitan ang nauna, o kanselahin ito?</string>
     <string name="battery_dialog_message">Para matiyak ang mga walang patid na pag-download at notification para sa mga naka-subscribe na palabas sa TV, kailangan ng CloudStream ng pahintulot na tumakbo sa background. Sa pamamagitan ng pagpindot sa OK, ipapakita sa iyo ang isang dialog. Mangyaring pindutin ang \'Allow\'.\n\nPakitandaan, ang pahintulot na ito ay hindi nangangahulugan na maubos ng CS3 ang iyong baterya. Ito ay gagana lamang sa background kung kinakailangan, tulad ng kapag tumatanggap ng mga notification o nagda-download ng mga video mula sa mga opisyal na extension.</string>
     <string name="blank_repo_message">Ang CloudStream ay walang mga site na naka-install sa umpisa. Kailangan mong i-install ang mga site mula sa mga repositoryo. \n \nSumali sa aming Discord o maghanap online.</string>
@@ -50,9 +49,7 @@
     <string name="backup_failed">Nawawala ang mga pahintulot sa storage. Pakisubukang muli.</string>
     <string name="advanced_search_des">Binibigyan ka ng mga resulta ng paghahanap na pinaghihiwalay ng provider</string>
     <string name="pref_filter_search_quality">Itago ang napiling quality ng video sa mga resulta ng paghahanap</string>
-    <string name="automatic_plugin_download_mode_title">Pumili ng mode upang i-filter ang pag-download ng mga plugin</string>
-    <string name="automatic_plugin_download_summary">Awtomatikong i-install ang lahat ng hindi pa naka-install na plugin mula sa mga idinagdag na repository.</string>
-    <string name="cast_format" formatted="true">Tauhan: %s</string>
+<string name="cast_format" formatted="true">Tauhan: %s</string>
     <string name="next_episode_format" formatted="true">Kabanata %d ay ipapalabas sa</string>
     <string name="next_season_episode_format" formatted="true">Season %1$d Kabanata %2$d ay ipapalabas sa</string>
     <string name="next_episode_time_day_format" formatted="true">%1$da %2$do %3$dm</string>
@@ -62,10 +59,8 @@
     <string name="download_time_left_min_sec_format" formatted="true">%1$dm %2$ds</string>
     <string name="download_time_left_sec_format" formatted="true">%1$ds</string>
     <string name="episode_poster_img_des">Poster ng Kabanata</string>
-    <string name="home_next_random_img_des">Susunod na Kahit Ano</string>
-    <string name="go_back_img_des">Bumalik</string>
-    <string name="play_from_beginning_img_des">Ipatugtog mula sa Simula</string>
-    <string name="home_change_provider_img_des">Baguhin ang Tagatustos</string>
+<string name="go_back_img_des">Bumalik</string>
+<string name="home_change_provider_img_des">Baguhin ang Tagatustos</string>
     <string name="preview_background_img_des">Background ng Pasilip</string>
     <string name="player_speed_text_format" formatted="true">Bilis (%.2fx)</string>
     <string name="rated_format" formatted="true">Na-rate: %.1f</string>
@@ -81,8 +76,7 @@
     <string name="search_hint_site" formatted="true">Maghanap %s…</string>
     <string name="begin_speaking">Magsimulang magsalita…</string>
     <string name="no_data">Walang Data</string>
-    <string name="episode_more_options_des">Iba pang Mga Pagpipilian</string>
-    <string name="next_episode">Susunod na kabanata</string>
+<string name="next_episode">Susunod na kabanata</string>
     <string name="result_tags">Mga Genre</string>
     <string name="result_share">Ibahagi</string>
     <string name="browser">Browser</string>
@@ -114,8 +108,7 @@
     <string name="queue_empty_message">Kasalukuyang walang nakapilang mga download.</string>
     <string name="update_started">Sinimulan ang pag-update</string>
     <string name="open_local_video">Buksan ang local video</string>
-    <string name="error_loading_links_toast">Nagkamali sa paglo-load ng mga link</string>
-    <string name="links_reloaded_toast">Ini-load muli ang mga link</string>
+<string name="links_reloaded_toast">Ini-load muli ang mga link</string>
     <string name="download_storage_text">Imbakan</string>
     <string name="app_dubbed_text">Dub</string>
     <string name="app_subbed_text">Sub</string>
@@ -128,9 +121,7 @@
     <string name="home_play">Ipatugtog</string>
     <string name="home_info">Impormasyon</string>
     <string name="filter_bookmarks">I-filter ang Mga Bookmark</string>
-    <string name="error_bookmarks_text">Mga Bookmark</string>
-    <string name="action_remove_from_bookmarks">Alisin</string>
-    <string name="action_add_to_bookmarks">Itakda ang kapalaran ng panonood</string>
+<string name="action_add_to_bookmarks">Itakda ang kapalaran ng panonood</string>
     <string name="sort_apply">Ilapat</string>
     <string name="sort_copy">Ikopya</string>
     <string name="sort_close">Isara</string>
@@ -141,8 +132,7 @@
     <string name="subscribe_tooltip">Bagong notipikasyon ng kabanata</string>
     <string name="result_search_tooltip">Maghanap sa iba pang mga extension</string>
     <string name="recommendations_tooltip">Ipakita ang mga rekomendasyon</string>
-    <string name="player_speed">Bilis ng Manlalaro</string>
-    <string name="subtitles_settings">Pagpipilian sa Saling-teksto</string>
+<string name="subtitles_settings">Pagpipilian sa Saling-teksto</string>
     <string name="subs_text_color">Kulay ng Teksto</string>
     <string name="subs_outline_color">Kulay ng Balangkas</string>
     <string name="subs_background_color">Kulay ng Likuran</string>
@@ -150,9 +140,7 @@
     <string name="subs_subtitle_elevation">Kataasan ng Saling-teksto</string>
     <string name="subs_font">Font</string>
     <string name="subs_font_size">Laki ng Font</string>
-    <string name="search_provider_text_providers">Maghanap gamit ang mga tagatustos</string>
-    <string name="search_provider_text_types">Maghanap gamit ang mga uri</string>
-    <string name="benene_count_text">%d Benenes naibigay sa mga dev</string>
+<string name="benene_count_text">%d Benenes naibigay sa mga dev</string>
     <string name="benene_count_text_none">Walang Benenes na binigay</string>
     <string name="subs_auto_select_language">Awtomatikong Piliin ang Wika</string>
     <string name="subs_download_languages">Mag-download ng Mga Wika</string>

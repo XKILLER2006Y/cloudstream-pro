@@ -8,8 +8,7 @@
     <string name="title_downloads">डाउनलोडस</string>
     <string name="title_settings">सेटिंग्स</string>
     <string name="no_data">डेटा उपलब्ध नहीं</string>
-    <string name="episode_more_options_des">और विकल्प</string>
-    <string name="next_episode">अगला एपिसोड</string>
+<string name="next_episode">अगला एपिसोड</string>
     <string name="result_tags">शैलियां</string>
     <string name="result_share">साझा करें</string>
     <string name="result_open_in_browser">ब्राउज़र में खोलें</string>
@@ -33,8 +32,7 @@
     <string name="download_failed">डाउनलोड विफल</string>
     <string name="download_canceled">डाउनलोड रद्द</string>
     <string name="download_done">डाउनलोड मुकम्मल</string>
-    <string name="error_loading_links_toast">लिंक लोड करने में त्रुटि</string>
-    <string name="download_storage_text">अंदरूनी स्टोरेज</string>
+<string name="download_storage_text">अंदरूनी स्टोरेज</string>
     <string name="popup_delete_file">फ़ाइल मिटाएँ</string>
     <string name="popup_play_file">फ़ाइल चलाएं</string>
     <string name="popup_resume_download">डाउनलोड फिर शुरू करें</string>
@@ -44,13 +42,8 @@
     <string name="home_play">चलाएं</string>
     <string name="home_info">जानकारी</string>
     <string name="filter_bookmarks">बुकमार्क छांटे</string>
-    <string name="error_bookmarks_text">बुकमार्क्स</string>
-    <string name="action_remove_from_bookmarks">हटाएँ</string>
-    <string name="sort_apply">लागू करें</string>
-    <string name="player_speed">प्लेयर स्पीड</string>
-    <string name="search_provider_text_providers">प्रोवाइडरों का उपयोग कर खोजें</string>
-    <string name="search_provider_text_types">प्रकार का उपयोग करके खोजें</string>
-    <string name="benene_count_text">%d केले डेवलपर्स को दिए गए</string>
+<string name="sort_apply">लागू करें</string>
+<string name="benene_count_text">%d केले डेवलपर्स को दिए गए</string>
     <string name="benene_count_text_none">कोई केले नहीं दिए गए</string>
     <string name="subs_hold_to_reset_to_default">डिफ़ॉल्ट पर रीसेट करने के लिए दबाए रखें</string>
     <string name="continue_watching">देखना जारी रखें</string>
@@ -68,19 +61,15 @@
     <string name="swipe_to_change_settings_des">चमक या वॉल्यूम बदलने के लिए बाईं या दाईं ओर ऊपर या नीचे स्लाइड करें</string>
     <string name="double_tap_to_seek_settings_des">आगे या पीछे करने के लिए दाईं या बाईं ओर दो बार टैप करें</string>
     <string name="search">खोजें</string>
-    <string name="settings_info">जानकारी</string>
-    <string name="advanced_search_des">खोज नतीजों को प्रोवाइडरों के हिसाब से अलग-अलग आपको दिखाता है</string>
+<string name="advanced_search_des">खोज नतीजों को प्रोवाइडरों के हिसाब से अलग-अलग आपको दिखाता है</string>
     <string name="updates_settings_des">हर बार एप खुलने पर स्वचालित रूप से नए अपडेट खोजें।</string>
     <string name="lightnovel">उन्हीं डेवलपर्स द्वारा Light novel ऐप</string>
-    <string name="anim">उन्हीं डेवलपर्स द्वारा Anime ऐप</string>
-    <string name="discord">Discord से जुड़िये</string>
+<string name="discord">Discord से जुड़िये</string>
     <string name="benene">इस प्रोग्राम के निर्माता को केला दें</string>
     <string name="benene_des">केले दे दिए गए</string>
     <string name="app_language">ऍप की भाषा</string>
-    <string name="no_chromecast_support_toast">यह प्रोवाइडर क्रोमकास्ट का समर्थन नहीं करता</string>
-    <string name="no_links_found_toast">कोई लिंक नहीं मिले</string>
-    <string name="copy_link_toast">लिंक क्लिपबोर्ड पर कॉपी किया गया</string>
-    <string name="play_episode_toast">एपिसोड चलायें</string>
+<string name="no_links_found_toast">कोई लिंक नहीं मिले</string>
+<string name="play_episode_toast">एपिसोड चलायें</string>
     <string name="delete_file">फ़ाइल डिलीट करें</string>
     <string name="delete">डिलीट</string>
     <string name="cancel">रद्द करें</string>
@@ -89,12 +78,8 @@
     <string name="delete_message">इससे %s स्थायी रूप से हट जाएगा \nक्या आपका निर्णय निश्चित है ?</string>
     <string name="status_ongoing">अभी चालू है</string>
     <string name="status_completed">मुकम्मल हुया</string>
-    <string name="status">स्थिति</string>
-    <string name="year">साल</string>
-    <string name="rating">रेटिंग</string>
-    <string name="duration">अवधि</string>
-    <string name="site">साइट</string>
-    <string name="synopsis">सारांश</string>
+<string name="year">साल</string>
+<string name="synopsis">सारांश</string>
     <string name="free_storage">ख़ाली</string>
     <string name="used_storage">इस्तेमाल में</string>
     <string name="app_storage">ऍप</string>
@@ -103,8 +88,7 @@
     <string name="cartoons">कार्टून</string>
     <string name="anime">एनिमे</string>
     <string name="torrent">टोरेंट</string>
-    <string name="episode_action_chromecast_episode">क्रोमकास्ट एपिसोड</string>
-    <string name="episode_action_chromecast_mirror">क्रोमकास्ट मिरर</string>
+<string name="episode_action_chromecast_mirror">क्रोमकास्ट मिरर</string>
     <string name="episode_action_play_in_app">एप्प में चलाएं</string>
     <string name="episode_action_play_in_format">%s में चलाएं</string>
     <string name="episode_action_auto_download">डाउनलोड करें</string>
@@ -118,8 +102,7 @@
     <string name="video_skip_op">OP स्किप करें</string>
     <string name="dont_show_again">फिर ना दिखाएँ</string>
     <string name="update">अपडेट</string>
-    <string name="watch_quality_pref">देखने की तरजीही क्वालिटी (वाईफ़ाई)</string>
-    <string name="dns_pref_summary">ISP ब्लॉक से छुटकारा पाएं</string>
+<string name="dns_pref_summary">ISP ब्लॉक से छुटकारा पाएं</string>
     <string name="provider_lang_settings">एक्सटेंशन की भाषाएं</string>
     <string name="app_layout">ऐप का रुप दर्शन</string>
     <string name="preferred_media_settings">पसंदीदा मीडिया</string>
@@ -135,14 +118,12 @@
     <string name="next_episode_time_day_format" formatted="true">%1$dd %2$dh %3$dm</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dh %2$dm</string>
     <string name="next_episode_time_min_format" formatted="true">%dm</string>
-    <string name="home_next_random_img_des">अगला रैंडम</string>
-    <string name="go_back_img_des">वापिस जाओ</string>
+<string name="go_back_img_des">वापिस जाओ</string>
     <string name="search_poster_img_des">पोस्टर</string>
     <string name="preview_background_img_des">प्रीव्यू बैकग्राउंड</string>
     <string name="home_change_provider_img_des">प्रोवाइडर बदलें</string>
     <string name="cast_format" formatted="true">Cast: %s</string>
-    <string name="home_main_poster_img_des">मुख्य पोस्टर</string>
-    <string name="episode_poster_img_des">एपिसोड का पोस्टर</string>
+<string name="episode_poster_img_des">एपिसोड का पोस्टर</string>
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s Ep %2$d</string>
     <string name="filler" formatted="true">पूरक</string>
     <string name="rated_format" formatted="true">रेटिंग: %.1f</string>
@@ -195,11 +176,9 @@
     <string name="subs_subtitle_elevation">उपशीर्षक ऊंचाई</string>
     <string name="subs_font">मुद्रलिपि</string>
     <string name="downloads_empty">वर्तमान में कोई डाउनलोड नहीं है।</string>
-    <string name="play_from_beginning_img_des">आरम्भ से शुरू करें</string>
-    <string name="downloads_delete_select">मिटाने के लिए वस्तु चुनें</string>
+<string name="downloads_delete_select">मिटाने के लिए वस्तु चुनें</string>
     <string name="subs_import_text" formatted="true">फ़ॉन्ट को %s में रखकर आयात करें</string>
-    <string name="test_log">अभिलेख</string>
-    <string name="open_local_video">स्थानीय वीडियो खोलें</string>
+<string name="open_local_video">स्थानीय वीडियो खोलें</string>
     <string name="subs_subtitle_languages">उपशीर्षक भाषा</string>
     <string name="player_size_settings">प्लेयर आकार परिवर्तन बटन</string>
     <string name="eigengraumode_settings">प्रतिश्रवण गति</string>
@@ -231,9 +210,7 @@
     <string name="show_trailers_settings">झलकी दिखाएं</string>
     <string name="others">अन्य</string>
     <string name="episode">प्रकरण</string>
-    <string name="use_system_brightness_settings_des">ऐप प्लेयर में सिस्टम ब्राइटनेस इस्तेमाल करें काले ओवरले को छोड़कर</string>
-    <string name="restore_success">बैकअप फाइल सहेज ली गई है</string>
-    <string name="season">सत्र</string>
+<string name="season">सत्र</string>
     <string name="season_format">%1$s %2$d%3$s</string>
     <string name="no_season">सत्र मौजूद नहीं है</string>
     <string name="start">शुरू करें</string>
@@ -255,10 +232,8 @@
     <string name="delete_message_series_only" formatted="true">क्या आप वाकई निम्नलिखित श्रृंखला के सभी प्रकरण को स्थायी रूप से हटाना चाहते हैं?\n\n%s</string>
     <string name="category_updates">अद्यतन और बैकअप</string>
     <string name="no_episodes_found">कोई प्रकरण नहीं मिले</string>
-    <string name="go_back_30">-३०</string>
-    <string name="other_singular">वीडियो</string>
-    <string name="use_system_brightness_settings">सिस्टम की चमक का इस्तेमाल करें</string>
-    <string name="backup_settings">डाटा काबैकअप</string>
+<string name="other_singular">वीडियो</string>
+<string name="backup_settings">डाटा काबैकअप</string>
     <string name="backup_frequency">बैकअप आवृत्ति</string>
     <string name="backup_failed">संग्रहण अनुमतियाँ अनुपलब्ध हैं। कृपया फिर से कोशिश करें।</string>
     <string name="category_account">खाते और सुरक्षा</string>
@@ -273,8 +248,7 @@
     <string name="delete_message_series_episodes" formatted="true">क्या आप वाकई %1$s से निम्नलिखित प्रकरण को स्थायी रूप से हटाना चाहते हैं?\n\n%2$s</string>
     <string name="delete_message_series_section" formatted="true">आप निम्नलिखित श्रृंखला के सभी प्रकरण भी स्थायी रूप से हटा देंगे:\n\n%s</string>
     <string name="resume_remaining" formatted="true">%s\nबाकी</string>
-    <string name="queued">कतार में</string>
-    <string name="no_subtitles">कोई उपशीर्षक नहीं</string>
+<string name="no_subtitles">कोई उपशीर्षक नहीं</string>
     <string name="action_default">डिफॉल्ट</string>
     <string name="tv_series_singular">सीरीज</string>
     <string name="documentaries_singular">वृत्तचित्र</string>
@@ -289,14 +263,12 @@
     <string name="test_failed">विफ़ल</string>
     <string name="restore_settings">बैकअप से आंकड़े पुनर्स्थापित करें</string>
     <string name="asian_drama">एशियाई नाटक</string>
-    <string name="automatic_plugin_download">स्वचालित रूप से प्लगइन डाउनलोड करें</string>
-    <string name="nsfw">NSFW</string>
+<string name="nsfw">NSFW</string>
     <string name="github">गीटहब</string>
     <string name="episode_format" formatted="true">%1$d %2$s</string>
     <string name="season_short">S</string>
     <string name="episode_short">E</string>
-    <string name="resume_time_left" formatted="true">%dm\nसमय बाकी</string>
-    <string name="documentaries">वृत्तचित्र</string>
+<string name="documentaries">वृत्तचित्र</string>
     <string name="unexpected_error">कोई नहीं जानता ये प्लेयर एरर क्यों आया</string>
     <string name="episode_action_download_subtitle">उपशीर्षक डाउनलोड करें</string>
     <string name="show_title">शीर्षक</string>
@@ -306,14 +278,12 @@
     <string name="episodes_range">%1$d-%2$d</string>
     <string name="action_open_play">@string/home_play</string>
     <string name="double_tap_to_seek_amount_settings">प्लेयर में आगे पीछे जाने का समय (सेकंड्स)</string>
-    <string name="automatic_plugin_download_summary">जोड़े गए रिपॉजिटरीज से अभी तक इंस्टॉल नहीं किए गए सभी प्लगइन्स को स्वचालित रूप से इंस्टॉल करें।</string>
-    <string name="speech_recognition_unavailable">वाक् पहचान उपलब्ध नहीं है</string>
+<string name="speech_recognition_unavailable">वाक् पहचान उपलब्ध नहीं है</string>
     <string name="begin_speaking">बोलना शुरू करें…</string>
     <string name="download_time_left_hour_min_sec_format" formatted="true">%1$dh %2$dm %3$ds</string>
     <string name="download_time_left_min_sec_format" formatted="true">%1$d मि %2$d से</string>
     <string name="download_time_left_sec_format" formatted="true">%1$d सेकंड</string>
-    <string name="automatic_plugin_download_mode_title">प्लगइन डाउनलोड को फ़िल्टर करने के लिए मोड चुने</string>
-    <string name="updates_settings">ऐप अपडेट दिखाएं</string>
+<string name="updates_settings">ऐप अपडेट दिखाएं</string>
     <string name="redo_setup_process">सेटअप प्रक्रिया दोबारा करें</string>
     <string name="apk_installer_settings">APK इंस्टॉलर</string>
     <string name="apk_installer_settings_des">कुछ डिवाइस नए पैकेज इंस्टॉलर को सपोर्ट नहीं करते हैं। यदि अपडेट इंस्टॉल नहीं होते हैं, तो पुराने विकल्प को आज़माएं।</string>
@@ -324,8 +294,7 @@
     <string name="encoding_error">एन्कोडिंग त्रुटि</string>
     <string name="unsupported_error">एरर क्योंकि सपोर्टेड नहीं</string>
     <string name="storage_error">डाउनलोड नहीं कर पाए , प्लीज स्टोरेज परमिशन चेक करे</string>
-    <string name="episode_action_cast_mirror">टीवी में देखे</string>
-    <string name="episode_action_play_mirror">Play mirror</string>"
+<string name="episode_action_play_mirror">Play mirror</string>"
     <string name="show_hd">कितना hd है वो वाला लेबल</string>
     <string name="play_full_series_button">पूरी सीरीज़ शरु करे</string>
     <string name="install_prerelease">प्री-रिलीज़ संस्करण स्थापित करें</string>
@@ -335,10 +304,8 @@
     <string name="show_sub">सब लेबल</string>
     <string name="show_rating">रेटिंग लेबल</string>
     <string name="skip_update">इस अपडेट को छोड़ें</string>
-    <string name="watch_quality_pref_data">पसंदीदा देखने की गुणवत्ता (मोबाइल डेटा)</string>
-    <string name="limit_title">वीडियो प्लेयर शीर्षक अधिकतम वर्ण</string>
-    <string name="limit_title_rez">वीडियो प्लेयर रिज़ॉल्यूशन</string>
-    <string name="video_buffer_size_settings">वीडियो बफर साइज़</string>
+<string name="limit_title">वीडियो प्लेयर शीर्षक अधिकतम वर्ण</string>
+<string name="video_buffer_size_settings">वीडियो बफर साइज़</string>
     <string name="video_buffer_length_settings">वीडियो बफर की लंबाई</string>
     <string name="video_buffer_disk_settings">डिस्क पर वीडियो कैश</string>
     <string name="video_buffer_clear_settings">वीडियो और इमेज कैश साफ़ करें</string>
@@ -355,8 +322,7 @@
     <string name="add_site_pref">क्लोन साइट</string>
     <string name="remove_site_pref">साइट हटाएं</string>
     <string name="add_site_summary">मौजूदा साइट का एक क्लोन, अलग यूआरएल के साथ जोड़ें</string>
-    <string name="nginx_url_pref">एनजीआईएनएक्ष (एंजिन एक्स) सर्वर यूआरएल</string>
-    <string name="resize_fit">स्क्रीन पर फिट करें</string>
+<string name="resize_fit">स्क्रीन पर फिट करें</string>
     <string name="resize_fill">खींचा हुआ</string>
     <string name="resize_zoom">ज़ूम</string>
     <string name="legal_notice">अस्वीकरण</string>
@@ -374,14 +340,12 @@
     <string name="pref_category_player_features">प्लेयर की विशेषताएं</string>
     <string name="pref_category_subtitles">उपशीर्षक</string>
     <string name="pref_category_player_layout">रुप दर्शन</string>
-    <string name="pref_category_defaults">डिफ़ॉलट्स</string>
-    <string name="pref_category_looks">रुप</string>
+<string name="pref_category_looks">रुप</string>
     <string name="pref_category_ui_features">विशेषताएँ</string>
     <string name="category_general">सामान्य</string>
     <string name="random_button_settings">यादृच्छिक बटन</string>
     <string name="random_button_settings_desc">मुखपृष्ठ और लाइब्रेरी पर यादृच्छिक बटन दिखाएं</string>
-    <string name="enable_nsfw_on_providers">सपोर्टेड एक्सटेंशन पर एन एस एफ डब्ल्यू (NSFW) चालू करें</string>
-    <string name="subtitles_encoding">उपशीर्षक एन्कोडिंग</string>
+<string name="subtitles_encoding">उपशीर्षक एन्कोडिंग</string>
     <string name="category_providers">प्रदाताओं</string>
     <string name="category_provider_test">प्रदाता परीक्षण</string>
     <string name="test_extensions">सभी एक्सटेंशन का परीक्षण करें</string>
@@ -398,8 +362,7 @@
     <string name="example_site_name">नई साइट का नाम</string>
     <string name="example_site_url">https://example.com</string>
     <string name="example_lang_name">भाषा कोड (en)</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="account">खाता</string>
+<string name="account">खाता</string>
     <string name="logout">लॉग आउट</string>
     <string name="login">लॉग इन</string>
     <string name="auth_locally">स्थानीय रूप से प्रमाणित करें</string>
@@ -407,8 +370,7 @@
     <string name="add_account">खाता जोड़ें</string>
     <string name="create_account">खाता बनाएं</string>
     <string name="add_sync">ट्रैकिंग जोड़ें</string>
-    <string name="added_sync_format" formatted="true">जोड़ा गया %s</string>
-    <string name="upload_sync">Sync</string>
+<string name="upload_sync">Sync</string>
     <string name="sync_score">रेटेड</string>
     <string name="download_queue">कतार डाउनलोड करें</string>
     <string name="queue_empty_message">फिलहाल कोई डाउनलोड कतार में नहीं है।</string>

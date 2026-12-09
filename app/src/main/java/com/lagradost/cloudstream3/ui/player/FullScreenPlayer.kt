@@ -75,6 +75,7 @@ import com.lagradost.cloudstream3.utils.setText
 import com.lagradost.cloudstream3.utils.txt
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import androidx.core.content.withStyledAttributes
 
 private const val SUBTITLE_DELAY_BUNDLE_KEY = "subtitle_delay"
 
@@ -956,16 +957,16 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 // Apply the full WhiteButton or BlackButton style — backgroundTint only.
                 // Also update setTextColor so we don't get white text on white background.
                 val styleAttr = if (active) R.style.WhiteButton else R.style.BlackButton
-                val ta = ctx.obtainStyledAttributes(
+                ctx.withStyledAttributes(
                     styleAttr,
                     intArrayOf(
                         android.R.attr.textColor,
                         com.google.android.material.R.attr.backgroundTint,
                     )
-                )
-                ta.getColorStateList(0)?.let { btn.setTextColor(it) }
-                btn.backgroundTintList = ta.getColorStateList(1)
-                ta.recycle()
+                ) {
+                    getColorStateList(0)?.let { btn.setTextColor(it) }
+                    btn.backgroundTintList = getColorStateList(1)
+                }
             }
             updateCurrentLabel()
         }
@@ -982,16 +983,16 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             val ctx = context ?: return
             allPresets.forEach { btn ->
                 val isActive = btn == active
-                val ta = ctx.obtainStyledAttributes(
+                ctx.withStyledAttributes(
                     if (isActive) R.style.WhiteButton else R.style.BlackButton,
                     intArrayOf(
                         android.R.attr.textColor,
                         com.google.android.material.R.attr.backgroundTint,
                     )
-                )
-                ta.getColorStateList(0)?.let { btn.setTextColor(it) }
-                btn.backgroundTintList = ta.getColorStateList(1)
-                ta.recycle()
+                ) {
+                    getColorStateList(0)?.let { btn.setTextColor(it) }
+                    btn.backgroundTintList = getColorStateList(1)
+                }
             }
         }
 
@@ -1784,10 +1785,8 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 showSleepTimerDialog()
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                playerControlsScroll.setOnScrollChangeListener { _, _, _, _, _ ->
-                    autoHide()
-                }
+            playerControlsScroll.setOnScrollChangeListener { _, _, _, _, _ ->
+                autoHide()
             }
 
             exoProgress.registerPlayerView(playerView)

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="episode_more_options_des">ଅଧିକ ଵିକଳ୍ପ</string>
-    <string name="type_watching">ଦେଖୁଛନ୍ତି</string>
+<string name="type_watching">ଦେଖୁଛନ୍ତି</string>
     <string name="next_episode_time_day_format" formatted="true">%1$dଦି %2$dଘ %3$dମି</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dଘ %2$dମି</string>
     <string name="next_episode_time_min_format" formatted="true">%dମି</string>
@@ -35,11 +34,9 @@
     <string name="episode_action_auto_download">ସ୍ୱତଃ ଡାଉନଲୋଡ୍</string>
     <string name="episode_action_reload_links">ଲିଙ୍କ୍‌ଗୁଡ଼ିକୁ ପୁନଃଲୋଡ୍ କରିବା</string>
     <string name="episode_action_play_in_app">ଆପ୍‌ରେ ଚଲାଅ</string>
-    <string name="episode_action_chromecast_episode">Chromecast ଅଧ୍ୟାୟ</string>
-    <string name="episode_short">ଅ</string>
+<string name="episode_short">ଅ</string>
     <string name="episode_poster_img_des">ଅଧ୍ୟାୟର ପୋଷ୍ଟର୍</string>
-    <string name="home_main_poster_img_des">ମୁଖ୍ୟ ପୋଷ୍ଟର୍</string>
-    <string name="action_default">ଡିଫଲ୍ଟ</string>
+<string name="action_default">ଡିଫଲ୍ଟ</string>
     <string name="extension_language">ଭାଷା</string>
     <string name="no">ନାହିଁ</string>
     <string name="extension_description">ଵର୍ଣ୍ଣନା</string>
@@ -69,8 +66,7 @@
     <string name="play_episode">ଅଧ୍ୟାୟ ଚଲାଅ</string>
     <string name="season_short">ଋ</string>
     <string name="status_ongoing">ଚଳିତ</string>
-    <string name="copy_link_toast">ଲିଙ୍କ୍ କ୍ଲିପ୍‌ବୋର୍ଡରେ କପି କରିନିଆଗଲା</string>
-    <string name="movies">ଚଳଚ୍ଚିତ୍ର</string>
+<string name="movies">ଚଳଚ୍ଚିତ୍ର</string>
     <string name="livestreams">ସିଧାପ୍ରସାରଣ</string>
     <string name="video_source">ଉତ୍ସ</string>
     <string name="no_update_found">କୌଣସି ଅଦ୍ୟତନ ମିଳିଲା ନାହିଁ</string>
@@ -85,18 +81,14 @@
     <string name="pref_category_android_tv">ଆଣ୍ଡ୍ରଏଡ୍ ଟିଵି</string>
     <string name="pref_category_gestures">ଅଙ୍ଗଭଙ୍ଗୀ</string>
     <string name="new_update_format" formatted="true">ନୂଆ ଅଦ୍ୟତନ ମିଳିଲା! \n%1$s -&gt; %2$s</string>
-    <string name="duration">ଅଵଧି</string>
-    <string name="app_storage">ଆପ୍</string>
-    <string name="restore_success">ବ୍ୟାକଅପ୍ ଫାଇଲ୍ ଧାରଣ ହେଲା</string>
-    <string name="backup_success">ତଥ୍ୟ ଗଚ୍ଛିତ ହୋଇଛି</string>
+<string name="app_storage">ଆପ୍</string>
+<string name="backup_success">ତଥ୍ୟ ଗଚ୍ଛିତ ହୋଇଛି</string>
     <string name="backup_failed_error_format">%s ବ୍ୟାକଅପ୍ ନେବାରେ ତ୍ରୁଟି ଘଟିଲା</string>
     <string name="season">ଋତୁ</string>
     <string name="no_season">କୌଣସି ଋତୁ ନାହିଁ</string>
     <string name="delete_file">ଫାଇଲ୍ ଵିଲୋପ କରିବେ</string>
     <string name="test_passed">ପାରିତ ହେଲା</string>
-    <string name="go_back_30">-୩୦</string>
-    <string name="status">ସ୍ଥିତି</string>
-    <string name="used_storage">ଵ୍ୟଵହୃତ</string>
+<string name="used_storage">ଵ୍ୟଵହୃତ</string>
     <string name="tv_series">ଟିଵି ଧାରାଵାହିକ</string>
     <string name="asian_drama">ଏସୀୟ ନାଟକ</string>
     <string name="others">ଅନ୍ୟାନ୍ୟ</string>
@@ -112,10 +104,8 @@
     <string name="pref_category_subtitles">ଉପଶୀର୍ଷକ</string>
     <string name="pref_category_ui_features">ଵୈଶିଷ୍ଟ୍ୟସବୁ</string>
     <string name="pref_category_looks">ଵେଶ</string>
-    <string name="pref_category_defaults">ଡିଫଲ୍ଟଗୁଡ଼ା</string>
-    <string name="primary_color_settings">ପ୍ରାଥମିକ ରଙ୍ଗ</string>
-    <string name="added_sync_format" formatted="true">%s ଯୋଡ଼ାଗଲା</string>
-    <string name="title">ଆଖ୍ୟା</string>
+<string name="primary_color_settings">ପ୍ରାଥମିକ ରଙ୍ଗ</string>
+<string name="title">ଆଖ୍ୟା</string>
     <string name="setup_done">ହେଲା</string>
     <string name="update_notification_downloading">ଆପ୍ ଅଦ୍ୟତନ ଡାଉନଲୋଡ୍ ଚାଲିଛି…</string>
     <string name="update_notification_installing">ଆପ୍ ଅଦ୍ୟତନ ଅଧିସ୍ଥାପନ ଚାଲିଛି…</string>
@@ -142,8 +132,7 @@
     <string name="year">ଵର୍ଷ</string>
     <string name="download_storage_text">ଅନ୍ତଃ-ଷ୍ଟୋରେଜ୍</string>
     <string name="home_change_provider_img_des">ପ୍ରଦାତା ବଦଳାଅ</string>
-    <string name="search_provider_text_providers">ପ୍ରଦାତା ଵ୍ୟଵହାର କରି ଖୋଜିବା</string>
-    <string name="coming_soon">ଶୀଘ୍ର ଆସୁଅଛି…</string>
+<string name="coming_soon">ଶୀଘ୍ର ଆସୁଅଛି…</string>
     <string name="updates_settings">ଆପ୍ ଅଦ୍ୟତନ ଦେଖାଇବା</string>
     <string name="update_started">ଅଦ୍ୟତନ ଆରମ୍ଭ ହୋଇଛି</string>
     <string name="search_hint">ସନ୍ଧାନ କରିବା…</string>
@@ -160,14 +149,11 @@
     <string name="download_time_left_min_sec_format" formatted="true">%1$dମି %2$dସେ</string>
     <string name="download_time_left_sec_format" formatted="true">%1$dସେ</string>
     <string name="go_back_img_des">ଫେରିଯିବା</string>
-    <string name="play_from_beginning_img_des">ଆରମ୍ଭରୁ ଚଲାଅ</string>
-    <string name="player_speed">ଚାଳକ ଵେଗ</string>
-    <string name="player_size_settings">ଚାଳକ ଆକାର ଠିକ୍ କରିବା ବଟନ୍</string>
+<string name="player_size_settings">ଚାଳକ ଆକାର ଠିକ୍ କରିବା ବଟନ୍</string>
     <string name="action_open_watching">ଅଧିକ ସୂଚନା</string>
     <string name="player_is_live">ସିଧାପ୍ରସରଣ</string>
     <string name="search">ସନ୍ଧାନ</string>
-    <string name="settings_info">ସୂଚନା</string>
-    <string name="github">GitHub</string>
+<string name="github">GitHub</string>
     <string name="free_storage">ଖାଲି</string>
     <string name="music_singular">ସଙ୍ଗୀତ</string>
     <string name="custom_media_singular">ମିଡ଼ିଆ</string>
