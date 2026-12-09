@@ -56,8 +56,10 @@ jobs:
       - name: Verify plugin ABI contract
         run: ./gradlew :library:checkKotlinAbi --console=plain
 
-      # Compiles every module that ships in the APK, plus the two modules that are
-      # in settings.gradle.kts but never built otherwise (:desktopApp, :docs).
+      # Compiles every module that ships in the APK, plus :desktopApp, which is in
+      # settings.gradle.kts but was never built by any workflow (a 97-line Compose
+      # desktop demo, not a shipping app - compiled so it cannot rot unnoticed).
+      # :docs is deliberately absent: it is a Dokka aggregator with no src/ at all.
       # This is the single source of truth for "does the tree compile" - no local
       # build is required or expected.
       - name: Compile all modules
