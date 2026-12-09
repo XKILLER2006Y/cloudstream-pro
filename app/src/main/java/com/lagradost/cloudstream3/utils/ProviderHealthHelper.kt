@@ -20,6 +20,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import androidx.core.graphics.toColorInt
 
 object ProviderHealthHelper {
     enum class HealthStatus {
@@ -219,9 +220,9 @@ object ProviderHealthHelper {
     }
 
     private fun statusDotColor(status: HealthStatus): Int? = when (status) {
-        HealthStatus.ONLINE -> Color.parseColor("#34D399")
-        HealthStatus.DEGRADED -> Color.parseColor("#FBBF24")
-        HealthStatus.OFFLINE -> Color.parseColor("#F87171")
+        HealthStatus.ONLINE -> "#34D399".toColorInt()
+        HealthStatus.DEGRADED -> "#FBBF24".toColorInt()
+        HealthStatus.OFFLINE -> "#F87171".toColorInt()
         HealthStatus.UNKNOWN -> null
     }
 

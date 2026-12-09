@@ -18,8 +18,7 @@
     <string name="duration_format" formatted="true">%d min</string>
     <string name="search_poster_img_des">Plagát</string>
     <string name="episode_poster_img_des">Plagát epizódy</string>
-    <string name="home_main_poster_img_des">Hlavný plagát</string>
-    <string name="play_with_app_name">Prehrať s CloudStream</string>
+<string name="play_with_app_name">Prehrať s CloudStream</string>
     <string name="title_settings">Nastavenia</string>
     <string name="search_hint_site" formatted="true">Hľadať %s…</string>
     <string name="popup_resume_download">Pokračovať v sťahovaní</string>
@@ -37,21 +36,18 @@
     <string name="sort_save">Uložiť</string>
     <string name="download">Stiahnuť</string>
     <string name="downloaded">Stiahnuté</string>
-    <string name="episode_more_options_des">Ďalšie možnosti</string>
-    <string name="pick_source">Zdroje</string>
+<string name="pick_source">Zdroje</string>
     <string name="go_back">Ísť späť</string>
     <string name="download_failed">Sťahovanie zlyhalo</string>
     <string name="download_paused">Sťahovanie pozastavené</string>
     <string name="download_done">Sťahovanie dokončené</string>
-    <string name="error_loading_links_toast">Chyba pri načítavaní odkazov</string>
-    <string name="update_started">Aktualizácia spustená</string>
+<string name="update_started">Aktualizácia spustená</string>
     <string name="download_storage_text">Interné úložisko</string>
     <string name="loading">Načítavanie…</string>
     <string name="type_completed">Dokončené</string>
     <string name="type_plan_to_watch">Plánujem pozerať</string>
     <string name="home_more_info">Viac informácií</string>
-    <string name="error_bookmarks_text">Záložky</string>
-    <string name="play_movie_button">Prehrať film</string>
+<string name="play_movie_button">Prehrať film</string>
     <string name="play_trailer_button">Prehrať upútavku</string>
     <string name="downloading">Sťahovanie</string>
     <string name="download_canceled">Sťahovanie zrušené</string>
@@ -67,24 +63,20 @@
     <string name="popup_pause_download">Pozastaviť sťahovanie</string>
     <string name="home_expanded_hide">Skryť</string>
     <string name="filter_bookmarks">Filtrovať záložky</string>
-    <string name="action_remove_from_bookmarks">Odstrániť</string>
-    <string name="sort_apply">Použiť</string>
+<string name="sort_apply">Použiť</string>
     <string name="download_started">Sťahovanie spustené</string>
     <string name="sort_clear">Vyčistiť</string>
     <string name="home_play">Prehrať</string>
     <string name="action_add_to_bookmarks">Nastaviť stav sledovania</string>
-    <string name="player_speed">Rýchlosť prehrávania</string>
-    <string name="subs_outline_color">Farba obrysu</string>
+<string name="subs_outline_color">Farba obrysu</string>
     <string name="subs_window_color">Farba okna</string>
     <string name="subs_edge_type">Typ hrany</string>
     <string name="subtitles_settings">Nastavenia titulkov</string>
     <string name="subs_background_color">Farba pozadia</string>
     <string name="subs_text_color">Farba textu</string>
     <string name="subs_subtitle_elevation">Vyvýšenie titulkov</string>
-    <string name="search_provider_text_providers">Hľadať pomocou poskytovateľov</string>
-    <string name="subs_font">Písmo</string>
-    <string name="search_provider_text_types">Hľadať pomocou typov</string>
-    <string name="subs_auto_select_language">Automaticky vybrať jazyk</string>
+<string name="subs_font">Písmo</string>
+<string name="subs_auto_select_language">Automaticky vybrať jazyk</string>
     <string name="subs_subtitle_languages">Jazyk titulkov</string>
     <string name="subs_font_size">Veľkosť písma</string>
     <string name="benene_count_text_none">Nedarovali ste žiadne benény</string>
@@ -109,17 +101,14 @@
     <string name="player_size_settings">Tlačidlo na zmenu veľkosti prehrávača</string>
     <string name="type_watching">Sledujem</string>
     <string name="torrent_no_plot">Popis sa nenašiel</string>
-    <string name="home_next_random_img_des">Ďalší náhodný</string>
-    <string name="stream">Sieťový stream</string>
+<string name="stream">Sieťový stream</string>
     <string name="type_on_hold">Podržané</string>
     <string name="show_log_cat">Zobraziť Logcat 🐈</string>
-    <string name="test_log">Protokol</string>
-    <string name="browser">Prehliadač</string>
+<string name="browser">Prehliadač</string>
     <string name="normal_no_plot">Zhrnutie sa nenašlo</string>
     <string name="double_tap_to_pause_settings">Dvojitým ťuknutím pozastaviť</string>
     <string name="category_updates">Aktualizácie a Zálohovanie</string>
-    <string name="settings_info">Informácie</string>
-    <string name="advanced_search">Rozšírené vyhľadávanie</string>
+<string name="advanced_search">Rozšírené vyhľadávanie</string>
     <string name="kitsu_settings">Zobraziť plagáty z Kitsu</string>
     <string name="automatic_plugin_updates">Automatická aktualizácia doplnkov</string>
     <string name="pref_filter_search_quality">Skryť vybranú kvalitu videa vo výsledkoch vyhľadávania</string>
@@ -131,9 +120,7 @@
     <string name="no_links_found_toast">Nenašli sa žiadne odkazy</string>
     <string name="benene">Darujte benén vývojárom</string>
     <string name="benene_des">Benén darovaný</string>
-    <string name="no_chromecast_support_toast">Tento poskytovateľ nepodporuje Chromecast</string>
-    <string name="restore_success">Súbor zálohy načítaný</string>
-    <string name="episode_sync_settings_des">Automaticky synchronizovať priebeh sledovania súčasnej epizódy</string>
+<string name="episode_sync_settings_des">Automaticky synchronizovať priebeh sledovania súčasnej epizódy</string>
     <string name="double_tap_to_seek_settings_des">Ťuknite dvakrát vpravo alebo vľavo pre pretočenie vpred alebo vzad</string>
     <string name="swipe_to_change_settings">Potiahnutím zmeniť nastavenia</string>
     <string name="swipe_to_change_settings_des">Posunutím nahor alebo nadol na ľavej alebo pravej strane zmeníte jas alebo hlasitosť</string>
@@ -141,14 +128,10 @@
     <string name="redo_setup_process">Zopakovať proces nastavenia</string>
     <string name="player_subtitles_settings">Titulky</string>
     <string name="backup_success">Dáta uložené</string>
-    <string name="anim">Anime aplikácia od rovnakých vývojárov</string>
-    <string name="backup_settings">Zálohovať dáta</string>
-    <string name="copy_link_toast">Odkaz skopírovaný do schránky</string>
-    <string name="use_system_brightness_settings">Použiť systémový jas</string>
-    <string name="restore_settings">Obnoviť dáta zo zálohy</string>
+<string name="backup_settings">Zálohovať dáta</string>
+<string name="restore_settings">Obnoviť dáta zo zálohy</string>
     <string name="double_tap_to_seek_settings">Dvojitým ťuknutím pretočiť</string>
-    <string name="automatic_plugin_download">Automaticky sťahovať doplnky</string>
-    <string name="discord">Pripojte sa na Discord</string>
+<string name="discord">Pripojte sa na Discord</string>
     <string name="player_size_settings_des">Odstrániť čierne okraje</string>
     <string name="updates_settings_des">Automaticky vyhľadať nové aktualizácie po spustení aplikácie.</string>
     <string name="play_episode_toast">Prehrať epizódu</string>
@@ -161,10 +144,8 @@
     <string name="autoplay_next_settings">Automaticky prehrať ďalšiu epizódu</string>
     <string name="episode_sync_settings">Aktualizovať priebeh sledovania</string>
     <string name="double_tap_to_pause_settings_des">Ťuknite dvakrát do stredu pre pozastavenie</string>
-    <string name="use_system_brightness_settings_des">V prehrávači použiť systémový jas namiesto tmavého prekrytia</string>
-    <string name="show_trailers_settings">Zobraziť upútavky</string>
-    <string name="automatic_plugin_download_summary">Automaticky nainštalovať všetky ešte nenainštalované doplnky z pridaných repozitárov.</string>
-    <string name="library">Knižnica</string>
+<string name="show_trailers_settings">Zobraziť upútavky</string>
+<string name="library">Knižnica</string>
     <string name="github">GitHub</string>
     <string name="search">Hľadať</string>
     <string name="category_account">Účty a Zabezpečenie</string>
@@ -177,8 +158,7 @@
     <string name="subs_default_reset_toast">Obnoviť predvolenú hodnotu</string>
     <string name="season">Sezóna</string>
     <string name="synopsis">Synopsa</string>
-    <string name="queued">vo fronte</string>
-    <string name="no_subtitles">Žiadne titulky</string>
+<string name="no_subtitles">Žiadne titulky</string>
     <string name="anime">Anime</string>
     <string name="cartoons">Kreslené</string>
     <string name="episode_action_auto_download">Automaticky stiahnuť</string>
@@ -227,33 +207,26 @@
     <string name="episodes_range">%1$d-%2$d</string>
     <string name="video_ram_description">Spôsobuje zlyhania, ak je nastavená príliš vysoko na zariadeniach s nízkou pamäťou, ako je Android TV.</string>
     <string name="jsdelivr_proxy">GitHub Proxy</string>
-    <string name="duration">Trvanie</string>
-    <string name="app_storage">Aplikácia</string>
+<string name="app_storage">Aplikácia</string>
     <string name="sync_total_episodes_some" formatted="true">/%d</string>
-    <string name="added_sync_format" formatted="true">Pridané %s</string>
-    <string name="documentaries_singular">Dokument</string>
+<string name="documentaries_singular">Dokument</string>
     <string name="episode_action_chromecast_mirror">Chromecast zrkadlo</string>
-    <string name="pref_category_defaults">Predvolené</string>
-    <string name="others">Ostatné</string>
+<string name="others">Ostatné</string>
     <string name="storage_error">Chyba pri sťahovaní, skontrolujte povolenia k úložisku</string>
     <string name="primary_color_settings">Primárna farba</string>
     <string name="create_account">Vytvoriť účet</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="resize_zoom">Priblížiť</string>
     <string name="torrent">Torrenty</string>
-    <string name="limit_title_rez">Informácie o prehrávači</string>
-    <string name="bottom_title_settings_des">Umiestniť názov pod plagát</string>
-    <string name="watch_quality_pref">Preferovaná kvalita sledovania (WiFi)</string>
-    <string name="pref_category_extensions">Rozšírenia</string>
+<string name="bottom_title_settings_des">Umiestniť názov pod plagát</string>
+<string name="pref_category_extensions">Rozšírenia</string>
     <string name="sync_score">Hodnotené</string>
-    <string name="go_back_30">-30</string>
-    <string name="render_error">Chyba vykresľovania</string>
+<string name="render_error">Chyba vykresľovania</string>
     <string name="unexpected_error">Neočakávaná chyba prehrávača</string>
     <string name="app_theme_settings">Téma aplikácie</string>
     <string name="documentaries">Dokumenty</string>
     <string name="preferred_media_settings">Preferované médiá</string>
-    <string name="nginx_url_pref">URL servera NGINX</string>
-    <string name="episode_format" formatted="true">%1$d %2$s</string>
+<string name="episode_format" formatted="true">%1$d %2$s</string>
     <string name="action_default">Predvolené</string>
     <string name="add_sync">Pridať sledovanie</string>
     <string name="no_season">Žiadna sezóna</string>
@@ -263,16 +236,13 @@
     <string name="start">Spustiť</string>
     <string name="livestreams">Živé prenosy</string>
     <string name="episode_action_download_subtitle">Stiahnuť titulky</string>
-    <string name="enable_nsfw_on_providers">Povoliť NSFW u podporovaných rozšírení</string>
-    <string name="pref_category_bypass">Obchádzanie ISP</string>
+<string name="pref_category_bypass">Obchádzanie ISP</string>
     <string name="poster_ui_settings">Prepnúť UI prvky na plagáte</string>
     <string name="pref_category_player_layout">Rozloženie</string>
     <string name="test_failed">Neúspešné</string>
-    <string name="status">Stav</string>
-    <string name="video_skip_op">Preskočiť OP</string>
+<string name="video_skip_op">Preskočiť OP</string>
     <string name="video_buffer_disk_settings">Vyrovnávacia pamäť videa na disku</string>
-    <string name="rating">Hodnotenie</string>
-    <string name="torrent_singular">Torrent</string>
+<string name="torrent_singular">Torrent</string>
     <string name="ova_singular">OVA</string>
     <string name="skip_update">Preskočiť túto aktualizáciu</string>
     <string name="sync_total_episodes_none">/??</string>
@@ -292,8 +262,7 @@
     <string name="random_button_settings_desc">Zobraziť náhodné tlačidlo na domovskej stránke a Knižnici</string>
     <string name="logout">Odhlásiť sa</string>
     <string name="update">Aktualizovať</string>
-    <string name="site">Stránka</string>
-    <string name="video_buffer_length_settings">Dĺžka vyrovnávacej pamäte videa</string>
+<string name="video_buffer_length_settings">Dĺžka vyrovnávacej pamäte videa</string>
     <string name="delete_file">Zmazať súbor</string>
     <string name="episode_action_play_in_format">Prehrať v %s</string>
     <string name="pref_category_ui_features">Funkcie</string>
@@ -328,20 +297,16 @@
     <string name="tv_layout">TV rozloženie</string>
     <string name="example_lang_name">Kód jazyka (sk)</string>
     <string name="example_site_name">NovyNazovWebu</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="legal_notice">Vylúčenie zodpovednosti</string>
+<string name="legal_notice">Vylúčenie zodpovednosti</string>
     <string name="nsfw">NSFW</string>
     <string name="delete_message" formatted="true">Týmto sa natrvalo vymaže %s \nSte si istý?</string>
-    <string name="resume_time_left" formatted="true">%dm \nzostáva</string>
-    <string name="status_ongoing">Prebieha</string>
+<string name="status_ongoing">Prebieha</string>
     <string name="status_completed">Dokončené</string>
     <string name="emulator_layout">Rozloženie emulátora</string>
     <string name="episodes">Epizódy</string>
     <string name="other_singular">Video</string>
     <string name="asian_drama_singular">Ázijská dráma</string>
-    <string name="episode_action_chromecast_episode">Chromecastovať epizódu</string>
-    <string name="watch_quality_pref_data">Preferovaná kvalita sledovania (mobilné dáta)</string>
-    <string name="limit_title">Maximálny počet znakov v názve prehrávača</string>
+<string name="limit_title">Maximálny počet znakov v názve prehrávača</string>
     <string name="video_disk_description">Spôsobuje problémy, ak je nastavená príliš vysoko v zariadeniach s malým ukladacím priestorom, ako je napríklad Android TV.</string>
     <string name="backup_frequency">Frekvencia zálohovania</string>
     <string name="delete_repository_plugins">Toto tiež odstráni všetky doplnky repozitára</string>
@@ -357,18 +322,13 @@
     <string name="links_reloaded_toast">Odkazy sa znovu načítali</string>
     <string name="delete_repository">Zmazať repozitár</string>
     <string name="repository_url_hint">URL adresa repozitára</string>
-    <string name="view_public_repositories_button_short">Verejný zoznam</string>
-    <string name="blank_repo_message">CloudStream nemá nainštalované žiadne stránky v predvolenom nastavení. Musíte nainštalovať stránky z repozitára. \n \nPripojte sa k nášmu Discord alebo vyhľadajte online.</string>
+<string name="blank_repo_message">CloudStream nemá nainštalované žiadne stránky v predvolenom nastavení. Musíte nainštalovať stránky z repozitára. \n \nPripojte sa k nášmu Discord alebo vyhľadajte online.</string>
     <string name="update_notification_failed">Nepodarilo sa nainštalovať novú verziu aplikácie</string>
     <string name="download_all_plugins_from_repo">Upozornenie: CloudStream 3 nenesie žiadnu zodpovednosť za používanie rozšírenia tretích strán a neposkytuje žiadnu podporu pre nich!</string>
     <string name="add_repository">Pridať repozitár</string>
-    <string name="repository_name_hint">Názov repozitára</string>
-    <string name="view_public_repositories_button">Zobraziť komunitné repozitáre</string>
-    <string name="quality_hd">HD</string>
+<string name="quality_hd">HD</string>
     <string name="category_player">Prehrávač</string>
-    <string name="resolution_and_title">Rozlíšenie a titul</string>
-    <string name="max">Maximum</string>
-    <string name="skip_setup">Preskočiť nastavenie</string>
+<string name="skip_setup">Preskočiť nastavenie</string>
     <string name="error">Chyba</string>
     <string name="test_extensions_summary">Tento test je určený len pre vývojárov a nepreveruje ani popiera prácu akéhokoľvek rozšírenia.</string>
     <string name="subtitle_offset_hint">1000 ms</string>
@@ -382,8 +342,7 @@
     <string name="pref_category_accounts">Kontá</string>
     <string name="pref_category_security">Bezpečnosť</string>
     <string name="normal">Normálne</string>
-    <string name="min">Minimum</string>
-    <string name="subtitles_outline">Obrys</string>
+<string name="subtitles_outline">Obrys</string>
     <string name="subtitles_shadow">Tieň</string>
     <string name="subtitle_offset_title">Oneskorenie tituliek</string>
     <string name="subtitle_offset_extra_hint_later_format">Použite to, ak sú uvedené titulky %d ms príliš skoro</string>
@@ -406,8 +365,7 @@
     <string name="title">Titul</string>
     <string name="resolution">Rozlíšenie</string>
     <string name="quality_tc">TC</string>
-    <string name="disable">Zakázať</string>
-    <string name="recommended">Odporúčané</string>
+<string name="recommended">Odporúčané</string>
     <string name="quality_sd">SD</string>
     <string name="delete_message_series_only" formatted="true">Ste si istí, že chcete trvalo odstrániť všetky epizódy v nasledujúcej sérii?\n\n%s</string>
     <string name="authenticated_user_fail" formatted="true">Nemohol sa prihlásiť v %s</string>
@@ -429,8 +387,7 @@
     <string name="qr_image">QR kód obrázok</string>
     <string name="open_local_video">Otvoriť lokálne video</string>
     <string name="test_warning">Varovanie</string>
-    <string name="play_from_beginning_img_des">Hrať od začiatku</string>
-    <string name="downloads_empty">Momentálne nie sú žiadne stiahnutia.</string>
+<string name="downloads_empty">Momentálne nie sú žiadne stiahnutia.</string>
     <string name="downloaded_file">Stiahnutý súbor</string>
     <string name="actor_main">Hlavné</string>
     <string name="speed_setting_summary">Pridá možnosť rýchlosti do prehrávača</string>
@@ -450,8 +407,7 @@
     <string name="deselect_all">Zrušiť výber všetkých</string>
     <string name="audio_singular">Zvuk</string>
     <string name="podcast_singular">Podcast</string>
-    <string name="all">Všetko</string>
-    <string name="encoding_error">Chyba kódovania</string>
+<string name="encoding_error">Chyba kódovania</string>
     <string name="download_time_left_hour_min_sec_format" formatted="true">%1$dh %2$dm %3$ds</string>
     <string name="download_queue">Poradie sťahovania</string>
     <string name="download_time_left_sec_format" formatted="true">%1$ds</string>

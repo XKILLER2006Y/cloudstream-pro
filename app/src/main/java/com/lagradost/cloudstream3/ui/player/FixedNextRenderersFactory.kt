@@ -296,9 +296,7 @@ open class SmartRenderersFactory(
 ) : DefaultRenderersFactory(context) {
 
     init {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-            forceEnableMediaCodecAsynchronousQueueing()
-        }
+        forceEnableMediaCodecAsynchronousQueueing()
     }
 
     override fun buildVideoRenderers(

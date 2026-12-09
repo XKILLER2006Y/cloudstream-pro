@@ -1,27 +1,38 @@
 package com.lagradost.cloudstream3.cast
 
 import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.util.Log
-import com.lagradost.cloudstream3.app
+import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.xml.sax.InputSource
+import java.io.File
 import java.io.StringReader
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.URI
+import java.util.Collections
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
@@ -36,6 +47,53 @@ object DlnaCastEngine {
     private const val SSDP_PORT = 1900
     private const val AV_TRANSPORT_SERVICE = "urn:schemas-upnp-org:service:AVTransport:1"
     private const val RENDERING_CONTROL_SERVICE = "urn:schemas-upnp-org:service:RenderingControl:1"
+    private const val CONNECTION_MANAGER_SERVICE = "urn:schemas-upnp-org:service:ConnectionManager:1"
+    private const val PREFS_NAME = "cloudstream_dlna_cache"
+    private const val PREF_CACHED_LOCATIONS = "cached_locations"
+
+    private val soapLock = Any()
+
+    private val localSoapClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectionPool(ConnectionPool(0, 1, TimeUnit.MILLISECONDS))
+            .retryOnConnectionFailure(false)
+            .connectTimeout(2000, TimeUnit.MILLISECONDS)
+            .readTimeout(4000, TimeUnit.MILLISECONDS)
+            .writeTimeout(3500, TimeUnit.MILLISECONDS)
+            .callTimeout(5000, TimeUnit.MILLISECONDS)
+            .build()
+    }
+
+    private val capabilityClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectionPool(ConnectionPool(0, 1, TimeUnit.MILLISECONDS))
+            .retryOnConnectionFailure(false)
+            .connectTimeout(1200, TimeUnit.MILLISECONDS)
+            .readTimeout(1200, TimeUnit.MILLISECONDS)
+            .callTimeout(1500, TimeUnit.MILLISECONDS)
+            .build()
+    }
+
+    private val probeXmlClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectionPool(ConnectionPool(0, 1, TimeUnit.MILLISECONDS))
+            .retryOnConnectionFailure(false)
+            .connectTimeout(900, TimeUnit.MILLISECONDS)
+            .readTimeout(1500, TimeUnit.MILLISECONDS)
+            .callTimeout(2200, TimeUnit.MILLISECONDS)
+            .build()
+    }
+
+    private val knownDmrPaths: List<Pair<Int, List<String>>> = listOf(
+        52323 to listOf("/MediaRenderer.xml", "/dmr.xml"),
+        7676 to listOf("/smp_7_", "/smp_15_", "/dmr/SamsungMRDesc.xml"),
+        9197 to listOf("/dmr", "/MediaRenderer.xml"),
+        49152 to listOf("/description.xml", "/MediaRenderer.xml", "/dmr.xml"),
+        49153 to listOf("/description.xml", "/MediaRenderer.xml", "/dmr.xml"),
+        55000 to listOf("/dmr.xml", "/MediaRenderer.xml"),
+        2870 to listOf("/dmr.xml", "/MediaRenderer.xml"),
+        1588 to listOf("/MediaRenderer.xml", "/description.xml"),
+    )
 
     data class DlnaDevice(
         val udn: String,
@@ -46,6 +104,7 @@ object DlnaCastEngine {
         val host: String,
         val avTransportControlUrl: String,
         val renderingControlUrl: String?,
+        val connectionManagerControlUrl: String? = null,
     )
 
     data class TransportInfo(
@@ -59,9 +118,10 @@ object DlnaCastEngine {
         val trackUri: String?,
     )
 
-    suspend fun discoverDevices(context: Context, timeoutMs: Int = 2600): List<DlnaDevice> =
+    suspend fun discoverDevices(context: Context, timeoutMs: Int = 2200): List<DlnaDevice> =
         withContext(Dispatchers.IO) {
-            val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            val appCtx = context.applicationContext
+            val wifiManager = appCtx.getSystemService(Context.WIFI_SERVICE) as? WifiManager
             val multicastLock = try {
                 wifiManager?.createMulticastLock("CloudStreamSSDP")?.apply {
                     setReferenceCounted(false)
@@ -71,67 +131,31 @@ object DlnaCastEngine {
                 null
             }
 
-            val locations = ConcurrentHashMap.newKeySet<String>()
+            val locations: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
+            val candidateHosts: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
+            val localIp = CastProxyServer.getLocalWifiIpAddress(appCtx)
+
+            // 1. Seed cached locations from prior scans so TVs stay visible even if SSDP drops
+            loadCachedLocations(appCtx).forEach { locations.add(it) }
+
+            // 2. Run SSDP M-SEARCH + NsdManager (_googlecast._tcp / _dial._tcp) + ARP scan in parallel
             try {
-                val localIp = CastProxyServer.getLocalWifiIpAddress(context)
-                val bindAddr = localIp?.let { runCatching { InetAddress.getByName(it) }.getOrNull() }
-                val socket = if (bindAddr != null) {
-                    DatagramSocket(InetSocketAddress(bindAddr, 0))
-                } else {
-                    DatagramSocket()
-                }
-
-                socket.use { sock ->
-                    sock.broadcast = true
-                    sock.soTimeout = 400
-                    val group = InetAddress.getByName(SSDP_ADDRESS)
-
-                    val targets = listOf(
-                        "urn:schemas-upnp-org:device:MediaRenderer:1",
-                        AV_TRANSPORT_SERVICE,
-                    )
-
-                    // Send twice to mitigate UDP packet loss on Wi-Fi
-                    repeat(2) {
-                        for (st in targets) {
-                            val msg = buildString {
-                                append("M-SEARCH * HTTP/1.1\r\n")
-                                append("HOST: $SSDP_ADDRESS:$SSDP_PORT\r\n")
-                                append("MAN: \"ssdp:discover\"\r\n")
-                                append("MX: 2\r\n")
-                                append("ST: $st\r\n")
-                                append("\r\n")
-                            }.toByteArray(Charsets.UTF_8)
-                            try {
-                                sock.send(DatagramPacket(msg, msg.size, group, SSDP_PORT))
-                            } catch (e: Exception) {
-                                Log.w(TAG, "SSDP send error: ${e.message}")
-                            }
-                        }
-                        Thread.sleep(120)
+                coroutineScope {
+                    val ssdpJob = async(Dispatchers.IO) {
+                        runSsdpSearch(localIp, locations, minOf(timeoutMs, 1600))
                     }
-
-                    val buf = ByteArray(4096)
-                    val deadline = System.currentTimeMillis() + timeoutMs
-                    while (System.currentTimeMillis() < deadline) {
-                        try {
-                            val packet = DatagramPacket(buf, buf.size)
-                            sock.receive(packet)
-                            val text = String(packet.data, 0, packet.length, Charsets.UTF_8)
-                            val loc = extractHeader(text, "LOCATION")
-                            if (!loc.isNullOrBlank()) {
-                                locations.add(loc.trim())
-                            }
-                        } catch (_: SocketTimeoutException) {
-                            // Continue until overall deadline
-                        } catch (e: Exception) {
-                            Log.w(TAG, "SSDP receive error: ${e.message}")
-                            break
-                        }
+                    val nsdJob = async(Dispatchers.IO) {
+                        discoverHostsViaNsd(appCtx, candidateHosts, minOf(timeoutMs, 1400))
                     }
+                    val arpJob = async(Dispatchers.IO) {
+                        readArpNeighborIps(localIp).forEach { candidateHosts.add(it) }
+                    }
+                    ssdpJob.await()
+                    nsdJob.await()
+                    arpJob.await()
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "SSDP discovery failed: ${e.message}")
+                Log.w(TAG, "Discovery phase error: ${e.message}")
             } finally {
                 try {
                     if (multicastLock?.isHeld == true) multicastLock.release()
@@ -139,18 +163,303 @@ object DlnaCastEngine {
                 }
             }
 
-            if (locations.isEmpty()) return@withContext emptyList()
+            // 3. Probe HTTP DMR endpoints on discovered Cast/ARP hosts (handles silent SSDP TVs)
+            val discoveredFromLocations = fetchAllLocations(locations)
+            val knownHosts = discoveredFromLocations.map { it.host }.toSet()
+            val extraHosts = candidateHosts.filter { it.isNotBlank() && it != localIp && it !in knownHosts }
 
-            coroutineScope {
-                locations.map { loc ->
-                    async(Dispatchers.IO) {
-                        fetchDeviceDescription(loc)
+            val extraDevices = if (extraHosts.isNotEmpty()) {
+                probeHostsForDlna(extraHosts)
+            } else {
+                emptyList()
+            }
+
+            var merged = (discoveredFromLocations + extraDevices).distinctBy { it.udn }
+
+            // 4. Last-resort fast parallel /24 subnet TCP port scan if nothing responded yet
+            if (merged.isEmpty() && !localIp.isNullOrBlank()) {
+                merged = scanSubnetForDlna(localIp, knownHosts + candidateHosts)
+            }
+
+            if (merged.isNotEmpty()) {
+                saveCachedLocations(appCtx, merged.map { it.locationUrl })
+            }
+            merged
+        }
+
+    private fun runSsdpSearch(
+        localIp: String?,
+        locations: MutableSet<String>,
+        ssdpTimeoutMs: Int,
+    ) {
+        try {
+            val bindAddr = localIp?.let { runCatching { InetAddress.getByName(it) }.getOrNull() }
+            val socket = if (bindAddr != null) {
+                DatagramSocket(InetSocketAddress(bindAddr, 0))
+            } else {
+                DatagramSocket()
+            }
+
+            socket.use { sock ->
+                sock.broadcast = true
+                sock.soTimeout = 350
+                val group = InetAddress.getByName(SSDP_ADDRESS)
+
+                val targets = listOf(
+                    "urn:schemas-upnp-org:device:MediaRenderer:1",
+                    AV_TRANSPORT_SERVICE,
+                    "upnp:rootdevice",
+                )
+
+                repeat(2) {
+                    for (st in targets) {
+                        val msg = buildString {
+                            append("M-SEARCH * HTTP/1.1\r\n")
+                            append("HOST: $SSDP_ADDRESS:$SSDP_PORT\r\n")
+                            append("MAN: \"ssdp:discover\"\r\n")
+                            append("MX: 1\r\n")
+                            append("ST: $st\r\n")
+                            append("\r\n")
+                        }.toByteArray(Charsets.UTF_8)
+                        try {
+                            sock.send(DatagramPacket(msg, msg.size, group, SSDP_PORT))
+                        } catch (e: Exception) {
+                            Log.w(TAG, "SSDP send error: ${e.message}")
+                        }
                     }
-                }.awaitAll().filterNotNull().distinctBy { it.udn }
+                    Thread.sleep(100)
+                }
+
+                val buf = ByteArray(4096)
+                val deadline = System.currentTimeMillis() + ssdpTimeoutMs
+                while (System.currentTimeMillis() < deadline) {
+                    try {
+                        val packet = DatagramPacket(buf, buf.size)
+                        sock.receive(packet)
+                        val text = String(packet.data, 0, packet.length, Charsets.UTF_8)
+                        val loc = extractHeader(text, "LOCATION")
+                        if (!loc.isNullOrBlank()) {
+                            locations.add(loc.trim())
+                        }
+                    } catch (_: SocketTimeoutException) {
+                        // Continue until overall deadline
+                    } catch (e: Exception) {
+                        Log.w(TAG, "SSDP receive error: ${e.message}")
+                        break
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "SSDP discovery failed: ${e.message}")
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun discoverHostsViaNsd(
+        context: Context,
+        hosts: MutableSet<String>,
+        waitMs: Int,
+    ) {
+        val nsd = context.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return
+        val listeners = mutableListOf<NsdManager.DiscoveryListener>()
+        val serviceTypes = listOf("_googlecast._tcp.", "_dial._tcp.")
+        val resolveQueue = java.util.concurrent.ConcurrentLinkedQueue<NsdServiceInfo>()
+        val isResolving = java.util.concurrent.atomic.AtomicBoolean(false)
+        val isClosed = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        fun drainNext() {
+            if (isClosed.get()) return
+            if (!isResolving.compareAndSet(false, true)) return
+            if (isClosed.get()) {
+                isResolving.set(false)
+                return
+            }
+            val next = resolveQueue.poll()
+            if (next == null) {
+                isResolving.set(false)
+                return
+            }
+            try {
+                nsd.resolveService(next, object : NsdManager.ResolveListener {
+                    override fun onResolveFailed(si: NsdServiceInfo, errorCode: Int) {
+                        isResolving.set(false)
+                        if (!isClosed.get()) drainNext()
+                    }
+                    override fun onServiceResolved(si: NsdServiceInfo) {
+                        try {
+                            val addr = si.host
+                            if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                                addr.hostAddress?.let { hosts.add(it) }
+                            }
+                        } finally {
+                            isResolving.set(false)
+                            if (!isClosed.get()) drainNext()
+                        }
+                    }
+                })
+            } catch (_: Exception) {
+                isResolving.set(false)
+                if (!isClosed.get()) drainNext()
             }
         }
 
-    private fun extractHeader(raw: String, headerName: String): String? {
+        for (type in serviceTypes) {
+            val listener = object : NsdManager.DiscoveryListener {
+                override fun onDiscoveryStarted(regType: String) {}
+                override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                    if (!isClosed.get()) {
+                        resolveQueue.offer(serviceInfo)
+                        drainNext()
+                    }
+                }
+                override fun onServiceLost(serviceInfo: NsdServiceInfo) {}
+                override fun onDiscoveryStopped(serviceType: String) {}
+                override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {}
+                override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
+            }
+            try {
+                nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener)
+                listeners.add(listener)
+            } catch (_: Exception) {
+            }
+        }
+
+        if (listeners.isNotEmpty()) {
+            try {
+                Thread.sleep(waitMs.toLong().coerceAtLeast(300L))
+            } catch (_: InterruptedException) {
+            }
+            isClosed.set(true)
+            resolveQueue.clear()
+            for (l in listeners) {
+                try {
+                    nsd.stopServiceDiscovery(l)
+                } catch (_: Exception) {
+                }
+            }
+        } else {
+            isClosed.set(true)
+        }
+    }
+
+    private fun readArpNeighborIps(localIp: String?): List<String> {
+        val subnetPrefix = localIp?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+        val result = mutableListOf<String>()
+        try {
+            val arpFile = File("/proc/net/arp")
+            if (arpFile.canRead()) {
+                arpFile.readLines().drop(1).forEach { line ->
+                    val cols = line.trim().split(Regex("\\s+"))
+                    val ip = cols.getOrNull(0).orEmpty()
+                    val flags = cols.getOrNull(2).orEmpty()
+                    if (ip.isNotBlank() && flags != "0x0" && ip != localIp &&
+                        (subnetPrefix == null || ip.startsWith("$subnetPrefix."))
+                    ) {
+                        result.add(ip)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return result
+    }
+
+    private suspend fun fetchAllLocations(locations: Collection<String>): List<DlnaDevice> {
+        if (locations.isEmpty()) return emptyList()
+        return coroutineScope {
+            locations.distinct().map { loc ->
+                async(Dispatchers.IO) {
+                    fetchDeviceDescription(loc)
+                }
+            }.awaitAll().filterNotNull().distinctBy { it.udn }
+        }
+    }
+
+    suspend fun probeHostsForDlna(hosts: Collection<String>): List<DlnaDevice> = coroutineScope {
+        val gate = Semaphore(16)
+        val tasks = mutableListOf<kotlinx.coroutines.Deferred<DlnaDevice?>>()
+        for (ip in hosts.distinct()) {
+            for ((port, paths) in knownDmrPaths) {
+                tasks += async(Dispatchers.IO) {
+                    gate.withPermit {
+                        if (!isTcpPortOpen(ip, port, timeoutMs = 180)) return@withPermit null
+                        for (path in paths) {
+                            val dev = fetchDeviceDescription("http://$ip:$port$path")
+                            if (dev != null) return@withPermit dev
+                        }
+                        null
+                    }
+                }
+            }
+        }
+        tasks.awaitAll().filterNotNull().distinctBy { it.udn }
+    }
+
+    private suspend fun scanSubnetForDlna(localIp: String, skipHosts: Set<String>): List<DlnaDevice> {
+        val prefix = localIp.substringBeforeLast('.')
+        if (prefix.count { it == '.' } != 2) return emptyList()
+        val responsiveHosts: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
+        val probePorts = listOf(52323, 7676, 9197, 49152, 49153, 55000)
+
+        coroutineScope {
+            val gate = Semaphore(64)
+            val jobs = (1..254).mapNotNull { hostOctet ->
+                val ip = "$prefix.$hostOctet"
+                if (ip == localIp || ip in skipHosts) return@mapNotNull null
+                async(Dispatchers.IO) {
+                    gate.withPermit {
+                        for (p in probePorts) {
+                            if (isTcpPortOpen(ip, p, timeoutMs = 130)) {
+                                responsiveHosts.add(ip)
+                                break
+                            }
+                        }
+                    }
+                }
+            }
+            jobs.awaitAll()
+        }
+
+        if (responsiveHosts.isEmpty()) return emptyList()
+        return probeHostsForDlna(responsiveHosts)
+    }
+
+    private fun isTcpPortOpen(ip: String, port: Int, timeoutMs: Int): Boolean {
+        return try {
+            Socket().use { sock ->
+                sock.connect(InetSocketAddress(ip, port), timeoutMs)
+                true
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun loadCachedLocations(context: Context): Set<String> {
+        return try {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.getStringSet(PREF_CACHED_LOCATIONS, emptySet())?.toSet().orEmpty()
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
+    private fun saveCachedLocations(context: Context, locations: List<String>) {
+        try {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val ordered = LinkedHashSet<String>()
+            ordered.addAll(loadCachedLocations(context))
+            locations.forEach {
+                ordered.remove(it)
+                ordered.add(it)
+            }
+            val bounded = ordered.toList().takeLast(8).toSet()
+            prefs.edit { putStringSet(PREF_CACHED_LOCATIONS, bounded) }
+        } catch (_: Exception) {
+        }
+    }
+
+    internal fun extractHeader(raw: String, headerName: String): String? {
         val prefix = "$headerName:"
         for (line in raw.lines()) {
             val trimmed = line.trim()
@@ -164,10 +473,11 @@ object DlnaCastEngine {
     private fun fetchDeviceDescription(locationUrl: String): DlnaDevice? {
         return try {
             val req = Request.Builder().url(locationUrl).get().build()
-            val resp = app.baseClient.newCall(req).execute()
+            val resp = probeXmlClient.newCall(req).execute()
             resp.use { r ->
                 if (!r.isSuccessful) return null
-                val xml = r.body.string()
+                // A malicious or broken LAN device must not be able to exhaust memory.
+                val xml = r.peekBody(512 * 1024L).string()
                 parseDeviceXml(locationUrl, xml)
             }
         } catch (e: Exception) {
@@ -177,11 +487,32 @@ object DlnaCastEngine {
     }
 
     internal fun parseDeviceXml(locationUrl: String, xml: String): DlnaDevice? {
+        if (xml.length > 512 * 1024) return null
         val doc = try {
             val factory = DocumentBuilderFactory.newInstance().apply {
                 isNamespaceAware = false
+                isExpandEntityReferences = false
+                // Android's Harmony parser throws UnsupportedOperationException for XInclude;
+                // an unwrapped call here rejects every DLNA device description.
+                runCatching { isXIncludeAware = false }
+                // Device descriptions are untrusted LAN input; refuse DTDs and external entities.
+                runCatching {
+                    setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+                }
+                runCatching {
+                    setFeature("http://xml.org/sax/features/external-general-entities", false)
+                }
+                runCatching {
+                    setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+                }
+                runCatching {
+                    setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+                }
             }
-            factory.newDocumentBuilder().parse(InputSource(StringReader(xml)))
+            val builder = factory.newDocumentBuilder().apply {
+                setEntityResolver { _, _ -> InputSource(StringReader("")) }
+            }
+            builder.parse(InputSource(StringReader(xml)))
         } catch (e: Exception) {
             Log.d(TAG, "XML parse error for $locationUrl: ${e.message}")
             return null
@@ -204,6 +535,7 @@ object DlnaCastEngine {
 
         var avTransportUrl: String? = null
         var renderingControlUrl: String? = null
+        var connectionManagerUrl: String? = null
 
         val serviceNodes = doc.getElementsByTagName("service")
         for (i in 0 until serviceNodes.length) {
@@ -223,13 +555,18 @@ object DlnaCastEngine {
                 avTransportUrl = controlUrl
             } else if (serviceType.contains("RenderingControl", ignoreCase = true) && controlUrl.isNotBlank()) {
                 renderingControlUrl = controlUrl
+            } else if (serviceType.contains("ConnectionManager", ignoreCase = true) && controlUrl.isNotBlank()) {
+                connectionManagerUrl = controlUrl
             }
         }
 
         val rawAvUrl = avTransportUrl ?: return null
-        val base = urlBase?.takeIf { it.isNotBlank() } ?: locationUrl
+        val base = urlBase?.takeIf { it.isNotBlank() }
+            ?.let { if (it.endsWith("/")) it else "$it/" }
+            ?: locationUrl
         val resolvedAvUrl = resolveUrl(base, rawAvUrl)
         val resolvedRcUrl = renderingControlUrl?.let { resolveUrl(base, it) }
+        val resolvedCmUrl = connectionManagerUrl?.let { resolveUrl(base, it) }
         val host = runCatching { URI(locationUrl).host }.getOrNull().orEmpty()
 
         return DlnaDevice(
@@ -241,12 +578,19 @@ object DlnaCastEngine {
             host = host,
             avTransportControlUrl = resolvedAvUrl,
             renderingControlUrl = resolvedRcUrl,
+            connectionManagerControlUrl = resolvedCmUrl,
         )
     }
 
-    private fun resolveUrl(base: String, relative: String): String {
+    internal fun resolveUrl(base: String, relative: String): String {
         return try {
-            URI(base).resolve(relative).toString()
+            val baseUri = URI(base)
+            val safeBase = if (baseUri.path.isNullOrEmpty() && !base.endsWith("/")) {
+                URI("$base/")
+            } else {
+                baseUri
+            }
+            safeBase.resolve(relative).toString()
         } catch (_: Exception) {
             relative
         }
@@ -359,6 +703,17 @@ object DlnaCastEngine {
         )
     }
 
+    suspend fun getSinkProtocolInfo(device: DlnaDevice): String? = withContext(Dispatchers.IO) {
+        val cmUrl = device.connectionManagerControlUrl ?: return@withContext null
+        sendSoapAction(
+            controlUrl = cmUrl,
+            serviceType = CONNECTION_MANAGER_SERVICE,
+            action = "GetProtocolInfo",
+            bodyXml = "",
+            client = capabilityClient,
+        ).getOrNull()?.let { extractXmlTag(it, "SinkProtocolInfo") }
+    }
+
     suspend fun getVolume(device: DlnaDevice): Int? = withContext(Dispatchers.IO) {
         val rcUrl = device.renderingControlUrl ?: return@withContext null
         val xml = sendSoapAction(
@@ -387,6 +742,7 @@ object DlnaCastEngine {
         serviceType: String,
         action: String,
         bodyXml: String,
+        client: OkHttpClient = localSoapClient,
     ): Result<String> {
         val envelope = """<?xml version="1.0" encoding="utf-8"?>
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
@@ -397,26 +753,29 @@ object DlnaCastEngine {
   </s:Body>
 </s:Envelope>"""
 
-        return try {
-            val req = Request.Builder()
-                .url(controlUrl)
-                .header("Content-Type", "text/xml; charset=\"utf-8\"")
-                .header("SOAPACTION", "\"$serviceType#$action\"")
-                .post(envelope.toRequestBody("text/xml; charset=utf-8".toMediaType()))
-                .build()
+        return synchronized(soapLock) {
+            try {
+                val req = Request.Builder()
+                    .url(controlUrl)
+                    .header("Content-Type", "text/xml; charset=\"utf-8\"")
+                    .header("SOAPACTION", "\"$serviceType#$action\"")
+                    .header("Connection", "close")
+                    .post(envelope.toRequestBody("text/xml; charset=utf-8".toMediaType()))
+                    .build()
 
-            app.baseClient.newCall(req).execute().use { resp ->
-                val text = resp.body.string()
-                if (resp.isSuccessful) {
-                    Result.success(text)
-                } else {
-                    Log.w(TAG, "SOAP $action failed (${resp.code}): $text")
-                    Result.failure(IllegalStateException("UPnP $action error ${resp.code}"))
+                client.newCall(req).execute().use { resp ->
+                    val text = resp.peekBody(512 * 1024L).string()
+                    if (resp.isSuccessful) {
+                        Result.success(text)
+                    } else {
+                        Log.w(TAG, "SOAP $action failed (${resp.code}): $text")
+                        Result.failure(IllegalStateException("UPnP $action error ${resp.code}"))
+                    }
                 }
+            } catch (e: Exception) {
+                Log.w(TAG, "SOAP $action exception: ${e.message}")
+                Result.failure(e)
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "SOAP $action exception: ${e.message}")
-            Result.failure(e)
         }
     }
 
@@ -427,7 +786,8 @@ object DlnaCastEngine {
         subtitleUrl: String?,
         supportsRange: Boolean = true,
     ): String {
-        val safeTitle = escapeXml(title.ifBlank { "CloudStream Video" })
+        val cleanedTitle = title.replace(Regex("[\\r\\n\\t]+"), " ").trim().take(120)
+        val safeTitle = escapeXml(cleanedTitle.ifBlank { "CloudStream Video" })
         val safeUrl = escapeXml(mediaUrl)
         val safeMime = escapeXml(mimeType)
         val opFlag = if (supportsRange) "01" else "00"
@@ -461,13 +821,15 @@ object DlnaCastEngine {
 
     internal fun parseDlnaTimeMs(raw: String?): Long {
         if (raw.isNullOrBlank()) return 0L
-        val clean = raw.trim().substringBefore('.')
+        val trimmed = raw.trim()
+        if (trimmed.startsWith("-")) return 0L
+        val clean = trimmed.substringBefore('.')
         val parts = clean.split(':')
         if (parts.size != 3) return 0L
         val h = parts[0].toLongOrNull() ?: return 0L
         val m = parts[1].toLongOrNull() ?: return 0L
         val s = parts[2].toLongOrNull() ?: return 0L
-        return ((h * 3600L) + (m * 60L) + s) * 1000L
+        return (((h * 3600L) + (m * 60L) + s) * 1000L).coerceAtLeast(0L)
     }
 
     private fun extractXmlTag(xml: String, tagName: String): String? {

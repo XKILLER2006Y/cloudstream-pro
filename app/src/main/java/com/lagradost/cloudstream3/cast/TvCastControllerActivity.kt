@@ -66,6 +66,7 @@ class TvCastControllerActivity : AppCompatActivity() {
         val subsBtn = findViewById<MaterialButton>(R.id.tv_cast_subtitles)
         val volDownBtn = findViewById<ImageButton>(R.id.tv_cast_vol_down)
         val volUpBtn = findViewById<ImageButton>(R.id.tv_cast_vol_up)
+        val nextBtn = findViewById<ImageButton>(R.id.tv_cast_next)
 
         backBtn.setOnClickListener { finish() }
 
@@ -76,9 +77,17 @@ class TvCastControllerActivity : AppCompatActivity() {
 
         rew10Btn.setOnClickListener { TvCastManager.seekBy(-10_000L) }
         fwd10Btn.setOnClickListener { TvCastManager.seekBy(10_000L) }
-        playPauseBtn.setOnClickListener { TvCastManager.togglePlayPause() }
+        playPauseBtn.setOnClickListener {
+            val currentUi = TvCastManager.state.value
+            if (!currentUi.isPlaying && !currentUi.isBuffering && !currentUi.errorMessage.isNullOrBlank()) {
+                TvCastManager.switchLink(currentUi.currentLinkIndex)
+            } else {
+                TvCastManager.togglePlayPause()
+            }
+        }
         volDownBtn.setOnClickListener { TvCastManager.adjustVolume(-5) }
         volUpBtn.setOnClickListener { TvCastManager.adjustVolume(5) }
+        nextBtn.setOnClickListener { TvCastManager.playNextEpisode() }
 
         seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -150,31 +159,59 @@ class TvCastControllerActivity : AppCompatActivity() {
 
                 if (ui.posterUrl != lastLoadedPoster) {
                     lastLoadedPoster = ui.posterUrl
-                    posterView.loadImage(ui.posterUrl)
+                    if (ui.posterUrl.isNullOrBlank()) {
+                        posterView.setImageResource(R.drawable.ic_baseline_tv_24)
+                    } else {
+                        posterView.loadImage(ui.posterUrl)
+                    }
                 }
 
                 errorView.isVisible = !ui.errorMessage.isNullOrBlank()
                 errorView.text = ui.errorMessage.orEmpty()
 
                 bufferingBar.isVisible = ui.isBuffering
-                playPauseBtn.setImageResource(
-                    if (ui.isPlaying) R.drawable.ic_baseline_pause_24
-                    else R.drawable.ic_baseline_play_arrow_24
-                )
+                playPauseBtn.alpha = if (ui.isBuffering) 0.55f else 1f
+                if (ui.isBuffering) {
+                    playPauseBtn.setImageDrawable(null)
+                } else {
+                    playPauseBtn.setImageResource(
+                        if (ui.isPlaying) R.drawable.ic_baseline_pause_24
+                        else R.drawable.ic_baseline_play_arrow_24
+                    )
+                }
+                val controlsReady = ui.isMediaLoaded && !ui.isBuffering
+                rew10Btn.isEnabled = controlsReady
+                fwd10Btn.isEnabled = controlsReady
+                rew10Btn.alpha = if (controlsReady) 1f else 0.45f
+                fwd10Btn.alpha = if (controlsReady) 1f else 0.45f
 
                 val dur = ui.durationMs.coerceAtLeast(0L)
                 val pos = ui.positionMs.coerceIn(0L, dur.takeIf { it > 0L } ?: Long.MAX_VALUE)
                 if (!isUserSeeking) {
-                    seekBar.max = dur.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
-                    seekBar.progress = pos.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                    if (dur > 0L) {
+                        seekBar.isEnabled = true
+                        seekBar.max = dur.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
+                        seekBar.progress = pos.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                    } else {
+                        seekBar.isEnabled = false
+                        seekBar.max = 100
+                        seekBar.progress = 0
+                    }
                     posView.text = DlnaCastEngine.formatDlnaTime(pos)
                 }
-                durView.text = DlnaCastEngine.formatDlnaTime(dur)
+                durView.text = if (dur > 0L) DlnaCastEngine.formatDlnaTime(dur) else "--:--:--"
 
                 sourcesBtn.isVisible = ui.links.size > 1
                 subsBtn.isVisible = ui.subtitles.isNotEmpty()
-                val hasVolumeControl = (ui.activeDevice as? TvCastManager.TvDevice.Dlna)
+                nextBtn.isVisible = ui.hasNext
+                nextBtn.isEnabled = controlsReady
+                nextBtn.alpha = if (controlsReady) 1f else 0.45f
+                val dlnaVolume = (ui.activeDevice as? TvCastManager.TvDevice.Dlna)
                     ?.device?.renderingControlUrl != null
+                // Matrix point 6 needs volume from the phone on the Chromecast path too; the
+                // manager already routes adjustVolume to setStreamVolume for Cast sessions.
+                val hasVolumeControl = dlnaVolume ||
+                    ui.activeDevice is TvCastManager.TvDevice.Chromecast
                 volDownBtn.isVisible = hasVolumeControl
                 volUpBtn.isVisible = hasVolumeControl
             }

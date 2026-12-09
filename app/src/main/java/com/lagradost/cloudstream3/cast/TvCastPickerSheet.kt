@@ -1,6 +1,8 @@
 package com.lagradost.cloudstream3.cast
 
 import android.app.Activity
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -8,15 +10,21 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.isVisible
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.utils.UIHelper.colorFromAttribute
 import com.lagradost.cloudstream3.utils.UIHelper.dismissSafe
+import com.lagradost.cloudstream3.utils.UIHelper.toPx
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -31,9 +39,30 @@ object TvCastPickerSheet {
         lifecycleOwner: LifecycleOwner,
         onDeviceSelected: ((TvCastManager.TvDevice) -> Unit)? = null,
     ) {
-        val view = LayoutInflater.from(activity).inflate(R.layout.dialog_tv_cast_picker, null)
+        val view = LayoutInflater.from(activity)
+            .inflate(R.layout.dialog_tv_cast_picker, android.widget.FrameLayout(activity), false)
         val dialog = BottomSheetDialog(activity)
         dialog.setContentView(view)
+
+        val surfaceBase = activity.colorFromAttribute(R.attr.primaryGrayBackground)
+        val cornerRadius = 24.toPx.toFloat()
+        val sheetBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(ColorUtils.setAlphaComponent(surfaceBase, 248))
+            cornerRadii = floatArrayOf(
+                cornerRadius, cornerRadius,
+                cornerRadius, cornerRadius,
+                0f, 0f,
+                0f, 0f
+            )
+            setStroke(1.toPx, ColorUtils.setAlphaComponent(Color.WHITE, 36))
+        }
+        view.background = sheetBg
+        (view.parent as? View)?.setBackgroundColor(Color.TRANSPARENT)
+        dialog.window?.apply {
+            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
+            setDimAmount(0.55f)
+        }
 
         val scanningBar = view.findViewById<ProgressBar>(R.id.cast_picker_scanning)
         val refreshBtn = view.findViewById<ImageButton>(R.id.cast_picker_refresh)
@@ -94,7 +123,10 @@ object TvCastPickerSheet {
                     connectedCard.isVisible = false
                 }
 
-                adapter.submit(ui.discoveredDevices, ui.activeDevice?.id)
+                adapter.submit(
+                    ui.discoveredDevices.sortedBy { it is TvCastManager.TvDevice.Dlna },
+                    TvCastManager.getActiveDeviceId(activity)
+                )
                 emptyText.isVisible = !ui.isScanning && ui.discoveredDevices.isEmpty()
 
                 val hasDlna = ui.discoveredDevices.any { it is TvCastManager.TvDevice.Dlna }
@@ -104,9 +136,12 @@ object TvCastPickerSheet {
 
         dialog.setOnDismissListener {
             job.cancel()
-            TvCastManager.stopCastRouteScan(activity)
+            // Cancel the in-flight SSDP/NSD scan too; a dismissed sheet must not keep scanning.
+            TvCastManager.stopScan(activity)
         }
 
+        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        dialog.behavior.skipCollapsed = true
         dialog.show()
 
         TvCastManager.scanDevices(activity)
@@ -119,9 +154,16 @@ object TvCastPickerSheet {
         private var activeId: String? = null
 
         fun submit(newItems: List<TvCastManager.TvDevice>, currentActiveId: String?) {
+            val previousIds = items.map { it.id }
+            val newIds = newItems.map { it.id }
             items = newItems
             activeId = currentActiveId
-            notifyDataSetChanged()
+            if (previousIds == newIds) {
+                notifyItemRangeChanged(0, newItems.size)
+            } else {
+                notifyItemRangeRemoved(0, previousIds.size)
+                notifyItemRangeInserted(0, newIds.size)
+            }
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): DeviceVH {
@@ -137,6 +179,7 @@ object TvCastPickerSheet {
         }
 
         class DeviceVH(itemView: View) : RecyclerView.ViewHolder(itemView) {
+            private val card: MaterialCardView? = itemView as? MaterialCardView
             private val icon: ImageView = itemView.findViewById(R.id.cast_device_icon)
             private val name: TextView = itemView.findViewById(R.id.cast_device_name)
             private val subtitle: TextView = itemView.findViewById(R.id.cast_device_subtitle)
@@ -150,6 +193,20 @@ object TvCastPickerSheet {
                 name.text = item.name
                 subtitle.text = item.subtitle
                 check.isVisible = isActive
+                val ctx = itemView.context
+                val primary = ctx.colorFromAttribute(R.attr.colorPrimary)
+                val defaultIconTint = ctx.colorFromAttribute(R.attr.textColor)
+                if (isActive) {
+                    card?.strokeColor = primary
+                    card?.strokeWidth = 2.toPx
+                    card?.setCardBackgroundColor(ColorUtils.setAlphaComponent(primary, 32))
+                    icon.setColorFilter(primary)
+                } else {
+                    card?.strokeColor = ColorUtils.setAlphaComponent(Color.WHITE, 34)
+                    card?.strokeWidth = 1.toPx
+                    card?.setCardBackgroundColor(ColorUtils.setAlphaComponent(Color.WHITE, 18))
+                    icon.setColorFilter(defaultIconTint)
+                }
                 icon.setImageResource(
                     if (item is TvCastManager.TvDevice.Dlna) R.drawable.ic_baseline_tv_24
                     else R.drawable.ic_cast_24

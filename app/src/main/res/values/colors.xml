@@ -2,9 +2,8 @@
 <resources>
     <!-- Apple Liquid Glass Palette - System Blue & Obsidian Glass -->
     <color name="colorPrimary">#0A84FF</color>
-    <color name="colorPrimarySecond">@color/colorPrimary</color>
-    <color name="colorSearch">#1C1C1E</color> <!-- Frosted Glass Container -->
-    <color name="colorOngoing">#64D2FF</color> <!-- Apple Electric Sky / Cyan -->
+<!-- Frosted Glass Container -->
+<!-- Apple Electric Sky / Cyan -->
     <color name="colorPrimaryDark">#0071E3</color>
     <color name="colorAccent">#0A84FF</color> <!-- Apple Neon Cyan -->
 
@@ -16,9 +15,9 @@
     <color name="textColor">#FFFFFF</color> <!-- Crisp Pure White Text -->
     <color name="grayTextColor">#8E8E93</color> <!-- Apple Secondary Label Slate -->
     <color name="grayShimmer">#16171C</color> <!-- Neutral Cinema Obsidian Shimmer -->
-    <color name="shimmerHighlight">#262830</color> <!-- Subtle Neutral Shimmer Highlight -->
+<!-- Subtle Neutral Shimmer Highlight -->
 
-    <color name="searchColorTransparent">#1FFFFFFF</color> <!-- Translucent Glass Sheen -->
+<!-- Translucent Glass Sheen -->
     <color name="transparent">#00000000</color>
 
     <color name="white">#FFF</color>
@@ -29,18 +28,10 @@
     <color name="whiteText">#FFF</color>
     <color name="blackText">#000</color>
 
-    <color name="progressBackgroundColor">#1AFFFFFF</color>
-
-    <color name="dubColorText">#121950</color> <!--3b65f5 f18c82 8294F1-->
-    <color name="amoledModeLight">#121213</color>
-
-    <color name="dubColorBg">#3B65F5</color>
+<color name="dubColorText">#121950</color> <!--3b65f5 f18c82 8294F1-->
+<color name="dubColorBg">#3B65F5</color>
     <color name="subColorText">#571711</color> <!--F53B66 FA3D79-->
-    <color name="subColorBg">#F53B66</color>
-    <color name="typeColorText">#BEC8FF</color>
-    <color name="typeColorBg">#3700B3</color>
-
-    <!--
+<!--
     <color name="ratingColor">#4C3115</color>
     <color name="ratingColorBg">#FFA662</color>
     -->
@@ -51,8 +42,7 @@
     <color name="video_button_ripple">#32FFFFFF</color>
 
     <color name="black_overlay">#66000000</color>
-    <color name="darkBarTransparent">#C0121212</color>
-    <color name="skipOpTransparent">#4D121212</color>
+<color name="skipOpTransparent">#4D121212</color>
     <color name="darkBar">#121212</color>
     <color name="videoProgress">#66B5B5B5</color> <!--66B5B5B5-->
     <!--<color name="videoCache">#663D50FA</color>--> <!--66B5B5B5-->
@@ -69,16 +59,13 @@
     <color name="lightItemBackground">#E3E6EE</color>
     <color name="lightTextColor">#0F1117</color>
     <color name="lightGrayTextColor">#5A6170</color>
-    <color name="lightIconColor">#474E5C</color>
-
-    <!--Dracula Theme-->
+<!--Dracula Theme-->
     <color name="DraculaPrimaryGrayBackground">#414450</color>
     <color name="DraculaBitDarkerGrayBackground">#282a36</color>
     <color name="DraculaGrayBackground">#44475A</color>
     <color name="DraculaItemBackground">#373844</color>
     <color name="DraculaTextColor">#F8F8F2</color>
-    <color name="DraculaGrayTextColor">#6272A4</color>
-    <color name="DraculaIconColor">#6272A4</color>
+<color name="DraculaIconColor">#6272A4</color>
 
     <!-- Lavender Dreams Theme -->
     <color name="LavenderPrimaryGrayBackground">#f7eefc</color>
@@ -86,8 +73,7 @@
     <color name="LavenderGrayBackground">#b794f6</color>
     <color name="LavenderItemBackground">#f8f5ff</color>
     <color name="LavenderTextColor">#2d1b47</color>
-    <color name="LavenderGrayTextColor">#9ab3ff</color>
-    <color name="LavenderIconColor">#7c3aed</color>
+<color name="LavenderIconColor">#7c3aed</color>
 
     <!--Silent Blue Theme-->
     <color name="SilentBluePrimaryGrayBackground">#282f49</color>
@@ -95,12 +81,10 @@
     <color name="SilentBlueGrayBackground">#3A446A</color>
     <color name="SilentBlueItemBackground">#3A446A</color>
     <color name="SilentBlueTextColor">#E0E1F3</color>
-    <color name="SilentBlueGrayTextColor">#7B83B0</color>
-    <color name="SilentBlueIconColor">#7B83B0</color>
+<color name="SilentBlueIconColor">#7B83B0</color>
 
     <!--Other Colors -->
-    <color name="colorPrimaryBlue">#0A84FF</color>
-    <color name="colorPrimaryRed">#FF453A</color>
+<color name="colorPrimaryRed">#FF453A</color>
     <color name="colorPrimaryPurple">#BF5AF2</color>
     <color name="colorPrimaryGreen">#30D158</color>
     <color name="colorPrimaryGreenApple">#32D74B</color>

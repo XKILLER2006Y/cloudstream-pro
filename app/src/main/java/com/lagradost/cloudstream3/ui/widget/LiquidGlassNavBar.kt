@@ -34,6 +34,12 @@ import com.lagradost.cloudstream3.utils.LiquidGlassRuntimeConfig
 import com.lagradost.cloudstream4.theme.LiquidGlassConfig
 import kotlin.math.abs
 import kotlin.math.min
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withTranslation
+import androidx.core.graphics.withSave
+import androidx.core.graphics.withClip
+import androidx.core.graphics.toColorInt
+import androidx.core.view.isVisible
 
 class LiquidGlassNavBar @JvmOverloads constructor(
     context: Context,
@@ -270,7 +276,7 @@ class LiquidGlassNavBar @JvmOverloads constructor(
         }
 
         val intervalMs = 32L
-        if (now - lastCaptureTime >= intervalMs && isShown && visibility == VISIBLE && alpha > 0.01f && width > 0 && height > 0) {
+        if (now - lastCaptureTime >= intervalMs && isShown && isVisible && alpha > 0.01f && width > 0 && height > 0) {
             lastCaptureTime = now
             captureBackdrop(pipeline)
         }
@@ -511,6 +517,11 @@ class LiquidGlassNavBar @JvmOverloads constructor(
         return super.onTouchEvent(event)
     }
 
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
     private fun registerPreDrawListener() {
         if (!isPreDrawRegistered && viewTreeObserver.isAlive) {
             viewTreeObserver.addOnPreDrawListener(preDrawListener)
@@ -577,9 +588,9 @@ class LiquidGlassNavBar @JvmOverloads constructor(
             recycleCpuBitmaps()
             try {
                 val wh = dw * dh
-                downscaleBitmap = Bitmap.createBitmap(dw, dh, Bitmap.Config.ARGB_8888)
+                downscaleBitmap = createBitmap(dw, dh)
                 downscaleCanvas = Canvas(downscaleBitmap!!)
-                blurredBitmap = Bitmap.createBitmap(dw, dh, Bitmap.Config.ARGB_8888)
+                blurredBitmap = createBitmap(dw, dh)
                 pixelBuffer = IntArray(wh)
                 blurR = IntArray(wh)
                 blurG = IntArray(wh)
@@ -746,10 +757,9 @@ class LiquidGlassNavBar @JvmOverloads constructor(
                 recCanvas.clipRect(0, 0, width, height)
                 recCanvas.drawColor(windowBgColor)
                 parentGroup.background?.let { bg ->
-                    val s = recCanvas.save()
-                    recCanvas.translate(-myLeft, -myTop)
-                    bg.draw(recCanvas)
-                    recCanvas.restoreToCount(s)
+                    recCanvas.withTranslation(-myLeft, -myTop) {
+                        bg.draw(recCanvas)
+                    }
                 }
 
                 for (i in 0 until parentGroup.childCount) {
@@ -761,10 +771,9 @@ class LiquidGlassNavBar @JvmOverloads constructor(
                     val cBottom = cTop + child.height
                     if (cRight <= myLeft || cLeft >= myRight || cBottom <= myTop || cTop >= myBottom) continue
 
-                    val s = recCanvas.save()
-                    recCanvas.translate(cLeft - myLeft, cTop - myTop)
-                    child.draw(recCanvas)
-                    recCanvas.restoreToCount(s)
+                    recCanvas.withTranslation(cLeft - myLeft, cTop - myTop) {
+                        child.draw(recCanvas)
+                    }
                 }
             } finally {
                 holder.renderNode.endRecording()
@@ -860,17 +869,17 @@ class LiquidGlassNavBar @JvmOverloads constructor(
 
             BackdropPipeline.GPU_FROSTED_RENDER_NODE -> {
                 val holder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) hardwareBackdropHolder else null
-                canvas.save()
-                canvas.clipPath(pillPath)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && holder != null && holder.hasRecordedFrame) {
-                    canvas.drawRenderNode(holder.renderNode)
-                } else {
-                    canvas.drawRoundRect(glassRect, cornerRadius, cornerRadius, fallbackGlassPaint)
+                canvas.withSave {
+                    clipPath(pillPath)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && holder != null && holder.hasRecordedFrame) {
+                        drawRenderNode(holder.renderNode)
+                    } else {
+                        drawRoundRect(glassRect, cornerRadius, cornerRadius, fallbackGlassPaint)
+                    }
+                    drawRoundRect(glassRect, cornerRadius, cornerRadius, tintPaint)
+                    drawRoundRect(specularRect, cornerRadius, cornerRadius * 0.4f, specularPaint)
+                    drawClassicLensPill(this)
                 }
-                canvas.drawRoundRect(glassRect, cornerRadius, cornerRadius, tintPaint)
-                canvas.drawRoundRect(specularRect, cornerRadius, cornerRadius * 0.4f, specularPaint)
-                drawClassicLensPill(canvas)
-                canvas.restore()
 
                 canvas.drawRoundRect(outerBorderRect, outerRadius, outerRadius, outerBorderPaint)
                 canvas.drawRoundRect(innerRimRect, innerRadius, innerRadius, innerRimPaint)
@@ -880,18 +889,18 @@ class LiquidGlassNavBar @JvmOverloads constructor(
                 if (blurredBitmap == null && width > 0 && height > 0) {
                     allocateCpuBitmaps(width, height)
                 }
-                canvas.save()
-                canvas.clipPath(pillPath)
-                val blur = blurredBitmap
-                if (hasValidCpuBackdrop && blur != null && !blur.isRecycled) {
-                    canvas.drawBitmap(blur, null, glassRect, backdropPaint)
-                } else {
-                    canvas.drawRoundRect(glassRect, cornerRadius, cornerRadius, fallbackGlassPaint)
+                canvas.withSave {
+                    clipPath(pillPath)
+                    val blur = blurredBitmap
+                    if (hasValidCpuBackdrop && blur != null && !blur.isRecycled) {
+                        drawBitmap(blur, null, glassRect, backdropPaint)
+                    } else {
+                        drawRoundRect(glassRect, cornerRadius, cornerRadius, fallbackGlassPaint)
+                    }
+                    drawRoundRect(glassRect, cornerRadius, cornerRadius, tintPaint)
+                    drawRoundRect(specularRect, cornerRadius, cornerRadius * 0.4f, specularPaint)
+                    drawClassicLensPill(this)
                 }
-                canvas.drawRoundRect(glassRect, cornerRadius, cornerRadius, tintPaint)
-                canvas.drawRoundRect(specularRect, cornerRadius, cornerRadius * 0.4f, specularPaint)
-                drawClassicLensPill(canvas)
-                canvas.restore()
 
                 canvas.drawRoundRect(outerBorderRect, outerRadius, outerRadius, outerBorderPaint)
                 canvas.drawRoundRect(innerRimRect, innerRadius, innerRadius, innerRimPaint)
@@ -917,13 +926,12 @@ class LiquidGlassNavBar @JvmOverloads constructor(
     }
 
     private fun drawFallbackPill(canvas: Canvas) {
-        canvas.save()
-        canvas.clipPath(pillPath)
-        canvas.drawRoundRect(glassRect, cornerRadius, cornerRadius, fallbackGlassPaint)
-        canvas.drawRoundRect(glassRect, cornerRadius, cornerRadius, tintPaint)
-        canvas.drawRoundRect(specularRect, cornerRadius, cornerRadius * 0.4f, specularPaint)
-        drawClassicLensPill(canvas)
-        canvas.restore()
+        canvas.withClip(pillPath) {
+            drawRoundRect(glassRect, cornerRadius, cornerRadius, fallbackGlassPaint)
+            drawRoundRect(glassRect, cornerRadius, cornerRadius, tintPaint)
+            drawRoundRect(specularRect, cornerRadius, cornerRadius * 0.4f, specularPaint)
+            drawClassicLensPill(this)
+        }
 
         canvas.drawRoundRect(outerBorderRect, outerRadius, outerRadius, outerBorderPaint)
         canvas.drawRoundRect(innerRimRect, innerRadius, innerRadius, innerRimPaint)
@@ -1085,7 +1093,7 @@ class LiquidGlassNavBar @JvmOverloads constructor(
                     return tv.data
                 }
             }
-            return Color.parseColor("#070709")
+            return "#070709".toColorInt()
         }
 
         private const val LIQUID_GLASS_AGSL = """

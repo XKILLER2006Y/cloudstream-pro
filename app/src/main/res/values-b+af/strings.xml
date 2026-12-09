@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="action_remove_from_bookmarks">Verwyder</string>
-    <string name="player_speed_text_format" formatted="true">Spoed (%.2fx)</string>
-    <string name="error_bookmarks_text">Boekmerke</string>
-    <string name="download_started">Aflaai het begin</string>
-    <string name="home_next_random_img_des">Volgende lukraak</string>
-    <string name="preview_background_img_des">Voorskou Agtergrond</string>
+<string name="player_speed_text_format" formatted="true">Spoed (%.2fx)</string>
+<string name="download_started">Aflaai het begin</string>
+<string name="preview_background_img_des">Voorskou Agtergrond</string>
     <string name="play_movie_button">Speel Fliek</string>
     <string name="subs_hold_to_reset_to_default">Hou in om terug te stel na standaard</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dh %2$dm</string>
@@ -20,19 +17,15 @@
     <string name="home_more_info">Meer inligting</string>
     <string name="title_downloads">Aflaaie</string>
     <string name="subs_auto_select_language">Outo-kies taal</string>
-    <string name="error_loading_links_toast">Kon nie skakels laai nie</string>
-    <string name="subs_edge_type">Rand tipe</string>
+<string name="subs_edge_type">Rand tipe</string>
     <string name="download_done">Klaar Afgelaai</string>
     <string name="continue_watching">Kyk verder</string>
     <string name="new_update_format" formatted="true">Nuwe opdatering gevind! \n%1$s -&gt; %2$s</string>
     <string name="subs_download_languages">Laai Tale af</string>
-    <string name="search_provider_text_providers">Soek deur verskaffers te gebruik</string>
-    <string name="go_back_img_des">Gaan terug</string>
+<string name="go_back_img_des">Gaan terug</string>
     <string name="downloading">Laai tans af</string>
-    <string name="episode_more_options_des">Meer Opsies</string>
-    <string name="play_episode">Speel Episode</string>
-    <string name="player_speed">Spelerspoed</string>
-    <string name="benene_count_text">%d Benenes gegee aan devs</string>
+<string name="play_episode">Speel Episode</string>
+<string name="benene_count_text">%d Benenes gegee aan devs</string>
     <string name="type_watching">Kyk tans</string>
     <string name="result_tags">Genres</string>
     <string name="episode_poster_img_des">Episode plakkaat</string>
@@ -83,8 +76,7 @@
     <string name="sort_save">Stoor</string>
     <string name="download_failed">Aflaai het misluk</string>
     <string name="result_share">Deel</string>
-    <string name="home_main_poster_img_des">Hoofplakkaat</string>
-    <string name="pick_source">Bronne</string>
+<string name="pick_source">Bronne</string>
     <string name="title_settings">Instellings</string>
     <string name="title_search">Soek</string>
     <string name="loading">Laai tans…</string>
@@ -100,8 +92,7 @@
     <string name="action_add_to_bookmarks">Stel kykstatus</string>
     <string name="play_with_app_name">Speel met CloudStream</string>
     <string name="subs_subtitle_elevation">Onderskrif hoogte</string>
-    <string name="search_provider_text_types">Soek met behulp van tipes</string>
-    <string name="subs_import_text" formatted="true">Voer lettertipes in deur dit in %s te plaas</string>
+<string name="subs_import_text" formatted="true">Voer lettertipes in deur dit in %s te plaas</string>
     <string name="cast_format" formatted="true">Rolverdeling: %s</string>
     <string name="subscribe_tooltip">Nuwe episode notifikasie</string>
     <string name="free_storage">Gratis</string>
@@ -110,8 +101,7 @@
     <string name="cancel">Kanselleer</string>
     <string name="actor_background">Agtergrond</string>
     <string name="previous">Vorige</string>
-    <string name="settings_info">Inligting</string>
-    <string name="edit">Wysig</string>
+<string name="edit">Wysig</string>
     <string name="season">Seisoen</string>
     <string name="select_all">Kies Alles</string>
     <string name="downloads_delete_select">Kies items om te verwyder</string>

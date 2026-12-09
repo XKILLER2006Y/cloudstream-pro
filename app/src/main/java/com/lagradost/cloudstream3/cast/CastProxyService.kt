@@ -1,15 +1,18 @@
 package com.lagradost.cloudstream3.cast
 
+import android.Manifest
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.PendingIntentCompat
@@ -47,8 +50,12 @@ class CastProxyService : Service() {
         const val ACTION_STOP_CAST = "com.lagradost.cloudstream3.cast.ACTION_STOP_CAST"
 
         fun start(context: Context) {
-            val intent = Intent(context, CastProxyService::class.java)
-            ContextCompat.startForegroundService(context, intent)
+            try {
+                val intent = Intent(context, CastProxyService::class.java)
+                ContextCompat.startForegroundService(context, intent)
+            } catch (e: Exception) {
+                android.util.Log.w("CastProxyService", "Cannot start foreground service from background: ${e.message}")
+            }
         }
 
         fun stop(context: Context) {
@@ -80,8 +87,33 @@ class CastProxyService : Service() {
         }
 
         stateJob = serviceScope.launch {
+            var lastNotifyKey: String? = null
+            var lastNotifyAtMs = 0L
             TvCastManager.state.collectLatest { uiState ->
                 safe {
+                    val hasNotifPerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                        ActivityCompat.checkSelfPermission(
+                            this@CastProxyService,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                    if (!hasNotifPerm) return@safe
+                    // Position polls land every ~2s. Only rebuild the notification when
+                    // something visible changed, and never more than once per 5s for position
+                    // alone; rebuilding + notify() on every poll wastes battery on the TV.
+                    val key = listOf(
+                        uiState.title,
+                        uiState.subtitle,
+                        uiState.activeDevice?.name,
+                        uiState.isPlaying,
+                        uiState.isBuffering,
+                        uiState.errorMessage,
+                        uiState.durationMs,
+                        uiState.positionMs / 5_000L,
+                    ).joinToString("|")
+                    val now = System.currentTimeMillis()
+                    if (key == lastNotifyKey && now - lastNotifyAtMs < 5_000L) return@safe
+                    lastNotifyKey = key
+                    lastNotifyAtMs = now
                     val manager = NotificationManagerCompat.from(this@CastProxyService)
                     manager.notify(NOTIFICATION_ID, buildNotification(uiState))
                 }
@@ -90,7 +122,11 @@ class CastProxyService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        if (intent == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        when (intent.action) {
             ACTION_TOGGLE_PLAY -> TvCastManager.togglePlayPause()
             ACTION_REWIND_10 -> TvCastManager.seekBy(-10_000L)
             ACTION_FORWARD_10 -> TvCastManager.seekBy(10_000L)
@@ -100,13 +136,20 @@ class CastProxyService : Service() {
                 return START_NOT_STICKY
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
         stateJob?.cancel()
         serviceScope.cancel()
         releaseLocks()
+        // stopSelf()/stopService() does not reliably clear the foreground notification on all
+        // OEM ROMs; the cast card would otherwise outlive the session.
+        runCatching {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+            NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
+        }
         super.onDestroy()
     }
 
@@ -144,17 +187,21 @@ class CastProxyService : Service() {
         }
     }
 
-    private fun actionPendingIntent(action: String, requestCode: Int): PendingIntent {
+    private fun actionPendingIntent(action: String, requestCode: Int): PendingIntent? {
         val intent = Intent(this, CastProxyService::class.java).apply {
             this.action = action
         }
-        return PendingIntentCompat.getService(
-            this,
-            requestCode,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT,
-            false
-        )!!
+        // getService can return null on some OEM ROMs; a missing action must degrade to a
+        // notification without that button instead of crashing the cast service.
+        return runCatching {
+            PendingIntentCompat.getService(
+                this,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT,
+                false
+            )
+        }.getOrNull()
     }
 
     private fun buildNotification(ui: TvCastManager.CastStateUi): Notification {
@@ -184,7 +231,7 @@ class CastProxyService : Service() {
         val playPauseIcon = if (ui.isPlaying) R.drawable.netflix_pause else R.drawable.ic_baseline_play_arrow_24
         val playPauseLabel = if (ui.isPlaying) "Pause" else "Play"
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_baseline_tv_24)
             .setContentTitle(titleText)
             .setContentText(statusText)
@@ -193,10 +240,19 @@ class CastProxyService : Service() {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .addAction(R.drawable.go_back_10, "-10s", actionPendingIntent(ACTION_REWIND_10, 101))
-            .addAction(playPauseIcon, playPauseLabel, actionPendingIntent(ACTION_TOGGLE_PLAY, 102))
-            .addAction(R.drawable.go_forward_10, "+10s", actionPendingIntent(ACTION_FORWARD_10, 103))
-            .addAction(R.drawable.ic_baseline_close_24, "Stop", actionPendingIntent(ACTION_STOP_CAST, 104))
-            .build()
+
+        actionPendingIntent(ACTION_REWIND_10, 101)?.let {
+            builder.addAction(R.drawable.go_back_10, "-10s", it)
+        }
+        actionPendingIntent(ACTION_TOGGLE_PLAY, 102)?.let {
+            builder.addAction(playPauseIcon, playPauseLabel, it)
+        }
+        actionPendingIntent(ACTION_FORWARD_10, 103)?.let {
+            builder.addAction(R.drawable.go_forward_10, "+10s", it)
+        }
+        actionPendingIntent(ACTION_STOP_CAST, 104)?.let {
+            builder.addAction(R.drawable.ic_baseline_close_24, "Stop", it)
+        }
+        return builder.build()
     }
 }

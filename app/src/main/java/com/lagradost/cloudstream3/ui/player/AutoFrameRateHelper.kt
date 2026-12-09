@@ -68,42 +68,40 @@ object AutoFrameRateHelper {
         val window = activity.window ?: return
 
         // Android 6.0+ (API 23+) Display.Mode selection
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
-                val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    activity.display ?: window.context.display
-                } else {
-                    @Suppress("DEPRECATION")
-                    window.windowManager.defaultDisplay
-                } ?: return
+        try {
+            val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                activity.display ?: window.context.display
+            } else {
+                @Suppress("DEPRECATION")
+                window.windowManager.defaultDisplay
+            } ?: return
 
-                val currentMode = display.mode
-                val modes = display.supportedModes ?: return
-                val currentWidth = currentMode.physicalWidth
-                val currentHeight = currentMode.physicalHeight
+            val currentMode = display.mode
+            val modes = display.supportedModes ?: return
+            val currentWidth = currentMode.physicalWidth
+            val currentHeight = currentMode.physicalHeight
 
-                // Match modes that share the current resolution
-                val sameResModes = modes.filter {
-                    it.physicalWidth == currentWidth && it.physicalHeight == currentHeight
-                }.ifEmpty { modes.toList() }
+            // Match modes that share the current resolution
+            val sameResModes = modes.filter {
+                it.physicalWidth == currentWidth && it.physicalHeight == currentHeight
+            }.ifEmpty { modes.toList() }
 
-                val targetRate = selectBestRefreshRate(frameRate, sameResModes.map { it.refreshRate }) ?: return
-                val bestMode = sameResModes.minByOrNull { abs(it.refreshRate - targetRate) } ?: return
+            val targetRate = selectBestRefreshRate(frameRate, sameResModes.map { it.refreshRate }) ?: return
+            val bestMode = sameResModes.minByOrNull { abs(it.refreshRate - targetRate) } ?: return
 
-                if (bestMode.modeId != currentMode.modeId) {
-                    if (!originalModes.containsKey(activity)) {
-                        originalModes[activity] =
-                            window.attributes.preferredDisplayModeId to window.attributes.preferredRefreshRate
-                    }
-                    Log.i(TAG, "Switching display mode from ${currentMode.refreshRate}Hz to ${bestMode.refreshRate}Hz for ${frameRate}fps video")
-                    val params = window.attributes
-                    params.preferredDisplayModeId = bestMode.modeId
-                    params.preferredRefreshRate = bestMode.refreshRate
-                    window.attributes = params
+            if (bestMode.modeId != currentMode.modeId) {
+                if (!originalModes.containsKey(activity)) {
+                    originalModes[activity] =
+                        window.attributes.preferredDisplayModeId to window.attributes.preferredRefreshRate
                 }
-            } catch (t: Throwable) {
-                Log.w(TAG, "Display mode matching failed: ${t.message}")
+                Log.i(TAG, "Switching display mode from ${currentMode.refreshRate}Hz to ${bestMode.refreshRate}Hz for ${frameRate}fps video")
+                val params = window.attributes
+                params.preferredDisplayModeId = bestMode.modeId
+                params.preferredRefreshRate = bestMode.refreshRate
+                window.attributes = params
             }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Display mode matching failed: ${t.message}")
         }
     }
 
@@ -115,26 +113,24 @@ object AutoFrameRateHelper {
         val savedOriginal = originalModes.remove(activity) ?: return
         val window = activity.window ?: return
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
-                val params = window.attributes
-                var changed = false
+        try {
+            val params = window.attributes
+            var changed = false
 
-                val (origModeId, origRate) = savedOriginal
-                if (params.preferredDisplayModeId != origModeId) {
-                    params.preferredDisplayModeId = origModeId
-                    changed = true
-                }
+            val (origModeId, origRate) = savedOriginal
+            if (params.preferredDisplayModeId != origModeId) {
+                params.preferredDisplayModeId = origModeId
+                changed = true
+            }
 
-                if (params.preferredRefreshRate != origRate) {
-                    params.preferredRefreshRate = origRate
-                    changed = true
-                }
+            if (params.preferredRefreshRate != origRate) {
+                params.preferredRefreshRate = origRate
+                changed = true
+            }
 
-                if (changed) {
-                    window.attributes = params
-                }
-            } catch (_: Throwable) {}
-        }
+            if (changed) {
+                window.attributes = params
+            }
+        } catch (_: Throwable) {}
     }
 }

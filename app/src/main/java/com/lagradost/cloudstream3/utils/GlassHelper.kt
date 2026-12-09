@@ -27,6 +27,8 @@ import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 import kotlin.math.round
+import androidx.core.graphics.toColorInt
+import androidx.core.view.isVisible
 
 /**
  * High-performance hybrid glass helper:
@@ -223,7 +225,7 @@ object GlassHelper {
             val shouldBlur = decor != null &&
                 dialog != null &&
                 decor.isAttachedToWindow &&
-                decor.visibility == View.VISIBLE &&
+                decor.isVisible &&
                 dialog.isShowing
             controller.sync(shouldBlur)
         }
@@ -550,7 +552,7 @@ object GlassHelper {
                 palette.getDominantColor(Color.TRANSPARENT)
             )
             if (swatch == Color.TRANSPARENT) return
-            val baseBottom = Color.parseColor(if (isLight) "#ECEEF3" else "#08090C")
+            val baseBottom = (if (isLight) "#ECEEF3" else "#08090C").toColorInt()
             val washTop = ColorUtils.blendARGB(baseBottom, swatch, if (isLight) 0.08f else 0.16f)
             val gradient = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,

@@ -8,9 +8,7 @@
     <string name="app_dub_sub_episode_text_format">%1$s Odc. %2$d</string>
     <string name="result_poster_img_des">Obrazek</string>
     <string name="episode_poster_img_des">Obrazek odcinka</string>
-    <string name="home_main_poster_img_des">Główny obrazek</string>
-    <string name="home_next_random_img_des">Następny losowy</string>
-    <string name="go_back_img_des">Wstecz</string>
+<string name="go_back_img_des">Wstecz</string>
     <string name="home_change_provider_img_des">Zmień źródło</string>
     <string name="preview_background_img_des">Pogląd tła</string>
     <string name="app_name">CloudStream</string>
@@ -21,8 +19,7 @@
     <string name="search_hint">Szukaj…</string>
     <string name="search_hint_site" formatted="true">Szukaj %s…</string>
     <string name="no_data">Brak danych</string>
-    <string name="episode_more_options_des">Więcej opcji</string>
-    <string name="next_episode">Następny odcinek</string>
+<string name="next_episode">Następny odcinek</string>
     <string name="next_episode_format">Odcinek %d wyjdzie za</string>
     <string name="result_tags">Gatunki</string>
     <string name="result_share">Udostępnij</string>
@@ -52,8 +49,7 @@
     <string name="download_canceled">Anulowano pobieranie</string>
     <string name="download_done">Zakończono pobieranie</string>
     <string name="stream">Strumień sieciowy</string>
-    <string name="error_loading_links_toast">Błąd przy ładowaniu linków</string>
-    <string name="download_storage_text">Pamięć wewnętrzna</string>
+<string name="download_storage_text">Pamięć wewnętrzna</string>
     <string name="app_dubbed_text">Dub</string>
     <string name="app_subbed_text">Nap</string>
     <string name="popup_delete_file">Usuń plik</string>
@@ -65,16 +61,13 @@
     <string name="home_play">Odtwórz</string>
     <string name="home_info">Informacje</string>
     <string name="filter_bookmarks">Filtruj zakładki</string>
-    <string name="error_bookmarks_text">Zakładki</string>
-    <string name="action_remove_from_bookmarks">Usuń</string>
-    <string name="action_add_to_bookmarks">Ustaw status oglądania</string>
+<string name="action_add_to_bookmarks">Ustaw status oglądania</string>
     <string name="sort_apply">Zastosuj</string>
     <string name="sort_copy">Kopiuj</string>
     <string name="sort_close">Zamknij</string>
     <string name="sort_clear">Wyczyść</string>
     <string name="sort_save">Zapisz</string>
-    <string name="player_speed">Prędkość odtwarzania</string>
-    <string name="subtitles_settings">Ustawienia napisów</string>
+<string name="subtitles_settings">Ustawienia napisów</string>
     <string name="subs_text_color">Kolor tekstu</string>
     <string name="subs_outline_color">Kolor konturu</string>
     <string name="subs_background_color">Kolor tła</string>
@@ -83,9 +76,7 @@
     <string name="subs_subtitle_elevation">Wzniesienie napisów</string>
     <string name="subs_font">Czcionka</string>
     <string name="subs_font_size">Rozmiar czcionki</string>
-    <string name="search_provider_text_providers">Szukaj według źródeł</string>
-    <string name="search_provider_text_types">Szukaj według typów</string>
-    <string name="benene_count_text">Dano %d bananów</string>
+<string name="benene_count_text">Dano %d bananów</string>
     <string name="benene_count_text_none">Brak bananów</string>
     <string name="subs_auto_select_language">Wybierz język automatycznie</string>
     <string name="subs_download_languages">Pobieranie języków</string>
@@ -122,42 +113,34 @@
     <string name="double_tap_to_seek_settings_des">Kliknij dwa razy z prawej lub lewej strony, aby przewinąć</string>
     <string name="double_tap_to_pause_settings">Kliknij dwukrotnie, aby wstrzymać</string>
     <string name="double_tap_to_pause_settings_des">Kliknij dwukrotnie na środku, aby zatrzymać wideo</string>
-    <string name="use_system_brightness_settings">Użyj jasności systemowej</string>
-    <string name="use_system_brightness_settings_des">Użyj jasności systemowej w odtwarzaczu aplikacji zamiast ciemnej nakładki</string>
-    <string name="episode_sync_settings">Aktualizuj postęp oglądania</string>
+<string name="episode_sync_settings">Aktualizuj postęp oglądania</string>
     <string name="episode_sync_settings_des">Automatycznie synchronizuj postęp aktualnego odcinka</string>
     <string name="restore_settings">Przywracanie danych z kopii zapasowej</string>
     <string name="backup_settings">Kopia zapasowa danych</string>
-    <string name="restore_success">Wczytano plik kopii zapasowej</string>
-    <string name="restore_failed_format" formatted="true">Nie udało się przywrócić danych z pliku %s</string>
+<string name="restore_failed_format" formatted="true">Nie udało się przywrócić danych z pliku %s</string>
     <string name="backup_success">Dane zapisane z powodzeniem</string>
     <string name="backup_failed">Brak uprawnień do pamięci, spróbuj ponownie.</string>
     <string name="backup_failed_error_format">Błąd tworzenia kopii zapasowej %s</string>
     <string name="search">Szukaj</string>
     <string name="category_account">Konta i zabezpieczenia</string>
     <string name="category_updates">Aktualizacje i kopie zapasowe</string>
-    <string name="settings_info">Informacje</string>
-    <string name="advanced_search">Zaawansowane wyszukiwanie</string>
+<string name="advanced_search">Zaawansowane wyszukiwanie</string>
     <string name="advanced_search_des">Szukaj z podziałem na źródła</string>
     <string name="show_fillers_settings">Pokaż fillery dla anime</string>
     <string name="show_trailers_settings">Pokaż zwiastuny</string>
     <string name="kitsu_settings">Pokaż obrazki z Kitsu</string>
     <string name="pref_filter_search_quality">Ukryj wybraną jakość wideo w wynikach wyszukiwania</string>
     <string name="automatic_plugin_updates">Automatyczne aktualizacje rozszerzeń</string>
-    <string name="automatic_plugin_download">Automatyczne pobieranie rozszerzeń</string>
-    <string name="updates_settings">Pokazuj aktualizacje</string>
+<string name="updates_settings">Pokazuj aktualizacje</string>
     <string name="updates_settings_des">Automatycznie wyszukuj aktualizacje przy starcie.</string>
     <string name="github">Github</string>
     <string name="lightnovel">Aplikacja do light novel od nas</string>
-    <string name="anim">Aplikacja do anime od nas</string>
-    <string name="discord">Serwer Discord</string>
+<string name="discord">Serwer Discord</string>
     <string name="benene">Daj banana programistom</string>
     <string name="benene_des">Dano banana</string>
     <string name="app_language">Język aplikacji</string>
-    <string name="no_chromecast_support_toast">Ten dostawca nie wspiera Chromecast</string>
-    <string name="no_links_found_toast">Nie znaleziono linków</string>
-    <string name="copy_link_toast">Skopiowano do schowka</string>
-    <string name="play_episode_toast">Odtwórz odcinek</string>
+<string name="no_links_found_toast">Nie znaleziono linków</string>
+<string name="play_episode_toast">Odtwórz odcinek</string>
     <string name="subs_default_reset_toast">Zresetowano</string>
     <string name="season">Sezon</string>
     <string name="season_format">%1$s %2$d%3$s</string>
@@ -174,20 +157,13 @@
     <string name="cancel">Anuluj</string>
     <string name="pause">Wstrzymaj</string>
     <string name="resume">Odtwórz</string>
-    <string name="go_back_30">-30</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="delete_message" formatted="true">Spowoduje to trwałe usunięcie %s \nCzy jesteś pewien?</string>
-    <string name="resume_time_left" formatted="true">%dm \npozostało</string>
-    <string name="status_ongoing">Bieżący</string>
+<string name="status_ongoing">Bieżący</string>
     <string name="status_completed">Zakończone</string>
-    <string name="status">Status</string>
-    <string name="year">Rok</string>
-    <string name="rating">Ocena</string>
-    <string name="duration">Czas trwania</string>
-    <string name="site">Strona</string>
-    <string name="synopsis">Streszczenie</string>
-    <string name="queued">W kolejce</string>
-    <string name="no_subtitles">Brak napisów</string>
+<string name="year">Rok</string>
+<string name="synopsis">Streszczenie</string>
+<string name="no_subtitles">Brak napisów</string>
     <string name="action_default">Domyślne</string>
     <string name="free_storage">Wolne</string>
     <string name="used_storage">W użyciu</string>
@@ -219,8 +195,7 @@
     <string name="render_error">Błąd renderowania</string>
     <string name="unexpected_error">Nieoczekiwany błąd odtwarzacza</string>
     <string name="storage_error">Błąd pobierania, sprawdź uprawnienia aplikacji</string>
-    <string name="episode_action_chromecast_episode">Odcinek Chromecast</string>
-    <string name="episode_action_chromecast_mirror">Mirror dla Chromecast</string>
+<string name="episode_action_chromecast_mirror">Mirror dla Chromecast</string>
     <string name="episode_action_play_in_app">Odtwórz w aplikacji</string>
     <string name="episode_action_play_in_format">Odtwórz w %s</string>
     <string name="episode_action_auto_download">Automatyczne pobieranie</string>
@@ -241,10 +216,8 @@
     <string name="dont_show_again">Nie pokazuj ponownie</string>
     <string name="skip_update">Pomiń tę aktualizację</string>
     <string name="update">Aktualizacja</string>
-    <string name="watch_quality_pref">Domyślna jakość (WiFi)</string>
-    <string name="limit_title">Maksymalna liczba znaków w tytule odtwarzacza</string>
-    <string name="limit_title_rez">Pokaż informacje o odtwarzaczu</string>
-    <string name="video_buffer_size_settings">Rozmiar bufora wideo</string>
+<string name="limit_title">Maksymalna liczba znaków w tytule odtwarzacza</string>
+<string name="video_buffer_size_settings">Rozmiar bufora wideo</string>
     <string name="video_buffer_length_settings">Długość bufora wideo</string>
     <string name="video_buffer_disk_settings">Pamięć podręczna wideo na dysku</string>
     <string name="video_buffer_clear_settings">Wyczyść pamięć podręczną wideo i obrazów</string>
@@ -256,8 +229,7 @@
     <string name="remove_site_pref">Usuń stronę</string>
     <string name="add_site_summary">Dodaj klona istniejącej strony z innym adresem URL</string>
     <string name="download_path_pref">Ścieżka pobierania</string>
-    <string name="nginx_url_pref">URL serwera Nginx</string>
-    <string name="display_subbed_dubbed_settings">Wyświetlanie Anime z dubbingiem/napisami</string>
+<string name="display_subbed_dubbed_settings">Wyświetlanie Anime z dubbingiem/napisami</string>
     <string name="resize_fit">Dopasuj do ekranu</string>
     <string name="resize_fill">Rozciągnij</string>
     <string name="resize_zoom">Powiększ</string>
@@ -268,8 +240,7 @@
     <string name="provider_lang_settings">Języki rozszerzeń</string>
     <string name="app_layout">Układ aplikacji</string>
     <string name="preferred_media_settings">Preferowane multimedia</string>
-    <string name="enable_nsfw_on_providers">Włącz NSFW w obsługiwanych rozszerzeniach</string>
-    <string name="subtitles_encoding">Kodowanie napisów</string>
+<string name="subtitles_encoding">Kodowanie napisów</string>
     <string name="category_providers">Źródła</string>
     <string name="category_ui">Układ interfejsu</string>
     <string name="automatic">Automatyczny</string>
@@ -281,16 +252,14 @@
     <string name="bottom_title_settings">Pozycja tytułu względem obrazka</string>
     <string name="bottom_title_settings_des">Ustaw tytuł pod obrazkiem</string>
     <string name="example_lang_name">Kod języka (pl)</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="account">konto</string>
+<string name="account">konto</string>
     <string name="logout">Wyloguj się</string>
     <string name="login">Zaloguj się</string>
     <string name="switch_account">Przełącz konto</string>
     <string name="add_account">Dodaj konto</string>
     <string name="create_account">Utwórz konto</string>
     <string name="add_sync">Dodaj synchronizację</string>
-    <string name="added_sync_format" formatted="true">Dodano %s</string>
-    <string name="upload_sync">Synchronizacja</string>
+<string name="upload_sync">Synchronizacja</string>
     <string name="sync_score">Oceniono</string>
     <string name="sync_score_format" formatted="true">%d na 10</string>
     <string name="authenticated_user" formatted="true">Uwierzytelniono %s</string>
@@ -298,10 +267,7 @@
     <!-- ============ -->
     <string name="none">Brak</string>
     <string name="normal">Normalne</string>
-    <string name="all">Wszystko</string>
-    <string name="max">Maks</string>
-    <string name="min">Min</string>
-    <string name="subtitles_outline">Kontur</string>
+<string name="subtitles_outline">Kontur</string>
     <string name="subtitles_depressed">Obniżone</string>
     <string name="subtitles_shadow">Cień</string>
     <string name="subtitles_raised">Wzniesione</string>
@@ -341,8 +307,7 @@
     <string name="quality_webrip">Web</string>
     <string name="poster_image">Obrazek</string>
     <string name="category_player">Odtwarzacz</string>
-    <string name="resolution_and_title">Rozdzielczość i tytuł</string>
-    <string name="title">Tytuł</string>
+<string name="title">Tytuł</string>
     <string name="resolution">Rozdzielczość</string>
     <string name="error_invalid_id">Niepoprawne ID</string>
     <string name="error_invalid_data">Niepoprawne dane</string>
@@ -351,8 +316,7 @@
     <string name="subtitles_remove_captions">Usuń CC z napisów</string>
     <string name="subtitles_remove_bloat">Usuń reklamy z napisów</string>
     <string name="subtitles_filter_lang">Filtrowanie wg preferowanego języka</string>
-    <string name="extras">Dodatki</string>
-    <string name="trailer">Zwiastun</string>
+<string name="trailer">Zwiastun</string>
     <string name="referer">Odsyłacz (opcjonalny)</string>
     <string name="next">Następny</string>
     <string name="provider_languages_tip">Wyświetlaj filmy w tych językach</string>
@@ -363,8 +327,7 @@
     <string name="setup_done">Gotowe</string>
     <string name="extensions">Rozszerzenia</string>
     <string name="add_repository">Dodaj repozytorium</string>
-    <string name="repository_name_hint">Nazwa repozytorium (opcjonalna)</string>
-    <string name="repository_url_hint">Adres URL repozytorium lub krótki kod</string>
+<string name="repository_url_hint">Adres URL repozytorium lub krótki kod</string>
     <string name="plugin_loaded">Załadowano rozszerzenie</string>
     <string name="plugin_deleted">Usunięto rozszerzenie</string>
     <string name="plugin_load_fail" formatted="true">Błąd ładowania %s</string>
@@ -383,16 +346,13 @@
     <string name="plugins_not_downloaded" formatted="true">Nie pobrano: %d</string>
     <string name="plugins_updated">Zaaktualizowano %d rozszerzeń</string>
     <string name="blank_repo_message">CloudStream nie ma domyślnie zainstalowanych żadnych witryn. Musisz zainstalować witryny z repozytoriów. \n \nDołącz do naszego Discorda lub poszukaj online.</string>
-    <string name="view_public_repositories_button">Zobacz repozytoria społeczności</string>
-    <string name="view_public_repositories_button_short">Publiczna lista</string>
-    <string name="uppercase_all_subtitles">Wszystkie napisy wielką literą</string>
+<string name="uppercase_all_subtitles">Wszystkie napisy wielką literą</string>
     <string name="download_all_plugins_from_repo">Uwaga: CloudStream nie ponosi żadnej odpowiedzialności za korzystanie z rozszerzeń innych dostawców i nie zapewnia dla nich żadnego wsparcia!</string>
     <string name="single_plugin_disabled" formatted="true">%s (Wyłączone)</string>
     <string name="tracks">Ścieżki</string>
     <string name="audio_tracks">Ścieżki audio</string>
     <string name="video_tracks">Ścieżki wideo</string>
-    <string name="apply_on_restart">Uruchom ponownie aplikację, aby zobaczyć zmiany.</string>
-    <string name="safe_mode_title">Tryb bezpieczny włączony</string>
+<string name="safe_mode_title">Tryb bezpieczny włączony</string>
     <string name="safe_mode_description">Z powodu wystąpienia błędu wszystkie rozszerzenia zostały wyłączone, aby ułatwić wykrycie tego wadliwego.</string>
     <string name="safe_mode_crash_info">Wyświetl informacje o błędzie</string>
     <string name="extension_rating" formatted="true">Ocena: %s</string>
@@ -427,8 +387,7 @@
     <string name="update_notification_downloading">Pobieranie aktualizacji aplikacji…</string>
     <string name="sync_total_episodes_some" formatted="true">/%d</string>
     <string name="cast_format" formatted="true">Obsada: %s</string>
-    <string name="automatic_plugin_download_summary">Automatycznie instaluj wszystkie jeszcze niezainstalowane wtyczki z dodanych repozytoriów.</string>
-    <string name="search_poster_img_des">Poster</string>
+<string name="search_poster_img_des">Poster</string>
     <string name="skip_type_recap">Podsumowanie</string>
     <string name="apk_installer_settings">Instalator APK</string>
     <string name="apk_installer_settings_des">Niektóre urządzenia nie obsługują nowego instalatora pakietów. Wypróbuj tryb legacy, jeśli aktualizacje nie zostaną zainstalowane.</string>
@@ -462,8 +421,7 @@
     <string name="pref_category_gestures">Gesty</string>
     <string name="pref_category_player_features">Funkcje odtwarzacza</string>
     <string name="pref_category_ui_features">Funkcje</string>
-    <string name="pref_category_defaults">Ustawienia domyślne</string>
-    <string name="pref_category_player_layout">Układ</string>
+<string name="pref_category_player_layout">Układ</string>
     <string name="pref_category_looks">Wygląd</string>
     <string name="play_trailer_button">Odtwórz zwiastun</string>
     <string name="delayed_update_notice">Aplikacja zostanie zaktualizowana po wyjściu</string>
@@ -490,8 +448,7 @@
     <string name="pref_category_android_tv">Android TV</string>
     <string name="android_tv_interface_on_seek_settings">Pokazany odtwarzacz — ilość przewijania</string>
     <string name="android_tv_interface_off_seek_settings_summary">Używana ilość przewijania, gdy ukryty jest odtwarzacz</string>
-    <string name="test_log">Dziennik</string>
-    <string name="restart">Uruchom ponownie</string>
+<string name="restart">Uruchom ponownie</string>
     <string name="start">Rozpocznij</string>
     <string name="test_failed">Nie powiodło się</string>
     <string name="test_passed">Ukończone powodzeniem</string>
@@ -507,22 +464,18 @@
     <string name="subscription_episode_released">Został wydany odcinek %d!</string>
     <string name="jsdelivr_proxy_summary">Obchodzi blokadę surowych adresów URL GitHuba za pomocą jsDelivr. Może powodować opóźnienie aktualizacji o kilka dni.</string>
     <string name="jsdelivr_enabled">Nie udało się połączyć z GitHubem. Włączono serwer pośredniczący jsDelivr…</string>
-    <string name="watch_quality_pref_data">Domyślna jakość (dane mobilne)</string>
-    <string name="quality_profile_help">W tym miejscu można zmienić kolejność źródeł. Jeśli wideo ma wyższy priorytet, pojawi się wyżej w wyborze źródła. Priorytet wideo jest sumą priorytetu źródła i priorytetu jakości. \n \nŹródło A: 3 \nJakość B: 7 \nŁączny priorytet wideo będzie wynosił 10. \n \nUWAGA: Jeśli suma wynosi 10 lub więcej, odtwarzacz automatycznie pominie ładowanie po załadowaniu tego łącza!</string>
+<string name="quality_profile_help">W tym miejscu można zmienić kolejność źródeł. Jeśli wideo ma wyższy priorytet, pojawi się wyżej w wyborze źródła. Priorytet wideo jest sumą priorytetu źródła i priorytetu jakości. \n \nŹródło A: 3 \nJakość B: 7 \nŁączny priorytet wideo będzie wynosił 10. \n \nUWAGA: Jeśli suma wynosi 10 lub więcej, odtwarzacz automatycznie pominie ładowanie po załadowaniu tego łącza!</string>
     <string name="profile_number">Profil %d</string>
     <string name="wifi">Wi-Fi</string>
     <string name="mobile_data">Dane mobilne</string>
     <string name="set_default">Ustaw domyślny</string>
     <string name="use">Użyj</string>
     <string name="edit">Edytuj</string>
-    <string name="profiles">Profile</string>
-    <string name="help">Pomoc</string>
+<string name="help">Pomoc</string>
     <string name="qualities">Jakości</string>
     <string name="profile_background_des">Tło profilu</string>
     <string name="unable_to_inflate">Nie można było poprawnie utworzyć interfejsu użytkownika, jest to POWAŻNY BŁĄD i należy go natychmiast zgłosić %s</string>
-    <string name="automatic_plugin_download_mode_title">Wybierz tryb filtrowania pobieranych rozszerzeń</string>
-    <string name="disable">Wyłączać</string>
-    <string name="no_plugins_found_error">Nie znaleziono żadnych wtyczek w repozytorium</string>
+<string name="no_plugins_found_error">Nie znaleziono żadnych wtyczek w repozytorium</string>
     <string name="already_voted">Już oddano głos</string>
     <string name="no_repository_found_error">Nie znaleziono tego repozytorium, sprawdź adres URL lub spróbuj połączyć się przez VPN</string>
     <string name="favorite_removed">Usunięto %s z ulubionych</string>
@@ -543,8 +496,7 @@
     <string name="duplicate_replace">Zastąp</string>
     <string name="duplicate_add">Dodaj</string>
     <string name="action_subscribe">Zasubskrybuj</string>
-    <string name="action_remove_from_favorites">Usuń z ulubionych</string>
-    <string name="select_an_account">Wybierz konto</string>
+<string name="select_an_account">Wybierz konto</string>
     <string name="duplicate_message_single" formatted="true">Wygląda się, że potencjalny duplikat już znajduje się w bibliotece: \'%s\'. \' \n \nCzy chciałbyś dodać ten element, zastąpić istniejący, czy anulować akcję?</string>
     <string name="enter_pin">Wprowadź PIN</string>
     <string name="pin">PIN</string>
@@ -589,8 +541,7 @@
     <string name="episode_upcoming_format" formatted="true">Nadchodzące w %s</string>
     <string name="next_season_episode_format" formatted="true">Odcinek %2$d sezonu %1$d wyjdzie za</string>
     <string name="player_settings_select_cast_device">Wybierz urządzenie do transmisji</string>
-    <string name="episode_action_cast_mirror">Mirror transmisji</string>
-    <string name="cs3wiki">Wiki CloudStream</string>
+<string name="cs3wiki">Wiki CloudStream</string>
     <string name="pref_category_security">Bezpieczeństwo</string>
     <string name="pref_category_accounts">Konta</string>
     <string name="auth_locally">Uwierzytelniaj lokalnie</string>
@@ -601,8 +552,7 @@
     <string name="dismiss">Odrzuć</string>
     <string name="open_downloaded_repo">Otwórz repozytorium</string>
     <string name="device_pin_url_message">Odwiedź <b>%s</b> na swoim smartfonie lub komputerze i wprowadź powyższy kod</string>
-    <string name="play_from_beginning_img_des">Odtwarzaj od początku</string>
-    <string name="delete_plugin">Usuń wtyczkę</string>
+<string name="delete_plugin">Usuń wtyczkę</string>
     <string name="test_warning">Uwaga</string>
     <string name="open_local_video">Otwórz lokalne wideo</string>
     <string name="downloads_empty">Obecnie nie ma żadnych pobrań.</string>
@@ -648,8 +598,7 @@
     <string name="sort_episodes_number_asc">Odcinek (rosnąco)</string>
     <string name="sort_episodes_number_desc">Odcinek (malejąco)</string>
     <string name="sort_episodes_rating_high_low">Ocena (najwyższa)</string>
-    <string name="update_plugins">Zaktualizuj wtyczki</string>
-    <string name="plugins_updated_manually">Pomyślnie zaktualizowano wtyczki: %d</string>
+<string name="plugins_updated_manually">Pomyślnie zaktualizowano wtyczki: %d</string>
     <string name="no_plugins_updated_manually">Nie zaktualizowano żadnych wtyczek.</string>
     <string name="update_plugins_manually">Zaktualizuj wtyczki ręcznie</string>
     <string name="starting_plugin_update_manually">Rozpoczęcie procesu aktualizacji wtyczek!</string>
@@ -693,8 +642,7 @@
     <string name="reload_provider">Przeładuj dostawcę</string>
     <string name="episode_action_play_mirror">Odtwarzaj inne źródło</string>"
     <string name="name">Nazwa</string>
-    <string name="resolution_and_name">Rozdzielczość i nazwa</string>
-    <string name="bottom_left">Dolne lewe</string>
+<string name="bottom_left">Dolne lewe</string>
     <string name="subs_subtitle_alignment">Wyrównanie napisów</string>
     <string name="bottom_center">Dolne środkowe</string>
     <string name="bottom_right">Dolne prawe</string>

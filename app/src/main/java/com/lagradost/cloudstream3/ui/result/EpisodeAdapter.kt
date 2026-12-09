@@ -98,7 +98,7 @@ class EpisodeAdapter(
     fun updateDownloadSupport(enabled: Boolean) {
         if (hasDownloadSupport == enabled) return
         hasDownloadSupport = enabled
-        notifyDataSetChanged()
+        notifyItemRangeChanged(0, itemCount)
     }
     companion object {
         const val HAS_POSTER: Int = 0

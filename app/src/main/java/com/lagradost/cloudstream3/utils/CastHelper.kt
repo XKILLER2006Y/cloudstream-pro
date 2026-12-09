@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.utils
 
+import android.content.Context
 import android.util.Log
 import android.widget.Toast
 import androidx.core.net.toUri
@@ -11,16 +12,23 @@ import com.google.android.gms.common.api.PendingResult
 import com.google.android.gms.common.images.WebImage
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.context
 import com.lagradost.cloudstream3.CommonActivity.showToast
+import com.lagradost.cloudstream3.cast.CastCodecs
+import com.lagradost.cloudstream3.cast.CastLoadStatus
+import com.lagradost.cloudstream3.cast.CastMediaPayload
+import com.lagradost.cloudstream3.cast.CastMediaPolicy
 import com.lagradost.cloudstream3.cast.CastProxyServer
-import com.lagradost.cloudstream3.cast.CastProxyService
+import com.lagradost.cloudstream3.cast.CastStreamType
+import com.lagradost.cloudstream3.cast.CastTrackPlan
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.ui.MetadataHolder
 import com.lagradost.cloudstream3.ui.player.SubtitleData
+import com.lagradost.cloudstream3.ui.player.SubtitleOrigin
 import com.lagradost.cloudstream3.ui.result.ResultEpisode
 import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.Coroutines.main
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
 object CastHelper {
@@ -31,7 +39,10 @@ object CastHelper {
         data: JSONObject?,
         subtitles: List<SubtitleData>,
         forceProxy: Boolean = false,
-    ): MediaInfo {
+        selectedSubtitleIndex: Int = -1,
+        isLive: Boolean = false,
+        knownDurationMs: Long? = null,
+    ): CastMediaPayload {
         val link = holder.currentLinks[index]
         val movieMetadata = MediaMetadata(MediaMetadata.MEDIA_TYPE_MOVIE)
         movieMetadata.putString(
@@ -52,31 +63,45 @@ object CastHelper {
         }
 
         val ctx = context
-        val needsProxy = forceProxy || link.referer.isNotBlank() || link.headers.isNotEmpty()
-        val proxyEntry = if (ctx != null && (needsProxy || subtitles.isNotEmpty())) {
+        val castableTrackCount = subtitles.count { it.origin != SubtitleOrigin.EMBEDDED_IN_VIDEO }
+        // The receiver needs CORS on the media stream as well as every track, so attaching
+        // subtitles is itself a reason to serve the media through the proxy.
+        val needsProxy = CastMediaPolicy.shouldProxyMedia(
+            forceProxy = forceProxy,
+            hasReferer = link.referer.isNotBlank(),
+            hasHeaders = link.headers.isNotEmpty(),
+            castableTrackCount = castableTrackCount,
+        )
+        val proxyEntry = if (ctx != null && needsProxy) {
             CastProxyServer.registerStream(link, subtitles)
         } else null
-
-        val mediaUrl = if (ctx != null && needsProxy && proxyEntry != null) {
-            CastProxyServer.getMediaUrl(ctx, proxyEntry)?.also {
-                CastProxyService.start(ctx)
-            } ?: link.url
+        // DASH manifests are not rewritten by the LAN proxy, so relative segment URLs would
+        // resolve against the phone and 404. Keep the media direct for DASH and use the proxy
+        // only for its subtitle tracks.
+        val mediaUrl = if (ctx != null && needsProxy && proxyEntry != null &&
+            link.type != ExtractorLinkType.DASH
+        ) {
+            CastProxyServer.getMediaUrl(ctx, proxyEntry) ?: link.url
         } else {
             link.url
         }
+        val usedMediaProxy = mediaUrl != link.url
 
-        var subIndex = 0
-        val tracks = subtitles.mapIndexed { i, it ->
-            val subUrl = if (ctx != null && proxyEntry != null) {
-                CastProxyServer.getSubtitleUrl(ctx, proxyEntry, i, format = "vtt") ?: it.url
+        val trackPlan = CastTrackPlan.build(subtitles, selectedSubtitleIndex) { i ->
+            val original = subtitles[i].url
+            if (ctx != null && proxyEntry != null) {
+                CastProxyServer.getSubtitleUrl(ctx, proxyEntry, i, format = "vtt") ?: original
             } else {
-                it.url
+                original
             }
-            MediaTrack.Builder(subIndex++.toLong(), MediaTrack.TYPE_TEXT)
-                .setName(it.name)
+        }
+        val tracks = trackPlan.tracks.map { track ->
+            MediaTrack.Builder(track.id, MediaTrack.TYPE_TEXT)
+                .setName(track.name)
                 .setSubtype(MediaTrack.SUBTYPE_SUBTITLES)
-                .setContentId(subUrl)
+                .setContentId(track.url)
                 .setContentType("text/vtt")
+                .apply { track.language?.let { setLanguage(it) } }
                 .build()
         }
 
@@ -88,36 +113,160 @@ object CastHelper {
                 "mkv" -> "video/x-matroska"
                 "webm" -> MimeTypes.VIDEO_WEBM
                 "ts" -> "video/mp2t"
+                "m3u8" -> MimeTypes.APPLICATION_M3U8
+                "mpd" -> MimeTypes.APPLICATION_MPD
                 else -> MimeTypes.VIDEO_MP4
             }
         }
 
         val builder = MediaInfo.Builder(mediaUrl)
-            .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
+            .setStreamType(
+                when (CastMediaPolicy.streamType(isLive)) {
+                    CastStreamType.LIVE -> MediaInfo.STREAM_TYPE_LIVE
+                    CastStreamType.BUFFERED -> MediaInfo.STREAM_TYPE_BUFFERED
+                }
+            )
             .setContentType(contentType)
             .setMetadata(movieMetadata)
             .setMediaTracks(tracks)
         data?.let {
-            builder.setCustomData(data)
+            builder.setCustomData(it)
+        }
+        if (!isLive) {
+            knownDurationMs?.takeIf { it > 0L }?.let { builder.setStreamDuration(it) }
         }
 
-        return builder.build()
+        return CastMediaPayload(builder.build(), trackPlan, usedMediaProxy)
     }
 
     fun awaitLinks(
         pending: PendingResult<RemoteMediaClient.MediaChannelResult>?,
+        timeoutMs: Long = CastMediaPolicy.LOAD_TIMEOUT_MS,
         callback: (Boolean) -> Unit
     ) {
         if (pending == null) return
         main {
-            val res = withContext(Dispatchers.IO) { pending.await() }
-            when (res.status.statusCode) {
-                CastStatusCodes.FAILED, CastStatusCodes.CANCELED -> {
-                    callback.invoke(true)
-                    Log.w("CastHelper", "Failed to load next item (code=${res.status.statusCode})")
+            // Resolve the failure first, then invoke the callback outside the try block. A
+            // fallback callback may itself throw (re-entrant load); keeping it inside the try
+            // would run the callback a second time and start two competing cast sessions.
+            val failed = try {
+                val res = withTimeoutOrNull(timeoutMs) {
+                    withContext(Dispatchers.IO) { pending.await() }
                 }
-                else -> Unit
+                if (res == null) {
+                    Log.w("CastHelper", "Cast load timed out after ${timeoutMs}ms")
+                    true
+                } else if (CastLoadStatus.isFailure(res.status.statusCode)) {
+                    Log.w(
+                        "CastHelper",
+                        "Cast load failed (code=${res.status.statusCode}, message=${res.status.statusMessage})"
+                    )
+                    true
+                } else {
+                    false
+                }
+            } catch (e: Exception) {
+                // A dropped Cast connection must still trigger mirror fallback / DLNA handoff.
+                Log.w("CastHelper", "Cast load threw: ${e.message}")
+                true
             }
+            if (failed) {
+                runCatching { callback.invoke(true) }
+                    .onFailure { Log.w("CastHelper", "Cast fallback callback threw: ${it.message}") }
+            }
+        }
+    }
+
+    /**
+     * Builds Cast media info for a downloaded/local file already registered with the HTTP proxy.
+     * Local files have no mirror list, so subtitles and the file itself are served by the same
+     * loopback/LAN proxy used for online streams.
+     */
+    fun getLocalMediaInfo(
+        context: Context,
+        entry: CastProxyServer.StreamEntry,
+        title: String?,
+        subtitle: String?,
+        poster: String?,
+        selectedSubtitleIndex: Int = -1,
+        durationMs: Long? = null,
+    ): CastMediaPayload? {
+        val mediaUrl = CastProxyServer.getMediaUrl(context, entry) ?: return null
+        val metadata = MediaMetadata(MediaMetadata.MEDIA_TYPE_MOVIE)
+        title?.takeIf { it.isNotBlank() }?.let {
+            metadata.putString(MediaMetadata.KEY_TITLE, it)
+        }
+        subtitle?.takeIf { it.isNotBlank() }?.let {
+            metadata.putString(MediaMetadata.KEY_SUBTITLE, it)
+        }
+        poster?.takeIf { it.isNotBlank() }?.let {
+            metadata.addImage(WebImage(it.toUri()))
+        }
+
+        val trackPlan = CastTrackPlan.build(entry.subtitles, selectedSubtitleIndex) { i ->
+            CastProxyServer.getSubtitleUrl(context, entry, i, format = "vtt") ?: entry.subtitles[i].url
+        }
+        val tracks = trackPlan.tracks.map { track ->
+            MediaTrack.Builder(track.id, MediaTrack.TYPE_TEXT)
+                .setName(track.name)
+                .setSubtype(MediaTrack.SUBTYPE_SUBTITLES)
+                .setContentId(track.url)
+                .setContentType("text/vtt")
+                .apply { track.language?.let { setLanguage(it) } }
+                .build()
+        }
+
+        val builder = MediaInfo.Builder(mediaUrl)
+            .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
+            .setContentType(entry.mimeType)
+            .setMetadata(metadata)
+            .setMediaTracks(tracks)
+        durationMs?.takeIf { it > 0L }?.let { builder.setStreamDuration(it) }
+
+        return CastMediaPayload(builder.build(), trackPlan, usedMediaProxy = true)
+    }
+
+    fun CastSession?.startLocalCast(
+        context: Context,
+        entry: CastProxyServer.StreamEntry,
+        title: String?,
+        poster: String?,
+        startTime: Long? = null,
+        selectedSubtitleIndex: Int = -1,
+        durationMs: Long? = null,
+        onFailure: (() -> Boolean)? = null,
+    ): Boolean {
+        try {
+            if (this == null) return false
+            val client = this.remoteMediaClient ?: return false
+            val subtitle = "Local file • ${entry.extension.uppercase()}"
+            val payload = getLocalMediaInfo(
+                context,
+                entry,
+                title,
+                subtitle,
+                poster,
+                selectedSubtitleIndex,
+                durationMs,
+            ) ?: return false
+            val request = MediaLoadRequestData.Builder()
+                .setMediaInfo(payload.mediaInfo)
+                .setAutoplay(true)
+                .setCurrentTime(startTime ?: 0L)
+            payload.trackPlan.activeTrackId?.let { request.setActiveTrackIds(longArrayOf(it)) }
+            awaitLinks(client.load(request.build())) {
+                val handledByFallback = onFailure?.invoke() == true
+                if (!handledByFallback) {
+                    showToast(
+                        "Chromecast could not play this file. Try DLNA mode.",
+                        Toast.LENGTH_LONG
+                    )
+                }
+            }
+            return true
+        } catch (e: Exception) {
+            logError(e)
+            return false
         }
     }
 
@@ -133,9 +282,17 @@ object CastHelper {
         startIndex: Int? = null,
         startTime: Long? = null,
         triedProxyFallback: Boolean = false,
+        attemptCount: Int = 0,
+        selectedSubtitleIndex: Int = -1,
+        isLive: Boolean = false,
+        knownDurationMs: Long? = null,
+        isCurrentAttempt: () -> Boolean = { true },
+        onAllLinksFailed: (() -> Boolean)? = null,
+        hasDlnaFallback: Boolean = onAllLinksFailed != null,
     ): Boolean {
         try {
             if (this == null) return false
+            if (!isCurrentAttempt()) return false
             if (episodes.isEmpty()) return false
             if (currentLinks.isEmpty()) return false
             if (currentEpisodeIndex !in episodes.indices) return false
@@ -157,18 +314,77 @@ object CastHelper {
             val index = if (startIndex == null || startIndex < 0 || startIndex >= currentLinks.size) 0 else startIndex
             if (index !in currentLinks.indices) return false
 
-            val mediaItem =
-                getMediaInfo(epData, holder, index, JSONObject(holder.toJson()), subtitles, forceProxy = triedProxyFallback)
+            // Matroska/AVI and friends have no decoder in the Default Media Receiver. Skip them
+            // before a load attempt, so a DLNA fallback happens in milliseconds, not after a
+            // receiver timeout.
+            if (CastCodecs.linkSupport(currentLinks[index]) == false) {
+                val nextIndex = index + 1
+                if (nextIndex < currentLinks.size) {
+                    return startCast(
+                        apiName,
+                        isMovie,
+                        title,
+                        poster,
+                        currentEpisodeIndex,
+                        episodes,
+                        currentLinks,
+                        subtitles,
+                        nextIndex,
+                        startTime,
+                        triedProxyFallback = false,
+                        attemptCount = attemptCount,
+                        selectedSubtitleIndex = selectedSubtitleIndex,
+                        isLive = isLive,
+                        knownDurationMs = knownDurationMs,
+                        hasDlnaFallback = hasDlnaFallback,
+                        isCurrentAttempt = isCurrentAttempt,
+                        onAllLinksFailed = onAllLinksFailed,
+                    )
+                }
+                val handledByFallback = onAllLinksFailed?.invoke() == true
+                if (!handledByFallback) {
+                    showToast(
+                        "Chromecast could not play this format. Try DLNA mode or another source.",
+                        Toast.LENGTH_LONG
+                    )
+                }
+                return true
+            }
 
-            awaitLinks(
-                this.remoteMediaClient?.load(
-                    MediaLoadRequestData.Builder().setMediaInfo(mediaItem)
-                        .setAutoplay(true)
-                        .setCurrentTime(startTime ?: 0L).build()
-                )
-            ) {
-                if (!triedProxyFallback) {
-                    startCast(
+            val client = this.remoteMediaClient ?: return false
+
+            val payload = getMediaInfo(
+                epData,
+                holder,
+                index,
+                JSONObject(holder.toJson()),
+                subtitles,
+                forceProxy = triedProxyFallback,
+                selectedSubtitleIndex = selectedSubtitleIndex,
+                isLive = isLive,
+                knownDurationMs = knownDurationMs,
+            )
+
+            val nextAttempt = attemptCount + 1
+            // With DLNA ready, hand off after a few mirrors instead of stalling on every link.
+            // Without it, every mirror is worth a try.
+            val attemptCapReached =
+                nextAttempt >= CastMediaPolicy.maxAttempts(hasDlnaFallback = hasDlnaFallback)
+
+            val request = MediaLoadRequestData.Builder()
+                .setMediaInfo(payload.mediaInfo)
+                .setAutoplay(true)
+                .setCurrentTime(startTime ?: 0L)
+            payload.trackPlan.activeTrackId?.let { request.setActiveTrackIds(longArrayOf(it)) }
+
+            awaitLinks(client.load(request.build())) {
+                if (!isCurrentAttempt()) return@awaitLinks
+                when {
+                    // Only worth a second attempt on the same link when the first one went
+                    // direct: the proxy retry is a no-op when it was already proxied, and DASH
+                    // manifests cannot be served through the proxy at all.
+                    !attemptCapReached && !triedProxyFallback && !payload.usedMediaProxy &&
+                        currentLinks[index].type != ExtractorLinkType.DASH -> startCast(
                         apiName,
                         isMovie,
                         title,
@@ -179,10 +395,17 @@ object CastHelper {
                         subtitles,
                         index,
                         startTime,
-                        triedProxyFallback = true
+                        triedProxyFallback = true,
+                        attemptCount = nextAttempt,
+                        selectedSubtitleIndex = selectedSubtitleIndex,
+                        isLive = isLive,
+                        knownDurationMs = knownDurationMs,
+                        hasDlnaFallback = hasDlnaFallback,
+                        isCurrentAttempt = isCurrentAttempt,
+                        onAllLinksFailed = onAllLinksFailed,
                     )
-                } else if (currentLinks.size > index + 1) {
-                    startCast(
+
+                    !attemptCapReached && currentLinks.size > index + 1 -> startCast(
                         apiName,
                         isMovie,
                         title,
@@ -193,13 +416,25 @@ object CastHelper {
                         subtitles,
                         index + 1,
                         startTime,
-                        triedProxyFallback = false
+                        triedProxyFallback = false,
+                        attemptCount = nextAttempt,
+                        selectedSubtitleIndex = selectedSubtitleIndex,
+                        isLive = isLive,
+                        knownDurationMs = knownDurationMs,
+                        hasDlnaFallback = hasDlnaFallback,
+                        isCurrentAttempt = isCurrentAttempt,
+                        onAllLinksFailed = onAllLinksFailed,
                     )
-                } else {
-                    showToast(
-                        "Chromecast could not play this format. Try DLNA mode or another source.",
-                        Toast.LENGTH_LONG
-                    )
+
+                    else -> {
+                        val handledByFallback = onAllLinksFailed?.invoke() == true
+                        if (!handledByFallback) {
+                            showToast(
+                                "Chromecast could not play this format. Try DLNA mode or another source.",
+                                Toast.LENGTH_LONG
+                            )
+                        }
+                    }
                 }
             }
             return true

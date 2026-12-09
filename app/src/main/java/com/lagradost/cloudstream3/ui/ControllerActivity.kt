@@ -194,7 +194,7 @@ class SelectSourceController(val view: ImageView, val activity: ControllerActivi
                                 index,
                                 remoteMediaClient?.mediaInfo?.customData,
                                 holder.currentSubtitles,
-                            )
+                            ).mediaInfo
 
                             val startAt = remoteMediaClient?.approximateStreamPosition ?: 0
                             try { // THIS IS VERY IMPORTANT BECAUSE WE NEVER WANT TO AUTOLOAD THE NEXT EPISODE
@@ -254,107 +254,12 @@ class SelectSourceController(val view: ImageView, val activity: ControllerActivi
         }
     }
 
-    var isLoadingMore = false
     override fun onMediaStatusUpdated() {
         super.onMediaStatusUpdated()
+        // Progress saving and next-episode queueing live in CastSessionMonitor, so they keep
+        // running while this controller is closed. This screen only shows source controls.
         val meta = getCurrentMetaData()
         view.visibility = if ((meta?.currentLinks?.size ?: 0) > 1) VISIBLE else INVISIBLE
-
-        try {
-            if (meta != null && meta.episodes.size > meta.currentEpisodeIndex) {
-                val currentIdIndex = remoteMediaClient?.getItemIndex() ?: return
-                val itemCount = remoteMediaClient?.mediaQueue?.itemCount
-                val currentEp = meta.episodes[meta.currentEpisodeIndex]
-                val index = meta.currentEpisodeIndex + 1
-                val epData = meta.episodes.getOrNull(index)
-
-                try {
-                    val currentDuration = remoteMediaClient?.streamDuration
-                    val currentPosition = remoteMediaClient?.approximateStreamPosition
-                    if (currentDuration != null && currentPosition != null)
-                        DataStoreHelper.setViewPosAndResume(
-                            currentEp.id,
-                            currentPosition,
-                            currentDuration,
-                            currentEp,
-                            epData,
-                        )
-                } catch (t: Throwable) {
-                    logError(t)
-                }
-
-                if (epData != null && itemCount != null && itemCount - currentIdIndex == 1 && !isLoadingMore) {
-                    isLoadingMore = true
-                    ioSafe {
-                        try {
-                            val currentLinks = java.util.Collections.synchronizedSet(mutableSetOf<ExtractorLink>())
-                            val currentSubs = java.util.Collections.synchronizedSet(mutableSetOf<SubtitleData>())
-                            val generator = RepoLinkGenerator(listOf(epData))
-                            val isSuccessful = safeApiCall {
-                                generator.generateLinks(
-                                    clearCache = false,
-                                    sourceTypes = LOADTYPE_CHROMECAST,
-                                    callback = {
-                                        it.first?.let { link ->
-                                            currentLinks.add(link)
-                                        }
-                                    }, subtitleCallback = {
-                                        currentSubs.add(it)
-                                    },
-                                    offset = 0,
-                                    isCasting = true,
-                                )
-                            }
-
-                            val sortedLinks = synchronized(currentLinks) { sortUrls(currentLinks) }
-                            val sortedSubs = synchronized(currentSubs) { sortSubs(currentSubs) }
-                            if (isSuccessful == Resource.Success(true) && sortedLinks.isNotEmpty()) {
-                                val jsonCopy = meta.copy(
-                                    currentLinks = sortedLinks,
-                                    currentSubtitles = sortedSubs,
-                                    currentEpisodeIndex = index,
-                                )
-
-                                val done = JSONObject(jsonCopy.toJson())
-                                val mediaInfo = getMediaInfo(
-                                    epData,
-                                    jsonCopy,
-                                    0,
-                                    done,
-                                    sortedSubs,
-                                )
-
-                                activity.runOnUiThread {
-                                    try {
-                                        awaitLinks(
-                                            remoteMediaClient?.queueAppendItem(
-                                                MediaQueueItem.Builder(mediaInfo).build(),
-                                                JSONObject()
-                                            )
-                                        ) {
-                                            Log.w("ControllerActivity", "Failed to load next item")
-                                        }
-                                    } finally {
-                                        isLoadingMore = false
-                                    }
-                                }
-                            } else {
-                                activity.runOnUiThread {
-                                    isLoadingMore = false
-                                }
-                            }
-                        } catch (t: Throwable) {
-                            activity.runOnUiThread {
-                                isLoadingMore = false
-                            }
-                            if (t is kotlinx.coroutines.CancellationException) throw t
-                        }
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            logError(e)
-        }
     }
 
     override fun onSessionConnected(castSession: CastSession) {

@@ -52,10 +52,14 @@ object TvCastMiniControllerHelper {
                 if (!show) return@collectLatest
 
                 title.text = ui.title
-                subtitle.text = activity.getString(
-                    R.string.cast_casting_to,
-                    ui.activeDevice?.name ?: "TV"
-                )
+                val devName = ui.activeDevice?.name ?: "TV"
+                subtitle.text = when {
+                    !ui.errorMessage.isNullOrBlank() -> "Source error • Tap for options"
+                    ui.isBuffering -> "Connecting • $devName"
+                    ui.durationMs > 0L -> "$devName • ${DlnaCastEngine.formatDlnaTime(ui.positionMs)} / ${DlnaCastEngine.formatDlnaTime(ui.durationMs)}"
+                    !ui.isPlaying -> "Paused • $devName"
+                    else -> activity.getString(R.string.cast_casting_to, devName)
+                }
                 if (ui.posterUrl != lastPoster) {
                     lastPoster = ui.posterUrl
                     if (ui.posterUrl.isNullOrBlank()) {
@@ -64,6 +68,7 @@ object TvCastMiniControllerHelper {
                         poster.loadImage(ui.posterUrl)
                     }
                 }
+                playPause.alpha = if (ui.isBuffering) 0.6f else 1f
                 playPause.setImageResource(
                     if (ui.isPlaying) R.drawable.ic_baseline_pause_24
                     else R.drawable.ic_baseline_play_arrow_24

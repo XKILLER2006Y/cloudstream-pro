@@ -23,8 +23,9 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -40,8 +41,28 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Compile and run unit tests
-        run: ./gradlew :library:compileAndroidMain :shared:compileAndroidMain :app:compilePrereleaseDebugKotlin :app:compileStableReleaseKotlin :app:testPrereleaseDebugUnitTest --console=plain
+      # Compiles every module that ships in the APK, plus the two modules that are
+      # in settings.gradle.kts but never built otherwise (:desktopApp, :docs).
+      # This is the single source of truth for "does the tree compile" - no local
+      # build is required or expected.
+      - name: Compile all modules
+        run: |
+          ./gradlew \
+            :library:compileAndroidMain \
+            :library:compileKotlinJvm \
+            :shared:compileAndroidMain \
+            :desktopApp:compileKotlinJvm \
+            :app:compilePrereleaseDebugKotlin \
+            :app:compileStableReleaseKotlin \
+            --console=plain
+
+      # :library:jvmTest carries 500+ tests that the previous workflow never ran.
+      - name: Unit tests (app + library JVM)
+        run: |
+          ./gradlew \
+            :app:testPrereleaseDebugUnitTest \
+            :library:jvmTest \
+            --console=plain
 
       - name: Run Android Lint
         run: ./gradlew :app:lintPrereleaseDebug --console=plain
@@ -55,13 +76,19 @@ jobs:
           python3 - <<'PY'
           import glob, os, xml.etree.ElementTree as ET
 
-          tests = failures = errors = skipped = 0
-          for path in sorted(glob.glob("app/build/test-results/testPrereleaseDebugUnitTest/TEST-*.xml")):
-              root = ET.parse(path).getroot()
-              tests += int(root.attrib.get("tests", 0))
-              failures += int(root.attrib.get("failures", 0))
-              errors += int(root.attrib.get("errors", 0))
-              skipped += int(root.attrib.get("skipped", 0))
+          def collect(pattern):
+              tests = failures = errors = skipped = 0
+              for path in sorted(glob.glob(pattern)):
+                  root = ET.parse(path).getroot()
+                  tests += int(root.attrib.get("tests", 0))
+                  failures += int(root.attrib.get("failures", 0))
+                  errors += int(root.attrib.get("errors", 0))
+                  skipped += int(root.attrib.get("skipped", 0))
+              return tests, failures, errors, skipped
+
+          app = collect("app/build/test-results/testPrereleaseDebugUnitTest/TEST-*.xml")
+          lib = collect("library/build/test-results/jvmTest/TEST-*.xml")
+          total = tuple(a + b for a, b in zip(app, lib))
 
           lint_errors = lint_warnings = 0
           lint_xml = "app/build/reports/lint-results-prereleaseDebug.xml"
@@ -80,16 +107,23 @@ jobs:
               sz_mb = os.path.getsize(apk_paths[0]) / (1024 * 1024)
               apk_info = f"`{os.path.basename(apk_paths[0])}` ({sz_mb:.1f} MB)"
 
-          passed = max(0, tests - failures - errors - skipped)
+          def row(label, t):
+              tests, failures, errors, skipped = t
+              passed = max(0, tests - failures - errors - skipped)
+              return f"| {label} | **{passed}/{tests} passed** (failures: {failures}, errors: {errors}, skipped: {skipped}) |"
+
           lines = [
               "## CloudStream Pro CI Report",
               "",
               "| Check | Result |",
               "| --- | --- |",
-              f"| Unit Tests (`testPrereleaseDebugUnitTest`) | **{passed}/{tests} passed** (failures: {failures}, errors: {errors}, skipped: {skipped}) |",
+              row("App unit tests (`testPrereleaseDebugUnitTest`)", app),
+              row("Library JVM tests (`jvmTest`)", lib),
+              row("Total", total),
               f"| Android Lint (`lintPrereleaseDebug`) | **{lint_errors} errors**, {lint_warnings} warnings |",
-              "| Release Compilation (`compileStableReleaseKotlin`) | Verified |",
-              f"| Debug APK Artifact | {apk_info} |",
+              "| Release compilation (`compileStableReleaseKotlin`) | Verified |",
+              "| Desktop module (`desktopApp:compileKotlinJvm`) | Verified |",
+              f"| Debug APK artifact | {apk_info} |",
           ]
           summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
           if summary_file:
@@ -114,3 +148,5 @@ jobs:
             app/build/reports/lint-results-prereleaseDebug.xml
             app/build/reports/lint-results-prereleaseDebug.html
             app/build/test-results/testPrereleaseDebugUnitTest/
+            library/build/test-results/jvmTest/
+            library/build/reports/tests/jvmTest/

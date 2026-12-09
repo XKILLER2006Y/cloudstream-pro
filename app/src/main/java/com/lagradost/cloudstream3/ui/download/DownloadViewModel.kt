@@ -80,7 +80,6 @@ class DownloadViewModel : ViewModel() {
 
     override fun onCleared() {
         downloadDeleteEvent -= ::onDownloadDeleted
-        super.onCleared()
     }
 
     fun cancelSelection() {

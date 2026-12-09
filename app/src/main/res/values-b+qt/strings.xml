@@ -9,8 +9,7 @@
     <string name="search_hint">haaooh ooo</string>
     <string name="search_poster_img_des">aaaaaah</string>
     <string name="no_data">oooohhoouuh</string>
-    <string name="episode_more_options_des">aaaaoouuuhahhh ahh</string>
-    <string name="go_back_img_des">oooohh aauuh</string>
+<string name="go_back_img_des">oooohh aauuh</string>
     <string name="next_episode">ahhhaaaghh aaaaa</string>
     <string name="result_poster_img_des">ahaauugghh</string>
     <string name="result_tags">ahhh oouuh</string>
@@ -40,17 +39,12 @@
     <string name="popup_play_file">ahhaauugghh</string>
     <string name="home_more_info">ahooo a aaaghhouuhhh</string>
     <string name="home_expanded_hide">oh ahhh</string>
-    <string name="home_main_poster_img_des">ahhhahaaaaaahhhaaaghh</string>
-    <string name="home_play">ooo-ahahouuhhh</string>
+<string name="home_play">ooo-ahahouuhhh</string>
     <string name="home_info">aauugghh</string>
-    <string name="home_next_random_img_des">aoooohh</string>
-    <string name="home_change_provider_img_des">ah ohaaaaghh aaahhu</string>
+<string name="home_change_provider_img_des">ah ohaaaaghh aaahhu</string>
     <string name="filter_bookmarks">aaaghh aaaghhoouuh</string>
-    <string name="error_bookmarks_text">oouuh ooh</string>
-    <string name="action_remove_from_bookmarks">aauuh ooh</string>
-    <string name="sort_apply">oouuhaooo-ahah</string>
-    <string name="player_speed">oouuh aauuh oha</string>
-    <string name="subtitles_settings">ouuhhhooooooh ooo-ahah</string>
+<string name="sort_apply">oouuhaooo-ahah</string>
+<string name="subtitles_settings">ouuhhhooooooh ooo-ahah</string>
     <string name="subs_text_color">ohaouuhhh</string>
     <string name="subs_outline_color">ahh oouuh</string>
     <string name="subs_background_color">aaaghh aahooo</string>
@@ -59,9 +53,7 @@
     <string name="subs_subtitle_elevation">oooohhaaaaghh ooh ahhh</string>
     <string name="preview_background_img_des">ahoooooo-ahah ohaaaaaaauuh</string>
     <string name="subs_font">ooo-ahah</string>
-    <string name="search_provider_text_providers">aauuhaauugghhahhh ohaauugghhouuhhh</string>
-    <string name="search_provider_text_types">ahhhahoooohhaa ahhhoohahh</string>
-    <string name="benene_count_text">%d ooo-ahah ooooo ahhhahooo aauuhah ouuhhh</string>
+<string name="benene_count_text">%d ooo-ahah ooooo ahhhahooo aauuhah ouuhhh</string>
     <string name="benene_count_text_none">oouuhoooooahhaaahhu</string>
     <string name="subs_auto_select_language">oooohhaaaaa ahhhahh oooohh</string>
     <string name="subs_download_languages">ahaaahhu aahoooaauugghh aaaghhoha</string>
@@ -87,25 +79,20 @@
     <string name="swipe_to_change_settings_des">ooogg ek ug uugg uk ooh oogg ug aaagg oohh og oooohh aaaahhhuuk oh oooogg</string>
     <string name="double_tap_to_seek_settings">ahaauuhaaaaaooooo ahooo aauuh aaaghhaooo-ahah</string>
     <string name="search">aauuh</string>
-    <string name="settings_info">aauugghh ah</string>
-    <string name="advanced_search">aah ouuhhhooo-ahah aaaghh</string>
+<string name="advanced_search">aah ouuhhhooo-ahah aaaghh</string>
     <string name="advanced_search_des">aauugghh ahahooo ouuhhhahh ooh oouuhahoooahhaaahhu ohaooh oouuhooo-ahah</string>
     <string name="updates_settings">haa oohaauugghhooh oh</string>
     <string name="updates_settings_des">aaaagggoooogg uuuugg aak aah aaaahhh ooogg uuuuuukh aah ooh</string>
     <string name="github">aauuhoha</string>
     <string name="lightnovel">ooo-ahahoh ohaaauugghh ahhh haaahooo</string>
-    <string name="anim">ooooohaa ohaaaaaaahoooahoooaaaghh</string>
-    <string name="discord">ooooohaa ahhh aauuhahhahh</string>
+<string name="discord">ooooohaa ahhh aauuhahhahh</string>
     <string name="benene">aaaaaoooooaoouuhaauugghhaauuh</string>
     <string name="benene_des">ahooo aaaghh</string>
     <string name="app_language">haaooh</string>
-    <string name="no_chromecast_support_toast">aauugghhoh ouuhhh ohaaauugghhaaahhuoouuhah</string>
-    <string name="no_links_found_toast">oh ohaaaaghhah ahhha</string>
-    <string name="copy_link_toast">ooh oouuh ahoooah ohaa oh ouuhhh</string>
-    <string name="play_episode_toast">ouuhhhoouuh ouuhhh</string>
+<string name="no_links_found_toast">oh ohaaaaghhah ahhha</string>
+<string name="play_episode_toast">ouuhhhoouuh ouuhhh</string>
     <string name="subs_default_reset_toast">haaahhh ooo-ahah haaoh haaooh</string>
-    <string name="error_loading_links_toast">ahooo oouuhoooohh oooohhaaaghh oouuh</string>
-    <string name="season">ooo-ahah</string>
+<string name="season">ooo-ahah</string>
     <string name="no_season">aauuh ohaahooo</string>
     <string name="episode">ahhhaaahhu</string>
     <string name="episodes">ahhh ooooo</string>
@@ -117,14 +104,9 @@
     <string name="delete_message">aahhaaaaaahooo aauuh aaahhuaooo-ahahoooohh aoouuhoohoohooo-ahah %s</string>
     <string name="status_ongoing">aaaghhaaaaa</string>
     <string name="status_completed">aauuhaauuh</string>
-    <string name="status">ahhhaaaaa</string>
-    <string name="year">oohahahh oha</string>
-    <string name="rating">ah ooooo</string>
-    <string name="duration">ahhhooh</string>
-    <string name="site">ah oha</string>
-    <string name="synopsis">aauugghh ohaaauugghh</string>
-    <string name="queued">haaouuhhh</string>
-    <string name="no_subtitles">ahaaaaaaaaaahaaaauugghh</string>
+<string name="year">oohahahh oha</string>
+<string name="synopsis">aauugghh ohaaauugghh</string>
+<string name="no_subtitles">ahaaaaaaaaaahaaaauugghh</string>
     <string name="action_default">ahooooh</string>
     <string name="free_storage">ooo-ahahaaaaa</string>
     <string name="used_storage">ahhahhh</string>
@@ -134,8 +116,7 @@
     <string name="cartoons">ahoooouuhhh</string>
     <string name="anime">aahooo</string>
     <string name="torrent">ah ooh</string>
-    <string name="episode_action_chromecast_episode">aauugghhooo-ahah ohaaauugghh</string>
-    <string name="episode_action_chromecast_mirror">aoohaaahhu ahouuhhh</string>
+<string name="episode_action_chromecast_mirror">aoohaaahhu ahouuhhh</string>
     <string name="episode_action_play_in_app">ooo-ahahaauuh aaahhu</string>
     <string name="episode_action_play_in_format">ooo-ahah ohaauuh %s</string>
     <string name="episode_action_auto_download">aaaghhoooohh aaahhu ahooo</string>
@@ -162,15 +143,12 @@
     <string name="resume">oouuh haa</string>
     <string name="double_tap_to_seek_settings_des">oohahaha hahha ooooohaha</string>
     <string name="storage_error">oohahaha hahha ooooohaha haaoou</string>
-    <string name="use_system_brightness_settings">u ahhu uuuh hau uaohuau</string>
-    <string name="use_system_brightness_settings_des">aahuuouhh ouh hhhah hhaohuhha</string>
-    <string name="subs_font_size">a auoo ohauh</string>
+<string name="subs_font_size">a auoo ohauh</string>
     <string name="source_error">uhaauauau ahuuouaha</string>
     <string name="remote_error">auuuha h a ahuhaaaa</string>
     <string name="render_error">uaoh uhu uahaaaaoo</string>
     <string name="unexpected_error">uauhah u aao u oah</string>
-    <string name="watch_quality_pref">aaaagggoh uuugg uuuuggg (WiFi)</string>
-    <string name="dns_pref">haoooo aaoou uou ah</string>
+<string name="dns_pref">haoooo aaoou uou ah</string>
     <string name="dns_pref_summary">oahuouooaouoa ouuhh</string>
     <string name="display_subbed_dubbed_settings">o ouou uhauuuoaah h</string>
     <string name="resize_fit">ou aouhouo aaooao hh</string>
@@ -221,14 +199,12 @@
     <string name="category_account">oooogggg aah aaaaaakh</string>
     <string name="extensions">aaaaaauo agghhhhhhaoouu</string>
     <string name="others">uuuuuuuuh</string>
-    <string name="test_log">ouaaahh</string>
-    <string name="subs_import_text" formatted="true">ooough aaoough aooou %s aaaa</string>
+<string name="subs_import_text" formatted="true">ooough aaoough aooou %s aaaa</string>
     <string name="documentaries">ouooooouuuu oooooo</string>
     <string name="livestreams">aaaaaaaaaaahhhgh-aooohoooo</string>
     <string name="pref_category_extensions">aau aooooghaao</string>
     <string name="provider_info_meta">aagh aaaaaaaaaaaa oooh, aaough, ooga oguuu aaaaaaaaaaa ooooooohghh a-a-aaauo</string>
-    <string name="resume_time_left" formatted="true">%dmmmmmm.. \naaaaooughugh</string>
-    <string name="asian_drama">aooohuohaaaa ooooagh</string>
+<string name="asian_drama">aooohuohaaaa ooooagh</string>
     <string name="subtitle_offset">oooooogh-aaaaaogh</string>
     <string name="trailer">guuuaaaahhhhhhhaaa</string>
     <string name="show_log_cat">woooaaahh ahahaaaauu 🦍</string>
@@ -237,8 +213,7 @@
     <string name="sort_save">oooooh uuaagh</string>
     <string name="action_open_play">@string/home_play</string>
     <string name="chromecast_subtitles_settings">oouuhhh ahhooo-ahah</string>
-    <string name="restore_success">uuuugg aaaahh oogg</string>
-    <string name="device_pin_counter_text">aagg uuuuggg og %1$dm %2$ds</string>
+<string name="device_pin_counter_text">aagg uuuuggg og %1$dm %2$ds</string>
     <string name="pref_category_android_tv">aaaahhh ag</string>
     <string name="random_button_settings_desc">aahh aaaagg uuuugg uh uuuuhhhh aag uuuuhhh</string>
     <string name="backup_settings">aahh oh uuhh</string>
@@ -249,19 +224,16 @@
     <string name="player_pref">aaaagggah uuugg uuuugg</string>
     <string name="backup_success">aaak oooohh</string>
     <string name="backup_failed">uuuuggg aaaahhhaahh uuuuhhh aaaagg aag uuuhh</string>
-    <string name="automatic_plugin_download_summary">oooohhhoooohh ooooggg uuh oog aag uuuugggag eeeeeek aahh uuuhh uuuuggguuugg</string>
-    <string name="show_sub">aag uuuuk</string>
+<string name="show_sub">aag uuuuk</string>
     <string name="show_title">eeeek</string>
     <string name="limit_title">aaahh aaaahh ooohh uuk uuugg</string>
-    <string name="limit_title_rez">ooohh uuuuhh aaaahhhooh</string>
-    <string name="emulator_layout">oooohhhg aaaahh</string>
+<string name="emulator_layout">oooohhhg aaaahh</string>
     <string name="quality_ts">oh</string>
     <string name="quality_tc">ah</string>
     <string name="quality_blueray">uuuuhh</string>
     <string name="is_adult">18+</string>
     <string name="batch_download_nothing_to_download_format" formatted="true">aag %s ooooggg oooogggaag</string>
-    <string name="view_public_repositories_button_short">aaaahh aagg</string>
-    <string name="no_plugins_found_error">ug uuuuhhh aaahh og oooohhhuuh</string>
+<string name="no_plugins_found_error">ug uuuuhhh aaahh og oooohhhuuh</string>
     <string name="double_tap_to_seek_amount_settings">oooohh oohh oooohh (Seconds)</string>
     <string name="ova_singular">aag</string>
     <string name="android_tv_interface_off_seek_settings_summary">ooh aagg uuuuhh uugg uugg uuh uuuuhh ag uuuuhh</string>
@@ -287,12 +259,10 @@
     <string name="result_search_tooltip">aaaagg og ooogg aaaahhhaah</string>
     <string name="double_tap_to_pause_settings">aaaagg aah ah ooogg</string>
     <string name="automatic_plugin_updates">aaaahhhuh aaaagg uuuuhhh</string>
-    <string name="automatic_plugin_download">aaaagggaaaahh uuuugggg uuuuggg</string>
-    <string name="episode_format" formatted="true">%1$d %2$s</string>
+<string name="episode_format" formatted="true">%1$d %2$s</string>
     <string name="skip_update">aahh oogg uuuuhh</string>
     <string name="pref_category_player_features">uuuuhh aaaaaakg</string>
-    <string name="pref_category_defaults">uuuugggk</string>
-    <string name="category_provider_test">oooohhhg uugg</string>
+<string name="category_provider_test">oooohhhg uugg</string>
     <string name="test_extensions">oohh eek aaaagggooh</string>
     <string name="login">aag og</string>
     <string name="create_account">oooogg uuuuhhh</string>
@@ -300,16 +270,14 @@
     <string name="quality_4k">4K</string>
     <string name="preferred_media_subtext">oohh ah uuk aagg ag aah</string>
     <string name="add_repository">uug uuuugggoog</string>
-    <string name="repository_name_hint">uuuuggguug uugg (uuooal)</string>
-    <string name="batch_download_finish_format" formatted="true">aaaahhhaah %1$d %2$s</string>
+<string name="batch_download_finish_format" formatted="true">aaaahhhaah %1$d %2$s</string>
     <string name="batch_download">aaahh uuuugggh</string>
     <string name="delete_repository">oooohh oooogggoog</string>
     <string name="extension_description">uuuuhhhaagg</string>
     <string name="clipboard_too_large">uuh aahh uugg oooogg ag aagg ug ooooggguh</string>
     <string name="profile_number">ooooggg %d</string>
     <string name="edit">aahh</string>
-    <string name="profiles">oooogggk</string>
-    <string name="quality_profile_help">eeek aag uug uuuuhh ooh aak uuuuggg ooh uuuuhhh ug g eeeek oog h uuuuhh oooogggh ag aahh oooohh aaaagg uh oog uuuugg uuuugggog uug oog uh uuh aaaagg uuuuuukg uug aah uuuuuuk uuuuuukg ak ooh uuuhh aaaagggk \n \nSource A: 3 \nQuality B: 7 \nWill uuhh k uuuuhhhk ooogg uuuuhhhh uk 10 \n \nNOTE: ah uug oog ug 10 og oogg uug aaaahh uuhh uuuugggaaaahh oogg aaaahhh oogg uuhh aahh uh loaded!</string>
+<string name="quality_profile_help">eeek aag uug uuuuhh ooh aak uuuuggg ooh uuuuhhh ug g eeeek oog h uuuuhh oooogggh ag aahh oooohh aaaagg uh oog uuuugg uuuugggog uug oog uh uuh aaaagg uuuuuukg uug aah uuuuuuk uuuuuukg ak ooh uuuhh aaaagggk \n \nSource A: 3 \nQuality B: 7 \nWill uuhh k uuuuhhhk ooogg uuuuhhhh uk 10 \n \nNOTE: ah uug oog ug 10 og oogg uug aaaahh uuhh uuuugggaaaahh oogg aaaahhh oogg uuhh aahh uh loaded!</string>
     <string name="favorites_list_name">uuuuhhhug</string>
     <string name="favorite_removed">%s aaaaggg uuhh aaaagggug</string>
     <string name="duplicate_add">oog</string>
@@ -323,8 +291,7 @@
     <string name="jsdelivr_enabled">aaahh uug uuuhh aaaahh uuuuggg og uuuuhhhk proxy…</string>
     <string name="actor_background">oooohhhooh</string>
     <string name="stop">uuhh</string>
-    <string name="go_back_30">30</string>
-    <string name="sync_score_format" formatted="true">%d / 10</string>
+<string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="subtitle_offset_extra_hint_later_format">aag aagg ag oog aaaagggak ooh uuugg %d oh ooh ooohh</string>
     <string name="quality_sdr">uug</string>
     <string name="quality_webrip">aak</string>
@@ -336,8 +303,7 @@
     <string name="duplicate_title">uuuuhhhag aaaagggug aaaak</string>
     <string name="auth_locally">aagg aaaaggg</string>
     <string name="normal">oooogg</string>
-    <string name="max">aah</string>
-    <string name="extension_types">oooogggag</string>
+<string name="extension_types">oooogggag</string>
     <string name="subtitle_offset_hint">1000 ak</string>
     <string name="enter_current_pin">uuuhh aaaahhh ooh</string>
     <string name="favorite">uuuuuukg</string>
@@ -347,8 +313,7 @@
     <string name="live_singular">eeeeeekuug</string>
     <string name="episode_action_download_subtitle">uuuugggh oooohhhag</string>
     <string name="poster_ui_settings">uuuuhh ak oooogggh oh aaaagg</string>
-    <string name="watch_quality_pref_data">uuuugggoh aaagg aaaahhh (Mobile Data)</string>
-    <string name="android_tv_interface_off_seek_settings">aaaahh oooohh oohh aaaahh</string>
+<string name="android_tv_interface_off_seek_settings">aaaahh oooohh oohh aaaahh</string>
     <string name="pref_category_cache">ooogg</string>
     <string name="pref_category_looks">ooogg</string>
     <string name="preferred_media_settings">aaaagggug ooohh</string>
@@ -381,8 +346,7 @@
     <string name="open_with">aagg oogg</string>
     <string name="subscription_in_progress_notification">aaaagggg aaaaggguug ooohh</string>
     <string name="action_add_to_favorites">uuh ah aaaahhhag</string>
-    <string name="action_remove_from_favorites">aaaahh aagg uuuuhhhuh</string>
-    <string name="enter_pin_with_name" formatted="true">uuugg uug oog %s</string>
+<string name="enter_pin_with_name" formatted="true">uuugg uug oog %s</string>
     <string name="lock_profile">aaak uuuuhhh</string>
     <string name="pin">oog</string>
     <string name="unfavorite">aaaagggaah</string>
@@ -400,14 +364,12 @@
     <string name="biometric_setting">uugg uuhh oooohhhoog</string>
     <string name="music_singular">aaahh</string>
     <string name="biometric_prompt_description">uuugg g uug uuuuhh attempts, aah aaaagg uugg uuuhh aaaagg uuuuhhh aag uug ah uuh uuugg</string>
-    <string name="min">oog</string>
-    <string name="extension_install_first">aaaaggg uug oooohhhuh uuuuk</string>
+<string name="extension_install_first">aaaaggg uug oooohhhuh uuuuk</string>
     <string name="network_adress_example">https://examplecom/examplemp4</string>
     <string name="hide_player_control_names">oohh uuugg ag aag player uuuugggg</string>
     <string name="sort_updated_new">aaaaggg (New ah Old)</string>
     <string name="nsfw_singular">oohh</string>
-    <string name="all">aag</string>
-    <string name="subtitles_remove_captions">aaaagg uuuugg oooohhhk oohh oooogggah</string>
+<string name="subtitles_remove_captions">aaaagg uuuugg oooohhhk oohh oooogggah</string>
     <string name="episode_sync_settings_des">aaaaggguuuugg uuhh oohh ooooggg eeeeeek aaaagggh</string>
     <string name="restore_settings">ooooggg uugg uugg uuuugg</string>
     <string name="restore_failed_format" formatted="true">oooohh ah aaaahhh oogg oogg aahh %s</string>
@@ -419,8 +381,7 @@
     <string name="video_buffer_clear_settings">aaahh aaahh uug ooohh aaagg</string>
     <string name="add_site_pref">uuugg uuhh</string>
     <string name="random_button_settings">uuuuuk uuuuhh</string>
-    <string name="enable_nsfw_on_providers">oooohh oohh uh uuuugggah uuuugggaag</string>
-    <string name="subtitles_encoding">uuuuhhhh oooohhhk</string>
+<string name="subtitles_encoding">uuuuhhhh oooohhhk</string>
     <string name="example_password">password123</string>
     <string name="example_username">aaaagggk</string>
     <string name="example_email">hello@worldcom</string>
@@ -428,8 +389,7 @@
     <string name="switch_account">uuuugg uuuuggg</string>
     <string name="add_account">aag oooohhh</string>
     <string name="add_sync">uug oooohhhh</string>
-    <string name="added_sync_format" formatted="true">aaaak %s</string>
-    <string name="upload_sync">uuhh</string>
+<string name="upload_sync">uuhh</string>
     <string name="sync_score">aaahh</string>
     <string name="authenticated_user" formatted="true">%s aaaagggaaaahh</string>
     <string name="authenticated_user_fail" formatted="true">ooogg uug aah oh oh %s</string>
@@ -440,14 +400,12 @@
     <string name="quality_workprint">ag</string>
     <string name="quality_dvd">aah</string>
     <string name="quality_sd">ek</string>
-    <string name="resolution_and_title">uuuuhhhuuh aag aaahh</string>
-    <string name="delete_repository_plugins">eeek oohh uuhh oooohh oog oooogggooh aaaahhh</string>
+<string name="delete_repository_plugins">eeek oohh uuhh oooohh oog oooogggooh aaaahhh</string>
     <string name="setup_extensions_subtext">aaaagggh oog uuuk ug ooohh aak aahh ag aag</string>
     <string name="plugins_downloaded" formatted="true">Downloaded: %d</string>
     <string name="plugins_disabled" formatted="true">Disabled: %d</string>
     <string name="plugins_not_downloaded" formatted="true">aag downloaded: %d</string>
-    <string name="view_public_repositories_button">uuhh aaaagggag ooooggguuuhh</string>
-    <string name="download_all_plugins_from_repo">Warning: ooooggguuhh 3 uuhh aah aahh oog aaaagggaaaaggg aah aaahh aaaahhhoog aaaagggaag uuh uugg uug uuuuhhh uug eeeeeek aah them!</string>
+<string name="download_all_plugins_from_repo">Warning: ooooggguuhh 3 uuhh aah aahh oog aaaagggaaaaggg aah aaahh aaaahhhoog aaaagggaag uuh uugg uug uuuuhhh uug eeeeeek aah them!</string>
     <string name="safe_mode_description">ooh oooohhhooh oogg oooogg ooh uuh uh g ooogg oh uuhh uug uuhh ooh aah uuuuggg ooooggg</string>
     <string name="extension_authors">ooooggg</string>
     <string name="player_settings_play_in_app">aaaagggh uuuugg</string>
@@ -469,8 +427,7 @@
     <string name="android_tv_interface_on_seek_settings">oooohh uuugg aagg uuuugg</string>
     <string name="jsdelivr_proxy">eeeeek uuugg</string>
     <string name="pref_category_bypass">aah aaaagggg</string>
-    <string name="disable">aaaaggg</string>
-    <string name="revert">aaaagg</string>
+<string name="revert">aaaagg</string>
     <string name="backup_frequency">eeeeek uuuuhhhuh</string>
     <string name="no_repository_found_error">oooohhhuuh aag found, aaagg uug oog uuh oog aah</string>
     <string name="action_subscribe">oooogggag</string>
@@ -499,16 +456,14 @@
     <string name="dismiss">uuuuuuk</string>
     <string name="open_downloaded_repo">aagg oooohhhaah</string>
     <string name="device_pin_expired_message">ooh uuuk oh aah oooohhh !</string>
-    <string name="play_from_beginning_img_des">aahh oohh uuh uuuuggguh</string>
-    <string name="double_tap_to_pause_settings_des">aah aaahh uh aak aaaagg oh eeeek</string>
+<string name="double_tap_to_pause_settings_des">aah aaahh uh aak aaaagg oh eeeek</string>
     <string name="anime_singular">uuugg</string>
     <string name="example_lang_name">eeeeeekh aagg (en)</string>
     <string name="sort_release_date_new">uuuuhhh aahh (New og Old)</string>
     <string name="next_season_episode_format" formatted="true">oooohh %1$d oooohhh %2$d aagg uk oooogggh uh</string>
     <string name="autoplay_next_settings">oooohhhk oogg uuuuggg</string>
     <string name="show_trailers_settings">oogg oooohhhg</string>
-    <string name="automatic_plugin_download_mode_title">uuuugg oogg oh eeeeek eeeeeek uuuugggg</string>
-    <string name="redo_setup_process">aagg uuugg uuuuggg</string>
+<string name="redo_setup_process">aagg uuugg uuuuggg</string>
     <string name="go_forward_30">+30</string>
     <string name="resume_remaining" formatted="true">%s \nremaining</string>
     <string name="edit_account">aagg uuuuhhh</string>
@@ -537,14 +492,12 @@
     <string name="delete_message_multiple" formatted="true">uuh uug oohh uuk aagg oh uuuuggguugg aaaahh uuh aaaagggah items? \n \n%s</string>
     <string name="delete_message_series_episodes" formatted="true">uug ooh aagg ooh uuuk ag aaaahhhuuhh oooohh ooh oooohhhug oooohhhh ah %1$s? \n \n%2$s</string>
     <string name="delete_message_series_only" formatted="true">ooh aag oogg uuh aagg ug eeeeeekoohh aaaahh aah uuuugggg uk aag oooohhhek series? \n \n%s</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="show_hd">aaaahhh uuuhh</string>
+<string name="show_hd">aaaahhh uuuhh</string>
     <string name="video_disk_description">eeeeek oooohhhg ah uuk uuh aahh ug aaaaggg aaak ooh oooohhh space, aahh ug oooohhh ek</string>
     <string name="remove_site_pref">oooogg uuhh</string>
     <string name="add_site_summary">oog k aaagg uh uk uuuuhhhg site, aahh h uuuuggguk ooh</string>
     <string name="download_path_pref">aaaahhhg aagg</string>
-    <string name="nginx_url_pref">aaaak uuuuhh uuh</string>
-    <string name="pref_category_backup">uuuugg</string>
+<string name="pref_category_backup">uuuugg</string>
     <string name="pref_category_actions">oooohhh</string>
     <string name="pref_category_gestures">aaaahhhh</string>
     <string name="app_theme_settings">oog ooohh</string>
@@ -569,8 +522,7 @@
     <string name="error">uuuhh</string>
     <string name="subtitles_remove_bloat">uuuuhh aaagg aahh oooohhhah</string>
     <string name="subtitles_filter_lang">oooogg uh aaaahhhog uuugg aaaagggh</string>
-    <string name="extras">uuuugg</string>
-    <string name="referer">ooooggg (optional)</string>
+<string name="referer">ooooggg (optional)</string>
     <string name="provider_languages_tip">aaagg oooogg og uuugg aaaagggag</string>
     <string name="skip_setup">aaak ooohh</string>
     <string name="app_layout_subtext">uuuuuk aag aaak uh ooh aah oh oogg oohh uuuugg</string>
@@ -606,13 +558,11 @@
     <string name="biometric_unsupported">aaaagggah aaaaaakeeeeeek ah aag ooooggguh uh oohh aaaagg</string>
     <string name="biometric_warning">uugg aaaagggaahh uuuk ooh oogg oooohh ug uuh aaaagggg aag aaaagggoogg oh oohh og oohh low, aag aaaahhh uug uuuuhh aaaagggoohh ek oog uugg case, oohh uug aah aaaagg uuh oohh ooooggguh aag app, uuuuk oog uug uuhh aaaagggoog oog oooohhh oohh h aaaagg ag uuh uuhh uuugg oog aah uuuugggeeeeek uuuuggg aagg uugg</string>
     <string name="sort_release_date_old">oooohhh uugg (Old uk New)</string>
-    <string name="episode_action_cast_mirror">uuuk aaaagg</string>
-    <string name="jsdelivr_proxy_summary">uuuuhh uuuuuukk oh aah aaaagg uugg uuuuk uuuuhhhg uuh uuugg uuuuhhh uh og uuuuggg ah uug oohh</string>
+<string name="jsdelivr_proxy_summary">uuuuhh uuuuuukk oh aah aaaagg uugg uuuuk uuuuhhhg uuh uuugg uuuuhhh uh og uuuuggg ah uug oohh</string>
     <string name="pref_category_subtitles">uuuuuukah</string>
     <string name="home_source">aaaahh</string>
     <string name="video_tracks">uuugg uuuugg</string>
-    <string name="apply_on_restart">uuuuggg ooh aah uk oog uuuuhhh</string>
-    <string name="restart">aaaaggg</string>
+<string name="restart">aaaaggg</string>
     <string name="clipboard_permission_error">aaahh aaaagggog Clipboard, aaaahh oog ooogg</string>
     <string name="clipboard_unknown_error">ooogg copying, aaaagg oohh uuuugg aag uuuuhhh ooh ooooggg</string>
     <string name="action_mark_as_watched">uuhh ug oooohhh</string>

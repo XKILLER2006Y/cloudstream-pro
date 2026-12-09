@@ -5,12 +5,9 @@
     <string name="next_episode_time_day_format" formatted="true">%1$dg%2$ds%3$dd</string>
     <string name="next_episode_time_min_format" formatted="true">%dd</string>
     <string name="result_poster_img_des">Poster</string>
-    <string name="home_main_poster_img_des">Əsas Afişa</string>
-    <string name="episode_poster_img_des">Bölüm Afişası</string>
-    <string name="home_next_random_img_des">Sonrakı Təsadüfi</string>
-    <string name="go_back_img_des">Geri get</string>
-    <string name="play_from_beginning_img_des">Əvvəldən oynat</string>
-    <string name="home_change_provider_img_des">Provayderi dəyişdir</string>
+<string name="episode_poster_img_des">Bölüm Afişası</string>
+<string name="go_back_img_des">Geri get</string>
+<string name="home_change_provider_img_des">Provayderi dəyişdir</string>
     <string name="preview_background_img_des">Arxaplana ilkin baxış keçir</string>
     <string name="rated_format" formatted="true">Xal: %.1f</string>
     <string name="new_update_format" formatted="true">Yeniləmə mövcuddur!\n%1$s -&gt; %2$s</string>
@@ -18,8 +15,7 @@
     <string name="title_search">Axtar</string>
     <string name="title_downloads">Yükləmələr</string>
     <string name="no_data">Məlumat yoxdur</string>
-    <string name="episode_more_options_des">Daha çox seçimlər</string>
-    <string name="next_episode">Sonrakı bölüm</string>
+<string name="next_episode">Sonrakı bölüm</string>
     <string name="result_tags">Janrlar</string>
     <string name="result_share">Paylaş</string>
     <string name="result_open_in_browser">Brauzerdə aç</string>
@@ -70,16 +66,13 @@
     <string name="chromecast_subtitles_settings">Chromecast Subtitrləri</string>
     <string name="chromecast_subtitles_settings_des">Chromecast subtitr parametrləri</string>
     <string name="eigengraumode_settings">Pleyer oynadılma sürəti</string>
-    <string name="settings_info">Məlumat</string>
-    <string name="category_updates">Yeniləmələr və Ehtiyat Nüsxələmə</string>
+<string name="category_updates">Yeniləmələr və Ehtiyat Nüsxələmə</string>
     <string name="pref_filter_search_quality">Seçilmiş video keyfiyyətini axtarış nəticələrində gizlət</string>
     <string name="double_tap_to_pause_settings_des">Dayandırma üçün videonun ortasına iki dəfə toxunun</string>
-    <string name="use_system_brightness_settings">Sistem parlaqlığından istifadə et</string>
-    <string name="restore_settings">Ehtiyat nüsxədən məlumatları bərpa et</string>
+<string name="restore_settings">Ehtiyat nüsxədən məlumatları bərpa et</string>
     <string name="backup_settings">Məlumatları ehtiyata nüsxələ</string>
     <string name="backup_frequency">Ehtiyat nüsxələmə sıxlığı</string>
-    <string name="restore_success">Ehtiyat nüsxələmə faylı yükləndi</string>
-    <string name="restore_failed_format" formatted="true">%s faylından məlumatları bərpa etmək mümkün olmadı</string>
+<string name="restore_failed_format" formatted="true">%s faylından məlumatları bərpa etmək mümkün olmadı</string>
     <string name="backup_success">Məlumat ehtiyata nüsxələndi</string>
     <string name="backup_failed">Yaddaş icazəsi yoxdur. Zəhmət olmasa, yenidən yoxlayın.</string>
     <string name="backup_failed_error_format">%s ehtiyata nüsxələnirkən xəta baş verdi</string>
@@ -89,8 +82,7 @@
     <string name="advanced_search">Təkmilləşdirilmiş Axtarış</string>
     <string name="show_trailers_settings">Treylerləri göstər</string>
     <string name="kitsu_settings">Kitsu afişalarını, posterlərini göstər</string>
-    <string name="copy_link_toast">Link mübadilə buferinə nüsxələndi</string>
-    <string name="subs_default_reset_toast">Standart dəyərlərə sıfırla</string>
+<string name="subs_default_reset_toast">Standart dəyərlərə sıfırla</string>
     <string name="season">Sezon</string>
     <string name="pause">Dayandır</string>
     <string name="start">Başlat</string>
@@ -107,8 +99,7 @@
     <string name="test_passed">Uğurlu oldu</string>
     <string name="test_warning">Xəbərdarlıq</string>
     <string name="resume">Davam et</string>
-    <string name="go_back_30">-30</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="delete_message" formatted="true">%s həmişəlik silinəcək\nƏminsiniz?</string>
     <string name="delete_message_series_episodes" formatted="true">%1$s içindəki aşağıdakı bölümləri həmişəlik silmək istədiyinizdən əminsinizmi?\n\n%2$s</string>
     <string name="episode_format" formatted="true">%1$d%2$s</string>
@@ -143,5 +134,4 @@
     <string name="remote_error">Server xətası</string>
     <string name="unsupported_error">Dəstəklənməyən xəta</string>
     <string name="unexpected_error">Gözlənilməyən oynadıcı xətası</string>
-    <string name="episode_action_cast_mirror">Ekran yansıtma</string>
 </resources>

@@ -15,11 +15,8 @@
     <string name="result_poster_img_des">Poster</string>
     <string name="search_poster_img_des">Poster</string>
     <string name="episode_poster_img_des">Episode Poster</string>
-    <string name="home_main_poster_img_des">Main Poster</string>
-    <string name="home_next_random_img_des">Next Random</string>
-    <string name="go_back_img_des">Go back</string>
-    <string name="play_from_beginning_img_des">Play from the Beginning</string>
-    <string name="home_change_provider_img_des">Change Provider</string>
+<string name="go_back_img_des">Go back</string>
+<string name="home_change_provider_img_des">Change Provider</string>
     <string name="preview_background_img_des">Preview Background</string>
     <string name="result_logo_img_des">Logo</string>
     <!-- TRANSLATE, BUT DON'T FORGET FORMAT -->
@@ -42,8 +39,7 @@
     <string name="speech_recognition_unavailable">Speech recognition is not available</string>
     <string name="begin_speaking">Begin Speaking…</string>
     <string name="no_data">No Data</string>
-    <string name="episode_more_options_des">More Options</string>
-    <string name="next_episode">Next episode</string>
+<string name="next_episode">Next episode</string>
     <string name="result_tags">Genres</string>
     <string name="genre_filter">Genre filter</string>
     <string name="no_genre_results">No %1$s titles found on your providers. Try another genre or enable extensions that expose genre catalogs.</string>
@@ -111,8 +107,7 @@
     <string name="update_started">Update Started</string>
     <string name="stream">Network stream</string>
     <string name="open_local_video">Open local video</string>
-    <string name="error_loading_links_toast">Error Loading Links</string>
-    <string name="error_file_io_toast">Error occurred when writing to the file. Try setting a new download directory.</string>
+<string name="error_file_io_toast">Error occurred when writing to the file. Try setting a new download directory.</string>
     <string name="error_file_unknown_toast">Error occurred when downloading the file. Try again.</string>
     <string name="error_file_invalid_toast">Download source is invalid. Try another source.</string>
     <string name="error_settings_invalid_toast">Invalid download settings.</string>
@@ -129,9 +124,7 @@
     <string name="home_play">Play</string>
     <string name="home_info">Info</string>
     <string name="filter_bookmarks">Filter Bookmarks</string>
-    <string name="error_bookmarks_text">Bookmarks</string>
-    <string name="action_remove_from_bookmarks">Remove</string>
-    <string name="action_add_to_bookmarks">Set watch status</string>
+<string name="action_add_to_bookmarks">Set watch status</string>
     <string name="sort_apply">Apply</string>
     <string name="sort_copy">Copy</string>
     <string name="sort_close">Close</string>
@@ -142,8 +135,7 @@
     <string name="subscribe_tooltip">New episode notification</string>
     <string name="result_search_tooltip">Search in other extensions</string>
     <string name="recommendations_tooltip">Show recommendations</string>
-    <string name="player_speed">Player Speed</string>
-    <string name="subtitles_settings">Subtitle Settings</string>
+<string name="subtitles_settings">Subtitle Settings</string>
     <string name="subs_text_color">Text Color</string>
     <string name="subs_outline_color">Outline Color</string>
     <string name="subs_background_color">Background Color</string>
@@ -153,9 +145,7 @@
     <string name="subs_subtitle_elevation">Subtitle Elevation</string>
     <string name="subs_font">Font</string>
     <string name="subs_font_size">Font Size</string>
-    <string name="search_provider_text_providers">Search using providers</string>
-    <string name="search_provider_text_types">Search using types</string>
-    <string name="benene_count_text">%d Benenes given to devs</string>
+<string name="benene_count_text">%d Benenes given to devs</string>
     <string name="benene_count_text_none">No Benenes given</string>
     <string name="subs_auto_select_language">Auto-Select Language</string>
     <string name="subs_download_languages">Download Languages</string>
@@ -174,15 +164,13 @@
     <string name="torrent_no_plot">No Description Found</string>
     <string name="show_log_cat">Show Logcat 🐈</string>
     <string name="log_cat">Logcat 🐈</string>
-    <string name="test_log">Log</string>
-    <string name="picture_in_picture">Picture-in-picture</string>
+<string name="picture_in_picture">Picture-in-picture</string>
     <string name="picture_in_picture_des">Continues playback in a miniature player on top of other apps</string>
     <string name="player_size_settings">Player resize button</string>
     <string name="player_size_settings_des">Remove the black borders</string>
     <string name="pref_category_subtitles_audio">Subtitles &amp; Audio</string>
     <string name="preferred_audio_language_title">Preferred Audio Language</string>
-    <string name="preferred_audio_language_summary">Automatically select this audio track language when available</string>
-    <string name="hide_from_home">Hide from Home</string>
+<string name="hide_from_home">Hide from Home</string>
     <string name="hidden_from_home">%s hidden from recommendations</string>
     <string name="hidden_content_title">Hidden Content</string>
     <string name="hidden_content_summary">Manage titles hidden from Home</string>
@@ -210,19 +198,14 @@
     <string name="double_tap_to_seek_settings_des">Tap twice on the right or left side to seek forwards or backwards
     </string>
     <string name="double_tap_to_pause_settings_des">Tap twice in the middle to pause</string>
-    <string name="use_system_brightness_settings">Use system brightness</string>
-    <string name="use_system_brightness_settings_des">Use system brightness in the app player instead of a dark
-        overlay
-    </string>
-    <string name="extra_brightness_settings">Extra brightness</string>
+<string name="extra_brightness_settings">Extra brightness</string>
     <string name="extra_brightness_settings_des" formatted="false">Enable brightness filter when 100% display brightness is exceeded</string>
     <string name="episode_sync_settings">Update watch progress</string>
     <string name="episode_sync_settings_des">Automatically sync your current episode progress</string>
     <string name="restore_settings">Restore data from backup</string>
     <string name="backup_settings">Back up data</string>
     <string name="backup_frequency">Backup frequency</string>
-    <string name="restore_success">Loaded backup file</string>
-    <string name="restore_failed_format" formatted="true">Failed to restore data from file %s</string>
+<string name="restore_failed_format" formatted="true">Failed to restore data from file %s</string>
     <string name="backup_success">Data stored</string>
     <string name="backup_failed">Storage permissions missing. Please try again.</string>
     <string name="backup_failed_error_format">Error backing up %s</string>
@@ -230,8 +213,7 @@
     <string name="library">Library</string>
     <string name="category_account">Accounts and Security</string>
     <string name="category_updates">Updates and Backup</string>
-    <string name="settings_info">Info</string>
-    <string name="advanced_search">Advanced Search</string>
+<string name="advanced_search">Advanced Search</string>
     <string name="advanced_search_des">Gives you the search results separated by provider</string>
     <string name="search_suggestions">Search Suggestions</string>
     <string name="search_suggestions_des">Show search suggestions while typing</string>
@@ -243,10 +225,7 @@
     <string name="show_cast_in_details">Show cast panel</string>
     <string name="pref_filter_search_quality">Hide selected video quality in search results</string>
     <string name="automatic_plugin_updates">Automatic plugin updates</string>
-    <string name="automatic_plugin_download">Automatically download plugins</string>
-    <string name="automatic_plugin_download_mode_title">Select mode to filter plugins download</string>
-    <string name="automatic_plugin_download_summary">Automatically install all not yet installed plugins from added repositories.</string>
-    <string name="updates_settings">Show app updates</string>
+<string name="updates_settings">Show app updates</string>
     <string name="updates_settings_des">Automatically search for new updates after starting the app.</string>
     <string name="redo_setup_process">Redo setup process</string>
     <string name="install_prerelease">Install pre-release version</string>
@@ -256,15 +235,12 @@
     <string name="apk_installer_settings_des">Some devices do not support the new package installer. Try the legacy option if updates do not install.</string>
     <string name="github">Github</string>
     <string name="lightnovel">Light novel app by the same devs</string>
-    <string name="anim">Anime app by the same devs</string>
-    <string name="discord">Join Discord</string>
+<string name="discord">Join Discord</string>
     <string name="benene">Give a benene to the devs</string>
     <string name="benene_des">Given benene</string>
     <string name="app_language">App Language</string>
-    <string name="no_chromecast_support_toast">This provider has no Chromecast support</string>
-    <string name="no_links_found_toast">No Links Found</string>
-    <string name="copy_link_toast">Link copied to clipboard</string>
-    <string name="play_episode_toast">Play Episode</string>
+<string name="no_links_found_toast">No Links Found</string>
+<string name="play_episode_toast">Play Episode</string>
     <string name="subs_default_reset_toast">Reset to default value</string>
     <string name="season">Season</string>
     <string name="season_format">%1$s %2$d%3$s</string>
@@ -288,25 +264,18 @@
     <string name="test_passed">Passed</string>
     <string name="test_warning">Warning</string>
     <string name="resume">Resume</string>
-    <string name="go_back_30">-30</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="delete_message" formatted="true">This will permanently delete %s\nAre you sure?</string>
     <string name="delete_message_multiple" formatted="true">Are you sure you want to permanently delete the following items?\n\n%s</string>
     <string name="delete_message_series_episodes" formatted="true">Are you sure you want to permanently delete the following episodes in %1$s?\n\n%2$s</string>
     <string name="delete_message_series_section" formatted="true">You will also permanently delete all episodes in the following series:\n\n%s</string>
     <string name="delete_message_series_only" formatted="true">Are you sure you want to permanently delete all episodes in the following series?\n\n%s</string>
-    <string name="resume_time_left" formatted="true">%dm\nremaining</string>
-    <string name="resume_remaining" formatted="true">%s\nremaining</string>
+<string name="resume_remaining" formatted="true">%s\nremaining</string>
     <string name="status_ongoing">Ongoing</string>
     <string name="status_completed">Completed</string>
-    <string name="status">Status</string>
-    <string name="year">Year</string>
-    <string name="rating">Rating</string>
-    <string name="duration">Duration</string>
-    <string name="site">Site</string>
-    <string name="synopsis">Synopsis</string>
-    <string name="queued">queued</string>
-    <string name="no_subtitles">No Subtitles</string>
+<string name="year">Year</string>
+<string name="synopsis">Synopsis</string>
+<string name="no_subtitles">No Subtitles</string>
     <string name="action_default">Default</string>
     <string name="free_storage">Free</string>
     <string name="used_storage">Used</string>
@@ -348,10 +317,8 @@
     <string name="unsupported_error">Unsupported error</string>
     <string name="unexpected_error">Unexpected player error</string>
     <string name="storage_error">Download error, check storage permissions</string>
-    <string name="episode_action_chromecast_episode">Chromecast episode</string>
-    <string name="episode_action_chromecast_mirror">Chromecast mirror</string>
-    <string name="episode_action_cast_mirror">Cast mirror</string>
-    <string name="episode_action_play_in_app">Play in app</string>
+<string name="episode_action_chromecast_mirror">Chromecast mirror</string>
+<string name="episode_action_play_in_app">Play in app</string>
     <string name="episode_action_play_mirror">Play mirror</string>
     <string name="episode_action_play_in_format">Play in %s</string>
     <string name="episode_action_auto_download">Auto download</string>
@@ -374,11 +341,8 @@
     <string name="dont_show_again">Don\'t show again</string>
     <string name="skip_update">Skip this Update</string>
     <string name="update">Update</string>
-    <string name="watch_quality_pref">Preferred watch quality (WiFi)</string>
-    <string name="watch_quality_pref_data">Preferred watch quality (Mobile Data)</string>
-    <string name="limit_title">Video player title max chars</string>
-    <string name="limit_title_rez">Show player information</string>
-    <string name="video_buffer_size_settings">Video buffer size</string>
+<string name="limit_title">Video player title max chars</string>
+<string name="video_buffer_size_settings">Video buffer size</string>
     <string name="video_buffer_length_settings">Video buffer length</string>
     <string name="video_buffer_disk_settings">Video cache on disk</string>
     <string name="video_buffer_clear_settings">Clear video and image cache</string>
@@ -397,8 +361,7 @@
     <string name="remove_site_pref">Remove site</string>
     <string name="add_site_summary">Add a clone of an existing site, with a different URL</string>
     <string name="download_path_pref">Download path</string>
-    <string name="nginx_url_pref">NGINX server URL</string>
-    <string name="display_subbed_dubbed_settings">Display Dubbed/Subbed Anime</string>
+<string name="display_subbed_dubbed_settings">Display Dubbed/Subbed Anime</string>
     <string name="resize_fit">Fit to screen</string>
     <string name="resize_fill">Stretch</string>
     <string name="resize_zoom">Zoom</string>
@@ -417,8 +380,7 @@
     <string name="pref_category_player_features">Player features</string>
     <string name="pref_category_subtitles">Subtitles</string>
     <string name="pref_category_player_layout">Layout</string>
-    <string name="pref_category_defaults">Defaults</string>
-    <string name="pref_category_looks">Looks</string>
+<string name="pref_category_looks">Looks</string>
     <string name="ios_liquid_glass_title">iOS Liquid Glass UI</string>
     <string name="ios_liquid_glass_des">Frosted glass surfaces with GPU liquid glass floating dock and adaptive TV mode</string>
     <string name="liquid_glass_studio_title">Liquid Glass Studio</string>
@@ -456,8 +418,7 @@
     <string name="provider_lang_settings">Extension languages</string>
     <string name="app_layout">App Layout</string>
     <string name="preferred_media_settings">Preferred media</string>
-    <string name="enable_nsfw_on_providers">Enable NSFW on supported Extensions</string>
-    <string name="subtitles_encoding">Subtitle encoding</string>
+<string name="subtitles_encoding">Subtitle encoding</string>
     <string name="category_providers">Providers</string>
     <string name="category_provider_test">Provider test</string>
     <string name="test_extensions">Test all Extensions</string>
@@ -479,8 +440,7 @@
     <string name="example_site_name">NewSiteName</string>
     <string name="example_site_url">https://example.com</string>
     <string name="example_lang_name">Language code (en)</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="account">account</string>
+<string name="account">account</string>
     <string name="logout">Log out</string>
     <string name="login">Log in</string>
     <string name="auth_locally">Auth Locally</string>
@@ -488,8 +448,7 @@
     <string name="add_account">Add account</string>
     <string name="create_account">Create account</string>
     <string name="add_sync">Add tracking</string>
-    <string name="added_sync_format" formatted="true">Added %s</string>
-    <string name="upload_sync">Sync</string>
+<string name="upload_sync">Sync</string>
     <string name="sync_score">Rated</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="sync_total_episodes_none">/??</string>
@@ -497,13 +456,9 @@
     <string name="authenticated_user" formatted="true">%s authenticated</string>
     <string name="authenticated_user_fail" formatted="true">Could not log in at %s</string>
     <!-- ============ -->
-    <string name="disable">Disable</string>
-    <string name="none">None</string>
+<string name="none">None</string>
     <string name="normal">Normal</string>
-    <string name="all">All</string>
-    <string name="max">Max</string>
-    <string name="min">Min</string>
-    <string name="subtitles_outline">Outline</string>
+<string name="subtitles_outline">Outline</string>
     <string name="subtitles_depressed">Depressed</string>
     <string name="subtitles_shadow">Shadow</string>
     <string name="subtitles_raised">Raised</string>
@@ -551,8 +506,7 @@
     <string name="poster_image">Poster Image</string>
     <string name="qr_image">QR Code Image</string>
     <string name="category_player">Player</string>
-    <string name="resolution_and_title">Resolution and title</string>
-    <string name="title">Title</string>
+<string name="title">Title</string>
     <string name="resolution">Resolution</string>
     <string name="video_info">Media Info</string>
     <string name="error_invalid_id">Invalid ID</string>
@@ -563,8 +517,7 @@
     <string name="subtitles_remove_bloat">Remove ads from subtitles</string>
     <string name="subtitles_filter_lang">Filter by preferred media language</string>
     <string name="subtitles_group_unknown">Unknown</string>
-    <string name="extras">Extras</string>
-    <string name="trailer">Trailer</string>
+<string name="trailer">Trailer</string>
     <string name="network_adress_example">https://example.com/example.mp4</string>
     <string name="referer">Referer (optional)</string>
     <string name="next">Next</string>
@@ -576,8 +529,7 @@
     <string name="setup_done">Done</string>
     <string name="extensions">Extensions</string>
     <string name="add_repository">Add repository</string>
-    <string name="repository_name_hint">Repository name (Optional)</string>
-    <string name="repository_url_hint">Repository URL or Shortcode</string>
+<string name="repository_url_hint">Repository URL or Shortcode</string>
     <string name="plugin_loaded">Plugin Loaded</string>
     <string name="plugin_downloaded">Plugin Downloaded</string>
     <string name="plugin_deleted">Plugin Deleted</string>
@@ -605,9 +557,7 @@
     <string name="blank_repo_message">CloudStream has no sites installed by default. You need to install the sites from repositories.
 \n
 \nJoin our Discord or search online.</string>
-    <string name="view_public_repositories_button">View community repositories</string>
-    <string name="view_public_repositories_button_short">Public list</string>
-    <string name="uppercase_all_subtitles">Uppercase all subtitles</string>
+<string name="uppercase_all_subtitles">Uppercase all subtitles</string>
     <string name="download_all_plugins_from_repo">Warning: CloudStream does not take any responsibility for using third-party extensions and does not provide any support for them!</string>
     <string name="single_plugin_disabled" formatted="true">%s (Disabled)</string>
     <string name="tracks">Audio &amp; Tracks</string>
@@ -626,8 +576,7 @@
     <string name="compressor_makeup_hint">Turns up the overall volume by +%d dB</string>
     <string name="audio_tracks">Audio tracks</string>
     <string name="video_tracks">Video tracks</string>
-    <string name="apply_on_restart">Restart the app to see changes.</string>
-    <string name="restart">Restart</string>
+<string name="restart">Restart</string>
     <string name="stop">Stop</string>
     <string name="safe_mode_title">Safe mode on</string>
     <string name="safe_mode_description">All extensions were turned off due to a crash to help you find the one causing trouble.</string>
@@ -671,8 +620,7 @@
     <string name="player_exit_confirmation_title">Confirm before exiting player</string>
     <string name="player_exit_confirmation_desc">Require pressing Back twice within 2 seconds to leave playback</string>
     <string name="player_exit_press_again_toast">Press back again to exit player</string>
-    <string name="ghost_scanner_title">Ghost Scanner</string>
-    <string name="ghost_scan_all">Scan Provider Latency &amp; Health</string>
+<string name="ghost_scan_all">Scan Provider Latency &amp; Health</string>
     <string name="clipboard_too_large">Too much text. Unable to save to clipboard.</string>
     <string name="clipboard_permission_error">Error accessing Clipboard, Please try again.</string>
     <string name="clipboard_unknown_error">Error copying, Please copy logcat and contact app support.</string>
@@ -745,8 +693,7 @@
     <string name="edit">Edit</string>
     <string name="source_priority">Source priority</string>
     <string name="source_priority_help">Decide how video sources should be sorted in the player</string>
-    <string name="profiles">Profiles</string>
-    <string name="help">Help</string>
+<string name="help">Help</string>
     <string name="quality_profile_help">
         Here you can change how the sources are ordered. If a video has a higher priority it will appear higher in the source selection.
         The sum of the source priority and the quality priority is the video priority.
@@ -765,8 +712,7 @@
     <string name="favorite_added">%s added to favorites</string>
     <string name="favorite_removed">%s removed from favorites</string>
     <string name="action_add_to_favorites">Add to favorites</string>
-    <string name="action_remove_from_favorites">Remove from favorites</string>
-    <string name="duplicate_title">Potential Duplicate Found</string>
+<string name="duplicate_title">Potential Duplicate Found</string>
     <string name="duplicate_add">Add</string>
     <string name="duplicate_replace">Replace</string>
     <string name="duplicate_replace_all">Replace All</string>
@@ -849,8 +795,7 @@
     <string name="slide_up_again_to_exceed_100" formatted="false">Slide up again to go beyond 100%</string>
     <string name="volume_boost">Volume Boost</string>
     <string name="volume_boost_des" formatted="false">Amplify audio gain up to 200% for quiet dialogue and TV speakers</string>
-    <string name="update_plugins">Update Plugins</string>
-    <!--Manual Update Button-->
+<!--Manual Update Button-->
     <string name="update_plugins_manually">Update plugins manually</string>
     <string name="starting_plugin_update_manually">Starting plugin update process!</string>
     <string name="plugins_updated_manually">Successfully updated %d plugin(s)</string>
@@ -898,8 +843,7 @@
     <string name="reload_provider">Reload Provider</string>
     <string name="name">Name</string>
     <string name="source_name">Source Name</string>
-    <string name="resolution_and_name">Resolution and name</string>
-    <string name="download_all">Download all</string>
+<string name="download_all">Download all</string>
     <string name="cancel_all">Cancel all</string>
     <string name="download_episode_range">Do you want to download episode %s?</string>
     <string name="cancel_queue_message">Do you want to cancel all queued downloads?</string>
@@ -936,34 +880,7 @@
     <string name="voice_search">Voice search</string>
     <string name="notifications">Notifications</string>
 
-    <string name="cache_time_settings">Cache Expiry Time</string>
-    <string name="cache_time_summary">Control how long Home &amp; Detail data is cached. Set to 0 to disable cache and always fetch latest updates.</string>
-
-    <string-array name="cache_time_names">
-        <item>Off (Default - Always Reload)</item>
-        <item>10 Minutes</item>
-        <item>30 Minutes</item>
-        <item>1 Hour</item>
-        <item>3 Hours</item>
-        <item>6 Hours</item>
-        <item>1 Day</item>
-        <item>3 Days</item>
-        <item>1 Week</item>
-    </string-array>
-
-    <integer-array name="cache_time_values">
-        <item>0</item>
-        <item>10</item>
-        <item>30</item>
-        <item>60</item>
-        <item>180</item>
-        <item>360</item>
-        <item>1440</item>
-        <item>4320</item>
-        <item>10080</item>
-    </integer-array>
-
-    <string name="live_recents">Recent channels</string>
+<string name="live_recents">Recent channels</string>
     <string name="remove_from_recents">Remove from recents</string>
     <string name="clear_live_recents">Clear recent channels</string>
     <string name="reconnect_channel">Reconnect channel</string>
@@ -989,8 +906,7 @@
 
     <!-- Provider Chips & Jump-to-Episode -->
     <string name="search_isolated_provider">Isolated search to %s</string>
-    <string name="search_reset_providers">All providers enabled</string>
-    <string name="jump_to_episode">Jump to Episode</string>
+<string name="jump_to_episode">Jump to Episode</string>
     <string name="enter_episode_number">Enter episode number</string>
     <string name="episode_not_found">Episode %d not found</string>
     <string name="jumped_to_episode">Jumped to Episode %d</string>
@@ -1005,6 +921,19 @@
     <string name="cast_disconnect">Disconnect</string>
     <string name="cast_no_devices_found">No TVs found on Wi-Fi yet.\nEnsure phone &amp; TV are on the same Wi-Fi, then tap refresh.</string>
     <string name="cast_dlna_tip">Tip: For native MKV/HEVC &amp; TV remote control without any TV app, enable DLNA / Media Renderer in your TV\'s Network settings.</string>
+    <string name="cast_start_failed">Could not start casting. Pick a TV and try again.</string>
+    <string name="cast_error_network">Phone and TV aren\'t reachable on this Wi-Fi. Put both on the same network and turn off VPN.</string>
+    <string name="cast_error_tv_rejected">TV rejected the stream. Enable DLNA / Media Renderer on the TV, then try another source.</string>
+    <string name="cast_error_no_format">TV could not decode this mirror. Open Sources &amp; Subs and pick another.</string>
+    <string name="cast_error_timeout">TV took too long to start this mirror. Try another source.</string>
+    <string name="cast_error_frozen">TV says playing but shows no video. Switching to another mirror…</string>
+    <string name="cast_error_no_more_sources">No more mirrors to try. Open Sources &amp; Subs and pick one manually.</string>
+    <string name="cast_error_local_unreadable">Couldn\'t read this downloaded file. Check that it still exists in Downloads.</string>
+    <string name="cast_error_local_playlist">This is an HLS/DASH playlist. Casting playlists from local storage isn\'t supported - download the video file itself or cast the online source.</string>
+    <string name="cast_error_next_no_sources">Next episode has no playable source. Open the show and pick a source.</string>
+    <string name="cast_error_local_unsupported">Chromecast can\'t play this format. Connect a DLNA TV or use an MP4 version.</string>
+    <string name="cast_error_local_unsupported_tv">The TV reports it can\'t decode this file format. Try casting to a Chromecast or use an MP4 version.</string>
+    <string name="cast_switch_local_dlna">Chromecast can\'t play %1$s — switching to the TV\'s native player.</string>
     <string name="cast_rewind_10">Rewind 10 seconds</string>
     <string name="cast_forward_10">Forward 10 seconds</string>
     <string name="cast_tv_remote_hint">You can also pause/play and seek directly using your TV remote.</string>

@@ -4,8 +4,7 @@
     <string name="no">Нет</string>
     <string name="yes">Да</string>
     <string name="tracks">Треки</string>
-    <string name="queued">В очереди</string>
-    <string name="resize_zoom">Приблизить</string>
+<string name="resize_zoom">Приблизить</string>
     <string name="download">Скачать</string>
     <string name="search">Поиск</string>
     <string name="resize_fill">Заполнить</string>
@@ -13,23 +12,19 @@
     <string name="resize_fit">Подогнать</string>
     <string name="delete">Удалить</string>
     <string name="cancel">Отмена</string>
-    <string name="all">Все</string>
-    <string name="pause">Пауза</string>
+<string name="pause">Пауза</string>
     <string name="cast_format" formatted="true">В ролях: %s</string>
     <string name="show_title">Название источника</string>
     <string name="login">Войти</string>
     <string name="none">Нет</string>
     <string name="title">Название</string>
     <string name="loading">Загрузка…</string>
-    <string name="status">Состояние</string>
-    <string name="logout">Выйти</string>
+<string name="logout">Выйти</string>
     <string name="next_episode_format" formatted="true">Серия %d будет выпущена на</string>
     <string name="result_poster_img_des">Плакат</string>
     <string name="search_poster_img_des">Плакат</string>
     <string name="episode_poster_img_des">Плакат серии</string>
-    <string name="home_main_poster_img_des">Главный плакат</string>
-    <string name="home_next_random_img_des">Следующий случайный</string>
-    <string name="go_back_img_des">Вернуться</string>
+<string name="go_back_img_des">Вернуться</string>
     <string name="home_change_provider_img_des">Изменить поставщика</string>
     <string name="preview_background_img_des">Предпросмотр фона</string>
     <string name="player_speed_text_format" formatted="true">Скорость (%.2fx)</string>
@@ -37,8 +32,7 @@
     <string name="new_update_format" formatted="true">Новое обновление найдено! \n%1$s -&gt; %2$s</string>
     <string name="filler" formatted="true">Заполнитель</string>
     <string name="app_name">CloudStream</string>
-    <string name="action_remove_from_bookmarks">Убрать</string>
-    <string name="app_dub_sub_episode_text_format" formatted="true">%1$s Ep %2$d</string>
+<string name="app_dub_sub_episode_text_format" formatted="true">%1$s Ep %2$d</string>
     <string name="play_with_app_name">Смотреть с CloudStream</string>
     <string name="title_home">Главная</string>
     <string name="title_search">Поиск</string>
@@ -47,8 +41,7 @@
     <string name="search_hint">Поиск…</string>
     <string name="search_hint_site" formatted="true">Поиск %s…</string>
     <string name="no_data">Нет данных</string>
-    <string name="episode_more_options_des">Дополнительные опции</string>
-    <string name="next_episode">Следующая серия</string>
+<string name="next_episode">Следующая серия</string>
     <string name="result_tags">Жанры</string>
     <string name="result_share">Поделиться</string>
     <string name="result_open_in_browser">Открыть в Браузере</string>
@@ -79,14 +72,12 @@
     <string name="home_play">Смотреть</string>
     <string name="home_more_info">Подробнее</string>
     <string name="filter_bookmarks">Фильтр закладки</string>
-    <string name="error_bookmarks_text">Закладки</string>
-    <string name="sort_apply">Применить</string>
+<string name="sort_apply">Применить</string>
     <string name="sort_copy">Копия</string>
     <string name="sort_close">Закрыть</string>
     <string name="sort_clear">Очистить</string>
     <string name="sort_save">Сохранить</string>
-    <string name="player_speed">Скорость проигрывателя</string>
-    <string name="play_episode_toast">Смотреть серию</string>
+<string name="play_episode_toast">Смотреть серию</string>
     <string name="next_episode_time_day_format" formatted="true">%1$dд %2$dч %3$dм</string>
     <string name="duration_format" formatted="true">%d мин</string>
     <string name="app_dubbed_text">Дуб</string>
@@ -99,16 +90,13 @@
     <string name="subs_window_color">Цвет окна</string>
     <string name="subs_edge_type">Тип края</string>
     <string name="subs_subtitle_elevation">Подъем субтитров</string>
-    <string name="search_provider_text_providers">Поиск с использованием поставщиков</string>
-    <string name="search_provider_text_types">Поиск с использованием типов</string>
-    <string name="benene_count_text">%d бенен(а/ов) выдано разработчикам</string>
+<string name="benene_count_text">%d бенен(а/ов) выдано разработчикам</string>
     <string name="benene_count_text_none">Бенены не выданы</string>
     <string name="subs_auto_select_language">Автоматический выбор языка</string>
     <string name="subs_download_languages">Скачать языки</string>
     <string name="subs_subtitle_languages">Язык субтитров</string>
     <string name="subs_hold_to_reset_to_default">Удерживайте, чтобы сбросить по умолчанию</string>
-    <string name="error_loading_links_toast">Ошибка загрузки ссылок</string>
-    <string name="stream">Сетевой Поток</string>
+<string name="stream">Сетевой Поток</string>
     <string name="subs_font">Шрифт</string>
     <string name="subs_font_size">Размер шрифта</string>
     <string name="popup_delete_file">Удалить файл</string>
@@ -143,25 +131,21 @@
     <string name="play_torrent_button">Поток торрент</string>
     <string name="swipe_to_seek_settings_des">Водите пальцем из стороны в сторону чтобы выбрать место в видеоролике</string>
     <string name="autoplay_next_settings_des">Начните следующий серию, когда закончится текущий</string>
-    <string name="restore_success">Восстановлено из резервной копии</string>
-    <string name="restore_failed_format" formatted="true">Не удалось восстановить данные из %s</string>
+<string name="restore_failed_format" formatted="true">Не удалось восстановить данные из %s</string>
     <string name="backup_failed">Отсутствует разрешение на хранение. Пожалуйста, попробуйте снова.</string>
     <string name="category_account">Учётные записи и Безопасность</string>
     <string name="category_updates">Обновления и Резервное копирование</string>
-    <string name="settings_info">Информация</string>
-    <string name="advanced_search">Расширенный поиск</string>
+<string name="advanced_search">Расширенный поиск</string>
     <string name="show_trailers_settings">Показывать трейлеры</string>
     <string name="pref_filter_search_quality">Скрыть выбранные форматы видео в результатах поиска</string>
     <string name="automatic_plugin_updates">Автоматическое обновление дополнений</string>
-    <string name="automatic_plugin_download">Автозагрузка дополнений</string>
-    <string name="updates_settings">Показать обновления приложения</string>
+<string name="updates_settings">Показать обновления приложения</string>
     <string name="updates_settings_des">Автоматически проверять обновления при старте приложения.</string>
     <string name="apk_installer_settings">APK установщик</string>
     <string name="github">Github</string>
     <string name="app_language">Язык приложения</string>
     <string name="no_links_found_toast">Ссылок не найдено</string>
-    <string name="copy_link_toast">Ссылка скопирована в буфер обмена</string>
-    <string name="subs_default_reset_toast">Восстановить по умолчанию</string>
+<string name="subs_default_reset_toast">Восстановить по умолчанию</string>
     <string name="episode">Серия</string>
     <string name="episodes">Серии</string>
     <string name="season_short">С</string>
@@ -169,15 +153,11 @@
     <string name="no_episodes_found">Серии не найдены</string>
     <string name="delete_file">Удалить файл</string>
     <string name="resume">Продолжить</string>
-    <string name="go_back_30">-30</string>
-    <string name="go_forward_30">+30</string>
+<string name="go_forward_30">+30</string>
     <string name="delete_message" formatted="true">Это будет удалено безвозвратно%s \nВы уверены?</string>
-    <string name="resume_time_left" formatted="true">%d мин. \nосталось</string>
-    <string name="status_completed">Завершено</string>
+<string name="status_completed">Завершено</string>
     <string name="year">Год</string>
-    <string name="rating">Рейтинг</string>
-    <string name="duration">Продолжительность</string>
-    <string name="no_subtitles">Нет субтитров</string>
+<string name="no_subtitles">Нет субтитров</string>
     <string name="action_default">По умолчанию</string>
     <string name="app_storage">Приложение</string>
     <string name="anime">Аниме</string>
@@ -187,9 +167,7 @@
     <string name="episode_action_auto_download">Автоматическое скачивание</string>
     <string name="episode_action_download_mirror">Скачивание. Зеркало</string>
     <string name="season">Сезон</string>
-    <string name="anim">Аниме приложение от тех же разработчиков</string>
-    <string name="automatic_plugin_download_summary">Автоматически скачивать ещё не установленные дополнения из добавленных источников.</string>
-    <string name="discord">Присоединиться к Discord-серверу</string>
+<string name="discord">Присоединиться к Discord-серверу</string>
     <string name="free_storage">Свободно</string>
     <string name="next_episode_time_min_format" formatted="true">%dm</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dч %2$dм</string>
@@ -218,8 +196,7 @@
     <string name="double_tap_to_pause_settings">Двойное нажатие для паузы</string>
     <string name="double_tap_to_seek_settings_des">Коснитесь дважды правой или левой стороны для поиска вперед или назад</string>
     <string name="double_tap_to_pause_settings_des">Нажмите дважды в центре, чтобы сделать паузу</string>
-    <string name="use_system_brightness_settings">Использовать системную яркость</string>
-    <string name="episode_sync_settings_des">Автоматически синхронизировать текущий прогресс серии</string>
+<string name="episode_sync_settings_des">Автоматически синхронизировать текущий прогресс серии</string>
     <string name="backup_failed_error_format">Ошибка резервного копирования %s</string>
     <string name="restore_settings">Восстановить данные из резервной копии</string>
     <string name="show_fillers_settings">Показывать Филлер серии для аниме</string>
@@ -243,8 +220,7 @@
     <string name="update">Обновить</string>
     <string name="primary_color_settings">Основной цвет</string>
     <string name="provider_lang_settings">Языки дополнений</string>
-    <string name="repository_name_hint">Название репозитория (необязательно)</string>
-    <string name="clear_history">Очистить историю</string>
+<string name="clear_history">Очистить историю</string>
     <string name="referer">Реферер (необязательно)</string>
     <string name="benene">Дайте бенен разработчикам</string>
     <string name="pref_category_links">Ссылки</string>
@@ -264,13 +240,11 @@
     <string name="extension_types">Поддерживается</string>
     <string name="skip_type_format" formatted="true">Пропустить %s</string>
     <string name="skip_type_ed">Концовка</string>
-    <string name="use_system_brightness_settings_des">Используйте яркость системы в проигрывателе приложения вместо тёмной накладки</string>
-    <string name="episode_sync_settings">Обновлять прогресс просмотра</string>
+<string name="episode_sync_settings">Обновлять прогресс просмотра</string>
     <string name="backup_success">Данные сохранены</string>
     <string name="advanced_search_des">Показывает результаты поиска, разделенные по поставщикам</string>
     <string name="redo_setup_process">Повторить процесс настройки</string>
-    <string name="no_chromecast_support_toast">Этот поставщик не поддерживает Chromecast</string>
-    <string name="season_format">%1$s %2$d%3$s</string>
+<string name="season_format">%1$s %2$d%3$s</string>
     <string name="no_season">Нет сезона</string>
     <string name="episodes_range">%1$d-%2$d</string>
     <string name="episode_format" formatted="true">%1$d %2$s</string>
@@ -280,19 +254,16 @@
     <string name="remote_error">Ошибка пульта</string>
     <string name="render_error">Ошибка отрисовки</string>
     <string name="unexpected_error">Неожиданная ошибка плеера</string>
-    <string name="episode_action_chromecast_episode">Смотреть серию на Chromecast</string>
-    <string name="episode_action_play_in_format">Воспроизведение на %s</string>
+<string name="episode_action_play_in_format">Воспроизведение на %s</string>
     <string name="episode_action_download_subtitle">Скачать субтитры</string>
     <string name="show_hd">Знак качества</string>
     <string name="poster_ui_settings">Переключение элементов интерфейса на плакате</string>
     <string name="video_skip_op">Пропустить OP</string>
     <string name="dont_show_again">Больше не показывать</string>
     <string name="skip_update">Пропустить это обновление</string>
-    <string name="nginx_url_pref">URL сервера NGINX</string>
-    <string name="create_account">Создать учётную запись</string>
+<string name="create_account">Создать учётную запись</string>
     <string name="add_sync">Добавить слежение</string>
-    <string name="added_sync_format" formatted="true">Добавлено %s</string>
-    <string name="upload_sync">Синхронизировать</string>
+<string name="upload_sync">Синхронизировать</string>
     <string name="sync_score">Оценено</string>
     <string name="sync_score_format" formatted="true">%d из 10</string>
     <string name="safe_mode_crash_info">Посмотреть информацию о сбое</string>
@@ -302,9 +273,7 @@
     <string name="skip_type_op">Вступление</string>
     <string name="skip_type_credits">Титры</string>
     <string name="action_mark_as_watched">Отметить как просмотренное</string>
-    <string name="limit_title_rez">Показывать информацию про видеоплеер</string>
-    <string name="watch_quality_pref">Предпочтительное качество видео (WiFi)</string>
-    <string name="limit_title">Максимум символов</string>
+<string name="limit_title">Максимум символов</string>
     <string name="video_buffer_length_settings">Длинна буфера</string>
     <string name="video_buffer_disk_settings">Кеш видео на диске</string>
     <string name="video_buffer_size_settings">Размер буфера</string>
@@ -321,8 +290,7 @@
     <string name="example_email">hello@world.com</string>
     <string name="episode_action_chromecast_mirror">Зеркало Chromecast</string>
     <string name="episode_action_play_in_app">Воспроизвести в приложении</string>
-    <string name="pref_category_defaults">По умолчанию</string>
-    <string name="pref_category_player_features">Возможности плеера</string>
+<string name="pref_category_player_features">Возможности плеера</string>
     <string name="pref_category_subtitles">Субтитры</string>
     <string name="bottom_title_settings">Расположение названия плаката</string>
     <string name="tv_layout">Телевизионное оформление</string>
@@ -376,12 +344,9 @@
     <string name="quality_cam">Cam</string>
     <string name="quality_hq">HQ</string>
     <string name="plugins_disabled" formatted="true">Отключено: %d</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="authenticated_user" formatted="true">%s аутентифицировано</string>
+<string name="authenticated_user" formatted="true">%s аутентифицировано</string>
     <string name="authenticated_user_fail" formatted="true">Не удаётся войти на %s</string>
-    <string name="max">Макс</string>
-    <string name="min">Мин</string>
-    <string name="subtitles_outline">Контурный</string>
+<string name="subtitles_outline">Контурный</string>
     <string name="subtitles_shadow">С тенью</string>
     <string name="subtitle_offset_hint">1000 мс</string>
     <string name="subtitle_offset_title">Задержка субтитров</string>
@@ -396,8 +361,7 @@
     <string name="anime_singular">Аниме</string>
     <string name="ova_singular">OVA</string>
     <string name="show_dub">Этикетка Dub</string>
-    <string name="site">Сайт</string>
-    <string name="pref_category_ui_features">Функции</string>
+<string name="pref_category_ui_features">Функции</string>
     <string name="actor_main">Главное</string>
     <string name="home_source">Источник</string>
     <string name="home_random">Случайный</string>
@@ -410,8 +374,7 @@
     <string name="next">Далее</string>
     <string name="blank_repo_message">В CloudStream по умолчанию не установлены сайты. Вам необходимо установить сайты из репозиториев. \n \nПрисоединяйтесь к нашему Discord-серверу или найдите в интернете.</string>
     <string name="error_invalid_data">Недопустимые данные</string>
-    <string name="resolution_and_title">Разрешение и название</string>
-    <string name="previous">Предыдущий</string>
+<string name="previous">Предыдущий</string>
     <string name="resolution">Разрешение</string>
     <string name="browser">Браузер</string>
     <string name="library">Библиотека</string>
@@ -422,8 +385,7 @@
     <string name="open_with">Открыть с</string>
     <string name="empty_library_no_accounts_message">Ваша библиотека пуста :( \nВойдите в учётную запись библиотеки или добавьте сериалы в локальную библиотеку.</string>
     <string name="sort">Сортировка</string>
-    <string name="view_public_repositories_button_short">Открытый список</string>
-    <string name="sort_rating_desc">Рейтинг (высокий - низкий)</string>
+<string name="sort_rating_desc">Рейтинг (высокий - низкий)</string>
     <string name="sort_rating_asc">Рейтинг (низкий - высокий)</string>
     <string name="sort_updated_new">Обновленный (новый - старый)</string>
     <string name="sort_by">Сортировать по</string>
@@ -442,22 +404,18 @@
     <string name="player_load_subtitles_online">Скачивать из интернета</string>
     <string name="update_notification_downloading">Скачивание обновления приложения…</string>
     <string name="error_invalid_url">Недопустимый URL</string>
-    <string name="apply_on_restart">Перезапустите приложение, чтобы увидеть изменения.</string>
-    <string name="preferred_media_subtext">Что вы хотите увидеть</string>
+<string name="preferred_media_subtext">Что вы хотите увидеть</string>
     <string name="provider_languages_tip">Смотрите видео на этих языках</string>
     <string name="downloaded_file">Скачано файл</string>
     <string name="poster_image">Изображение постера</string>
     <string name="batch_download">Пакетная скачивание</string>
     <string name="setup_extensions_subtext">Скачайте список сайтов, который вы хотите использовать</string>
     <string name="display_subbed_dubbed_settings">Отображать аниме с дубляжом/субтитрами</string>
-    <string name="enable_nsfw_on_providers">Включить вызывающее содержимое у поддерживаемых дополнений (поставщиков)</string>
-    <string name="subtitles_remove_captions">Удалять скрытые субтитры из субтитров</string>
-    <string name="extras">Дополнительно</string>
-    <string name="app_layout_subtext">Изменить вид интерфейса, чтобы соответствовать устройству</string>
+<string name="subtitles_remove_captions">Удалять скрытые субтитры из субтитров</string>
+<string name="app_layout_subtext">Изменить вид интерфейса, чтобы соответствовать устройству</string>
     <string name="audio_tracks">Аудио дорожки</string>
     <string name="delete_repository_plugins">Это также удалит все дополнения из источника</string>
-    <string name="view_public_repositories_button">Просмотреть репозитории сообщества</string>
-    <string name="video_tracks">Видео дорожки</string>
+<string name="video_tracks">Видео дорожки</string>
     <string name="safe_mode_description">Все дополнения были отключены из-за сбоя, чтобы помочь вам найти то, которое вызывает проблемы.</string>
     <string name="skip_type_recap">Повтор</string>
     <string name="clipboard_too_large">Слишком много текста. Не удалось сохранить в буфер обмена.</string>
@@ -488,16 +446,14 @@
     <string name="skip_type_mixed_op">Смешанный опенинг</string>
     <string name="skip_type_mixed_ed">Смешанный конец</string>
     <string name="category_provider_test">Тест поставщиков</string>
-    <string name="test_log">Журнал</string>
-    <string name="start">Запустить</string>
+<string name="start">Запустить</string>
     <string name="test_passed">Выполнено</string>
     <string name="test_failed">Неудачный</string>
     <string name="stop">Прекратить</string>
     <string name="restart">Перезапустить</string>
     <string name="revert">Вернуться</string>
     <string name="subscription_new">Подписался на %s</string>
-    <string name="watch_quality_pref_data">Предпочтительное качество видео (Мобильный интернет)</string>
-    <string name="jsdelivr_proxy">GitHub прокси</string>
+<string name="jsdelivr_proxy">GitHub прокси</string>
     <string name="jsdelivr_enabled">Не удалось подключиться к GitHub. Включаем проксирование через jsDelivr…</string>
     <string name="subscription_episode_released">Эпизод %d выпущен!</string>
     <string name="pref_category_bypass">Обходы провайдера</string>
@@ -506,18 +462,15 @@
     <string name="subscription_list_name">Подписные</string>
     <string name="subscription_deleted">Отказались от подписки на %s</string>
     <string name="mobile_data">Мобильный интернет</string>
-    <string name="profiles">Профили</string>
-    <string name="unable_to_inflate">Пользовательский интерфейс не был доступен для правильного создания, это ГЛАВНАЯ ОШИБКА и должна быть сообщена немедленно %s</string>
+<string name="unable_to_inflate">Пользовательский интерфейс не был доступен для правильного создания, это ГЛАВНАЯ ОШИБКА и должна быть сообщена немедленно %s</string>
     <string name="edit">Изменить</string>
     <string name="wifi">Интернет</string>
     <string name="profile_background_des">Задний фон профиля</string>
     <string name="help">Помощь</string>
     <string name="profile_number">Профиль %d</string>
-    <string name="automatic_plugin_download_mode_title">Выберите режим фильтрации для скачивания дополнений</string>
-    <string name="qualities">Качество</string>
+<string name="qualities">Качество</string>
     <string name="use">Использовать</string>
-    <string name="disable">Выключить</string>
-    <string name="no_repository_found_error">Хранилище не обнаружено, проверьте URL и попробуйте с ВПН</string>
+<string name="no_repository_found_error">Хранилище не обнаружено, проверьте URL и попробуйте с ВПН</string>
     <string name="already_voted">Вы уже проголосовали</string>
     <string name="no_plugins_found_error">Никаких дополнений не обнаружено в источнике</string>
     <string name="set_default">Поставить обычный</string>
@@ -540,8 +493,7 @@
     <string name="rotate_video_desc">Показывать переключатель ориентации экрана</string>
     <string name="duplicate_replace_all">Заменить всё</string>
     <string name="duplicate_message_multiple" formatted="true">В вашей библиотеке есть возможно повторяющиеся элементы: \n \n\'%s.\' \n \nХотите ли вы всё равно добавить этот элемент в библиотеку, заменить уже существующий или отменить действие?</string>
-    <string name="action_remove_from_favorites">Убрать из любимого</string>
-    <string name="action_add_to_favorites">Добавить в любимое</string>
+<string name="action_add_to_favorites">Добавить в любимое</string>
     <string name="auto_rotate_video_desc">Включить автоматическую смену ориентации экрана на основе ориентации видео</string>
     <string name="auto_rotate_video">Автоповорот</string>
     <string name="use_default_account">Использовать учётную запись по умолчанию</string>
@@ -587,8 +539,7 @@
     <string name="episode_upcoming_format" formatted="true">Выйдет %s</string>
     <string name="player_settings_select_cast_device">Выберите устройство для трансляции</string>
     <string name="downloads_empty">В данный момент скачиваний нет.</string>
-    <string name="play_from_beginning_img_des">Играть с самого начала</string>
-    <string name="open_local_video">Открыть локальное видео</string>
+<string name="open_local_video">Открыть локальное видео</string>
     <string name="pref_category_security">Меры безопасности</string>
     <string name="pref_category_accounts">Учётные записи</string>
     <string name="open_downloaded_repo">Откройте хранилище</string>
@@ -601,8 +552,7 @@
     <string name="delete_message_series_episodes" formatted="true">Вы уверены, что хотите навсегда удалить данную серию в %1$s? \n \n%2$s</string>
     <string name="delete_message_series_section" formatted="true">Вы также навсегда удалите все серии в данном сериале: \n \n%s</string>
     <string name="delete_plugin">Удалить модуль</string>
-    <string name="episode_action_cast_mirror">Актёрский состав</string>
-    <string name="delete_message_series_only" formatted="true">Вы уверены, что хотите навсегда удалить все серии в данном сериале? \n \n%s</string>
+<string name="delete_message_series_only" formatted="true">Вы уверены, что хотите навсегда удалить все серии в данном сериале? \n \n%s</string>
     <string name="downloads_delete_select">Выберите элементы для удаления</string>
     <string name="delete_format" formatted="true">Удалить (%1$d | %2$s)</string>
     <string name="delete_message_multiple" formatted="true">Вы уверены, что хотите навсегда удалить данный объект? \n \n%s</string>
@@ -644,8 +594,7 @@
     <string name="software_decoding_desc">Программное декодирование позволяет проигрователю воспроизводить видео, которые не поддерживаются вашим устройством, но может быть с задержками или нестабильным воспроизведением при высоком разрешении.</string>
     <string name="software_decoding">Программное декодирование</string>
     <string name="player_notification_channel_description">Уведомление проигрывателя для управления воспроизведением в фоновом режиме</string>
-    <string name="update_plugins">Обновить дополнения</string>
-    <string name="update_plugins_manually">Обновить дополнения вручную</string>
+<string name="update_plugins_manually">Обновить дополнения вручную</string>
     <string name="speech_recognition_unavailable">Распознавание речи недоступно</string>
     <string name="begin_speaking">Начните говорить…</string>
     <string name="starting_plugin_update_manually">Начало процесса обновления дополнения!</string>
@@ -690,8 +639,7 @@
     <string name="reload_provider">Перезагрузить провайдер</string>
     <string name="episode_action_play_mirror">Запустить зеркало</string>"
     <string name="name">Имя</string>
-    <string name="resolution_and_name">Резолюция и название</string>
-    <string name="subs_subtitle_alignment">Выравнивание Субтитров</string>
+<string name="subs_subtitle_alignment">Выравнивание Субтитров</string>
     <string name="bottom_left">Нижний левый</string>
     <string name="bottom_center">Нижний центр</string>
     <string name="bottom_right">Нижний правый</string>

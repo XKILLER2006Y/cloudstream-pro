@@ -431,6 +431,21 @@
                     </FrameLayout>
                 </LinearLayout>
 
+                <ImageView
+                    android:id="@+id/player_cast_button"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="60dp"
+                    android:layout_marginEnd="32dp"
+                    android:background="@drawable/search_mic_glass_bg"
+                    android:clickable="true"
+                    android:contentDescription="@string/cast_to_tv_title"
+                    android:focusable="true"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_cast_24"
+                    app:tint="@android:color/white" />
+
                 <!-- Removed as it has no use anymore-->
                 <!--<androidx.mediarouter.app.MediaRouteButton
                         android:id="@+id/player_media_route_button"

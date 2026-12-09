@@ -28,11 +28,13 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.animation.addListener
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.content.withStyledAttributes
 import androidx.core.text.toSpanned
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Format.NO_VALUE
 import androidx.media3.common.MimeTypes
@@ -135,6 +137,7 @@ import com.lagradost.safefile.SafeFile
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
@@ -492,6 +495,13 @@ class GeneratorPlayer : FullScreenPlayer() {
     }
 
     private var cachedPlayerNotificationManager: PlayerNotificationManager? = null
+    private var mediaNotificationSuppressed = false
+
+    /**
+     * The underlying ExoPlayer handed over by [PlayerView] through [playerUpdated]. The fragment's
+     * [player] property is the [IPlayer] wrapper, so it can never satisfy an `is ExoPlayer` check.
+     */
+    private var attachedPlayer: Any? = null
 
     private fun getMediaNotification(context: Context): PlayerNotificationManager {
         cachedPlayerNotificationManager?.let { return it }
@@ -508,6 +518,7 @@ class GeneratorPlayer : FullScreenPlayer() {
 
     override fun playerUpdated(player: Any?) {
         super.playerUpdated(player)
+        attachedPlayer = player
 
         // Cancel the notification when released
         if (player == null) {
@@ -518,6 +529,9 @@ class GeneratorPlayer : FullScreenPlayer() {
 
         // setup the notification when starting the player
         if (player is ExoPlayer) {
+            // A DLNA cast is driving playback; the local media card would offer a Play button
+            // that starts phone audio competing with the TV.
+            if (mediaNotificationSuppressed) return
             val ctx = context ?: return
             getMediaNotification(ctx).apply {
                 setPlayer(player)
@@ -1734,16 +1748,16 @@ class GeneratorPlayer : FullScreenPlayer() {
                     boostButtons.forEach { (factor, btn) ->
                         val isActive = kotlin.math.abs(selectedBoost - factor) < 0.05f
                         val styleAttr = if (isActive) R.style.WhiteButton else R.style.BlackButton
-                        val ta = ctx.obtainStyledAttributes(
+                        ctx.withStyledAttributes(
                             styleAttr,
                             intArrayOf(
                                 com.google.android.material.R.attr.backgroundTint,
                                 android.R.attr.textColor
                             )
-                        )
-                        btn.backgroundTintList = ta.getColorStateList(0)
-                        ta.getColorStateList(1)?.let { btn.setTextColor(it) }
-                        ta.recycle()
+                        ) {
+                            btn.backgroundTintList = getColorStateList(0)
+                            getColorStateList(1)?.let { btn.setTextColor(it) }
+                        }
                     }
                 }
 
@@ -2844,7 +2858,7 @@ class GeneratorPlayer : FullScreenPlayer() {
         val root = playerBinding?.root
         val btn = playerBinding?.skipChapterButton
         val bingeCard = root?.findViewById<View>(R.id.player_binge_card)
-        if (bingeCard != null && bingeCard.visibility == View.VISIBLE) {
+        if (bingeCard != null && bingeCard.isVisible) {
             bingeCard.animate().alpha(0f).translationY(30f).setDuration(160).withEndAction {
                 bingeCard.visibility = View.GONE
             }.start()
@@ -3328,7 +3342,9 @@ class GeneratorPlayer : FullScreenPlayer() {
         playerBinding?.playerCastButton?.setOnClickListener {
             val act = activity ?: return@setOnClickListener
             val sortedLinks = viewModel.state.sortLinks(currentQualityProfile).mapNotNull { it.link.first }
-            if (sortedLinks.isEmpty()) {
+            val localUri = currentSelectedLink?.second?.uri
+            val isLocalPlayback = sortedLinks.isEmpty() && localUri != null
+            if (sortedLinks.isEmpty() && !isLocalPlayback) {
                 showToast(R.string.no_links_found_toast, Toast.LENGTH_SHORT)
                 return@setOnClickListener
             }
@@ -3345,14 +3361,57 @@ class GeneratorPlayer : FullScreenPlayer() {
             val currentLink = currentSelectedLink?.first
             val startIdx = currentLink?.let { sortedLinks.indexOf(it) }?.takeIf { it >= 0 } ?: 0
             val subs = viewModel.state.subtitles.toList()
+            val selectedSubIndex = currentSelectedSubtitles?.let { selected ->
+                subs.indexOfFirst { it.getId() == selected.getId() }
+            } ?: -1
+            val isLiveStream = player.isLiveStream()
+            val localTitle = (currentMeta as? ExtractorUri)?.let { it.headerName ?: it.name }
+                ?: getString(R.string.downloaded_file)
+
+            // The DLNA remote controller is launched on top of this player in the same task.
+            // Finishing the player here removes the whole task (controller included) and drops
+            // the user on the launcher; keep the paused player underneath instead. Chromecast
+            // has no in-app controller, so closing the player is still correct there.
+            val afterCastStarted: () -> Unit = {
+                if (!com.lagradost.cloudstream3.cast.TvCastManager.isDlnaConnected()) {
+                    exitPlayer()
+                }
+            }
 
             val triggerCast: () -> Unit = {
-                if (fallbackEpisodes.isNotEmpty()) {
+                val localFile = localUri
+                if (localFile != null && sortedLinks.isEmpty()) {
+                    val started = com.lagradost.cloudstream3.cast.TvCastManager.castLocalMedia(
+                        activity = act,
+                        uri = localFile,
+                        title = localTitle,
+                        poster = response?.posterUrl,
+                        subtitles = subs,
+                        startTimeMs = currentPosMs,
+                        durationMs = player.getDuration(),
+                        selectedSubtitleIndex = selectedSubIndex,
+                    )
+                    if (started) {
+                        afterCastStarted()
+                    } else {
+                        if (com.lagradost.cloudstream3.cast.TvCastManager.state.value.errorMessage == null) {
+                            showToast(R.string.cast_start_failed, Toast.LENGTH_SHORT)
+                        }
+                        player.handleEvent(CSPlayerEvent.Play)
+                    }
+                } else if (sortedLinks.isNotEmpty()) {
+                    // A bare link (DownloadedPlayerActivity, "open URL", BasicLink playback) has
+                    // no ResultEpisode metadata; cast the current link list directly instead of
+                    // silently doing nothing.
+                    val castTitle = response?.name
+                        ?: (currentMeta as? ResultEpisode)?.headerName
+                        ?: currentLink?.url?.substringAfterLast('/')?.substringBefore('?')
+                            ?.takeIf { it.isNotBlank() }
                     val started = com.lagradost.cloudstream3.cast.TvCastManager.castMedia(
                         activity = act,
                         apiName = response?.apiName ?: "",
                         isMovie = response?.type?.isMovieType() ?: true,
-                        title = response?.name ?: (currentMeta as? ResultEpisode)?.headerName,
+                        title = castTitle,
                         poster = response?.posterUrl,
                         currentEpisodeIndex = safeEpIndex,
                         episodes = fallbackEpisodes,
@@ -3360,9 +3419,17 @@ class GeneratorPlayer : FullScreenPlayer() {
                         subtitles = subs,
                         startIndex = startIdx,
                         startTimeMs = currentPosMs,
+                        durationMs = player.getDuration(),
+                        selectedSubtitleIndex = selectedSubIndex,
+                        isLive = isLiveStream,
                     )
                     if (started) {
-                        exitPlayer()
+                        afterCastStarted()
+                    } else {
+                        if (com.lagradost.cloudstream3.cast.TvCastManager.state.value.errorMessage == null) {
+                            showToast(R.string.cast_start_failed, Toast.LENGTH_SHORT)
+                        }
+                        player.handleEvent(CSPlayerEvent.Play)
                     }
                 }
             }
@@ -3375,6 +3442,40 @@ class GeneratorPlayer : FullScreenPlayer() {
                     viewLifecycleOwner
                 ) {
                     triggerCast()
+                }
+            }
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            com.lagradost.cloudstream3.cast.TvCastManager.state.collectLatest { castState ->
+                val connected = com.lagradost.cloudstream3.cast.TvCastManager.isAnyCastConnected(activity)
+                val icon = if (connected) R.drawable.ic_cast_connected_24 else R.drawable.ic_cast_24
+                playerBinding?.playerCastButton?.setImageResource(icon)
+
+                // A live DLNA cast owns playback. The player stays alive underneath so that
+                // Disconnect can hand control back, but its media notification would still offer
+                // a Play button that starts phone audio competing with the TV. Detach it while
+                // casting and rebuild it on disconnect.
+                val dlnaActive = castState.activeDevice is com.lagradost.cloudstream3.cast.TvCastManager.TvDevice.Dlna
+                if (dlnaActive != mediaNotificationSuppressed) {
+                    if (dlnaActive) {
+                        mediaNotificationSuppressed = true
+                        cachedPlayerNotificationManager?.setPlayer(null)
+                    } else {
+                        val ctx = context
+                        val underlying = attachedPlayer
+                        if (ctx != null && underlying is ExoPlayer) {
+                            mediaNotificationSuppressed = false
+                            // A detached PlayerNotificationManager does not reliably re-post, so
+                            // a fresh manager is built when the cast ends.
+                            cachedPlayerNotificationManager?.setPlayer(null)
+                            cachedPlayerNotificationManager = null
+                            getMediaNotification(ctx).apply {
+                                setPlayer(underlying)
+                                mMediaSession?.platformToken?.let { setMediaSessionToken(it) }
+                            }
+                        }
+                    }
                 }
             }
         }

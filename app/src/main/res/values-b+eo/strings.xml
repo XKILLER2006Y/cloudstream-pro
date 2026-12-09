@@ -37,11 +37,8 @@
     <string name="subs_download_languages">Elŝuti lingvojn</string>
     <string name="subs_auto_select_language">Aŭtomate elekti lingvon</string>
     <string name="subs_text_color">Teksta koloro</string>
-    <string name="action_remove_from_bookmarks">Forigi</string>
-    <string name="settings_info">Informoj</string>
-    <string name="season_short">S</string>
-    <string name="status">Stato</string>
-    <string name="source_error">Fonta eraro</string>
+<string name="season_short">S</string>
+<string name="source_error">Fonta eraro</string>
     <string name="login">Saluti</string>
     <string name="account">konto</string>
     <string name="subs_window_color">Fenestra koloro</string>
@@ -57,8 +54,7 @@
     <string name="asian_drama">Aziaj dramoj</string>
     <string name="tv_series_singular">Serio</string>
     <string name="tv_series">Televidaj serioj</string>
-    <string name="go_back_30">−30</string>
-    <string name="movies_singular">Filmo</string>
+<string name="movies_singular">Filmo</string>
     <string name="movies">Filmoj</string>
     <string name="others">Aliaj</string>
     <string name="quality_blueray">Blu-radia</string>
@@ -89,10 +85,8 @@
     <string name="download_started">Elŝuto Komencite</string>
     <string name="reload_error">Reprovi konekton…</string>
     <string name="stream">Elsendfluo</string>
-    <string name="home_next_random_img_des">Sekva Hazarda</string>
-    <string name="download_canceled">Elŝuto Nuligite</string>
-    <string name="episode_more_options_des">Pli da Opcioj</string>
-    <string name="next_episode">Sekva epizodo</string>
+<string name="download_canceled">Elŝuto Nuligite</string>
+<string name="next_episode">Sekva epizodo</string>
     <string name="search_poster_img_des">Afiŝo</string>
     <string name="play_episode">Ludi Epizodon</string>
     <string name="preview_background_img_des">Antaŭrigardi Fono</string>
@@ -107,8 +101,7 @@
     <string name="play_torrent_button">Elsendflui Torenton</string>
     <string name="download_done">Elŝuto Farite</string>
     <string name="update_started">Ĝisdatigo Komencite</string>
-    <string name="error_loading_links_toast">Eraro okazis dum la Ŝarĝado de Ligiloj</string>
-    <string name="type_dropped">Forlasita</string>
+<string name="type_dropped">Forlasita</string>
     <string name="duration_format" formatted="true">%d min</string>
     <string name="play_with_app_name">Ludi per CloudStream</string>
     <string name="result_share">Kunhavigi</string>
@@ -121,8 +114,7 @@
     <string name="type_plan_to_watch">Plani Spekti</string>
     <string name="play_trailer_button">Ludi Antaŭfilmon</string>
     <string name="episode_poster_img_des">Epizoda Afiŝo</string>
-    <string name="home_main_poster_img_des">Ĉefa Afiŝo</string>
-    <string name="result_open_in_browser">Malfermi en Retumilo</string>
+<string name="result_open_in_browser">Malfermi en Retumilo</string>
     <string name="downloaded">Elŝutite</string>
     <string name="downloading">Elŝutante</string>
     <string name="download_failed">Elŝuto Malsukcesite</string>
@@ -130,8 +122,7 @@
     <string name="download_time_left_min_sec_format" formatted="true">%1$dm %2$ds</string>
     <string name="download_time_left_sec_format" formatted="true">%1$ds</string>
     <string name="next_season_episode_format" formatted="true">Sezono %1$d epizodo %2$d publikiĝos en</string>
-    <string name="play_from_beginning_img_des">Legi ekde la komenco</string>
-    <string name="download_queue">Elŝutovico</string>
+<string name="download_queue">Elŝutovico</string>
     <string name="speech_recognition_unavailable">La parolrekono ne haveblas</string>
     <string name="begin_speaking">Komencu paroli…</string>
     <string name="downloads_empty">Ne estas elŝuto ĉimomente.</string>
@@ -144,8 +135,7 @@
     <string name="home_more_info">Pli da informoj</string>
     <string name="home_expanded_hide">Kaŝi</string>
     <string name="filter_bookmarks">Filtri Legosignojn</string>
-    <string name="error_bookmarks_text">Legosignoj</string>
-    <string name="repo_copy_label">Nomo kaj URL de la deponejo</string>
+<string name="repo_copy_label">Nomo kaj URL de la deponejo</string>
     <string name="toast_copied">Kopiita!</string>
     <string name="subscribe_tooltip">Sciigo de novo epizodo</string>
     <string name="result_search_tooltip">Serĉi en aliaj kromprogramoj</string>
@@ -154,9 +144,7 @@
     <string name="subs_outline_color">Kontura Koloro</string>
     <string name="subs_background_color">Fona Koloro</string>
     <string name="subs_edge_type">Randa Tipo</string>
-    <string name="search_provider_text_providers">Serĉi uzante provizantojn</string>
-    <string name="search_provider_text_types">Serĉi uzante tipojn</string>
-    <string name="subs_subtitle_languages">Subteksta Lingvo</string>
+<string name="subs_subtitle_languages">Subteksta Lingvo</string>
     <string name="action_open_watching">Pli da informoj</string>
     <string name="action_open_play">@string/home_play</string>
     <string name="torrent_plot">Priskribo</string>
@@ -178,8 +166,7 @@
     <string name="cancel">Nuligi</string>
     <string name="pause">Paŭzigi</string>
     <string name="resume">Daŭrigi</string>
-    <string name="duration">Daŭro</string>
-    <string name="synopsis">Sinoptiko</string>
+<string name="synopsis">Sinoptiko</string>
     <string name="no_subtitles">Neniu Subteksto</string>
     <string name="library">Biblioteko</string>
 </resources>

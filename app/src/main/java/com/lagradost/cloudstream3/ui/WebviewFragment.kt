@@ -11,6 +11,7 @@ import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.databinding.FragmentWebviewBinding
 import com.lagradost.cloudstream3.network.WebViewResolver
 import com.lagradost.cloudstream3.utils.UIHelper.fixSystemBarsPadding
+import androidx.core.net.toUri
 
 class WebviewFragment : BaseFragment<FragmentWebviewBinding>(
     BaseFragment.BindingCreator.Inflate(FragmentWebviewBinding::inflate)
@@ -25,7 +26,7 @@ class WebviewFragment : BaseFragment<FragmentWebviewBinding>(
             findNavController().popBackStack()
             return
         }
-        val scheme = android.net.Uri.parse(url).scheme?.lowercase()
+        val scheme = url.toUri().scheme?.lowercase()
         if (scheme != "http" && scheme != "https") {
             findNavController().popBackStack()
             return

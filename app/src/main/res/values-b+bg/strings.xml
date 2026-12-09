@@ -9,9 +9,7 @@
     <string formatted="true" name="next_episode_time_min_format">%dm</string>
     <string name="result_poster_img_des">Poster</string>
     <string name="episode_poster_img_des">Episode Poster</string>
-    <string name="home_main_poster_img_des">Main Poster</string>
-    <string name="home_next_random_img_des">Следващ произволен</string>
-    <string name="go_back_img_des">Върни се</string>
+<string name="go_back_img_des">Върни се</string>
     <string name="home_change_provider_img_des">Смяна на доставчика</string>
     <string name="preview_background_img_des">Визуализация на фона</string>
     <string formatted="true" name="player_speed_text_format">Скорост (%.2fx)</string>
@@ -28,8 +26,7 @@
     <string name="search_hint">Търсене…</string>
     <string formatted="true" name="search_hint_site">Търси %s…</string>
     <string name="no_data">Няма данни</string>
-    <string name="episode_more_options_des">Още опции</string>
-    <string name="next_episode">Следващ епизод</string>
+<string name="next_episode">Следващ епизод</string>
     <string name="result_tags">Жанрове</string>
     <string name="result_share">Сподели</string>
     <string name="result_open_in_browser">Отвори в браузъра</string>
@@ -58,8 +55,7 @@
     <string name="download_canceled">Изтеглянето е отменено</string>
     <string name="download_done">Изтеглянето е завършено</string>
     <string name="stream">Поток на данни</string>
-    <string name="error_loading_links_toast">Грешка при зареждане на връзки</string>
-    <string name="download_storage_text">Вътрешна памет</string>
+<string name="download_storage_text">Вътрешна памет</string>
     <string name="app_dubbed_text">Дублаж</string>
     <string name="app_subbed_text">Субтитри</string>
     <string name="popup_delete_file">Изтрий файла</string>
@@ -71,16 +67,13 @@
     <string name="home_play">Пусни</string>
     <string name="home_info">Информация</string>
     <string name="filter_bookmarks">Филтриране на отметки</string>
-    <string name="error_bookmarks_text">Отметки</string>
-    <string name="action_remove_from_bookmarks">Премахване</string>
-    <string name="action_add_to_bookmarks">Задайте статус на гледане</string>
+<string name="action_add_to_bookmarks">Задайте статус на гледане</string>
     <string name="sort_apply">Приложи</string>
     <string name="sort_copy">Копирай</string>
     <string name="sort_close">Затвори</string>
     <string name="sort_clear">Изчисти</string>
     <string name="sort_save">Запазване</string>
-    <string name="player_speed">Скорост на възпроизвеждане</string>
-    <string name="subtitles_settings">Настройки на субтитрите</string>
+<string name="subtitles_settings">Настройки на субтитрите</string>
     <string name="subs_text_color">Цвят на текста</string>
     <string name="subs_outline_color">Цвят на контура</string>
     <string name="subs_background_color">Цвят на фона</string>
@@ -89,9 +82,7 @@
     <string name="subs_subtitle_elevation">Височина на субтитрите</string>
     <string name="subs_font">Шрифт</string>
     <string name="subs_font_size">Размер на шрифта</string>
-    <string name="search_provider_text_providers">Търсене чрез доставчици</string>
-    <string name="search_provider_text_types">Търсене с помощта на типове</string>
-    <string name="benene_count_text">%d Банан/а даден/и на разработчиците</string>
+<string name="benene_count_text">%d Банан/а даден/и на разработчиците</string>
     <string name="benene_count_text_none">Не е/са даден/и Банан/и</string>
     <string name="subs_auto_select_language">Автоматичен избор на език</string>
     <string name="subs_download_languages">Изтегляне на езици</string>
@@ -129,22 +120,18 @@
     <string name="double_tap_to_seek_amount_settings">Размер на превъртане (секунди)</string>
     <string name="double_tap_to_seek_settings_des">Докоснете два пъти от дясната или лявата страна, за да превъртите напред или назад</string>
     <string name="double_tap_to_pause_settings_des">Докоснете два пъти в средата, за да поставите на пауза</string>
-    <string name="use_system_brightness_settings">Използвайте яркостта на системата</string>
-    <string name="use_system_brightness_settings_des">Използвайте системна яркост в плейъра на приложението вместо тъмно наслагване</string>
-    <string name="episode_sync_settings">Актуализирайте прогреса на гледане</string>
+<string name="episode_sync_settings">Актуализирайте прогреса на гледане</string>
     <string name="episode_sync_settings_des">Автоматично синхронизирайте прогреса на текущия си епизод</string>
     <string name="restore_settings">Възстановете данните от архив</string>
     <string name="backup_settings">Архивиране на данни</string>
-    <string name="restore_success">Зареден архивен файл</string>
-    <string formatted="true" name="restore_failed_format">Неуспешно възстановяване на данни от файл %s</string>
+<string formatted="true" name="restore_failed_format">Неуспешно възстановяване на данни от файл %s</string>
     <string name="backup_success">Съхранени данни</string>
     <string name="backup_failed">Липсват разрешения за съхранение. Моля, опитайте отново.</string>
     <string name="backup_failed_error_format">Грешка при архивирането на %s</string>
     <string name="search">Търсене</string>
     <string name="category_account">Акаунти и сигурност</string>
     <string name="category_updates">Актуализации и архивиране</string>
-    <string name="settings_info">Информация</string>
-    <string name="advanced_search">Подробно търсене</string>
+<string name="advanced_search">Подробно търсене</string>
     <string name="advanced_search_des">Дава ви резултатите от търсенето, разделени по доставчик</string>
     <string name="show_fillers_settings">Показване заместващ епизод за аниме</string>
     <string name="show_trailers_settings">Показване на трейлъри</string>
@@ -155,15 +142,12 @@
     <string name="updates_settings_des">Автоматично търси нови актуализации при стартиране на приложението.</string>
     <string name="github">Github</string>
     <string name="lightnovel">Light novel - приложение от същите разработчици</string>
-    <string name="anim">Приложение за аниме от същите разработчици</string>
-    <string name="discord">Присъединете се към Discord</string>
+<string name="discord">Присъединете се към Discord</string>
     <string name="benene">Дайте банан/и разработчиците</string>
     <string name="benene_des">Даден/и банан/и</string>
     <string name="app_language">Език на приложението</string>
-    <string name="no_chromecast_support_toast">Този доставчик няма поддръжка за Chromecast</string>
-    <string name="no_links_found_toast">Няма намерени връзки</string>
-    <string name="copy_link_toast">Връзката е копирана в клипборда</string>
-    <string name="play_episode_toast">Пусни епизода</string>
+<string name="no_links_found_toast">Няма намерени връзки</string>
+<string name="play_episode_toast">Пусни епизода</string>
     <string name="subs_default_reset_toast">Възстановяване на стойността по подразбиране</string>
     <string name="season">Сезон</string>
     <string name="season_format">%1$s %2$d%3$s</string>
@@ -180,20 +164,13 @@
     <string name="cancel">Отказ</string>
     <string name="pause">Пауза</string>
     <string name="resume">Продължи</string>
-    <string name="go_back_30">-30</string>
-    <string name="go_forward_30">30</string>
+<string name="go_forward_30">30</string>
     <string formatted="true" name="delete_message">Това ще изтрие за постоянно %s \nСигурни ли сте?</string>
-    <string formatted="true" name="resume_time_left">%dm \nостава</string>
-    <string name="status_ongoing">Продължава</string>
+<string name="status_ongoing">Продължава</string>
     <string name="status_completed">Завършен</string>
-    <string name="status">Статус</string>
-    <string name="year">Година</string>
-    <string name="rating">Рейтинг</string>
-    <string name="duration">Продължителност</string>
-    <string name="site">Уебсайт</string>
-    <string name="synopsis">Синопсис</string>
-    <string name="queued">На опашката</string>
-    <string name="no_subtitles">Без субтитри</string>
+<string name="year">Година</string>
+<string name="synopsis">Синопсис</string>
+<string name="no_subtitles">Без субтитри</string>
     <string name="action_default">По подразбиране</string>
     <string name="free_storage">Безплатно</string>
     <string name="used_storage">Използвано</string>
@@ -225,8 +202,7 @@
     <string name="render_error">Грешка в рендъра</string>
     <string name="unexpected_error">Неочаквана грешка на плеъра</string>
     <string name="storage_error">Грешка при изтегляне, проверете разрешенията за съхранение</string>
-    <string name="episode_action_chromecast_episode">Епизод за Chromecast</string>
-    <string name="episode_action_chromecast_mirror">Chromecast огледало</string>
+<string name="episode_action_chromecast_mirror">Chromecast огледало</string>
     <string name="episode_action_play_in_app">Пусни в приложението</string>
     <string name="episode_action_play_in_format">Пусни в %s</string>
     <string name="episode_action_auto_download">Автоматично изтегляне</string>
@@ -247,10 +223,8 @@
     <string name="dont_show_again">Не показвай отново</string>
     <string name="skip_update">Пропуснете тази актуализация</string>
     <string name="update">Актуализация</string>
-    <string name="watch_quality_pref">Предпочитано качество за гледане (през WiFi)</string>
-    <string name="limit_title">Максимален брой знаци за заглавие във видеоплейъра</string>
-    <string name="limit_title_rez">Покажи информация за плейъра</string>
-    <string name="video_buffer_size_settings">Размер на видео буфера</string>
+<string name="limit_title">Максимален брой знаци за заглавие във видеоплейъра</string>
+<string name="video_buffer_size_settings">Размер на видео буфера</string>
     <string name="video_buffer_length_settings">Дължина на видео буфера</string>
     <string name="video_buffer_disk_settings">Видео кеш на диск</string>
     <string name="video_buffer_clear_settings">Изчистете кеша за видео и изображения</string>
@@ -262,8 +236,7 @@
     <string name="remove_site_pref">Премахване на сайта</string>
     <string name="add_site_summary">Добавяне на клонинг на съществуващ сайт с различен URL</string>
     <string name="download_path_pref">Път за изтегляне</string>
-    <string name="nginx_url_pref">URL адрес на сървър NGINX</string>
-    <string name="display_subbed_dubbed_settings">Показване на дублирани/субирани аниме</string>
+<string name="display_subbed_dubbed_settings">Показване на дублирани/субирани аниме</string>
     <string name="resize_fit">Побиране в екрана</string>
     <string name="resize_fill">Разтягане</string>
     <string name="resize_zoom">Мащабиране</string>
@@ -274,8 +247,7 @@
     <string name="provider_lang_settings">Езици на доставчика</string>
     <string name="app_layout">Оформление на приложението</string>
     <string name="preferred_media_settings">Предпочитана медия</string>
-    <string name="enable_nsfw_on_providers">Активирайте разпоретините на поддържани доставчици</string>
-    <string name="subtitles_encoding">Кодиране на субтитрите</string>
+<string name="subtitles_encoding">Кодиране на субтитрите</string>
     <string name="category_providers">Доставчици</string>
     <string name="category_ui">Оформление</string>
     <string name="automatic">Автоматично</string>
@@ -293,16 +265,14 @@
     <string name="example_site_name">НовоИмеНаСайт</string>
     <string name="example_site_url">example.com</string>
     <string name="example_lang_name">Езиков код (en)</string>
-    <string name="login_format" formatted="true">%1$s %2$s</string>
-    <string name="account">Акаунт</string>
+<string name="account">Акаунт</string>
     <string name="logout">Излизане</string>
     <string name="login">Влизане</string>
     <string name="switch_account">Превключване на акаунт</string>
     <string name="add_account">Добавяне на акаунт</string>
     <string name="create_account">Създай акаунт</string>
     <string name="add_sync">Добавете проследяване</string>
-    <string formatted="true" name="added_sync_format">Добавен %s</string>
-    <string name="upload_sync">Синхронизиране</string>
+<string name="upload_sync">Синхронизиране</string>
     <string name="sync_score">Оценен</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="sync_total_episodes_none">/??</string>
@@ -311,10 +281,7 @@
     <string formatted="true" name="authenticated_user_fail">Не можах да вляза в %s</string>
     <string name="none">Нито един</string>
     <string name="normal">Нормално</string>
-    <string name="all">Всичко</string>
-    <string name="max">Макс</string>
-    <string name="min">Мин</string>
-    <string name="subtitles_outline">Контур</string>
+<string name="subtitles_outline">Контур</string>
     <string name="subtitles_depressed">Удвоени</string>
     <string name="subtitles_shadow">Сянка</string>
     <string name="subtitles_raised">Повдигнати</string>
@@ -360,8 +327,7 @@
     <string name="quality_webrip">Web</string>
     <string name="poster_image">Снимка на плакат</string>
     <string name="category_player">Плеър</string>
-    <string name="resolution_and_title">Резолюция и заглавие</string>
-    <string name="title">Заглавие</string>
+<string name="title">Заглавие</string>
     <string name="resolution">Резолюция</string>
     <string name="error_invalid_id">Невалиден ID</string>
     <string name="error_invalid_data">Невалидни данни</string>
@@ -370,8 +336,7 @@
     <string name="subtitles_remove_captions">Премахнете затворените надписи от субтитрите</string>
     <string name="subtitles_remove_bloat">Премахнете рекламирането в субтитрите</string>
     <string name="subtitles_filter_lang">Филтриране по предпочитан медиен език</string>
-    <string name="extras">Екстри</string>
-    <string name="trailer">Трейлър</string>
+<string name="trailer">Трейлър</string>
     <string name="network_adress_example">https://example.com/example.mp4</string>
     <string name="referer">Обратно към</string>
     <string name="next">Следващ</string>
@@ -383,8 +348,7 @@
     <string name="setup_done">Край</string>
     <string name="extensions">Разширения</string>
     <string name="add_repository">Добавяне на хранилище</string>
-    <string name="repository_name_hint">Име на хранилището (по избор)</string>
-    <string name="repository_url_hint">URL адрес на хранилището или кратък код</string>
+<string name="repository_url_hint">URL адрес на хранилището или кратък код</string>
     <string name="plugin_loaded">Приставката е заредена</string>
     <string name="plugin_deleted">Приставката е изтрита</string>
     <string name="plugin_load_fail" formatted="true">Не може да зареди %s</string>
@@ -403,16 +367,13 @@
     <string formatted="true" name="plugins_not_downloaded">Не е изтеглено: %d</string>
     <string formatted="true" name="plugins_updated">Актуализирани %d плъгини</string>
     <string name="blank_repo_message">CloudStream няма инсталирани сайтове по подразбиране. Трябва да инсталирате сайтовете от хранилища. \n \nПрисъединете се към нашия Дискорд или потърсете онлайн.</string>
-    <string name="view_public_repositories_button">Вижте хранилищата на общността</string>
-    <string name="view_public_repositories_button_short">Публичен списък</string>
-    <string name="uppercase_all_subtitles">Всички субтитри с главни букви</string>
+<string name="uppercase_all_subtitles">Всички субтитри с главни букви</string>
     <string name="download_all_plugins_from_repo">Предупреждение: CloudStream не носи отговорност за използването на трети страни разширения и не предоставя поддръжка за тях!</string>
     <string name="single_plugin_disabled" formatted="true">%s (Деактивиран)</string>
     <string name="tracks">Потоци</string>
     <string name="audio_tracks">Аудио потоци</string>
     <string name="video_tracks">Видео потоци</string>
-    <string name="apply_on_restart">Приложете при рестартиране.</string>
-    <string name="safe_mode_title">Безопасен режим включен</string>
+<string name="safe_mode_title">Безопасен режим включен</string>
     <string name="safe_mode_description">Всички разширения бяха изключени поради срив, за да ви помогне да намерите това, което създава проблеми.</string>
     <string name="safe_mode_crash_info">Вижте информация за срива</string>
     <string formatted="true" name="extension_rating">Оценка: %s</string>
@@ -428,8 +389,7 @@
     <string name="player_pref">Предпочитан видео плеър</string>
     <string name="player_settings_play_in_app">Вътрешен плеър</string>
     <string name="app_not_found_error">Приложението не е намерено</string>
-    <string name="automatic_plugin_download">Автоматично изтегли добавки</string>
-    <string name="all_languages_preference">Всички езици</string>
+<string name="all_languages_preference">Всички езици</string>
     <string name="skip_type_format" formatted="true">Пропусни %s</string>
     <string name="skip_type_op">Отваряне</string>
     <string name="skip_type_ed">Затваряне</string>
@@ -449,8 +409,7 @@
     <string name="skip_type_credits">Кредити</string>
     <string name="skip_type_intro">въведение</string>
     <string name="clear_history">Изчистване на историята</string>
-    <string name="automatic_plugin_download_summary">Автоматично инсталиране на всички все още неинсталирани добавки от добавени хранилища.</string>
-    <string name="apk_installer_settings">APK Инсталатор</string>
+<string name="apk_installer_settings">APK Инсталатор</string>
     <string name="apk_installer_settings_des">Някои устройства не поддържат новия пакет за инсталиране. Опитайте предпоследената опция, ако актуализациите не се инсталират.</string>
     <string name="play_trailer_button">Пусни трейлър</string>
     <string name="pref_category_links">Връзки</string>
@@ -460,8 +419,7 @@
     <string name="apk_installer_legacy">Предишна версия</string>
     <string name="apk_installer_package_installer">Пакетен инсталатор</string>
     <string name="pref_category_player_features">Възможности на плеъра</string>
-    <string name="pref_category_defaults">По подразбиране</string>
-    <string name="pref_category_looks">Изгледи</string>
+<string name="pref_category_looks">Изгледи</string>
     <string name="pref_category_subtitles">Субтитри</string>
     <string name="pref_category_ui_features">Възможности</string>
     <string name="redo_setup_process">Повторете процеса на настройка</string>
@@ -475,19 +433,15 @@
     <string name="action_remove_from_watched">Премахване от гледани</string>
     <string name="search_poster_img_des">Постер</string>
     <string name="browser">Браузър</string>
-    <string name="test_log">Регистър</string>
-    <string name="test_passed">Преминато</string>
+<string name="test_passed">Преминато</string>
     <string name="test_failed">Неуспешен</string>
     <string name="library">Библиотека</string>
-    <string name="watch_quality_pref_data">Предпочитано качество за гледане (Мобилни данни)</string>
-    <string name="start">Старт</string>
-    <string name="automatic_plugin_download_mode_title">Избери режим, да филтрира изтегляне на добавки</string>
-    <string name="jsdelivr_proxy">raw.githubusercontent.com прокси</string>
+<string name="start">Старт</string>
+<string name="jsdelivr_proxy">raw.githubusercontent.com прокси</string>
     <string name="jsdelivr_enabled">Неуспешно свързване с GitHub. Включване на jsDelivr прокси…</string>
     <string name="jsdelivr_proxy_summary">Заобикали блокирането на GitHub адреси с помощта на jsDelivr. Може да доведе до забавяне на актуализациите с няколко дни.</string>
     <string name="category_provider_test">Тест на доставчик</string>
-    <string name="disable">Деактивиране</string>
-    <string name="pref_category_android_tv">Android TV</string>
+<string name="pref_category_android_tv">Android TV</string>
     <string name="pref_category_bypass">Заобикаляне на интернет доставчик</string>
     <string name="no_plugins_found_error">Няма намерени добавки в този архив</string>
     <string name="no_repository_found_error">Архивът не е намерен, проверете уеб-адреса и пробвайте с VPN</string>
@@ -504,8 +458,7 @@
     <string name="revert">Връщане</string>
     <string name="select_library">Избиране на библиотека</string>
     <string name="subscription_deleted">Отписахте се от %s</string>
-    <string name="profiles">Профили</string>
-    <string name="sort_alphabetical_z">По азбучен ред (Z до A)</string>
+<string name="sort_alphabetical_z">По азбучен ред (Z до A)</string>
     <string name="unable_to_inflate">Създаването на потребителският интерфейс е неуспешно, това е ГОЛЯМ БЪГ и трябва да бъде докладван незабавно %s</string>
     <string name="edit">Редактиране</string>
     <string name="wifi">Wi-Fi</string>
@@ -526,8 +479,7 @@
     <string name="favorites_list_name">Любими</string>
     <string name="favorite_removed">%s премахнати от любими</string>
     <string name="action_add_to_favorites">Добави в любими</string>
-    <string name="action_remove_from_favorites">Премахване от любими</string>
-    <string name="enter_pin">Въведи ПИН код</string>
+<string name="enter_pin">Въведи ПИН код</string>
     <string name="pin">ПИН</string>
     <string name="pin_error_incorrect">Неверен ПИН. Моля опитайте отново.</string>
     <string name="select_an_account">Избери профил</string>
@@ -572,8 +524,7 @@
     <string name="toast_copied">копирани!</string>
     <string name="delete_format" formatted="true">Изтриване (%1$d | %2$s)</string>
     <string name="delete_files">Изтриване на файлове</string>
-    <string name="play_from_beginning_img_des">Пусни от самото начало</string>
-    <string name="open_local_video">Отваряне на местно видео</string>
+<string name="open_local_video">Отваряне на местно видео</string>
     <string name="downloads_empty">В момента няма изтегляния.</string>
     <string name="next_season_episode_format" formatted="true">Сезон %1$d Епизод %2$d ще бъде пуснат на</string>
     <string name="downloads_delete_select">Изберете елементите за изтриване</string>
@@ -602,8 +553,7 @@
     <string name="confirm_before_exiting_desc">Покажи диалог преди да затвориш приложението</string>
     <string name="show">Покажи</string>
     <string name="dont_show">Не показвай</string>
-    <string name="update_plugins">Актуализирай плъгини</string>
-    <string name="update_plugins_manually">Актуализирайте плъгините ръчно</string>
+<string name="update_plugins_manually">Актуализирайте плъгините ръчно</string>
     <string name="sort_release_date_new">Дата на издаване (от нова към стара)</string>
     <string name="hide_player_control_names">Скрий имената на контролните елементи на играча</string>
     <string name="sort_episodes_rating_high_low">Оценка (най-висока)</string>
@@ -656,8 +606,7 @@
     <string name="begin_speaking">Започнете да говорите…</string>
     <string name="delete_message_series_episodes" formatted="true">Сигурни ли сте, че искате да изтриете завинаги следните епизоди в %1$s?\n\n%2$s</string>
     <string name="delete_message_series_section" formatted="true">Също така ще изтриете завинаги всички епизоди от следните серии:\n\n%s</string>
-    <string name="episode_action_cast_mirror">Огледално излъчването</string>
-    <string name="pref_category_accounts">Акаунти</string>
+<string name="pref_category_accounts">Акаунти</string>
     <string name="clipboard_unknown_error">Грешка при копиране, моля копирайте logcat и се свържете с поддръжката на приложението.</string>
     <string name="biometric_unsupported">Биометричното удостоверяване не се поддържа на това устройство</string>
     <string name="device_pin_url_message">Посетете <b>%s</b> на вашия смартфон или компютър и въведете горния код</string>
@@ -710,8 +659,7 @@
     <string name="reload_provider">Презареди доставчика</string>
     <string name="name">Име</string>
     <string name="source_name">Име на източника</string>
-    <string name="resolution_and_name">Резолюция и име</string>
-    <string name="download_all">Изтегли всички</string>
+<string name="download_all">Изтегли всички</string>
     <string name="cancel_all">Откажи всички</string>
     <string name="download_episode_range">Искаш ли да изтеглиш епизод %s?</string>
     <string name="cancel_queue_message">Искаш ли да отмениш всички изтегляния в опашката?</string>

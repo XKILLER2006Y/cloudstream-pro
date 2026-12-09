@@ -842,24 +842,30 @@ class ResultViewModel2 : ViewModel() {
     ) {
         if (activity == null) return
         val response = currentResponse ?: return
-        val eps = currentEpisodes[currentIndex ?: return] ?: return
-        // ResultEpisode.index spans all seasons; Cast indexes this season's list.
-        val castEpisodeIndex = eps.indexOfFirst { it.id == result.id }
-        if (castEpisodeIndex < 0) return
+        // Resume-watching can point at an episode from a season other than the one currently
+        // displayed, so locate the season list that actually contains this episode. If the
+        // episode is not part of any loaded list, cast it as a single-item window.
+        val (episodeList, castEpisodeIndex) = com.lagradost.cloudstream3.cast.CastEpisodeResolver
+            .buildPlaybackQueue(currentEpisodes, result.id)
+            ?: (listOf(result) to 0)
 
-        com.lagradost.cloudstream3.cast.TvCastManager.castMedia(
+        val started = com.lagradost.cloudstream3.cast.TvCastManager.castMedia(
             activity = activity,
             apiName = response.apiName,
             isMovie = response.isMovie(),
             title = response.name,
             poster = response.posterUrl,
             currentEpisodeIndex = castEpisodeIndex,
-            episodes = eps,
+            episodes = episodeList,
             links = links,
             subtitles = subs,
             startIndex = startIndex,
             startTimeMs = result.getRealPosition(),
+            durationMs = result.duration,
         )
+        if (!started) {
+            showToast(R.string.cast_start_failed, Toast.LENGTH_SHORT)
+        }
     }
 
     fun cancelLinks() {

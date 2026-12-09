@@ -95,6 +95,7 @@ import com.lagradost.cloudstream3.utils.UIHelper.navigate
 import com.lagradost.cloudstream3.utils.UIHelper.toPx
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import androidx.core.graphics.toColorInt
 
 private const val TAG = "HomeFragment"
 
@@ -897,7 +898,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                         homeApiFab.background = ContextCompat.getDrawable(requireContext(), fabBgRes)
                         homeRandom.background = ContextCompat.getDrawable(requireContext(), fabBgRes)
                     }
-                    val fabTextColor = if (isLight) Color.parseColor("#111318") else Color.parseColor("#F5F6F8")
+                    val fabTextColor = if (isLight) "#111318".toColorInt() else "#F5F6F8".toColorInt()
                     val fabAccent = ColorStateList.valueOf(fabTextColor)
                     homeApiFab.setTextColor(fabTextColor)
                     homeRandom.setTextColor(fabTextColor)

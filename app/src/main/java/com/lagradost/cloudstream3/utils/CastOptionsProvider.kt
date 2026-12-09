@@ -6,35 +6,18 @@ import com.google.android.gms.cast.framework.CastOptions
 import com.google.android.gms.cast.framework.OptionsProvider
 import com.google.android.gms.cast.framework.SessionProvider
 import com.google.android.gms.cast.framework.media.CastMediaOptions
-import com.google.android.gms.cast.framework.media.MediaIntentReceiver
-import com.google.android.gms.cast.framework.media.NotificationOptions
-import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.ui.ControllerActivity
 import java.util.*
 
 class CastOptionsProvider : OptionsProvider {
     override fun getCastOptions(context: Context): CastOptions {
-        val buttonActions = listOf(
-            MediaIntentReceiver.ACTION_REWIND,
-            MediaIntentReceiver.ACTION_TOGGLE_PLAYBACK,
-            MediaIntentReceiver.ACTION_FORWARD,
-            MediaIntentReceiver.ACTION_STOP_CASTING
-        )
-
         val name = ControllerActivity::class.qualifiedName!!
 
-        val compatButtonAction = intArrayOf(1, 3)
-        val notificationOptions =
-            NotificationOptions.Builder()
-                .setTargetActivityClassName(name)
-                .setActions(buttonActions, compatButtonAction)
-                .setForward30DrawableResId(R.drawable.go_forward_10)
-                .setRewind30DrawableResId(R.drawable.go_back_10)
-                .setSkipStepMs(10000)
-                .build()
-
         val mediaOptions = CastMediaOptions.Builder()
-            .setNotificationOptions(notificationOptions)
+            // The app runs its own foreground "TV Casting" notification with the same controls
+            // for both Cast and DLNA. Leaving the SDK notification enabled would show two
+            // notifications for one cast session.
+            .setNotificationOptions(null)
             .setExpandedControllerActivityClassName(name)
             .build()
 

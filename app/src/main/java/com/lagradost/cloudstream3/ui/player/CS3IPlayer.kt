@@ -115,6 +115,8 @@ import org.chromium.net.CronetEngine
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.uuid.toJavaUuid
+import androidx.core.content.edit
+import androidx.core.net.toUri
 
 const val TAG = "CS3ExoPlayer"
 const val PREFERRED_AUDIO_LANGUAGE_KEY = "preferred_audio_language"
@@ -826,9 +828,9 @@ class CS3IPlayer : IPlayer {
                     val ctx = CloudStreamApp.context ?: CommonActivity.activity
                     ctx?.let {
                         PreferenceManager.getDefaultSharedPreferences(it)
-                            .edit()
-                            .putString(PREFERRED_AUDIO_LANGUAGE_KEY, value)
-                            .apply()
+                            .edit {
+                                putString(PREFERRED_AUDIO_LANGUAGE_KEY, value)
+                            }
                     }
                 }
                 field = value
@@ -1155,9 +1157,7 @@ class CS3IPlayer : IPlayer {
                                         .build()
                                 }.apply {
                                     setEnableDecoderFallback(true)
-                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                                        forceEnableMediaCodecAsynchronousQueueing()
-                                    }
+                                    forceEnableMediaCodecAsynchronousQueueing()
                                 }
                             } else {
                                 object : DefaultRenderersFactory(context) {
@@ -1174,9 +1174,7 @@ class CS3IPlayer : IPlayer {
                                         .build()
                                 }.apply {
                                     setEnableDecoderFallback(true)
-                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                                        forceEnableMediaCodecAsynchronousQueueing()
-                                    }
+                                    forceEnableMediaCodecAsynchronousQueueing()
                                 }
                             }
                         }
@@ -2106,7 +2104,7 @@ class CS3IPlayer : IPlayer {
             if (link.type == ExtractorLinkType.VIDEO) {
                 val urlLower = link.url.lowercase()
                 val pathLower = try {
-                    Uri.parse(link.url).path?.lowercase() ?: ""
+                    link.url.toUri().path?.lowercase() ?: ""
                 } catch (_: Throwable) {
                     ""
                 }

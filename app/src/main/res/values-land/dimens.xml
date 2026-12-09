@@ -2,6 +2,5 @@
 <resources>
     <!-- In landscape, navigation rail is docked on the left; zero bottom dock overlap -->
     <dimen name="fab_margin_bottom">16dp</dimen>
-    <dimen name="bottom_dock_clearance">16dp</dimen>
-    <dimen name="bottom_bar_dock_margin">0dp</dimen>
+<dimen name="bottom_bar_dock_margin">0dp</dimen>
 </resources>

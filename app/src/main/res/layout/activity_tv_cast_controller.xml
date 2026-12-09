@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/tv_cast_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/primaryBlackBackground"
+    android:fillViewport="true">
+
+<LinearLayout
+    android:id="@+id/tv_cast_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
     android:orientation="vertical"
     android:padding="20dp">
 
@@ -18,10 +23,11 @@
 
         <ImageButton
             android:id="@+id/tv_cast_back"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="@drawable/bg_cast_pill_circle"
             android:contentDescription="@string/go_back"
+            android:padding="9dp"
             android:src="@drawable/ic_baseline_arrow_back_24"
             app:tint="?attr/textColor" />
 
@@ -71,11 +77,12 @@
         android:paddingVertical="12dp">
 
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="170dp"
-            android:layout_height="245dp"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="8dp"
-            app:strokeWidth="0dp">
+            android:layout_width="176dp"
+            android:layout_height="254dp"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="14dp"
+            app:strokeColor="#26FFFFFF"
+            app:strokeWidth="1dp">
 
             <ImageView
                 android:id="@+id/tv_cast_poster"
@@ -172,11 +179,11 @@
 
         <ImageButton
             android:id="@+id/tv_cast_rew_10"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:layout_width="58dp"
+            android:layout_height="58dp"
+            android:background="@drawable/bg_cast_pill_circle"
             android:contentDescription="@string/cast_rewind_10"
-            android:padding="14dp"
+            android:padding="15dp"
             android:scaleType="fitCenter"
             android:src="@drawable/go_back_10"
             app:tint="?attr/textColor" />
@@ -202,19 +209,34 @@
                 android:layout_width="28dp"
                 android:layout_height="28dp"
                 android:layout_gravity="center"
+                android:elevation="16dp"
                 android:indeterminate="true"
+                android:indeterminateTint="@android:color/white"
                 android:visibility="gone" />
         </FrameLayout>
 
         <ImageButton
             android:id="@+id/tv_cast_fwd_10"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:layout_width="58dp"
+            android:layout_height="58dp"
+            android:background="@drawable/bg_cast_pill_circle"
             android:contentDescription="@string/cast_forward_10"
-            android:padding="14dp"
+            android:padding="15dp"
             android:scaleType="fitCenter"
             android:src="@drawable/go_forward_10"
+            app:tint="?attr/textColor" />
+
+        <ImageButton
+            android:id="@+id/tv_cast_next"
+            android:layout_width="58dp"
+            android:layout_height="58dp"
+            android:layout_marginStart="12dp"
+            android:background="@drawable/bg_cast_pill_circle"
+            android:contentDescription="@string/next_episode"
+            android:padding="15dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_baseline_skip_next_24"
+            android:visibility="gone"
             app:tint="?attr/textColor" />
     </LinearLayout>
 
@@ -252,8 +274,10 @@
             android:id="@+id/tv_cast_vol_down"
             android:layout_width="44dp"
             android:layout_height="44dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_cast_pill_circle"
             android:contentDescription="@string/volume_down"
+            android:padding="10dp"
             android:src="@drawable/ic_baseline_volume_down_24"
             app:tint="?attr/textColor" />
 
@@ -261,8 +285,9 @@
             android:id="@+id/tv_cast_vol_up"
             android:layout_width="44dp"
             android:layout_height="44dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_cast_pill_circle"
             android:contentDescription="@string/volume_up"
+            android:padding="10dp"
             android:src="@drawable/ic_baseline_volume_up_24"
             app:tint="?attr/textColor" />
     </LinearLayout>
@@ -277,3 +302,4 @@
         android:textSize="11sp" />
 
 </LinearLayout>
+</ScrollView>

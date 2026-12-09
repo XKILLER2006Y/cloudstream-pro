@@ -12,6 +12,11 @@
     android:visibility="gone"
     tools:visibility="visible">
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0.75dp"
+        android:background="#22FFFFFF" />
+
     <ProgressBar
         android:id="@+id/dlna_mini_progress"
         style="@android:style/Widget.Material.ProgressBar.Horizontal"
@@ -24,18 +29,28 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="60dp"
+        android:layout_height="64dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="12dp">
+        android:paddingHorizontal="14dp">
 
-        <ImageView
-            android:id="@+id/dlna_mini_poster"
-            android:layout_width="36dp"
-            android:layout_height="48dp"
-            android:scaleType="centerCrop"
-            android:src="@drawable/ic_baseline_tv_24"
-            tools:ignore="ContentDescription" />
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="38dp"
+            android:layout_height="50dp"
+            app:cardBackgroundColor="#1AFFFFFF"
+            app:cardCornerRadius="8dp"
+            app:cardElevation="2dp"
+            app:strokeColor="#26FFFFFF"
+            app:strokeWidth="0.75dp">
+
+            <ImageView
+                android:id="@+id/dlna_mini_poster"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="centerCrop"
+                android:src="@drawable/ic_baseline_tv_24"
+                tools:ignore="ContentDescription" />
+        </com.google.android.material.card.MaterialCardView>
 
         <LinearLayout
             android:layout_width="0dp"
