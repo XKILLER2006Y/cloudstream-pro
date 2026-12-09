@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `31f3e91f4`, run 48228468346.
+Last verified: commit `da19c5a82`, run 48235652338.
 
 No local compile is expected or permitted on the operator machine. Gradle,
 Kotlin and NDK work is CPU/thermal/SSD-expensive and is treated as hardware
@@ -160,9 +160,9 @@ not a gate.
 
 ## Release path
 
-Verified by the dry run (`release-dry-run.yml`, run 48231778027), which
-assembles both variants with `release.yml`'s exact signing environment and
-asserts the result rather than assuming it:
+Verified by a dry run of `release.yml` itself (`dry_run: true`), which
+assembles with the real signing environment and asserts the result rather than
+assuming it:
 
 | Variant | Artifact | Signature | Signer |
 | --- | --- | --- | --- |
@@ -186,7 +186,14 @@ sets `SIGNING_KEY_ALIAS`, and it looks for a keystore in
 The prerelease flavor falls back to the `release` config and is signed with the
 same key. Changing it would be churn on the one path that must not break.
 
-To re-verify without publishing: dispatch `release-dry-run.yml`.
+To re-verify without publishing: dispatch `release.yml` with `dry_run` set
+to true.
+
+`release-dry-run.yml` was deleted once `release.yml` gained `dry_run`. It
+duplicated this path and carried a **second copy of the expected cert hash** -
+one more place to update on keystore rotation, where a stale value means every
+existing install silently fails to update. It was also weaker: it only warned
+on an identity mismatch, where `release.yml` fails the run.
 
 ## Known, unfixed, and why
 
@@ -212,12 +219,24 @@ instantiation of the interceptor wipes every WebView cookie in the app. It is
 intentional (fresh cookies per session) and currently constructed once, but it
 is a sharp edge if the client is ever rebuilt.
 
-**The action versions are on borrowed time.** Every run warns that
-`actions/checkout@v4`, `actions/upload-artifact@v4` and
-`gradle/actions/setup-gradle@v4` target Node.js 20 and are being force-run on
-Node.js 24. They work today; GitHub has announced the removal of the Node 20
-runtime. Bump to the current majors when it is convenient - deliberately, not
-as part of an unrelated change, since a bad bump takes the whole gate down.
+**`UpdatedMatroskaExtractor` is 3,094 lines of hand-ported Media3.** It is
+justified, not redundant: it carries recursive SeekHead traversal and embedded
+attachment parsing that upstream cannot express, and `MatroskaExtractor.read()`
+being `public final` rules out the subclass route. The hazard is drift -
+nothing automated catches a missed re-port when media3 moves, and this is the
+one file where a clean compile and 901 passing tests prove nothing. See
+`docs/matroska-extractor-audit.md`.
+
+**The Node 20 action runtime was migrated.** All eleven actions moved to
+their current majors in one verified PR: `checkout@v7`, `upload-artifact@v7`,
+`setup-java@v6`, `setup-gradle@v6`, `labeler@v7`, `attest-build-provenance@v4`,
+`dependency-review-action@v5`, `configure-pages@v6`, `upload-pages-artifact@v5`,
+`deploy-pages@v5`. The Node 20 warnings are gone - 0 occurrences in run
+48237225805. `github/codeql-action@v3` needs no bump: it is a composite action
+that runs its own binary, not JavaScript on a Node runtime.
+
+The same PR also repaired `PR Labeler`, which had been in `startup_failure`
+since 2026-12-02. See "Labeler trigger" above.
 
 ## Verify without compiling locally
 
