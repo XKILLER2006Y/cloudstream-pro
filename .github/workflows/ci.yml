@@ -1,18 +1,19 @@
 name: CloudStream Pro CI
 
 on:
+  # push may skip docs and markdown: it is post-merge verification and nothing
+  # gates on it.
   push:
     branches: [ main ]
     paths-ignore:
       - '**.md'
       - 'site/**'
       - 'docs/**'
+  # pull_request must NEVER be path-filtered. main requires a status check with
+  # context "build"; a path-ignored PR would never produce that check, and the
+  # PR would be permanently unmergeable rather than merely unverified.
   pull_request:
     branches: [ main ]
-    paths-ignore:
-      - '**.md'
-      - 'site/**'
-      - 'docs/**'
   workflow_dispatch:
 
 concurrency:
