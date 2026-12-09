@@ -12,6 +12,21 @@ those runners are free and unmetered.
 
 Workflow: `.github/workflows/ci.yml`, job id **`build`**.
 
+### Branch rules
+
+`main` is protected by the ruleset "Protect main", not by classic branch
+protection. Everything reaches `main` through a pull request whose `build`
+check is green, and the ruleset has **no bypass actors** - repository admins
+included. Direct pushes are rejected, so no commit can be verified only after
+it has landed.
+
+Two consequences worth knowing before editing `ci.yml`:
+
+- The `pull_request` trigger must never be path-filtered. A docs-only PR would
+  produce no `build` check, and a required check that never reports blocks the
+  PR forever instead of leaving it unverified.
+- The job id must stay `build`. The ruleset requires that exact context.
+
 The job id is not cosmetic. The "Protect main" ruleset requires a status check
 whose context is `build`. Renaming the job removes that context and blocks
 every pull request, and it only shows up as a bypass notice on a direct admin
