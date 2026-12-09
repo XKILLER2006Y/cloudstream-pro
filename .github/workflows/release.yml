@@ -15,6 +15,11 @@ on:
         type: boolean
         required: false
         default: true
+      dry_run:
+        description: "Assemble and verify only - no attestation, no upload, no publish"
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: "standalone-release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
@@ -155,7 +160,7 @@ jobs:
           echo "every published APK is signed by the expected identity"
 
       - name: Attest APK build provenance
-        if: env.HAS_SIGNING == 'true'
+        if: env.HAS_SIGNING == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: "release-assets/*.apk"
@@ -167,6 +172,7 @@ jobs:
           path: "release-assets/*"
 
       - name: Publish GitHub Release
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
