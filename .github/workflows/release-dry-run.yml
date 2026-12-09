@@ -37,10 +37,10 @@ jobs:
             task: :app:assembleStableRelease
             outdir: app/build/outputs/apk/stable/release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
@@ -49,7 +49,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Decode signing keystore (byte-for-byte what release.yml does)
         env:
@@ -114,7 +114,7 @@ jobs:
 
       - name: Upload dry-run APK
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dry-run-${{ matrix.variant }}
           path: |
