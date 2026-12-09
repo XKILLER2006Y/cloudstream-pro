@@ -141,6 +141,13 @@ instantiation of the interceptor wipes every WebView cookie in the app. It is
 intentional (fresh cookies per session) and currently constructed once, but it
 is a sharp edge if the client is ever rebuilt.
 
+**The action versions are on borrowed time.** Every run warns that
+`actions/checkout@v4`, `actions/upload-artifact@v4` and
+`gradle/actions/setup-gradle@v4` target Node.js 20 and are being force-run on
+Node.js 24. They work today; GitHub has announced the removal of the Node 20
+runtime. Bump to the current majors when it is convenient - deliberately, not
+as part of an unrelated change, since a bad bump takes the whole gate down.
+
 **No release path is verified by CI.** `release.yml` only runs on a `v*` tag or
 manual dispatch, and it signs with secrets that PRs cannot reach. The stable
 APK in `app/build/outputs/apk/stable/release/` on the operator machine was

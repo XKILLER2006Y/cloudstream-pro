@@ -87,8 +87,11 @@ jobs:
       - name: Assemble prerelease debug APK
         run: ./gradlew :app:assemblePrereleaseDebug --console=plain
 
+      # always() alone publishes on cancellation too, where the XML globs are
+      # empty and the table reads "0/0 passed" - a misleading all-clear in the
+      # run UI. Cancelled runs verified nothing and should say nothing.
       - name: Publish CI Summary
-        if: always()
+        if: always() && !cancelled()
         run: |
           python3 - <<'PY'
           import glob, os, xml.etree.ElementTree as ET
