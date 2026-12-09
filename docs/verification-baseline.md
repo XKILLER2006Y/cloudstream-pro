@@ -132,6 +132,36 @@ long tail of layout/style advisories.
 Lint fails the build on errors, not on warnings. The warning count is a backlog,
 not a gate.
 
+## Release path
+
+Verified by the dry run (`release-dry-run.yml`, run 48231778027), which
+assembles both variants with `release.yml`'s exact signing environment and
+asserts the result rather than assuming it:
+
+| Variant | Artifact | Signature | Signer |
+| --- | --- | --- | --- |
+| stable | `app-stable-release.apk` | valid | `CN=CloudStream Local Release` |
+| prerelease | `app-prerelease-release.apk` | valid | `CN=CloudStream Local Release` |
+
+Cert SHA-256 `ed88fbb000fd5faa56c9e0ad1e566ef88152c8f79d99c26a531e4d90b92cb0b4`
+- the same keystore as the locally built stable APK, so an existing install can
+update to a CI-built release. The `SIGNING_KEYSTORE_BASE64` secret holds that
+keystore.
+
+`release.yml` verifies this before attesting or publishing anything, and fails
+on an unsigned APK or an unexpected signer. The check is gated on
+`HAS_SIGNING == 'true'` so the deliberate secrets-less debug fallback still
+works.
+
+One piece of dead code stays, deliberately documented: the `prerelease`
+signing config in `app/build.gradle.kts` is unreachable in CI - no workflow
+sets `SIGNING_KEY_ALIAS`, and it looks for a keystore in
+`~/work/_temp/keystore/` while the workflow writes `$RUNNER_TEMP/release.jks`.
+The prerelease flavor falls back to the `release` config and is signed with the
+same key. Changing it would be churn on the one path that must not break.
+
+To re-verify without publishing: dispatch `release-dry-run.yml`.
+
 ## Known, unfixed, and why
 
 **`CloudflareKiller` runs a coroutine on a blocking OkHttp thread.** `intercept`
@@ -162,11 +192,6 @@ is a sharp edge if the client is ever rebuilt.
 Node.js 24. They work today; GitHub has announced the removal of the Node 20
 runtime. Bump to the current majors when it is convenient - deliberately, not
 as part of an unrelated change, since a bad bump takes the whole gate down.
-
-**No release path is verified by CI.** `release.yml` only runs on a `v*` tag or
-manual dispatch, and it signs with secrets that PRs cannot reach. The stable
-APK in `app/build/outputs/apk/stable/release/` on the operator machine was
-built locally and is not attested by any run.
 
 ## Verify without compiling locally
 
