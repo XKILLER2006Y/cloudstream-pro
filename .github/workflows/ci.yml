@@ -43,6 +43,17 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # The plugin contract. library/api/jvm/library.api is the binary surface
+      # every third-party extension compiles against. Removing a public symbol
+      # from it does not fail any other build - it surfaces as NoSuchMethodError
+      # inside an installed extension on a user's device, with nothing red
+      # anywhere. Verified byte-identical to the tree at fd409bc57, so this
+      # check starts from a known-good baseline. Change the surface
+      # deliberately, then commit the regenerated dump:
+      #   ./gradlew :library:updateLegacyAbi
+      - name: Verify plugin ABI contract
+        run: ./gradlew :library:checkLegacyAbi --console=plain
+
       # Compiles every module that ships in the APK, plus the two modules that are
       # in settings.gradle.kts but never built otherwise (:desktopApp, :docs).
       # This is the single source of truth for "does the tree compile" - no local
@@ -124,6 +135,7 @@ jobs:
               row("Total", total),
               f"| Android Lint (`lintPrereleaseDebug`) | **{lint_errors} errors**, {lint_warnings} warnings |",
               "| Release compilation (`compileStableReleaseKotlin`) | Verified |",
+              "| Plugin ABI (`checkLegacyAbi`) | Verified |",
               "| Desktop module (`desktopApp:compileKotlinJvm`) | Verified |",
               f"| Debug APK artifact | {apk_info} |",
           ]
