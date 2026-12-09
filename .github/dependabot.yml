@@ -15,6 +15,17 @@ updates:
     # drop Android 6.0 for the whole app.
     ignore:
       - dependency-name: "androidx.biometric:biometric"
+      # navigation 2.10.0+ ships navigation-runtime-android with minSdk 24,
+      # which the manifest merger rejects against API 23 - the same wall as
+      # biometric. Blocked from 2.10 up rather than entirely, so 2.9.x
+      # patches still arrive.
+      - dependency-name: "androidx.navigation*"
+        versions: [">=2.10.0"]
+      # Compose Multiplatform 1.13.0 requires compileSdk 37.1 - its material3
+      # and animation artifacts fail AAR metadata against this project's 37.0.
+      # Remove when the SDK platform moves deliberately.
+      - dependency-name: "org.jetbrains.compose*"
+        versions: [">=1.13.0"]
     groups:
       gradle-minor-and-patch:
         update-types:
@@ -25,10 +36,24 @@ updates:
         # metadata - Compose 1.13.0 requires compileSdk 37.1 while the project
         # compiles against 37.0 - and took every other safe bump down with it.
         # These now arrive as their own PRs, behind a compile and a test run.
+        # Semver "minor" is not safe for anything that moves the build platform
+        # or the media3 runtime - Dependabot grouped AGP 9.1->9.5, BuildKonfig
+        # 0.21->0.24, Dokka 2.2->2.3 and nextlib/media3 1.9->1.11 into a
+        # minor/patch sweep, and the batch became unmergeable.
+        #
+        # Plugin declarations are matched by plugin id, not by artifact name:
+        # "com.android.tools.build*" does not match a [plugins] entry declared
+        # as com.android.application, which is why AGP moved anyway.
         exclude-patterns:
           - "org.jetbrains.kotlin*"
           - "org.jetbrains.compose*"
+          - "org.jetbrains.dokka*"
+          - "androidx.compose*"
+          - "androidx.media3*"
+          - "io.github.anilbeesetti*"
+          - "com.android.application*"
           - "com.android.tools.build*"
+          - "com.codingfeline.buildkonfig*"
           - "com.google.devtools.ksp*"
           - "gradle"
           - "gradle-wrapper"
