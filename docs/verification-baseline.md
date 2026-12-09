@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `da19c5a82`, run 48235652338.
+Last verified: commit `86d6d203c`, run 48244938194.
 
 No local compile is expected or permitted on the operator machine. Gradle,
 Kotlin and NDK work is CPU/thermal/SSD-expensive and is treated as hardware
@@ -64,15 +64,54 @@ both `node20` and run fine. The trigger was the only unique factor.
 
 ### Deliberately declined updates
 
-`androidx.biometric:biometric` 1.4.0-rc01 and later declare `minSdk 24`; this
-project ships API 23. Ignored in `dependabot.yml` rather than merged, because
-raising minSdk for a biometric prompt would drop Android 6.0 for the whole app.
+Four AndroidX libraries now declare `minSdk 24` and are rejected by the
+manifest merger against this project's API 23 - see "The minSdk 23 ceiling"
+below. All are pinned below the cutoff and blocked in `dependabot.yml`.
+
+`org.jetbrains.kotlin` 2.5.0 is blocked because it changes what the ABI gate
+requires. Under 2.5 the plugin also expects an Android dump:
+
+```
+ABI check failed for project library
+Expected file with ABI declarations 'library/api/android/library.api' does not exist.
+```
+
+The gate runs before compilation, so the upgrade never reached a compile. It
+would add a second committed contract baseline for `library`'s androidMain
+surface - a deliberate migration, not a bump.
+
+`org.jetbrains.compose` 1.13.0 requires `compileSdk 37.1`; this project compiles
+against 37.0, and the Compose UI cannot be validated without a device.
 
 The Kotlin/Gradle/AGP/Compose toolchain is excluded from the minor-and-patch
 group. Bundled with 39 unrelated bumps it produced #8, which failed on AAR
 metadata - Compose 1.13.0 requires `compileSdk 37.1` while the project
 compiles against 37.0 - and became unmergeable as a whole. Toolchain moves
 arrive as their own PRs, behind a compile and a test run.
+
+## The minSdk 23 ceiling
+
+Four independent AndroidX libraries declare `minSdk 24` and are rejected by the
+manifest merger against this project's API 23:
+
+| Library | Version that declares 24 | Build |
+| --- | --- | --- |
+| `androidx.biometric:biometric` | 1.4.0-rc01 | `uses-sdk:minSdkVersion 23 cannot be smaller than version 24` |
+| `androidx.navigation:navigation-runtime-android` | 2.10.2 | same |
+| `androidx.work:work-runtime-ktx` | 2.12.0 | same |
+| `androidx.palette:palette-ktx` | 1.1.0 | same |
+
+All four were found by the gate, one build at a time, not by guessing. Each is
+pinned below the cutoff and ignored from its first API-24 release up in
+`dependabot.yml`. The current biometric pin is `1.4.0-alpha07` - an alpha, by
+necessity. It is genuinely used (`BiometricAuthenticator`, app and account
+lock), so it cannot be dropped to escape the constraint.
+
+This is not a temporary pin. AndroidX is raising its floor library by library,
+and each new release of any AndroidX artifact may follow. Raising `minSdk` to
+24 would unblock all of it and drop Android 6.0. That is a product decision -
+this app is built for old phones and cheap TV boxes - so it has not been made
+here. When it is, remove the four `ignore` entries and re-propose the pins.
 
 ## Plugin ABI contract
 
@@ -169,6 +208,19 @@ assuming it:
 | stable | `app-stable-release.apk` | valid | `CN=CloudStream Local Release` |
 | prerelease | `app-prerelease-release.apk` | valid | `CN=CloudStream Local Release` |
 
+Re-verified on 2026-12-09 against the bumped action majors
+(`checkout@v7`, `setup-java@v6`, `setup-gradle@v6`,
+`attest-build-provenance@v4`), both variants:
+
+| Variant | Run | Steps |
+| --- | --- | --- |
+| stable | 48238165428 | assemble, identity check, artifact upload; attest and publish skipped |
+| prerelease | 48238161784 | same |
+
+Both reported `signer: CN=CloudStream Local Release` and
+`sha256: ed88fbb0...cb0b4`, and the verification step printed "every published
+APK is signed by the expected identity".
+
 Cert SHA-256 `ed88fbb000fd5faa56c9e0ad1e566ef88152c8f79d99c26a531e4d90b92cb0b4`
 - the same keystore as the locally built stable APK, so an existing install can
 update to a CI-built release. The `SIGNING_KEYSTORE_BASE64` secret holds that
@@ -195,6 +247,18 @@ one more place to update on keystore rotation, where a stale value means every
 existing install silently fails to update. It was also weaker: it only warned
 on an identity mismatch, where `release.yml` fails the run.
 
+### Release builds are not minified
+
+`app/build.gradle.kts` sets `isMinifyEnabled = false` and
+`isShrinkResources = false` on the `release` build type, deliberately:
+CloudStream loads external `.cs3` plugins through `DexClassLoader`, and those
+plugins resolve host Kotlin, coroutine and library symbols dynamically at
+runtime, so R8 stripping breaks plugin loading.
+
+The `proguardFiles(...)` entries are therefore inert. There is no R8 step for
+the gate to miss - but assembling a release proves compile, packaging, signing
+and alignment, not shrinking.
+
 ## Known, unfixed, and why
 
 **`CloudflareKiller` runs a coroutine on a blocking OkHttp thread.** `intercept`
@@ -218,6 +282,12 @@ half-fixed.
 instantiation of the interceptor wipes every WebView cookie in the app. It is
 intentional (fresh cookies per session) and currently constructed once, but it
 is a sharp edge if the client is ever rebuilt.
+
+**Gradle 9.9.3 warns about deprecated features.** Builds print
+"Deprecated Gradle features were used in this build, making it incompatible
+with Gradle 10." The features are not identified without `--warning-mode all`.
+Gradle 10 is a future migration, not a current failure; recorded so it is not
+mistaken for a new regression when enforcement arrives.
 
 **`UpdatedMatroskaExtractor` is 3,094 lines of hand-ported Media3.** It is
 justified, not redundant: it carries recursive SeekHead traversal and embedded

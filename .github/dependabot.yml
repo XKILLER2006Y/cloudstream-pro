@@ -34,6 +34,12 @@ updates:
       # Remove when the SDK platform moves deliberately.
       - dependency-name: "org.jetbrains.compose*"
         versions: [">=1.13.0"]
+      # Kotlin 2.5's ABI plugin also expects library/api/android/library.api,
+      # so the upgrade adds a second committed contract baseline before
+      # anything is known about compilation. Remove when that baseline is
+      # adopted deliberately.
+      - dependency-name: "org.jetbrains.kotlin*"
+        versions: [">=2.5.0"]
     groups:
       gradle-minor-and-patch:
         update-types:
