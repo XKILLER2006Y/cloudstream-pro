@@ -31,9 +31,12 @@ updates:
         versions: [">=1.1.0"]
       # Compose Multiplatform 1.13.0 requires compileSdk 37.1 - its material3
       # and animation artifacts fail AAR metadata against this project's 37.0.
+      # Bound is 1.13.0-0, not 1.13.0: semver orders 1.13.0-rc01 *below*
+      # 1.13.0, so a ">=1.13.0" bound still lets every release candidate
+      # through and #21 was proposed against a known-broken SDK floor.
       # Remove when the SDK platform moves deliberately.
       - dependency-name: "org.jetbrains.compose*"
-        versions: [">=1.13.0"]
+        versions: [">=1.13.0-0"]
       # Kotlin 2.5's ABI plugin also expects library/api/android/library.api,
       # so the upgrade adds a second committed contract baseline before
       # anything is known about compilation. Remove when that baseline is
@@ -57,7 +60,11 @@ updates:
         #
         # Plugin declarations are matched by plugin id, not by artifact name:
         # "com.android.tools.build*" does not match a [plugins] entry declared
-        # as com.android.application, which is why AGP moved anyway.
+        # as com.android.application, which is why AGP moved anyway. The
+        # pattern is com.android*, not a list of known ids: AGP 9.1->9.5 also
+        # arrived through com.android.lint and
+        # com.android.kotlin.multiplatform.library, neither of which any
+        # artifact-name pattern covers.
         exclude-patterns:
           - "org.jetbrains.kotlin*"
           - "org.jetbrains.compose*"
@@ -65,8 +72,7 @@ updates:
           - "androidx.compose*"
           - "androidx.media3*"
           - "io.github.anilbeesetti*"
-          - "com.android.application*"
-          - "com.android.tools.build*"
+          - "com.android*"
           - "com.codingfeline.buildkonfig*"
           - "com.google.devtools.ksp*"
           - "gradle"

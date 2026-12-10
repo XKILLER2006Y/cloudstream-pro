@@ -78,10 +78,17 @@ Expected file with ABI declarations 'library/api/android/library.api' does not e
 
 The gate runs before compilation, so the upgrade never reached a compile. It
 would add a second committed contract baseline for `library`'s androidMain
-surface - a deliberate migration, not a bump.
+surface - a deliberate migration, not a bump. That baseline now exists
+(`library/api/android/library.api`, committed in #25 and generated in CI), so
+the 2.5 block is no longer a missing file: it is that 2.5's ABI tooling would
+be compared against a dump produced by 2.4's, which nobody has run, and 2.5
+moves the language, the serialization plugin and the Compose compiler plugin
+together. Hold until that run is deliberate.
 
 `org.jetbrains.compose` 1.13.0 requires `compileSdk 37.1`; this project compiles
-against 37.0, and the Compose UI cannot be validated without a device.
+against 37.0, and the Compose UI cannot be validated without a device. The
+ignore bound is `1.13.0-0`, not `1.13.0`: semver orders `1.13.0-rc01` below
+`1.13.0`, so the release-level bound still let #21 through.
 
 The Kotlin/Gradle/AGP/Compose toolchain is excluded from the minor-and-patch
 group. Bundled with 39 unrelated bumps it produced #8, which failed on AAR
