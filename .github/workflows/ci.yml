@@ -54,8 +54,13 @@ jobs:
       # alias that Gradle now warns about and a future KGP release will remove.
       # Change the surface deliberately, then commit the regenerated dump:
       #   ./gradlew :library:updateKotlinAbi
+      # --warning-mode all: even without it Gradle prints the "Deprecated Gradle
+      # features were used" banner, but not which ones. That banner is a Gradle 10
+      # blocker with no work list. This step configures the entire build and runs
+      # in seconds, so the whole configuration-time deprecation set lands in the
+      # log here, once, instead of being rediscovered at migration time.
       - name: Verify plugin ABI contract
-        run: ./gradlew :library:checkKotlinAbi --console=plain
+        run: ./gradlew :library:checkKotlinAbi --console=plain --warning-mode all
 
       # Compiles every module that ships in the APK, plus :desktopApp, which is in
       # settings.gradle.kts but was never built by any workflow (a 97-line Compose
@@ -72,7 +77,7 @@ jobs:
             :desktopApp:compileKotlinJvm \
             :app:compilePrereleaseDebugKotlin \
             :app:compileStableReleaseKotlin \
-            --console=plain
+            --console=plain --warning-mode all
 
       # :library:jvmTest carries 500+ tests that the previous workflow never ran.
       - name: Unit tests (app + library JVM)
