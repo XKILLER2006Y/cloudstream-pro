@@ -78,10 +78,17 @@ Expected file with ABI declarations 'library/api/android/library.api' does not e
 
 The gate runs before compilation, so the upgrade never reached a compile. It
 would add a second committed contract baseline for `library`'s androidMain
-surface - a deliberate migration, not a bump.
+surface - a deliberate migration, not a bump. That baseline now exists
+(`library/api/android/library.api`, committed in #25 and generated in CI), so
+the 2.5 block is no longer a missing file: it is that 2.5's ABI tooling would
+be compared against a dump produced by 2.4's, which nobody has run, and 2.5
+moves the language, the serialization plugin and the Compose compiler plugin
+together. Hold until that run is deliberate.
 
 `org.jetbrains.compose` 1.13.0 requires `compileSdk 37.1`; this project compiles
-against 37.0, and the Compose UI cannot be validated without a device.
+against 37.0, and the Compose UI cannot be validated without a device. The
+ignore bound is `1.13.0-0`, not `1.13.0`: semver orders `1.13.0-rc01` below
+`1.13.0`, so the release-level bound still let #21 through.
 
 The Kotlin/Gradle/AGP/Compose toolchain is excluded from the minor-and-patch
 group. Bundled with 39 unrelated bumps it produced #8, which failed on AAR
@@ -121,24 +128,44 @@ not fail any build. It surfaces as `NoSuchMethodError` inside an already
 installed extension, on a user's device, with nothing red anywhere. It is the
 only failure class in this project that no other check can see.
 
-Baseline, verified by regenerating the dump on CI and comparing hashes:
+`library/api/android/library.api` is the same contract for the Android target,
+which is a separate target with a separate surface.
+
+Baseline, both produced by regenerating on CI and comparing hashes:
 
 ```
-sha256  E25D8B15E218BD15CC5A20EA8A348D1C9AB1CEEB85C4B8BB37FA675D0D7696B9
-size    614,801 bytes
-files   1 (jvm only; no klib dumps are required)
+library/api/jvm/library.api
+  sha256  E25D8B15E218BD15CC5A20EA8A348D1C9AB1CEEB85C4B8BB37FA675D0D7696B9
+  size    614,801 bytes
+
+library/api/android/library.api
+  sha256  9E652F9E904B479C029FDC8825A2C5F64839BBEC87DE91C43874E465638402DF
+  size    616,041 bytes
 ```
 
-Five commits between `9d0ba14ca` (2026-11-24, when the dump was last written)
-and `fd409bc57` touched `library/src`. Across all of them the public contract
-did not move: the regenerated dump was byte-identical to the committed one.
+Five commits between `9d0ba14ca` (2026-11-24, when the JVM dump was last
+written) and `fd409bc57` touched `library/src`. Across all of them the JVM
+public contract did not move: the regenerated dump was byte-identical to the
+committed one.
+
+The Android dump holds signatures, not values: the only non-inherited Android
+surface is buildkonfig's generated `BuildConfig`, and its API keys appear as
+`getMDL_API_KEY ()Ljava/lang/String;` with no value in the file. Regenerating
+after a version bump therefore does not churn it.
 
 To change the surface on purpose:
 
 ```
-./gradlew :library:updateKotlinAbi    # on CI, never locally
+# dispatching ci.yml on the branch regenerates both dumps and uploads them
+gh workflow run ci.yml --ref <branch>
+# download the library-api-dump artifact, commit it verbatim
 git add library/api
 ```
+
+There is no local alternative: `updateKotlinAbi` is a compile task and this
+project does not compile on the operator machine. The `abi-dump` job is a
+separate job gated on `workflow_dispatch` so that a manual dispatch can never
+race or impersonate the required `build` status context.
 
 `checkKotlinAbi` is the current task. `checkLegacyAbi` still works but Gradle
 prints "use :library:checkKotlinAbi instead" and the alias will be removed in
