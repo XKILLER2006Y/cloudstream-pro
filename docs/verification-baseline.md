@@ -343,11 +343,24 @@ instantiation of the interceptor wipes every WebView cookie in the app. It is
 intentional (fresh cookies per session) and currently constructed once, but it
 is a sharp edge if the client is ever rebuilt.
 
-**Gradle 9.9.3 warns about deprecated features.** Builds print
-"Deprecated Gradle features were used in this build, making it incompatible
-with Gradle 10." The features are not identified without `--warning-mode all`.
-Gradle 10 is a future migration, not a current failure; recorded so it is not
-mistaken for a new regression when enforcement arrives.
+**Gradle 10 migration: one fixable item, one blocker.** `--warning-mode all`
+is now on the ABI and compile steps, so the previously anonymous banner names
+its causes. The log holds three:
+
+- `The 'val name by creating { }' property delegate syntax` - removed in Gradle
+  10, and ours: `library/build.gradle.kts:76` was the only occurrence. Replaced
+  with `val element = create(name) { }`.
+- `Configuration.setVisible(boolean)` - removed in **Gradle 11**, not 10.
+  Plugin-owned.
+- `org.jetbrains.compose.reload.gradle.HotReloadUsageType` used as an attribute
+  value type - **fails hard in Gradle 10**, and plugin-owned: it ships inside
+  Compose Multiplatform 1.12.2, applied to `app`, `shared` and `desktopApp`.
+
+So Gradle 10 is blocked on `org.jetbrains.compose`, not on this repo. That
+plugin cannot move either: 1.13 requires `compileSdk 37.1`, this project
+compiles against 37.0, and the Compose UI cannot be validated without a device.
+The Compose bump is the gate for the Gradle bump, and both wait on the SDK
+platform plus hardware.
 
 **`UpdatedMatroskaExtractor` is 3,094 lines of hand-ported Media3.** It is
 justified, not redundant: it carries recursive SeekHead traversal and embedded
