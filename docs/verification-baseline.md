@@ -110,11 +110,16 @@ base (`build` 10m50s) with no ABI movement. Kotlin 2.5 stays blocked because
 it moves the ABI tooling, the language and the Compose compiler plugin at
 once, not because anything is missing.
 
-Plugin resolution flakes intermittently on fresh runners:
+Plugin resolution flakes intermittently on fresh runners. It surfaces inside
+the "Verify plugin ABI contract" step, because that step is the first thing to
+evaluate the root project's plugin block - so plugin resolution, not the ABI
+comparison, is what fails:
 
 ```
-Plugin [id: 'com.android.application', version: '9.5.3', apply: false] was not found
-  ... Plugins Repositories (could not resolve plugin artifact ...)
+Plugin [id: 'com.android.application', version: '9.5.3', apply: false] was not found in any of the following sources:
+- Gradle Core Plugins (plugin is not in 'org.gradle' namespace)
+- Included Builds (No included builds contain this plugin)
+- Plugin Repositories (could not resolve plugin artifact 'com.android.application:com.android.application.gradle.plugin:9.5.3')
 BUILD FAILED in 9s
 ```
 
