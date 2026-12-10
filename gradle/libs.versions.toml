@@ -7,7 +7,7 @@ animeDb = "1.0.2"
 annotation = "1.11.0"
 appcompat = "1.8.0"
 biometric = "1.4.0-alpha07"
-buildkonfigGradlePlugin = "0.21.2"
+buildkonfigGradlePlugin = "0.24.1"
 coil = "3.6.3"
 colorpicker = "6b46b49"
 conscryptAndroid = { strictly = "2.5.2" } # 2.5.3 crashes everything
