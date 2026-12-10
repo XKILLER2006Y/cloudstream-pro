@@ -3,3 +3,8 @@
 # command text. Keep these LF regardless of the editing machine's autocrlf.
 .github/** text eol=lf
 gradlew text eol=lf
+
+# ABI reference dumps are compared verbatim by checkKotlinAbi on Linux runners.
+# A CRLF blob (autocrlf=true on a Windows checkout) would report a surface
+# change that does not exist.
+library/api/** text eol=lf
