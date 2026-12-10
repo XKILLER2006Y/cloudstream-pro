@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `86d6d203c`, run 48244938194.
+Last verified: commit `dc764a0a9`, run 48516893313.
 
 No local compile is expected or permitted on the operator machine. Gradle,
 Kotlin and NDK work is CPU/thermal/SSD-expensive and is treated as hardware
@@ -95,6 +95,34 @@ group. Bundled with 39 unrelated bumps it produced #8, which failed on AAR
 metadata - Compose 1.13.0 requires `compileSdk 37.1` while the project
 compiles against 37.0 - and became unmergeable as a whole. Toolchain moves
 arrive as their own PRs, behind a compile and a test run.
+
+Exclusions match **plugin ids**, not artifact names, which is why the Android
+pattern is `com.android*`. `com.android.application*` and
+`com.android.tools.build*` were in place when AGP 9.1.1 became 9.5.3, but the
+bump arrived as `com.android.lint` and
+`com.android.kotlin.multiplatform.library`, so #18 moved the whole Android
+platform inside a group advertised as "2 updates". AGP 9.5.3 landed
+deliberately as #18 only after release dry-run `48247155727` proved packaging
+and signing on the new plugin.
+
+Kotlin patch bumps are routine: 2.4.21 landed as #24 green on the AGP 9.5.3
+base (`build` 10m50s) with no ABI movement. Kotlin 2.5 stays blocked because
+it moves the ABI tooling, the language and the Compose compiler plugin at
+once, not because anything is missing.
+
+Plugin resolution flakes intermittently on fresh runners:
+
+```
+Plugin [id: 'com.android.application', version: '9.5.3', apply: false] was not found
+  ... Plugins Repositories (could not resolve plugin artifact ...)
+BUILD FAILED in 9s
+```
+
+No `Caused by:` line, failing inside 9s, on a commit that resolved the same
+plugin minutes earlier on the same runner image. The marker POM is published
+(`.../com.android.application.gradle.plugin-9.5.3.pom` returns HTTP 200). Treat
+a bare not-found with no cause chain as transient and rerun; do not unpin
+versions over it.
 
 ## The minSdk 23 ceiling
 
