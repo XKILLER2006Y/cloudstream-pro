@@ -73,7 +73,11 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
 
-        val jvmCommonMain by creating {
+        // Gradle 10 removes the 'val x by creating { }' delegate. The explicit
+        // form is the documented replacement and behaves identically: the set is
+        // created eagerly instead of on first access, and it is accessed two
+        // lines down either way.
+        val jvmCommonMain = create("jvmCommonMain") {
             dependsOn(commonMain.get())
             dependencies {
                 implementation(libs.kotlin.reflect)
