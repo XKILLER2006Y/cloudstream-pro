@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `86d6d203c`, run 48244938194.
+Last verified: commit `dc764a0a9`, run 48516893313.
 
 No local compile is expected or permitted on the operator machine. Gradle,
 Kotlin and NDK work is CPU/thermal/SSD-expensive and is treated as hardware
@@ -95,6 +95,39 @@ group. Bundled with 39 unrelated bumps it produced #8, which failed on AAR
 metadata - Compose 1.13.0 requires `compileSdk 37.1` while the project
 compiles against 37.0 - and became unmergeable as a whole. Toolchain moves
 arrive as their own PRs, behind a compile and a test run.
+
+Exclusions match **plugin ids**, not artifact names, which is why the Android
+pattern is `com.android*`. `com.android.application*` and
+`com.android.tools.build*` were in place when AGP 9.1.1 became 9.5.3, but the
+bump arrived as `com.android.lint` and
+`com.android.kotlin.multiplatform.library`, so #18 moved the whole Android
+platform inside a group advertised as "2 updates". AGP 9.5.3 landed
+deliberately as #18 only after release dry-run `48247155727` proved packaging
+and signing on the new plugin.
+
+Kotlin patch bumps are routine: 2.4.21 landed as #24 green on the AGP 9.5.3
+base (`build` 10m50s) with no ABI movement. Kotlin 2.5 stays blocked because
+it moves the ABI tooling, the language and the Compose compiler plugin at
+once, not because anything is missing.
+
+Plugin resolution flakes intermittently on fresh runners. It surfaces inside
+the "Verify plugin ABI contract" step, because that step is the first thing to
+evaluate the root project's plugin block - so plugin resolution, not the ABI
+comparison, is what fails:
+
+```
+Plugin [id: 'com.android.application', version: '9.5.3', apply: false] was not found in any of the following sources:
+- Gradle Core Plugins (plugin is not in 'org.gradle' namespace)
+- Included Builds (No included builds contain this plugin)
+- Plugin Repositories (could not resolve plugin artifact 'com.android.application:com.android.application.gradle.plugin:9.5.3')
+BUILD FAILED in 9s
+```
+
+No `Caused by:` line, failing inside 9s, on a commit that resolved the same
+plugin minutes earlier on the same runner image. The marker POM is published
+(`.../com.android.application.gradle.plugin-9.5.3.pom` returns HTTP 200). Treat
+a bare not-found with no cause chain as transient and rerun; do not unpin
+versions over it.
 
 ## The minSdk 23 ceiling
 
@@ -310,11 +343,24 @@ instantiation of the interceptor wipes every WebView cookie in the app. It is
 intentional (fresh cookies per session) and currently constructed once, but it
 is a sharp edge if the client is ever rebuilt.
 
-**Gradle 9.9.3 warns about deprecated features.** Builds print
-"Deprecated Gradle features were used in this build, making it incompatible
-with Gradle 10." The features are not identified without `--warning-mode all`.
-Gradle 10 is a future migration, not a current failure; recorded so it is not
-mistaken for a new regression when enforcement arrives.
+**Gradle 10 migration: one fixable item, one blocker.** `--warning-mode all`
+is now on the ABI and compile steps, so the previously anonymous banner names
+its causes. The log holds three:
+
+- `The 'val name by creating { }' property delegate syntax` - removed in Gradle
+  10, and ours: `library/build.gradle.kts:76` was the only occurrence. Replaced
+  with `val element = create(name) { }`.
+- `Configuration.setVisible(boolean)` - removed in **Gradle 11**, not 10.
+  Plugin-owned.
+- `org.jetbrains.compose.reload.gradle.HotReloadUsageType` used as an attribute
+  value type - **fails hard in Gradle 10**, and plugin-owned: it ships inside
+  Compose Multiplatform 1.12.2, applied to `app`, `shared` and `desktopApp`.
+
+So Gradle 10 is blocked on `org.jetbrains.compose`, not on this repo. That
+plugin cannot move either: 1.13 requires `compileSdk 37.1`, this project
+compiles against 37.0, and the Compose UI cannot be validated without a device.
+The Compose bump is the gate for the Gradle bump, and both wait on the SDK
+platform plus hardware.
 
 **`UpdatedMatroskaExtractor` is 3,094 lines of hand-ported Media3.** It is
 justified, not redundant: it carries recursive SeekHead traversal and embedded
