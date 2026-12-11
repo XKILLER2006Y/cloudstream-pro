@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.utils
 
+import com.lagradost.cloudstream3.ErrorLoadingException
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
@@ -33,6 +34,7 @@ class M3u8HelperTest {
     private val rotationEncryptedInit = encrypt(rotationKey1, rotationIv1, initSegment)
     private val gapEncrypted0 = encrypt(rotationKey1, bigEndianIv(3), rotationPlain0)
     private val gapEncrypted2 = encrypt(rotationKey1, bigEndianIv(5), rotationPlain1)
+    private val shortIvEncrypted = encrypt(rotationKey1, bigEndianIv(1), rotationPlain0)
 
     @BeforeTest
     fun setUp() {
@@ -77,6 +79,9 @@ class M3u8HelperTest {
                 "/rankgap/index.m3u8" -> rangedGapPlaylist().encodeToByteArray()
                 "/rankgap/media.bin" -> rangedMedia
                 "/rot/keyformat.m3u8" -> nonIdentityKeyFormatPlaylist().encodeToByteArray()
+                "/rot/bad-iv.m3u8" -> malformedIvPlaylist().encodeToByteArray()
+                "/rot/short-iv.m3u8" -> shortIvPlaylist().encodeToByteArray()
+                "/rot/short-iv.ts" -> shortIvEncrypted
                 "/rot-fmp4/index.m3u8" -> encryptedMapPlaylist().encodeToByteArray()
                 "/rot-fmp4/changed-map.m3u8" -> changedMapPlaylist().encodeToByteArray()
                 "/fmp4-repeated/index.m3u8" -> repeatedMapPlaylist().encodeToByteArray()
@@ -239,6 +244,29 @@ class M3u8HelperTest {
         appendLine("#EXT-X-KEY:METHOD=AES-128,URI=\"/keys/k1.bin\",KEYFORMAT=\"com.apple.streamingkeydelivery\"")
         appendLine("#EXTINF:10.0,")
         appendLine("seg0.ts")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    /**
+     * 16 characters, so the old ASCII fallback produced a 16-byte IV and the
+     * segment decrypted to garbage instead of failing at the tag.
+     */
+    private fun malformedIvPlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-KEY:METHOD=AES-128,URI=\"/keys/k1.bin\",IV=0xdeadbeefzzzzzzzz")
+        appendLine("#EXTINF:10.0,")
+        appendLine("seg0.ts")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    /** A short hex IV is legal and is left-padded to 128 bits. */
+    private fun shortIvPlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-KEY:METHOD=AES-128,URI=\"/keys/k1.bin\",IV=0x1")
+        appendLine("#EXTINF:10.0,")
+        appendLine("short-iv.ts")
         appendLine("#EXT-X-ENDLIST")
     }
 
@@ -424,6 +452,35 @@ class M3u8HelperTest {
             failure is UnsupportedOperationException,
             "expected a KEYFORMAT rejection, got $failure",
         )
+    }
+
+    @Test
+    fun hslLazyRejectsAnIvThatIsNotHex() = runBlocking {
+        val failure = runCatching {
+            M3u8Helper2.hslLazy(
+                M3u8Helper.M3u8Stream("http://$host/rot/bad-iv.m3u8"),
+                requireAudio = false,
+            )
+        }.exceptionOrNull()
+
+        // The tag has 16 characters, which the old ASCII fallback turned into a
+        // 16-byte IV; the wrong IV then decrypted the segment into garbage.
+        assertTrue(
+            failure is ErrorLoadingException,
+            "expected an IV rejection, got $failure",
+        )
+    }
+
+    @Test
+    fun hslLazyLeftPadsAShortHexIv() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/rot/short-iv.m3u8"),
+            requireAudio = false,
+        )
+
+        // IV=0x1 is a 128-bit value with one significant digit; rejecting it
+        // because it is not 32 characters would break legal playlists.
+        assertContentEquals(rotationPlain0, data.resolveLink(0))
     }
 
     @Test

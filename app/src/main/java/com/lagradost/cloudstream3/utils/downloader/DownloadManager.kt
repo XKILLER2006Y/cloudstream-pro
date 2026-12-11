@@ -369,10 +369,11 @@ object VideoDownloadManager {
                         // The segment index alone is not a resume point: the
                         // format and the byte offset are what tell the next run
                         // where the data on disk actually ends. v3 also carries
-                        // the hash of the next segment URL so a refreshed
-                        // playlist cannot append a different fragment at the
-                        // saved index. The v2 form stays readable for partials
-                        // written before the key was added.
+                        // the hash of the next segment's identity, so a
+                        // refreshed playlist (or a shifted byte-range window)
+                        // cannot append a different fragment at the saved index.
+                        // The v2 form stays readable for partials written
+                        // before the key was added.
                         extraInfo = if (isHLS) {
                             // The list holds keys, already hashed at parse time;
                             // hashing again here would never match the validator.
@@ -1403,7 +1404,7 @@ object VideoDownloadManager {
     internal data class HlsResumeRecord(
         val segment: Int,
         val bytes: Long,
-        /** Hash of the next segment URL; absent in v2 records. */
+        /** Hash of the next segment's identity; absent in v2 records. */
         val nextSegmentKey: String? = null,
         /** Container named by the record; null when it was not persisted. */
         val extension: String? = null,
@@ -1411,9 +1412,10 @@ object VideoDownloadManager {
 
     /**
      * Only a record written by a writer that tracked both the container and the
-     * byte length can place a resume. v3 adds the hash of the next segment URL
-     * so a refreshed playlist that reorders content invalidates the resume
-     * instead of appending the wrong fragment.
+     * byte length can place a resume. v3 adds the hash of the next segment's
+     * identity (URL plus byte range), so a refreshed playlist that reorders
+     * content, or a shifted sub-range window, invalidates the resume instead of
+     * appending the wrong fragment.
      */
     internal fun parseHlsResumeRecord(extraInfo: String): HlsResumeRecord? {
         val parts = extraInfo.split(':')
