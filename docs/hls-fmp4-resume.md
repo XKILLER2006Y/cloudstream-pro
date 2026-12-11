@@ -86,6 +86,10 @@ Only whole-segment `AES-128` is supported, but keys may rotate.
   (RFC 8216 4.3.2.4), parsed from `#EXT-X-MEDIA-SEQUENCE` (default 0).
   `getDecrypted` keeps its legacy `index + 1` default for plugin callers; the
   internal paths always pass an explicit IV.
+- An `IV` must be hexadecimal (an optional `0x` prefix is accepted and the
+  value is left-padded to 128 bits). A malformed value fails at the key tag; it
+  is never substituted with an ASCII encoding of the text, which would decrypt
+  the segment to garbage with no error.
 
 ## Resume record
 
@@ -157,8 +161,8 @@ Tests covering this contract:
   sequence), `METHOD=NONE`, non-identity `KEYFORMAT` rejection, `SAMPLE-AES`
   rejection, encrypted map with key-after-map, repeated-map acceptance,
   mid-stream map change rejection, gap skipping without IV drift, gap-only
-  rejection, segment identity with and without a range, and low-latency part
-  handling.
+  rejection, segment identity with and without a range, malformed IV rejection,
+  short hex IV left-padding, and low-latency part handling.
 - `app/src/test/.../HlsResumeRecordTest.kt`: v2/v3 parsing, negative and
   malformed input, URL key normalization, resume matching and invalidation
   including a changed byte-range window, and write-mark/reset sequencing.
