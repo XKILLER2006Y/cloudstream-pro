@@ -92,6 +92,7 @@ import com.lagradost.cloudstream3.utils.UIHelper.getSpanCount
 import com.lagradost.cloudstream3.network.GhostScanner
 import com.lagradost.cloudstream3.utils.ProviderHealthHelper
 import com.lagradost.cloudstream3.utils.UIHelper.hideKeyboard
+import com.lagradost.cloudstream3.utils.UIHelper.navigate
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -851,6 +852,10 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                     showToast(R.string.speech_recognition_unavailable)
                 }
             }
+        }
+
+        binding.discoverButton.setOnClickListener {
+            activity?.navigate(R.id.global_to_navigation_discover)
         }
 
         val searchExitIcon =
