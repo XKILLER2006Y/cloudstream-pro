@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `a6deda20f`, push run 48786983722. This file is
+Last verified: commit `5d307d206`, push run 48827806017. This file is
 documentation only; its own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
@@ -37,13 +37,20 @@ push. Leave it alone.
 | --- | --- |
 | Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
 | Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compileStableReleaseKotlin` |
-| Unit tests | `:app:testPrereleaseDebugUnitTest` (384) + `:library:jvmTest` (581) |
+| Unit tests | `:app:testPrereleaseDebugUnitTest` (420) + `:library:jvmTest` (581) |
 | Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
 | Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
 
 `:desktopApp` is a 97-line Compose desktop demo, not a shipping app. It is
 compiled only so it cannot rot unnoticed. `:docs` is a Dokka aggregator with
 no source files and is not built.
+
+Cloud sync adds 36 app tests: `CloudSyncMergeTest` (15) for value encoding and
+the merge/tombstone/tie-break rules, `CloudSyncEngineTest` (9) for conflict and
+concurrent-edit behavior, and `CloudSyncWebDavTest` (12) for the HTTP adapter
+against a loopback `com.sun.net.httpserver`. The contract is documented in
+`docs/cloud-sync.md`. CI proves the JVM behavior only: a real WebDAV server,
+WorkManager scheduling and the settings UI still need a device.
 
 The previous workflow ran the app tests only. The library JVM suite (547 tests
 at the time) had never been executed by any workflow, and `:desktopApp` had
@@ -233,10 +240,10 @@ Anti-patterns are filtered by annotation in `library/build.gradle.kts`:
 `@Prerelease` and `@InternalAPI` are excluded from the dump, so anything
 tagged unstable can move without tripping the gate.
 
-## Lint: 0 errors, 305 warnings
+## Lint: 0 errors, 311 warnings
 
 `NewApi = 0`. That is the important number: `minSdk 23` is clean and there
-are no hidden crash-on-old-Android call sites. The 305 warnings are triaged
+are no hidden crash-on-old-Android call sites. The 311 warnings are triaged
 below so nobody re-derives them.
 
 Real, still open:
@@ -254,6 +261,10 @@ Noise, not worth chasing: `ContentDescription` (59), `NewerVersionAvailable` /
 these), `HardcodedText` (19), `UnusedAttribute` (18), `SetTextI18n` (18),
 `VectorRaster` / `VectorPath` / `IconDuplicates` / `IconLocation` (44), and a
 long tail of layout/style advisories.
+
+Cloud sync adds `UseKtx` (3) and `ApplySharedPref` (1). The journal write keeps
+`commit()` on purpose: it must be durable before the network call, and `apply()`
+can be lost if the process dies mid-sync. Not converted.
 
 Lint fails the build on errors, not on warnings. The warning count is a backlog,
 not a gate.
@@ -375,7 +386,7 @@ justified, not redundant: it carries recursive SeekHead traversal and embedded
 attachment parsing that upstream cannot express, and `MatroskaExtractor.read()`
 being `public final` rules out the subclass route. The hazard is drift -
 nothing automated catches a missed re-port when media3 moves, and this is the
-one file where a clean compile and the full 965-test suite prove nothing. See
+one file where a clean compile and the full 1,001-test suite prove nothing. See
 `docs/matroska-extractor-audit.md`.
 
 **The Node 20 action runtime was migrated.** All eleven actions moved to
