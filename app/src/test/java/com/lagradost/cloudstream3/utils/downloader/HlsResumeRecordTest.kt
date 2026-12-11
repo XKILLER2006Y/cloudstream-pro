@@ -103,13 +103,14 @@ class HlsResumeRecordTest {
             "https://cdn.example/seg0.m4s",
             "https://cdn.example/seg1.m4s",
         )
+        val keys = urls.map { VideoDownloadManager.hlsUrlKey(it) }
         val record = VideoDownloadManager.HlsResumeRecord(
             segment = 1,
             bytes = 1_234L,
-            nextSegmentKey = VideoDownloadManager.hlsUrlKey(urls[1]),
+            nextSegmentKey = keys[1],
         )
 
-        assertTrue(VideoDownloadManager.isHlsResumeRecordValid(record, urls))
+        assertTrue(VideoDownloadManager.isHlsResumeRecordValid(record, keys))
     }
 
     @Test
@@ -118,23 +119,45 @@ class HlsResumeRecordTest {
             "https://cdn.example/seg0.m4s",
             "https://cdn.example/seg1.m4s",
         )
+        val keys = urls.map { VideoDownloadManager.hlsUrlKey(it) }
         val record = VideoDownloadManager.HlsResumeRecord(
             segment = 1,
             bytes = 1_234L,
             nextSegmentKey = VideoDownloadManager.hlsUrlKey("https://cdn.example/other.m4s"),
         )
 
-        assertFalse(VideoDownloadManager.isHlsResumeRecordValid(record, urls))
+        assertFalse(VideoDownloadManager.isHlsResumeRecordValid(record, keys))
+    }
+
+    @Test
+    fun resumeIsInvalidWhenAByteRangeWindowChanges() {
+        // Several segments of a ranged playlist share one URL, so the identity
+        // has to include the window; otherwise a resume validates against a
+        // different sub-range and appends the wrong bytes.
+        val oldWindow = listOf("@0:100", "@100:100").map {
+            VideoDownloadManager.hlsUrlKey("https://cdn.example/media.bin$it")
+        }
+        val shiftedWindow = listOf("@0:50", "@50:150").map {
+            VideoDownloadManager.hlsUrlKey("https://cdn.example/media.bin$it")
+        }
+        val record = VideoDownloadManager.HlsResumeRecord(
+            segment = 1,
+            bytes = 100L,
+            nextSegmentKey = oldWindow[1],
+        )
+
+        assertTrue(VideoDownloadManager.isHlsResumeRecordValid(record, oldWindow))
+        assertFalse(VideoDownloadManager.isHlsResumeRecordValid(record, shiftedWindow))
     }
 
     @Test
     fun resumeIsInvalidOutsideThePlaylist() {
-        val urls = listOf("https://cdn.example/seg0.m4s")
+        val keys = listOf(VideoDownloadManager.hlsUrlKey("https://cdn.example/seg0.m4s"))
 
         assertFalse(
             VideoDownloadManager.isHlsResumeRecordValid(
                 VideoDownloadManager.HlsResumeRecord(segment = 3, bytes = 100L),
-                urls,
+                keys,
             ),
         )
         // At the end of the playlist there is no next segment to key against.
@@ -145,25 +168,25 @@ class HlsResumeRecordTest {
                     bytes = 100L,
                     nextSegmentKey = "abc",
                 ),
-                urls,
+                keys,
             ),
         )
     }
 
     @Test
     fun resumeWithoutAKeyFallsBackToTheSegmentIndex() {
-        val urls = listOf("https://cdn.example/seg0.m4s")
+        val keys = listOf(VideoDownloadManager.hlsUrlKey("https://cdn.example/seg0.m4s"))
 
         assertTrue(
             VideoDownloadManager.isHlsResumeRecordValid(
                 VideoDownloadManager.HlsResumeRecord(segment = 0, bytes = 0L),
-                urls,
+                keys,
             ),
         )
         assertTrue(
             VideoDownloadManager.isHlsResumeRecordValid(
                 VideoDownloadManager.HlsResumeRecord(segment = 1, bytes = 100L),
-                urls,
+                keys,
             ),
         )
     }

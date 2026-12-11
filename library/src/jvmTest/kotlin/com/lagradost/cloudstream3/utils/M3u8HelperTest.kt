@@ -31,6 +31,8 @@ class M3u8HelperTest {
     private val rotationEncrypted0 = encrypt(rotationKey1, rotationIv1, rotationPlain0)
     private val rotationEncrypted1 = encrypt(rotationKey2, bigEndianIv(4), rotationPlain1)
     private val rotationEncryptedInit = encrypt(rotationKey1, rotationIv1, initSegment)
+    private val gapEncrypted0 = encrypt(rotationKey1, bigEndianIv(3), rotationPlain0)
+    private val gapEncrypted2 = encrypt(rotationKey1, bigEndianIv(5), rotationPlain1)
 
     @BeforeTest
     fun setUp() {
@@ -70,6 +72,10 @@ class M3u8HelperTest {
                 "/fmp4-ranged-206/index.m3u8" -> fmp4Playlist(uri = "init.mp4", byteRange = "64@32").encodeToByteArray()
                 "/rot/rotation.m3u8" -> rotationPlaylist().encodeToByteArray()
                 "/rot/none.m3u8" -> methodNonePlaylist().encodeToByteArray()
+                "/rot/gap.m3u8" -> gapPlaylist().encodeToByteArray()
+                "/rot/all-gap.m3u8" -> allGapPlaylist().encodeToByteArray()
+                "/rankgap/index.m3u8" -> rangedGapPlaylist().encodeToByteArray()
+                "/rankgap/media.bin" -> rangedMedia
                 "/rot/keyformat.m3u8" -> nonIdentityKeyFormatPlaylist().encodeToByteArray()
                 "/rot-fmp4/index.m3u8" -> encryptedMapPlaylist().encodeToByteArray()
                 "/rot-fmp4/changed-map.m3u8" -> changedMapPlaylist().encodeToByteArray()
@@ -78,6 +84,8 @@ class M3u8HelperTest {
                 "/rot-fmp4/seg0.m4s" -> rotationEncrypted0
                 "/rot/seg0.ts" -> rotationEncrypted0
                 "/rot/seg1.ts" -> rotationEncrypted1
+                "/rot/gap0.ts" -> gapEncrypted0
+                "/rot/gap2.ts" -> gapEncrypted2
                 "/rot/none0.ts" -> rotationEncrypted0
                 "/rot/none1.ts" -> rotationPlain1
                 "/keys/k1.bin" -> rotationKey1
@@ -176,6 +184,52 @@ class M3u8HelperTest {
         appendLine("#EXT-X-KEY:METHOD=NONE")
         appendLine("#EXTINF:10.0,")
         appendLine("none1.ts")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    /**
+     * Segment 1 is a gap: listed but with no media. It must be skipped without
+     * shifting the media sequence used as the default IV of segment 2.
+     */
+    private fun gapPlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:7")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-MEDIA-SEQUENCE:3")
+        appendLine("#EXT-X-KEY:METHOD=AES-128,URI=\"/keys/k1.bin\"")
+        appendLine("#EXTINF:10.0,")
+        appendLine("gap0.ts")
+        appendLine("#EXT-X-GAP")
+        appendLine("#EXTINF:10.0,")
+        appendLine("gap1.ts")
+        appendLine("#EXTINF:10.0,")
+        appendLine("gap2.ts")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    private fun allGapPlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-GAP")
+        appendLine("#EXTINF:10.0,")
+        appendLine("gap1.ts")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    /**
+     * A gap segment can still occupy a window of a shared resource; the next
+     * segment without an explicit offset must continue after that window.
+     */
+    private fun rangedGapPlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-GAP")
+        appendLine("#EXTINF:10.0,")
+        appendLine("#EXT-X-BYTERANGE:100@0")
+        appendLine("media.bin")
+        appendLine("#EXTINF:10.0,")
+        appendLine("#EXT-X-BYTERANGE:100")
+        appendLine("media.bin")
         appendLine("#EXT-X-ENDLIST")
     }
 
@@ -530,5 +584,71 @@ class M3u8HelperTest {
         assertEquals(1, data.size)
         assertEquals("http://$host/ll/seg0.ts", data.allTsLinks[0].url)
         assertContentEquals(segment, data.resolveLink(0))
+    }
+
+    @Test
+    fun hslLazySkipsGapSegmentsWithoutShiftingTheIv() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/rot/gap.m3u8"),
+            requireAudio = false,
+        )
+
+        // Segment 1 is a gap: not written, but it still occupies media
+        // sequence 4, so segment 2 must decrypt with IV 5, not 4.
+        assertEquals(2, data.size)
+        assertEquals(
+            listOf("http://$host/rot/gap0.ts", "http://$host/rot/gap2.ts"),
+            data.allTsLinks.map { it.url },
+        )
+        assertContentEquals(rotationPlain0, data.resolveLink(0))
+        assertContentEquals(rotationPlain1, data.resolveLink(1))
+        assertFalse("/rot/gap1.ts" in requestedPaths, "gap segment was fetched: $requestedPaths")
+    }
+
+    @Test
+    fun hslLazyRejectsAPlaylistThatOnlyHasGaps() = runBlocking {
+        val failure = runCatching {
+            M3u8Helper2.hslLazy(
+                M3u8Helper.M3u8Stream("http://$host/rot/all-gap.m3u8"),
+                requireAudio = false,
+            )
+        }.exceptionOrNull()
+
+        assertTrue(
+            failure is UnsupportedOperationException,
+            "expected a gap-only rejection, got $failure",
+        )
+    }
+
+    @Test
+    fun gapSegmentAdvancesTheImplicitByteRangeOffset() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/rankgap/index.m3u8"),
+            requireAudio = false,
+        )
+
+        // The gap covers bytes 0-99 of the resource; the real segment starts
+        // at 100 even though its own tag carries no offset.
+        assertEquals(1, data.size)
+        assertEquals("http://$host/rankgap/media.bin@100:100", data.segmentIdentity(0))
+        assertContentEquals(rangedMedia.copyOfRange(100, 200), data.resolveLink(0))
+    }
+
+    @Test
+    fun segmentIdentityCarriesTheByteRange() = runBlocking {
+        // A ranged playlist points many segments at one URL; the identity has
+        // to include the window or every resume key would collide.
+        val ranged = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/ranged/index.m3u8"),
+            requireAudio = false,
+        )
+        assertEquals("http://$host/ranged/media.bin@0:100", ranged.segmentIdentity(0))
+        assertEquals("http://$host/ranged/media.bin@100:100", ranged.segmentIdentity(1))
+
+        val plain = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/a/b/index.m3u8"),
+            requireAudio = false,
+        )
+        assertEquals("http://$host/a/b/seg0.ts", plain.segmentIdentity(0))
     }
 }
