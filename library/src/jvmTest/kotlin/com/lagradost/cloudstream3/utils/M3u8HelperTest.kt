@@ -4,11 +4,16 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
 import java.util.Collections
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class M3u8HelperTest {
@@ -16,6 +21,16 @@ class M3u8HelperTest {
     private lateinit var host: String
     private val requestedPaths: MutableList<String> = Collections.synchronizedList(mutableListOf())
     private val segment = ByteArray(256) { (it or 0x80).toByte() }
+    private val rangedMedia = ByteArray(200) { (it or 0x80).toByte() }
+    private val initSegment = ByteArray(128) { it.toByte() }
+    private val rotationKey1 = ByteArray(16) { (it + 1).toByte() }
+    private val rotationKey2 = ByteArray(16) { (it + 33).toByte() }
+    private val rotationIv1 = ByteArray(16) { (0xA0 + it).toByte() }
+    private val rotationPlain0 = ByteArray(180) { (it or 0x40).toByte() }
+    private val rotationPlain1 = ByteArray(180) { (it or 0x20).toByte() }
+    private val rotationEncrypted0 = encrypt(rotationKey1, rotationIv1, rotationPlain0)
+    private val rotationEncrypted1 = encrypt(rotationKey2, bigEndianIv(4), rotationPlain1)
+    private val rotationEncryptedInit = encrypt(rotationKey1, rotationIv1, initSegment)
 
     @BeforeTest
     fun setUp() {
@@ -24,11 +39,52 @@ class M3u8HelperTest {
         server.createContext("/") { exchange ->
             val path = exchange.requestURI.path
             requestedPaths += path
+            val rangeHeader = exchange.requestHeaders.getFirst("Range")
+            if (rangeHeader != null &&
+                (path == "/ranged-206/media.bin" || path == "/fmp4-ranged-206/init.mp4")
+            ) {
+                // A server that honours Range, unlike the 200-only endpoints
+                // below. resolveLink must not slice a 206 body twice.
+                val source = if (path.endsWith("init.mp4")) initSegment else rangedMedia
+                val start = rangeHeader.removePrefix("bytes=").substringBefore('-').toInt()
+                val end = rangeHeader.substringAfter('-').toInt()
+                val slice = source.copyOfRange(start, end + 1)
+                exchange.responseHeaders.add("Content-Range", "bytes $start-$end/${source.size}")
+                exchange.sendResponseHeaders(206, slice.size.toLong())
+                exchange.responseBody.use { it.write(slice) }
+                return@createContext
+            }
             val body = when (path) {
                 "/a/b/index.m3u8" -> playlist(key = null).encodeToByteArray()
                 "/a/b/encrypted.m3u8" -> playlist(key = "/keys/k.bin").encodeToByteArray()
+                "/a/b/sample-aes.m3u8" -> playlist(key = "/keys/k.bin", method = "SAMPLE-AES").encodeToByteArray()
                 "/a/b/seg0.ts", "/root/seg1.ts", "/proto/seg2.ts" -> segment
                 "/keys/k.bin" -> ByteArray(16)
+                "/fmp4/index.m3u8" -> fmp4Playlist(uri = "init.mp4").encodeToByteArray()
+                "/fmp4-ranged/index.m3u8" -> fmp4Playlist(uri = "init.mp4", byteRange = "64@32").encodeToByteArray()
+                "/fmp4/init.mp4", "/fmp4-ranged/init.mp4", "/fmp4-ranged-206/init.mp4" -> initSegment
+                "/fmp4/seg0.m4s", "/fmp4/seg1.m4s",
+                "/fmp4-ranged/seg0.m4s", "/fmp4-ranged/seg1.m4s" -> segment
+                "/ranged/index.m3u8", "/ranged-206/index.m3u8" -> rangedPlaylist().encodeToByteArray()
+                "/ranged/media.bin", "/ranged-206/media.bin" -> rangedMedia
+                "/fmp4-ranged-206/index.m3u8" -> fmp4Playlist(uri = "init.mp4", byteRange = "64@32").encodeToByteArray()
+                "/rot/rotation.m3u8" -> rotationPlaylist().encodeToByteArray()
+                "/rot/none.m3u8" -> methodNonePlaylist().encodeToByteArray()
+                "/rot/keyformat.m3u8" -> nonIdentityKeyFormatPlaylist().encodeToByteArray()
+                "/rot-fmp4/index.m3u8" -> encryptedMapPlaylist().encodeToByteArray()
+                "/rot-fmp4/changed-map.m3u8" -> changedMapPlaylist().encodeToByteArray()
+                "/fmp4-repeated/index.m3u8" -> repeatedMapPlaylist().encodeToByteArray()
+                "/rot-fmp4/init.mp4" -> rotationEncryptedInit
+                "/rot-fmp4/seg0.m4s" -> rotationEncrypted0
+                "/rot/seg0.ts" -> rotationEncrypted0
+                "/rot/seg1.ts" -> rotationEncrypted1
+                "/rot/none0.ts" -> rotationEncrypted0
+                "/rot/none1.ts" -> rotationPlain1
+                "/keys/k1.bin" -> rotationKey1
+                "/keys/k2.bin" -> rotationKey2
+                "/ll/parts-only.m3u8" -> partsOnlyPlaylist().encodeToByteArray()
+                "/ll/mixed.m3u8" -> mixedLowLatencyPlaylist().encodeToByteArray()
+                "/ll/seg0.ts" -> segment
                 else -> null
             }
             val bytes = body ?: "404 not found".encodeToByteArray()
@@ -43,10 +99,10 @@ class M3u8HelperTest {
         server.stop(0)
     }
 
-    private fun playlist(key: String?): String = buildString {
+    private fun playlist(key: String?, method: String = "AES-128"): String = buildString {
         appendLine("#EXTM3U")
         appendLine("#EXT-X-TARGETDURATION:10")
-        if (key != null) appendLine("#EXT-X-KEY:METHOD=AES-128,URI=\"$key\"")
+        if (key != null) appendLine("#EXT-X-KEY:METHOD=$method,URI=\"$key\"")
         appendLine("#EXTINF:10.0,")
         appendLine("seg0.ts")
         appendLine("#EXTINF:10.0,")
@@ -54,6 +110,173 @@ class M3u8HelperTest {
         appendLine("#EXTINF:10.0,")
         appendLine("//$host/proto/seg2.ts")
         appendLine("#EXT-X-ENDLIST")
+    }
+
+    /**
+     * Two media segments that share one resource. The second omits @offset, so
+     * it continues where the first sub-range ended (RFC 8216 4.4.4.2).
+     */
+    private fun rangedPlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:7")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-PLAYLIST-TYPE:VOD")
+        appendLine("#EXTINF:10.0,")
+        appendLine("#EXT-X-BYTERANGE:100@0")
+        appendLine("media.bin")
+        appendLine("#EXTINF:10.0,")
+        appendLine("#EXT-X-BYTERANGE:100")
+        appendLine("media.bin")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    /**
+     * A media playlist in the fMP4 layout: the .m4s fragments carry only movie
+     * fragments (moof/mdat) and are undecodable without the #EXT-X-MAP header,
+     * which holds ftyp and moov.
+     */
+    private fun fmp4Playlist(uri: String, byteRange: String? = null): String = buildString {
+        val range = if (byteRange != null) ",BYTERANGE=\"$byteRange\"" else ""
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:7")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-PLAYLIST-TYPE:VOD")
+        appendLine("#EXT-X-MAP:URI=\"$uri\"$range")
+        appendLine("#EXTINF:10.0,")
+        appendLine("seg0.m4s")
+        appendLine("#EXTINF:10.0,")
+        appendLine("seg1.m4s")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    /** Two segments under two different keys, one explicit IV and one media-sequence IV. */
+    private fun rotationPlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:3")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-MEDIA-SEQUENCE:3")
+        appendLine("#EXT-X-KEY:METHOD=AES-128,URI=\"/keys/k1.bin\",IV=0x${rotationIv1.toHex()}")
+        appendLine("#EXTINF:10.0,")
+        appendLine("seg0.ts")
+        appendLine("#EXT-X-KEY:METHOD=AES-128,URI=\"/keys/k2.bin\"")
+        appendLine("#EXTINF:10.0,")
+        appendLine("seg1.ts")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    /** An encrypted first segment followed by a clear one. */
+    private fun methodNonePlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:3")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-MEDIA-SEQUENCE:0")
+        appendLine("#EXT-X-KEY:METHOD=AES-128,URI=\"/keys/k1.bin\",IV=0x${rotationIv1.toHex()}")
+        appendLine("#EXTINF:10.0,")
+        appendLine("none0.ts")
+        appendLine("#EXT-X-KEY:METHOD=NONE")
+        appendLine("#EXTINF:10.0,")
+        appendLine("none1.ts")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    private fun nonIdentityKeyFormatPlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-KEY:METHOD=AES-128,URI=\"/keys/k1.bin\",KEYFORMAT=\"com.apple.streamingkeydelivery\"")
+        appendLine("#EXTINF:10.0,")
+        appendLine("seg0.ts")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    /**
+     * Apple commonly places the key after the map, while the map is encrypted
+     * with the key of the segments that reference it.
+     */
+    private fun encryptedMapPlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:7")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-MAP:URI=\"init.mp4\"")
+        appendLine("#EXT-X-KEY:METHOD=AES-128,URI=\"/keys/k1.bin\",IV=0x${rotationIv1.toHex()}")
+        appendLine("#EXTINF:10.0,")
+        appendLine("seg0.m4s")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    private fun changedMapPlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:7")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-MAP:URI=\"/fmp4/init.mp4\"")
+        appendLine("#EXTINF:10.0,")
+        appendLine("/fmp4/seg0.m4s")
+        appendLine("#EXT-X-MAP:URI=\"/rot-fmp4/init.mp4\"")
+        appendLine("#EXTINF:10.0,")
+        appendLine("/fmp4/seg1.m4s")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    /** Repeating the same map is legal and must not look like a layout change. */
+    private fun repeatedMapPlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:7")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-MAP:URI=\"/fmp4/init.mp4\"")
+        appendLine("#EXTINF:10.0,")
+        appendLine("/fmp4/seg0.m4s")
+        appendLine("#EXT-X-MAP:URI=\"/fmp4/init.mp4\"")
+        appendLine("#EXTINF:10.0,")
+        appendLine("/fmp4/seg1.m4s")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    /** A live low-latency playlist that has parts but no complete segment yet. */
+    private fun partsOnlyPlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:9")
+        appendLine("#EXT-X-TARGETDURATION:4")
+        appendLine("#EXT-X-PART-INF:PART-TARGET=1.0")
+        appendLine("#EXT-X-PART:DURATION=1.0,URI=\"part0.m4s\"")
+        appendLine("#EXT-X-PRELOAD-HINT:TYPE=PART,URI=\"part1.m4s\"")
+    }
+
+    /** Parts are listed, but the completed segment is also present. */
+    private fun mixedLowLatencyPlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:9")
+        appendLine("#EXT-X-TARGETDURATION:4")
+        appendLine("#EXT-X-PART-INF:PART-TARGET=1.0")
+        appendLine("#EXT-X-PART:DURATION=1.0,URI=\"part0.m4s\"")
+        appendLine("#EXTINF:4.0,")
+        appendLine("seg0.ts")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    private fun ByteArray.toHex(): String = joinToString("") {
+        (it.toInt() and 0xFF).toString(16).padStart(2, '0')
+    }
+
+    /**
+     * 16-byte big-endian number, the HLS default IV shape.
+     *
+     * Built from the low byte up on purpose: `value ushr (64)` is not zero on
+     * the JVM, the shift count is masked to six bits, so the naive
+     * `ushr ((15 - index) * 8)` duplicates low bytes into high positions.
+     */
+    private fun bigEndianIv(value: Long): ByteArray {
+        val bytes = ByteArray(16)
+        var remaining = value
+        for (index in 15 downTo 0) {
+            bytes[index] = remaining.toByte()
+            remaining = remaining ushr 8
+        }
+        return bytes
+    }
+
+    private fun encrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv))
+        return cipher.doFinal(data)
     }
 
     @Test
@@ -78,11 +301,234 @@ class M3u8HelperTest {
 
     @Test
     fun hslLazyResolvesKeyUrlAgainstPlaylistUrl() = runBlocking {
-        M3u8Helper2.hslLazy(
+        val data = M3u8Helper2.hslLazy(
             M3u8Helper.M3u8Stream("http://$host/a/b/encrypted.m3u8"),
             requireAudio = false,
         )
 
+        // Keys are fetched lazily when a segment is resolved, not while
+        // parsing the listing.
+        assertFalse("/keys/k.bin" in requestedPaths, "key fetched while parsing: $requestedPaths")
+        runCatching { data.resolveLink(0) }
         assertTrue("/keys/k.bin" in requestedPaths, "requested: $requestedPaths")
+    }
+
+    @Test
+    fun defaultIvIsTheMediaSequenceInBigEndian() {
+        // RFC 8216 4.3.2.4: without an IV attribute the media sequence number
+        // is the IV, written big-endian across all 16 bytes. A shift-based
+        // helper silently duplicates the low byte when the shift count is 64,
+        // because the JVM masks it, so the shape is pinned here.
+        val expected = ByteArray(16).apply { this[15] = 4 }
+        assertContentEquals(expected, M3u8Helper2.toBytes16Big(4))
+
+        val singleByte = ByteArray(16).apply { this[15] = 1 }
+        assertContentEquals(singleByte, M3u8Helper2.toBytes16Big(1))
+
+        val twoByte = ByteArray(16).apply { this[14] = 1 }
+        assertContentEquals(twoByte, M3u8Helper2.toBytes16Big(256))
+    }
+
+    @Test
+    fun hslLazyDecryptsSegmentsWithRotatingKeys() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/rot/rotation.m3u8"),
+            requireAudio = false,
+        )
+
+        // Segment 0 uses the key's explicit IV, segment 1 the media sequence
+        // number (3 + 1 = 4). Both must decrypt to their plaintext.
+        assertContentEquals(rotationPlain0, data.resolveLink(0))
+        assertContentEquals(rotationPlain1, data.resolveLink(1))
+        assertTrue("/keys/k1.bin" in requestedPaths, "requested: $requestedPaths")
+        assertTrue("/keys/k2.bin" in requestedPaths, "requested: $requestedPaths")
+    }
+
+    @Test
+    fun hslLazyHonoursMethodNoneBetweenEncryptedSegments() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/rot/none.m3u8"),
+            requireAudio = false,
+        )
+
+        assertContentEquals(rotationPlain0, data.resolveLink(0))
+        // METHOD=NONE clears the key; the second segment must not be decrypted
+        // with the previous one's bytes.
+        assertContentEquals(rotationPlain1, data.resolveLink(1))
+    }
+
+    @Test
+    fun hslLazyRejectsANonIdentityKeyFormat() = runBlocking {
+        val failure = runCatching {
+            M3u8Helper2.hslLazy(
+                M3u8Helper.M3u8Stream("http://$host/rot/keyformat.m3u8"),
+                requireAudio = false,
+            )
+        }.exceptionOrNull()
+
+        assertTrue(
+            failure is UnsupportedOperationException,
+            "expected a KEYFORMAT rejection, got $failure",
+        )
+    }
+
+    @Test
+    fun hslLazyDecryptsAnInitSegmentWhoseKeyFollowsTheMap() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/rot-fmp4/index.m3u8"),
+            requireAudio = false,
+        )
+
+        // The map is encrypted with the key of the media segment that
+        // references it, even though the key tag comes after the map tag.
+        assertContentEquals(initSegment, data.resolveInitialization())
+    }
+
+    @Test
+    fun hslLazyRejectsAPlaylistThatChangesTheMapMidStream() = runBlocking {
+        val failure = runCatching {
+            M3u8Helper2.hslLazy(
+                M3u8Helper.M3u8Stream("http://$host/rot-fmp4/changed-map.m3u8"),
+                requireAudio = false,
+            )
+        }.exceptionOrNull()
+
+        // One output file can only carry one header; a second, different map
+        // means the fragments do not share an initialization section.
+        assertTrue(
+            failure is UnsupportedOperationException,
+            "expected a mid-stream map rejection, got $failure",
+        )
+    }
+
+    @Test
+    fun hslLazyAcceptsARepeatedIdenticalMap() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/fmp4-repeated/index.m3u8"),
+            requireAudio = false,
+        )
+
+        // Repeating the same map tag is legal; it must not be read as a layout
+        // change, and the header is still written once, before segment 0.
+        assertEquals(M3u8Helper2.HlsSegmentFormat.FMP4, data.segmentFormat())
+        assertContentEquals(initSegment, data.resolveInitialization())
+    }
+
+    @Test
+    fun hslLazyExposesTheInitSegmentOfAnFmp4Playlist() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/fmp4/index.m3u8"),
+            requireAudio = false,
+        )
+
+        assertEquals(M3u8Helper2.HlsSegmentFormat.FMP4, data.segmentFormat())
+        assertEquals("mp4", data.segmentFormat().extension)
+        assertEquals("http://$host/fmp4/init.mp4", data.initializationSegment()?.url)
+        // The concatenation of the fragments is not a file until this header is
+        // in front of it; without it the download opens nowhere.
+        assertContentEquals(initSegment, data.resolveInitialization())
+    }
+
+    @Test
+    fun hslLazyAppliesTheInitSegmentByteRange() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/fmp4-ranged/index.m3u8"),
+            requireAudio = false,
+        )
+
+        assertContentEquals(initSegment.copyOfRange(32, 96), data.resolveInitialization())
+    }
+
+    @Test
+    fun hslLazyReportsMpegTsWhenThePlaylistHasNoInitSegment() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/a/b/index.m3u8"),
+            requireAudio = false,
+        )
+
+        assertEquals(M3u8Helper2.HlsSegmentFormat.MPEG_TS, data.segmentFormat())
+        assertEquals("ts", data.segmentFormat().extension)
+        assertNull(data.initializationSegment())
+        assertNull(data.resolveInitialization())
+    }
+
+    @Test
+    fun hslLazyResolvesMediaByteRangeSegments() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/ranged/index.m3u8"),
+            requireAudio = false,
+        )
+
+        assertEquals(2, data.size)
+        assertContentEquals(rangedMedia.copyOfRange(0, 100), data.resolveLink(0))
+        assertContentEquals(rangedMedia.copyOfRange(100, 200), data.resolveLink(1))
+    }
+
+    @Test
+    fun hslLazyUsesA206MediaBodyWithoutSlicingItAgain() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/ranged-206/index.m3u8"),
+            requireAudio = false,
+        )
+
+        assertEquals(2, data.size)
+        assertContentEquals(rangedMedia.copyOfRange(0, 100), data.resolveLink(0))
+        assertContentEquals(rangedMedia.copyOfRange(100, 200), data.resolveLink(1))
+    }
+
+    @Test
+    fun hslLazyUsesA206InitBodyWithoutSlicingItAgain() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/fmp4-ranged-206/index.m3u8"),
+            requireAudio = false,
+        )
+
+        // A 64-byte body of all-positive bytes is still a valid binary header;
+        // only the 200 (full resource) case runs the printable-ASCII guard.
+        assertContentEquals(initSegment.copyOfRange(32, 96), data.resolveInitialization())
+    }
+
+    @Test
+    fun hslLazyRejectsSampleAesInsteadOfWritingCorruptData() = runBlocking {
+        val failure = runCatching {
+            M3u8Helper2.hslLazy(
+                M3u8Helper.M3u8Stream("http://$host/a/b/sample-aes.m3u8"),
+                requireAudio = false,
+            )
+        }.exceptionOrNull()
+
+        assertTrue(
+            failure is UnsupportedOperationException,
+            "expected an unsupported-encryption failure, got $failure",
+        )
+    }
+
+    @Test
+    fun hslLazyRejectsAPartOnlyLowLatencyPlaylist() = runBlocking {
+        val failure = runCatching {
+            M3u8Helper2.hslLazy(
+                M3u8Helper.M3u8Stream("http://$host/ll/parts-only.m3u8"),
+                requireAudio = false,
+            )
+        }.exceptionOrNull()
+
+        assertTrue(
+            failure is UnsupportedOperationException,
+            "expected a low-latency rejection, got $failure",
+        )
+    }
+
+    @Test
+    fun hslLazyIgnoresPartsWhenTheCompletedSegmentExists() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/ll/mixed.m3u8"),
+            requireAudio = false,
+        )
+
+        // The part is the in-progress copy of the same media; only the full
+        // segment belongs in the file.
+        assertEquals(1, data.size)
+        assertEquals("http://$host/ll/seg0.ts", data.allTsLinks[0].url)
+        assertContentEquals(segment, data.resolveLink(0))
     }
 }
