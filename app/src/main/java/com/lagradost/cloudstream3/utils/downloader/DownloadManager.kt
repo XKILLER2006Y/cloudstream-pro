@@ -271,6 +271,9 @@ object VideoDownloadManager {
         // A hash per segment URL. updateFileInfo persists the hash of the next
         // segment so a refreshed playlist invalidates a stale resume.
         var hlsSegmentKeys: List<String> = emptyList(),
+        // Identity of the resource a direct (single-stream) download came from;
+        // persisted so a resume cannot append bytes from a different file.
+        var directResumeRecord: DirectResumeRecord? = null,
         // this is used for copy with metadata on how much we have downloaded for setKey
         private var downloadFileInfoTemplate: DownloadedFileInfo? = null
     ) : Closeable {
@@ -373,13 +376,16 @@ object VideoDownloadManager {
                         // refreshed playlist (or a shifted byte-range window)
                         // cannot append a different fragment at the saved index.
                         // The v2 form stays readable for partials written
-                        // before the key was added.
+                        // before the key was added. Direct downloads carry
+                        // their resource identity instead, see d1: below.
                         extraInfo = if (isHLS) {
                             // The list holds keys, already hashed at parse time;
                             // hashing again here would never match the validator.
                             val nextKey = hlsSegmentKeys.getOrNull(mark.segment)
                             "v3:${hlsFormat.extension}:${mark.segment}:${mark.bytes}:${nextKey ?: "-"}"
-                        } else null
+                        } else directResumeRecord
+                            ?.takeIf { it.totalLength != null || it.validator != null }
+                            ?.let { "d1:${it.totalLength ?: "-"}:${it.validator ?: "-"}" }
                     )
                 )
             }
@@ -556,6 +562,8 @@ object VideoDownloadManager {
         val chuckSize: Long,
         val bufferSize: Int,
         val isResumed: Boolean,
+        /** Hash of the resource's ETag or Last-Modified, when the server sent one. */
+        val contentValidator: String? = null,
     ) {
         val size get() = chuckStartByte.size
 
@@ -680,17 +688,24 @@ object VideoDownloadManager {
         bufferSize: Int = 64 * 1024,
         /** how many bytes bytes it should require to use the parallel downloader instead,
          * if we download a very small file we don't want it parallel */
-        maximumSmallSize: Long = chuckSize * 2
+        maximumSmallSize: Long = chuckSize * 2,
+        /** Identity of the partial on disk, when one is being resumed. */
+        resumeRecord: DirectResumeRecord? = null,
     ): LazyStreamDownloadData {
         // we don't want to make a separate connection for every 1kb
         require(chuckSize > 1000)
 
         val headRequest = app.head(url = url, headers = headers, referer = referer)
         var contentLength: Long? = null
+        var contentValidator: String? = null
         val hasRangeSupport: Boolean
         try {
             contentLength = headRequest.size
             if (contentLength != null && contentLength <= 0) contentLength = null
+            contentValidator = directContentValidator(
+                headRequest.headers["ETag"],
+                headRequest.headers["Last-Modified"],
+            )
 
             hasRangeSupport = when (headRequest.headers["Accept-Ranges"]?.lowercase()?.trim()) {
                 // server has stated it has no support
@@ -749,9 +764,13 @@ object VideoDownloadManager {
             "Starting stream with url=$url, startByte=$startByte, contentLength=$contentLength, hasRangeSupport=$hasRangeSupport"
         )
 
+        val identityMatches = isDirectResumeValid(resumeRecord, contentLength, contentValidator)
         val effectiveStartByte: Long
         val effectiveResumed: Boolean
-        if (contentLength != null && startByte > contentLength) {
+        if (!identityMatches || (contentLength != null && startByte > contentLength)) {
+            // The bytes on disk are not provably from this resource (or the file
+            // is longer than the server's copy), so appending would splice two
+            // files. downloadThing deletes and restarts when this is false.
             effectiveStartByte = 0L
             effectiveResumed = false
         } else {
@@ -798,7 +817,8 @@ object VideoDownloadManager {
             chuckSize = chuckSize,
             bufferSize = bufferSize,
             // we have only resumed if we had a downloaded file and we can resume
-            isResumed = effectiveResumed
+            isResumed = effectiveResumed,
+            contentValidator = contentValidator,
         )
     }
 
@@ -816,7 +836,9 @@ object VideoDownloadManager {
         parallelConnections: Int = 3,
         /** how many bytes a valid file must be in bytes,
          * this should be different for subtitles and video */
-        minimumSize: Long = 100
+        minimumSize: Long = 100,
+        /** Identity of the partial on disk, when one is being resumed. */
+        resumeRecord: DirectResumeRecord? = null,
     ): DownloadStatus = withContext(Dispatchers.IO) {
         if (parallelConnections < 1) {
             return@withContext DOWNLOAD_INVALID_INPUT
@@ -860,7 +882,15 @@ object VideoDownloadManager {
                     mapOf(
                         "user-agent" to USER_AGENT,
                     )
-                )
+                ),
+                resumeRecord = resumeRecord,
+            )
+
+            // Persist the resource identity before any byte is trusted as a
+            // resume point; a later run compares it against the server.
+            metadata.directResumeRecord = DirectResumeRecord(
+                totalLength = items.totalLength,
+                validator = items.contentValidator,
             )
 
             // too short file, treat it as a invalid link
@@ -1449,11 +1479,85 @@ object VideoDownloadManager {
      */
     internal fun hlsUrlKey(url: String): String {
         val normalized = url.substringBefore('?').substringBefore('#')
+        return fnv1a(normalized)
+    }
+
+    /** 64-bit FNV-1a; compact, stable across processes, no dependency. */
+    private fun fnv1a(value: String): String {
         var hash = 14695981039346656037uL
-        for (ch in normalized) {
+        for (ch in value) {
             hash = (hash xor ch.code.toULong()) * 1099511628211uL
         }
         return hash.toString(16)
+    }
+
+    /**
+     * The identity of a direct (single-stream) partial: the resource length and
+     * a hash of its ETag or Last-Modified. The byte offset is the file length,
+     * so it does not need to be stored.
+     */
+    data class DirectResumeRecord(
+        val totalLength: Long? = null,
+        val validator: String? = null,
+    )
+
+    /**
+     * Parses the `d1:` record written for direct downloads. Anything else -
+     * including legacy partials with no record - returns null and resumes on
+     * the file length alone, as before.
+     */
+    internal fun parseDirectResumeRecord(extraInfo: String): DirectResumeRecord? {
+        val parts = extraInfo.split(':', limit = 3)
+        if (parts.size != 3 || parts[0] != "d1") return null
+        val length = if (parts[1] == "-") {
+            null
+        } else {
+            parts[1].toLongOrNull()?.takeIf { it > 0L } ?: return null
+        }
+        // The validator is the lowercase hex FNV output; anything else is a
+        // malformed record, not a value to compare against.
+        val rawValidator = parts[2]
+        val validator = when {
+            rawValidator == "-" -> null
+            rawValidator.isEmpty() -> return null
+            !rawValidator.all { it in '0'..'9' || it in 'a'..'f' } -> return null
+            else -> rawValidator
+        }
+        if (length == null && validator == null) return null
+        return DirectResumeRecord(totalLength = length, validator = validator)
+    }
+
+    /**
+     * A stored validator is only trusted when the server still presents the
+     * same one. A server that stops sending a validator cannot prove identity,
+     * so the resume restarts instead of splicing. A record with no validator
+     * (legacy, or a server that never sent one) falls back to length alone.
+     */
+    internal fun isDirectResumeValid(
+        record: DirectResumeRecord?,
+        contentLength: Long?,
+        validator: String?,
+    ): Boolean {
+        if (record == null) return true
+        if (record.totalLength != null && contentLength != null && record.totalLength != contentLength) {
+            return false
+        }
+        if (record.validator != null) {
+            if (validator == null) return false
+            if (record.validator != validator) return false
+        }
+        return true
+    }
+
+    /**
+     * Hashes a resource validator. ETag is preferred; the weak `W/` prefix is
+     * not part of the value. Last-Modified is the fallback.
+     */
+    internal fun directContentValidator(etag: String?, lastModified: String?): String? {
+        val value = etag?.trim()?.removePrefix("W/")?.takeIf { it.isNotEmpty() }
+            ?: lastModified?.trim()?.takeIf { it.isNotEmpty() }
+            ?: return null
+        return fnv1a(value)
     }
 
     /**
@@ -1547,6 +1651,14 @@ object VideoDownloadManager {
                 }
 
                 ExtractorLinkType.VIDEO -> {
+                    val directRecord = if (tryResume) {
+                        context.getKey<DownloadedFileInfo>(
+                            KEY_DOWNLOAD_INFO,
+                            ep.id.toString(),
+                            null
+                        )?.extraInfo?.let(::parseDirectResumeRecord)
+                    } else null
+
                     return downloadThing(
                         context,
                         link,
@@ -1558,7 +1670,8 @@ object VideoDownloadManager {
                         callback,
                         parallelConnections = maxConcurrentConnections(context),
                         /** We require at least 10 MB video files */
-                        minimumSize = (1 shl 20) * 10
+                        minimumSize = (1 shl 20) * 10,
+                        resumeRecord = directRecord,
                     )
                 }
 
