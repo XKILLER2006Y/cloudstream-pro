@@ -184,6 +184,7 @@ object SettingsFragmentScreen : Screen {
             subtitle = persistentListOf(
                 R.string.pref_category_app_updates,
                 R.string.pref_category_backup,
+                R.string.pref_category_cloud_sync,
                 R.string.pref_category_extensions,
                 R.string.pref_category_actions
             )

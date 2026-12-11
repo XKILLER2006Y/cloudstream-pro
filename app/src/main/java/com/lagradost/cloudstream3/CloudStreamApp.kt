@@ -12,6 +12,8 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import com.lagradost.api.setContext
+import com.lagradost.cloudstream3.cloudsync.CloudSyncScheduler
+import com.lagradost.cloudstream3.cloudsync.CloudSyncSettings
 import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
 import com.lagradost.cloudstream3.ui.settings.Globals.TV
@@ -104,6 +106,11 @@ class CloudStreamApp : Application(), SingletonImageLoader.Factory {
         }
 
         AppDebug.isDebug = BuildConfig.DEBUG
+
+        // Periodic sync is opt-in; this only touches WorkManager when the user enabled it.
+        if (CloudSyncSettings.isEnabled(this)) {
+            CloudSyncScheduler.ensureScheduled(this)
+        }
     }
 
     override fun attachBaseContext(base: Context?) {
