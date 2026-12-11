@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `dc764a0a9`, run 48516893313.
+Last verified: commit `1061e4573`, run 48739394500.
 
 No local compile is expected or permitted on the operator machine. Gradle,
 Kotlin and NDK work is CPU/thermal/SSD-expensive and is treated as hardware
