@@ -133,9 +133,10 @@ different fragment at the old index.
 
 ## Known limitations
 
-- `SAMPLE-AES` and non-identity `KEYFORMAT`s are refused rather than
-  decrypted. They encrypt sample payloads (NAL units / MP4 samples), not whole
-  segments, so the AES-CBC path cannot decode them.
+- `SAMPLE-AES` is decrypted for fMP4 (`cbcs`) streams only. MPEG-TS
+  SAMPLE-AES is refused at parse time because it needs NAL/frame-level
+  decryption and re-packetization that this pipeline does not implement yet.
+  Non-identity `KEYFORMAT`s (DRM) are refused. See `docs/sample-aes-cbcs.md`.
 - Low-latency HLS parts are not persisted: `#EXT-X-PART` entries are ignored
   when the completed segment is also listed. The player path still refuses a
   playlist with only parts; the downloader may accept an empty live edge and
@@ -162,11 +163,13 @@ Tests covering this contract:
 - `library/src/jvmTest/.../M3u8HelperTest.kt`: fMP4 format detection, init
   segment resolution and byte range (206 honored and 200 sliced), media byte
   ranges over both 206 and 200 responses, rotating keys (explicit IV and media
-  sequence), `METHOD=NONE`, non-identity `KEYFORMAT` rejection, `SAMPLE-AES`
-  rejection, encrypted map with key-after-map, repeated-map acceptance,
-  mid-stream map change rejection, gap skipping without IV drift, gap-only
-  rejection, segment identity with and without a range, malformed IV rejection,
-  short hex IV left-padding, and low-latency part handling.
+  sequence), `METHOD=NONE`, non-identity `KEYFORMAT` rejection, MPEG-TS
+  `SAMPLE-AES` rejection, cbcs fMP4 decryption (per-sample IVs, constant IV,
+  cache, scheme refusal), encrypted map with key-after-map, repeated-map
+  acceptance, mid-stream map change rejection, gap skipping without IV drift,
+  gap-only rejection, segment identity with and without a range, malformed IV
+  rejection, short hex IV left-padding, low-latency part handling, and the
+  EVENT feed classification/append verifier.
 - `app/src/test/.../HlsResumeRecordTest.kt`: v2/v3 parsing, negative and
   malformed input, URL key normalization, resume matching and invalidation
   including a changed byte-range window, and write-mark/reset sequencing.

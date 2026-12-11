@@ -256,6 +256,8 @@ object M3u8Helper2 {
         /** Explicit IV from the key tag; null means the media sequence number. */
         val iv: ByteArray?,
         val headers: Map<String, String>,
+        /** True for METHOD=SAMPLE-AES; the segment decrypts per media sample. */
+        val sampleAes: Boolean = false,
     )
 
     data class LazyHlsDownloadData(
@@ -292,6 +294,10 @@ object M3u8Helper2 {
         // mutex keeps parallel resolvers from fetching the same URI twice.
         private val keyBytesByUrl = mutableMapOf<String, ByteArray>()
         private val keyMutex = Mutex()
+        // The init section is the same for every segment; sample-AES
+        // decryption needs it per segment, so it is fetched once and shared.
+        private var cachedInitBytes: ByteArray? = null
+        private val initMutex = Mutex()
 
         @InternalAPI
         fun segmentFormat(): HlsSegmentFormat = detectedFormat
@@ -479,6 +485,18 @@ object M3u8Helper2 {
             }
             if (key == null) return tsData
 
+            // SAMPLE-AES fMP4 protects media samples (cbcs), not the whole
+            // segment: the fragment is decrypted in place using the init
+            // section's tenc and the fragment's senc. The init section itself
+            // stays plain, so it is fetched raw.
+            if (keySpec?.sampleAes == true) {
+                val init = fetchInitializationRaw()
+                    ?: throw UnsupportedOperationException(
+                        "SAMPLE-AES fMP4 segment has no #EXT-X-MAP initialization segment"
+                    )
+                return Fmp4Cbcs.decrypt(tsData, init, key)
+            }
+
             // RFC 8216 4.3.2.4: without an IV attribute the media sequence
             // number of the segment is the IV. The parser records the real
             // playlist position, so a skipped gap segment does not shift it;
@@ -498,10 +516,35 @@ object M3u8Helper2 {
          * Fetches the init segment that has to be written before segment 0.
          * Returns null for a playlist without one, so the caller handles
          * MPEG-TS and a missing header the same way.
+         *
+         * An init section under SAMPLE-AES is plain: RFC 8216 4.3.2.5 only
+         * requires the IV attribute when it is encrypted with AES-128, and
+         * media samples are what SAMPLE-AES protects.
          */
         @InternalAPI
         suspend fun resolveInitialization(): ByteArray? {
-            val header = initSegment ?: return null
+            val data = fetchInitializationRaw() ?: return null
+            val keySpec = initKeySpec
+            if (keySpec?.sampleAes == true) return data
+            val key = when {
+                keySpec != null -> fetchKey(keySpec)
+                segmentKeySpecs.isEmpty() && isEncrypted && encryptionData.isNotEmpty() -> encryptionData
+                else -> null
+            } ?: return data
+
+            val iv = keySpec?.iv
+                ?: if (keySpec != null) {
+                    toBytes16Big(initMediaSequence.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                } else {
+                    encryptionIv
+                }
+            return getDecrypted(key, data, iv, 0)
+        }
+
+        /** The raw init section, cached across segments. */
+        private suspend fun fetchInitializationRaw(): ByteArray? = initMutex.withLock {
+            cachedInitBytes?.let { return@withLock it }
+            val header = initSegment ?: return@withLock null
             val range = header.byteRange
             val requestHeaders = if (range == null) {
                 headers
@@ -545,24 +588,8 @@ object M3u8Helper2 {
                 }
             }
 
-            // The map is encrypted by the key of the segments that reference
-            // it, and the reference player decrypts it with the first segment's
-            // IV. Without an explicit IV that is the media sequence.
-            val keySpec = initKeySpec
-            val key = when {
-                keySpec != null -> fetchKey(keySpec)
-                segmentKeySpecs.isEmpty() && isEncrypted && encryptionData.isNotEmpty() -> encryptionData
-                else -> null
-            }
-            if (key == null) return data
-
-            val iv = keySpec?.iv
-                ?: if (keySpec != null) {
-                    toBytes16Big(initMediaSequence.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-                } else {
-                    encryptionIv
-                }
-            return getDecrypted(key, data, iv, 0)
+            cachedInitBytes = data
+            data
         }
     }
 
@@ -623,10 +650,12 @@ object M3u8Helper2 {
 
     /**
      * Parses one `#EXT-X-KEY` tag into the key that applies to the segments
-     * after it. `METHOD=NONE` clears the key. Anything that is not identity
-     * AES-128 is refused here: sample-level encryption and DRM key formats
-     * cannot be decrypted by the whole-segment AES-CBC path, and pretending
-     * otherwise writes a corrupt file.
+     * after it. `METHOD=NONE` clears the key. Identity `AES-128` and
+     * `SAMPLE-AES` are accepted; the latter is decrypted per media sample and
+     * only for fMP4 (`cbcs`), which the parser verifies once the container is
+     * known. Anything that is not an identity key is refused here: DRM key
+     * formats cannot be decrypted by this pipeline, and pretending otherwise
+     * writes a corrupt file.
      */
     private fun parseKeyLine(
         line: String,
@@ -636,16 +665,18 @@ object M3u8Helper2 {
         val method = KEY_METHOD_REGEX.find(attributes)?.groupValues?.getOrNull(1)?.trim()
         if (method.isNullOrBlank()) throw ErrorLoadingException("EXT-X-KEY without METHOD")
         if (method.equals("NONE", ignoreCase = true)) return null
-        if (!method.equals("AES-128", ignoreCase = true)) {
+        val sampleAes = method.equals("SAMPLE-AES", ignoreCase = true)
+        if (!sampleAes && !method.equals("AES-128", ignoreCase = true)) {
             throw UnsupportedOperationException(
-                "HLS encryption method $method cannot be downloaded; only AES-128 is supported"
+                "HLS encryption method $method cannot be downloaded; " +
+                    "only AES-128 and SAMPLE-AES are supported"
             )
         }
 
         val keyFormat = KEY_FORMAT_REGEX.find(attributes)?.groupValues?.getOrNull(1)?.trim()
         if (!keyFormat.isNullOrBlank() && !keyFormat.equals("identity", ignoreCase = true)) {
             throw UnsupportedOperationException(
-                "HLS KEYFORMAT $keyFormat is not supported; only identity AES-128 keys can be downloaded"
+                "HLS KEYFORMAT $keyFormat is not supported; only identity keys can be downloaded"
             )
         }
 
@@ -667,6 +698,7 @@ object M3u8Helper2 {
             url = keyUrl,
             iv = iv,
             headers = keyHeadersFor(playlistStream, keyUrl),
+            sampleAes = sampleAes,
         )
     }
 
@@ -950,6 +982,12 @@ object M3u8Helper2 {
                 // waits, and an fMP4 file whose init section arrives one poll
                 // late starts with a fragment no player can decode.
                 val edgeMap = currentMap
+                if (edgeMap == null && currentKey?.sampleAes == true) {
+                    throw UnsupportedOperationException(
+                        "SAMPLE-AES in MPEG-TS segments is not decrypted yet; " +
+                            "only fMP4 (cbcs) SAMPLE-AES streams can be downloaded"
+                    )
+                }
                 return LazyHlsDownloadData(
                     encryptionData = byteArrayOf(),
                     encryptionIv = byteArrayOf(),
@@ -1003,6 +1041,18 @@ object M3u8Helper2 {
         val initSegment = firstMap
         val detectedFormat =
             if (initSegment != null) HlsSegmentFormat.FMP4 else HlsSegmentFormat.MPEG_TS
+        // SAMPLE-AES is defined per container: fMP4 uses cbcs, which is
+        // decrypted per sample. MPEG-TS needs NAL/frame-level decryption that
+        // is not implemented, so it is refused at parse time rather than
+        // written encrypted and reported as a finished download.
+        if (detectedFormat == HlsSegmentFormat.MPEG_TS &&
+            segmentKeys.any { it?.sampleAes == true }
+        ) {
+            throw UnsupportedOperationException(
+                "SAMPLE-AES in MPEG-TS segments is not decrypted yet; " +
+                    "only fMP4 (cbcs) SAMPLE-AES streams can be downloaded"
+            )
+        }
         val initKey = if (initSegment != null) firstMapKey else null
         val encryptionState = segmentKeys.any { it != null } || initKey != null
 

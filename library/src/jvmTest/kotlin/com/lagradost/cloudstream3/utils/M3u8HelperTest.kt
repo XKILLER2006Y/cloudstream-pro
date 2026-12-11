@@ -37,6 +37,45 @@ class M3u8HelperTest {
     private val gapEncrypted2 = encrypt(rotationKey1, bigEndianIv(5), rotationPlain1)
     private val shortIvEncrypted = encrypt(rotationKey1, bigEndianIv(1), rotationPlain0)
 
+    // ---- cbcs (SAMPLE-AES fMP4) fixtures ----------------------------------
+
+    private val cbcsKey = ByteArray(16)
+    private val cbcsSampleIv0 = ByteArray(16) { (0x30 + it).toByte() }
+    private val cbcsSampleIv1 = ByteArray(16) { (0x60 + it).toByte() }
+    private val cbcsPlain0 = ByteArray(112) { (it * 3 + 1).toByte() }
+    private val cbcsPlain1 = ByteArray(96) { (it * 5 + 2).toByte() }
+    private val cbcsSubsamples = listOf(
+        listOf(16 to 64, 8 to 24),
+        listOf(0 to 96),
+    )
+    private val cbcsInitFixture = cbcsInit(crypt = 1, skip = 9, ivSize = 16)
+    private val cbcsSegmentFixture = cbcsFragment(
+        plainSamples = listOf(cbcsPlain0, cbcsPlain1),
+        ivs = listOf(cbcsSampleIv0, cbcsSampleIv1),
+        subsamples = cbcsSubsamples,
+    )
+
+    private val cbcsConstantIv = ByteArray(16) { (0x90 + it).toByte() }
+    private val cbcsConstantPlain = ByteArray(64) { (it * 7 + 3).toByte() }
+    private val cbcsConstantInit =
+        cbcsInit(crypt = 1, skip = 0, ivSize = 0, constantIv = cbcsConstantIv)
+    private val cbcsConstantSegment = cbcsFragment(
+        plainSamples = listOf(cbcsConstantPlain),
+        ivs = listOf(cbcsConstantIv),
+        subsamples = listOf(null),
+        ivSize = 0,
+        crypt = 1,
+        skip = 0,
+        includeSenc = false,
+    )
+
+    private val cbcsCencInit = cbcsInit(scheme = "cenc")
+    private val cbcsCencSegment = cbcsFragment(
+        plainSamples = listOf(cbcsConstantPlain),
+        ivs = listOf(cbcsSampleIv0),
+        subsamples = listOf(null),
+    )
+
     @BeforeTest
     fun setUp() {
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -116,6 +155,18 @@ class M3u8HelperTest {
                 "/vod-type/index.m3u8" -> vodTypePlaylist().encodeToByteArray()
                 "/fmp4/other-map.m3u8" ->
                     fmp4Playlist(uri = "other-init.mp4").encodeToByteArray()
+                "/cbcs/index.m3u8" ->
+                    sampleAesPlaylist("init.mp4", "seg0.m4s").encodeToByteArray()
+                "/cbcs/init.mp4" -> cbcsInitFixture
+                "/cbcs/seg0.m4s" -> cbcsSegmentFixture
+                "/cbcs-const/index.m3u8" ->
+                    sampleAesPlaylist("init.mp4", "seg0.m4s").encodeToByteArray()
+                "/cbcs-const/init.mp4" -> cbcsConstantInit
+                "/cbcs-const/seg0.m4s" -> cbcsConstantSegment
+                "/cbcs-cenc/index.m3u8" ->
+                    sampleAesPlaylist("init.mp4", "seg0.m4s").encodeToByteArray()
+                "/cbcs-cenc/init.mp4" -> cbcsCencInit
+                "/cbcs-cenc/seg0.m4s" -> cbcsCencSegment
                 else -> null
             }
             val bytes = body ?: "404 not found".encodeToByteArray()
@@ -404,6 +455,178 @@ class M3u8HelperTest {
         appendLine("#EXT-X-PLAYLIST-TYPE:VOD")
         appendLine("#EXTINF:10.0,")
         appendLine("/event/seg0.ts")
+    }
+
+    /** SAMPLE-AES fMP4: identity key, init map, one fragment. */
+    private fun sampleAesPlaylist(init: String, segment: String): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:7")
+        appendLine("#EXT-X-TARGETDURATION:4")
+        appendLine("#EXT-X-PLAYLIST-TYPE:VOD")
+        appendLine("#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"/keys/k.bin\"")
+        appendLine("#EXT-X-MAP:URI=\"$init\"")
+        appendLine("#EXTINF:4.0,")
+        appendLine(segment)
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    // ---- minimal ISO-BMFF builders for the cbcs fixtures -------------------
+
+    private fun u16be(value: Int): ByteArray =
+        byteArrayOf((value ushr 8).toByte(), value.toByte())
+
+    private fun u32be(value: Int): ByteArray = byteArrayOf(
+        (value ushr 24).toByte(),
+        (value ushr 16).toByte(),
+        (value ushr 8).toByte(),
+        value.toByte(),
+    )
+
+    private fun box(type: String, vararg payload: ByteArray): ByteArray {
+        val body = payload.fold(ByteArray(0)) { acc, part -> acc + part }
+        return u32be(8 + body.size) + type.encodeToByteArray() + body
+    }
+
+    private fun fullBox(type: String, version: Int, flags: Int, vararg payload: ByteArray): ByteArray =
+        box(
+            type,
+            byteArrayOf(version.toByte(), (flags ushr 16).toByte(), (flags ushr 8).toByte(), flags.toByte()),
+            *payload,
+        )
+
+    private fun tkhd(trackId: Int): ByteArray = fullBox(
+        "tkhd", 0, 7,
+        u32be(0), u32be(0), u32be(trackId), u32be(0), u32be(0),
+    )
+
+    private fun tenc(crypt: Int, skip: Int, ivSize: Int, constantIv: ByteArray?): ByteArray {
+        val pattern = ((crypt shl 4) or skip).toByte()
+        val body = byteArrayOf(pattern, 1, ivSize.toByte()) + ByteArray(16) +
+            if (ivSize == 0) {
+                byteArrayOf((constantIv?.size ?: 0).toByte()) + (constantIv ?: ByteArray(0))
+            } else {
+                ByteArray(0)
+            }
+        return fullBox("tenc", 1, 0, body)
+    }
+
+    private fun schm(scheme: String): ByteArray =
+        fullBox("schm", 0, 0, scheme.encodeToByteArray(), u32be(0x00010000))
+
+    private fun cbcsInit(
+        scheme: String = "cbcs",
+        crypt: Int = 1,
+        skip: Int = 9,
+        ivSize: Int = 16,
+        constantIv: ByteArray? = null,
+        trackId: Int = 1,
+    ): ByteArray {
+        val sinf = box(
+            "sinf",
+            box("frma", "avc1".encodeToByteArray()),
+            schm(scheme),
+            box("schi", tenc(crypt, skip, ivSize, constantIv)),
+        )
+        val encv = box("encv", ByteArray(78), sinf)
+        val stsd = fullBox("stsd", 0, 0, u32be(1), encv)
+        val trak = box("trak", tkhd(trackId), box("mdia", box("minf", box("stbl", stsd))))
+        val ftyp = box("ftyp", "iso6".encodeToByteArray(), u32be(0), "iso6".encodeToByteArray())
+        return ftyp + box("moov", trak)
+    }
+
+    /**
+     * A `moof`+`mdat` pair whose samples are actually encrypted with the
+     * cbcs pattern, so decryption is proven against ciphertext.
+     */
+    private fun cbcsFragment(
+        plainSamples: List<ByteArray>,
+        ivs: List<ByteArray>,
+        subsamples: List<List<Pair<Int, Int>>?>,
+        ivSize: Int = 16,
+        crypt: Int = 1,
+        skip: Int = 9,
+        includeSenc: Boolean = true,
+        trackId: Int = 1,
+    ): ByteArray {
+        val encrypted = plainSamples.mapIndexed { i, plain ->
+            encryptCbcs(plain, ivs[i], cbcsKey, crypt, skip, subsamples[i])
+        }
+        val sampleSizes = encrypted.map { it.size }
+
+        fun buildMoof(dataOffset: Int): ByteArray {
+            val tfhd = fullBox("tfhd", 0, 0x020000, u32be(trackId))
+            val sizes = sampleSizes.fold(ByteArray(0)) { acc, s -> acc + u32be(s) }
+            val trun = fullBox("trun", 0, 0x000201, u32be(encrypted.size), u32be(dataOffset), sizes)
+            val hasSubsamples = subsamples.any { it != null }
+            val senc = if (!includeSenc) {
+                ByteArray(0)
+            } else {
+                var body = u32be(encrypted.size)
+                for (i in plainSamples.indices) {
+                    if (ivSize > 0) body += ivs[i]
+                    if (hasSubsamples) {
+                        val map = subsamples[i]
+                        body += u16be(map?.size ?: 0)
+                        map?.forEach { (clear, enc) -> body += u16be(clear) + u32be(enc) }
+                    }
+                }
+                fullBox("senc", 0, if (hasSubsamples) 0x2 else 0, body)
+            }
+            return box("moof", box("traf", tfhd, trun, senc))
+        }
+
+        val probe = buildMoof(0)
+        val moof = buildMoof(probe.size + 8)
+        val mdat = box("mdat", *encrypted.toTypedArray())
+        return moof + mdat
+    }
+
+    private fun encryptCbcs(
+        plain: ByteArray,
+        iv: ByteArray,
+        key: ByteArray,
+        crypt: Int,
+        skip: Int,
+        subsamples: List<Pair<Int, Int>>?,
+    ): ByteArray {
+        val out = plain.copyOf()
+        fun pattern(offset: Int, length: Int) {
+            if (length < 16) return
+            val blocks = length / 16
+            if (skip <= 0) {
+                encryptInto(out, offset, blocks * 16, iv, key)
+                return
+            }
+            if (crypt <= 0) return
+            var block = 0
+            while (block < blocks) {
+                val run = minOf(crypt, blocks - block)
+                encryptInto(out, offset + block * 16, run * 16, iv, key)
+                block += crypt + skip
+            }
+        }
+        if (subsamples == null) {
+            pattern(0, plain.size)
+        } else {
+            var offset = 0
+            for ((clear, encrypted) in subsamples) {
+                offset += clear
+                pattern(offset, encrypted)
+                offset += encrypted
+            }
+        }
+        return out
+    }
+
+    private fun encryptInto(target: ByteArray, offset: Int, length: Int, iv: ByteArray, key: ByteArray) {
+        val cipher = Cipher.getInstance("AES/CBC/NoPadding")
+        cipher.init(
+            Cipher.ENCRYPT_MODE,
+            SecretKeySpec(key, "AES"),
+            IvParameterSpec(iv.copyOf(16)),
+        )
+        val block = cipher.doFinal(target.copyOfRange(offset, offset + length))
+        block.copyInto(target, offset)
     }
 
     private fun ByteArray.toHex(): String = joinToString("") {
@@ -883,5 +1106,61 @@ class M3u8HelperTest {
             M3u8Helper2.verifyAppendOnly(previous, changed)
         }
         assertTrue("#EXT-X-MAP" in failure.message.orEmpty(), failure.message.orEmpty())
+    }
+
+    @Test
+    fun hslLazyDecryptsCbcsSamplesWithPerSampleIvs() = runBlocking {
+        val data = hsl("/cbcs/index.m3u8")
+        assertEquals(1, data.size)
+        assertEquals(M3u8Helper2.HlsSegmentFormat.FMP4, data.segmentFormat())
+
+        // The fixture stores the plaintext samples encrypted with the cbcs
+        // pattern, so equality proves the whole path: tenc, trun offsets,
+        // senc IVs, subsample maps, and no-padding CBC. The mdat payload is
+        // the tail of the segment; the moof box ahead of it is not media.
+        val decrypted = data.resolveLink(0)
+        val samplesLength = cbcsPlain0.size + cbcsPlain1.size
+        assertEquals(cbcsSegmentFixture.size, decrypted.size)
+        assertContentEquals(
+            cbcsPlain0 + cbcsPlain1,
+            decrypted.copyOfRange(decrypted.size - samplesLength, decrypted.size),
+        )
+        // An init section under SAMPLE-AES is not sample-encrypted.
+        assertContentEquals(cbcsInitFixture, data.resolveInitialization())
+    }
+
+    @Test
+    fun hslLazyDecryptsCbcsSamplesWithAConstantIv() = runBlocking {
+        val data = hsl("/cbcs-const/index.m3u8")
+
+        // per_sample_iv_size is 0, so tenc carries the constant IV and the
+        // fragment lists no senc at all.
+        val decrypted = data.resolveLink(0)
+        assertContentEquals(
+            cbcsConstantPlain,
+            decrypted.copyOfRange(decrypted.size - cbcsConstantPlain.size, decrypted.size),
+        )
+    }
+
+    @Test
+    fun hslLazyFetchesTheSampleAesInitSectionOnce() = runBlocking {
+        val data = hsl("/cbcs/index.m3u8")
+        data.resolveInitialization()
+        data.resolveInitialization()
+        data.resolveLink(0)
+        data.resolveLink(0)
+
+        assertEquals(1, requestedPaths.count { it == "/cbcs/init.mp4" })
+    }
+
+    @Test
+    fun hslLazyRejectsANonCbcsSampleAesScheme() = runBlocking {
+        val data = hsl("/cbcs-cenc/index.m3u8")
+
+        val failure = runCatching { data.resolveLink(0) }.exceptionOrNull()
+        assertTrue(
+            failure is UnsupportedOperationException,
+            "expected a scheme refusal, got $failure",
+        )
     }
 }
