@@ -1,7 +1,8 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `1061e4573`, run 48739394500.
+Last verified: commit `702930e62`, run 48751602472. This file is documentation
+only; its own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
 Kotlin and NDK work is CPU/thermal/SSD-expensive and is treated as hardware
@@ -36,7 +37,7 @@ push. Leave it alone.
 | --- | --- |
 | Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
 | Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compileStableReleaseKotlin` |
-| Unit tests | `:app:testPrereleaseDebugUnitTest` (354) + `:library:jvmTest` (547) |
+| Unit tests | `:app:testPrereleaseDebugUnitTest` (371) + `:library:jvmTest` (569) |
 | Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
 | Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
 
@@ -44,9 +45,9 @@ push. Leave it alone.
 compiled only so it cannot rot unnoticed. `:docs` is a Dokka aggregator with
 no source files and is not built.
 
-The previous workflow ran the app tests only. The 547 library JVM tests had
-never been executed by any workflow, and `:desktopApp` had never been
-compiled at all.
+The previous workflow ran the app tests only. The library JVM suite (547 tests
+at the time) had never been executed by any workflow, and `:desktopApp` had
+never been compiled at all.
 
 ### Labeler trigger
 
@@ -232,10 +233,10 @@ Anti-patterns are filtered by annotation in `library/build.gradle.kts`:
 `@Prerelease` and `@InternalAPI` are excluded from the dump, so anything
 tagged unstable can move without tripping the gate.
 
-## Lint: 0 errors, 326 warnings
+## Lint: 0 errors, 305 warnings
 
 `NewApi = 0`. That is the important number: `minSdk 23` is clean and there
-are no hidden crash-on-old-Android call sites. The 326 warnings are triaged
+are no hidden crash-on-old-Android call sites. The 305 warnings are triaged
 below so nobody re-derives them.
 
 Real, still open:
@@ -249,9 +250,9 @@ Real, still open:
 | `ClickableViewAccessibility` | 1 | `LiquidGlassNavBar#onTouchEvent` does not call `performClick`. Cosmetic; safe to fix whenever that file is next touched. |
 
 Noise, not worth chasing: `ContentDescription` (59), `NewerVersionAvailable` /
-`GradleDependency` / `AndroidGradlePluginVersion` (64 combined, Dependabot owns
+`GradleDependency` / `AndroidGradlePluginVersion` (43 combined, Dependabot owns
 these), `HardcodedText` (19), `UnusedAttribute` (18), `SetTextI18n` (18),
-`VectorRaster` / `VectorPath` / `IconDuplicates` / `IconLocation` (43), and a
+`VectorRaster` / `VectorPath` / `IconDuplicates` / `IconLocation` (44), and a
 long tail of layout/style advisories.
 
 Lint fails the build on errors, not on warnings. The warning count is a backlog,
