@@ -1,6 +1,8 @@
 # Cloud Sync (WebDAV)
 
-Status: implemented on `feat/cloud-sync`, verified by CI (`:app:testPrereleaseDebugUnitTest`).
+Status: merged in #41 (`5d307d206`), verified by CI (`:app:testPrereleaseDebugUnitTest`,
+36 tests). Only the JVM contract is machine-proven; a real WebDAV server and a second device are
+still needed for interop and scheduling.
 
 ## What it does
 
