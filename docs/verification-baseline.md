@@ -356,11 +356,18 @@ its causes. The log holds three:
   value type - **fails hard in Gradle 10**, and plugin-owned: it ships inside
   Compose Multiplatform 1.12.2, applied to `app`, `shared` and `desktopApp`.
 
-So Gradle 10 is blocked on `org.jetbrains.compose`, not on this repo. That
-plugin cannot move either: 1.13 requires `compileSdk 37.1`, this project
-compiles against 37.0, and the Compose UI cannot be validated without a device.
-The Compose bump is the gate for the Gradle bump, and both wait on the SDK
-platform plus hardware.
+So Gradle 10 is blocked on `org.jetbrains.compose`, not on this repo. The pin
+is `1.12.2` (`gradle/libs.versions.toml:59`), and 1.12.2 is the last release of
+that line - Maven Central goes 1.12.0, 1.12.1, 1.12.2, 1.13.0. There is no
+1.12.3 patch path, so 1.13.0 is the only escape from that deprecation.
+
+1.13.0 requires `compileSdk 37.1`; this project compiles against 37.0. Platform
+37.1 *is* published in Google's SDK repository (37.0, 37.1 and 37.2 are all
+listed in `repository2-3.xml`), so SDK availability is not the obstacle. The
+obstacle is the one that cannot be automated away: moving to Compose 1.13 ships
+a UI runtime change, CI can prove it compiles and the ABI holds, but only a
+device can prove it renders and plays. Per the no-blind-UI rule it stays put
+until hardware is available - and the Gradle 10 bump waits behind it.
 
 **`UpdatedMatroskaExtractor` is 3,094 lines of hand-ported Media3.** It is
 justified, not redundant: it carries recursive SeekHead traversal and embedded
