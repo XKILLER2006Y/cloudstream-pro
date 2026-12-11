@@ -256,9 +256,21 @@ class M3u8HelperTest {
         (it.toInt() and 0xFF).toString(16).padStart(2, '0')
     }
 
-    /** 16-byte big-endian number, the HLS default IV shape. */
-    private fun bigEndianIv(value: Long): ByteArray = ByteArray(16) { index ->
-        (value ushr ((15 - index) * 8)).toByte()
+    /**
+     * 16-byte big-endian number, the HLS default IV shape.
+     *
+     * Built from the low byte up on purpose: `value ushr (64)` is not zero on
+     * the JVM, the shift count is masked to six bits, so the naive
+     * `ushr ((15 - index) * 8)` duplicates low bytes into high positions.
+     */
+    private fun bigEndianIv(value: Long): ByteArray {
+        val bytes = ByteArray(16)
+        var remaining = value
+        for (index in 15 downTo 0) {
+            bytes[index] = remaining.toByte()
+            remaining = remaining ushr 8
+        }
+        return bytes
     }
 
     private fun encrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray {
@@ -299,6 +311,22 @@ class M3u8HelperTest {
         assertFalse("/keys/k.bin" in requestedPaths, "key fetched while parsing: $requestedPaths")
         runCatching { data.resolveLink(0) }
         assertTrue("/keys/k.bin" in requestedPaths, "requested: $requestedPaths")
+    }
+
+    @Test
+    fun defaultIvIsTheMediaSequenceInBigEndian() {
+        // RFC 8216 4.3.2.4: without an IV attribute the media sequence number
+        // is the IV, written big-endian across all 16 bytes. A shift-based
+        // helper silently duplicates the low byte when the shift count is 64,
+        // because the JVM masks it, so the shape is pinned here.
+        val expected = ByteArray(16).apply { this[15] = 4 }
+        assertContentEquals(expected, M3u8Helper2.toBytes16Big(4))
+
+        val singleByte = ByteArray(16).apply { this[15] = 1 }
+        assertContentEquals(singleByte, M3u8Helper2.toBytes16Big(1))
+
+        val twoByte = ByteArray(16).apply { this[14] = 1 }
+        assertContentEquals(twoByte, M3u8Helper2.toBytes16Big(256))
     }
 
     @Test
