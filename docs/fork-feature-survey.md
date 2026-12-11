@@ -166,6 +166,12 @@ multi-select, autoload on scroll and TV focus, and a watchlist. Also
 `ActorFilmographyRepository`: actor credits from TMDB with type filters and
 provider search. This tree has no TMDB browse surface at all.
 
+**Shipped here.** The actor filmography sheet (#43) and Discover screen (#44)
+implement the browse half of this item with a shared `TmdbCatalog`,
+`ActorFilmographyRepository` and `DiscoverRepository`. The reference watchlist
+is not included; TMDB stays catalogue-only and every card routes to provider
+search.
+
 **Weekly schedule** - `AryanMir15/cloudcache`. `WeeklyScheduleManager`,
 `ScheduleFragment`, day tabs, high-quality TMDB banners/logos, cache-first
 display with stale-while-refresh, title matching with synonyms and
