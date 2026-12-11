@@ -53,6 +53,21 @@ the previous sub-range of the same URL (RFC 8216 4.4.4.2).
 
 The same rules apply to `#EXT-X-MAP`'s optional `BYTERANGE` attribute.
 
+`segmentIdentity(index)` returns the URL alone for a whole-resource segment and
+`<url>@<offset>:<length>` for a sub-range. Resume keys are hashes of that
+identity, so two windows of the same resource never collide.
+
+## `#EXT-X-GAP` segments
+
+A gap segment is listed but has no media (RFC 8216bis 4.4.2.7). It is skipped:
+nothing is written, nothing is fetched, and the writer's progress does not
+stall. The playlist position it occupies still counts, so the media sequence
+used as the default IV of later segments stays aligned with what the packager
+encrypted — skipping does not renumber the playlist.
+
+A playlist that consists only of gap segments is refused with
+`UnsupportedOperationException`, because there is no media to write.
+
 ## Encryption and key rotation
 
 Only whole-segment `AES-128` is supported, but keys may rotate.
@@ -86,8 +101,9 @@ v3:<extension>:<segment>:<bytes>:<next-segment-key>
 - `<segment>` is the count of fragments already written, i.e. the index of the
   next fragment. The init segment advances it to 0 while counting its bytes.
 - `<bytes>` is the exact contiguous byte length on disk, header included.
-- `<next-segment-key>` is a hash of the next segment URL with query and
-  fragment stripped, or `-` at the end of the playlist.
+- `<next-segment-key>` is a hash of the next segment's identity: its URL with
+  query and fragment stripped, plus `@<offset>:<length>` when the segment is a
+  byte-range window. `-` at the end of the playlist.
 
 The older `v2:<extension>:<segment>:<bytes>` form is still parsed so partials
 written before the key was added keep working. A record with no version prefix
@@ -104,8 +120,8 @@ On the next run `downloadHLS` accepts a record only when all of these hold:
 2. the container it names matches the format the refreshed playlist produced
    (an old `.mp4` record cannot place a resume into a `.ts` file);
 3. the segment index is inside the refreshed playlist;
-4. the hash of the next segment URL still matches (for v3; v2 has no key and is
-   trusted on the index alone).
+4. the hash of the next segment's identity still matches (for v3; v2 has no key
+   and is trusted on the index alone).
 
 If the file length differs from `<bytes>`, or the playlist reordered, the
 partial is deleted and the download restarts from zero instead of appending a
@@ -140,12 +156,14 @@ Tests covering this contract:
   ranges over both 206 and 200 responses, rotating keys (explicit IV and media
   sequence), `METHOD=NONE`, non-identity `KEYFORMAT` rejection, `SAMPLE-AES`
   rejection, encrypted map with key-after-map, repeated-map acceptance,
-  mid-stream map change rejection, and low-latency part handling.
+  mid-stream map change rejection, gap skipping without IV drift, gap-only
+  rejection, segment identity with and without a range, and low-latency part
+  handling.
 - `app/src/test/.../HlsResumeRecordTest.kt`: v2/v3 parsing, negative and
-  malformed input, URL key normalization, resume matching and invalidation,
-  and write-mark/reset sequencing.
+  malformed input, URL key normalization, resume matching and invalidation
+  including a changed byte-range window, and write-mark/reset sequencing.
 
 All new library declarations (`HlsSegmentFormat`, `ByteRange`,
 `InitializationSegment`, `segmentFormat()`, `initializationSegment()`,
-`resolveInitialization()`) are `@InternalAPI`, which the ABI validator excludes,
-so the plugin SDK dump is unchanged.
+`segmentIdentity()`, `resolveInitialization()`) are `@InternalAPI`, which the
+ABI validator excludes, so the plugin SDK dump is unchanged.

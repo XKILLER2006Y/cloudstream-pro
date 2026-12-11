@@ -253,6 +253,8 @@ object M3u8Helper2 {
         private var initSegment: InitializationSegment? = null
         private var mediaSequence: Long = 0L
         private var segmentByteRanges: List<ByteRange?> = emptyList()
+        // Playlist position of each stored segment; the default IV source.
+        private var segmentMediaSequences: List<Long> = emptyList()
         private var segmentKeySpecs: List<SegmentKeySpec?> = emptyList()
         private var initKeySpec: SegmentKeySpec? = null
         private var initMediaSequence: Long = 0L
@@ -267,6 +269,19 @@ object M3u8Helper2 {
         @InternalAPI
         fun initializationSegment(): InitializationSegment? = initSegment
 
+        /**
+         * A stable identity for one segment: its URL plus, when it is a
+         * sub-range, the range itself. Two windows of one resource would
+         * otherwise hash identically, and a resume could append the wrong one.
+         */
+        @InternalAPI
+        fun segmentIdentity(index: Int): String {
+            val ts = allTsLinks.getOrNull(index)
+                ?: throw IllegalArgumentException("index must be in the bounds of the ts")
+            val range = segmentByteRanges.getOrNull(index) ?: return ts.url
+            return "${ts.url}@${range.offset ?: 0L}:${range.length}"
+        }
+
         internal fun configure(
             format: HlsSegmentFormat,
             initSegment: InitializationSegment?,
@@ -275,6 +290,7 @@ object M3u8Helper2 {
             segmentKeys: List<SegmentKeySpec?> = emptyList(),
             initializationKey: SegmentKeySpec? = null,
             initializationMediaSequence: Long = firstMediaSequence,
+            segmentMediaSequences: List<Long> = emptyList(),
         ) {
             detectedFormat = format
             this.initSegment = initSegment
@@ -283,6 +299,7 @@ object M3u8Helper2 {
             segmentKeySpecs = segmentKeys
             initKeySpec = initializationKey
             initMediaSequence = initializationMediaSequence
+            this.segmentMediaSequences = segmentMediaSequences
         }
 
         private suspend fun fetchKey(spec: SegmentKeySpec): ByteArray = keyMutex.withLock {
@@ -410,12 +427,14 @@ object M3u8Helper2 {
             if (key == null) return tsData
 
             // RFC 8216 4.3.2.4: without an IV attribute the media sequence
-            // number of the segment is the IV. The legacy index+1 path stays
-            // available to getDecrypted callers, but the parser knows the real
-            // sequence here.
+            // number of the segment is the IV. The parser records the real
+            // playlist position, so a skipped gap segment does not shift it;
+            // getDecrypted keeps its legacy index+1 default for plugin callers.
             val iv = keySpec?.iv
                 ?: if (keySpec != null) {
-                    toBytes16Big((mediaSequence + index).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                    val sequence = segmentMediaSequences.getOrNull(index)
+                        ?: (mediaSequence + index)
+                    toBytes16Big(sequence.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
                 } else {
                     encryptionIv
                 }
@@ -729,22 +748,30 @@ object M3u8Helper2 {
         val allTsList = mutableListOf<TsLink>()
         val byteRanges = mutableListOf<ByteRange?>()
         val segmentKeys = mutableListOf<SegmentKeySpec?>()
+        // Playlist position of each stored segment, used as the default IV. A
+        // skipped gap segment still advances the number, so later IVs stay
+        // aligned with what the packager encrypted.
+        val segmentSequences = mutableListOf<Long>()
         // A range without an offset continues where the previous sub-range of
         // the same resource ended; track it per URL per RFC 8216 4.4.4.2.
         val rangeEndByUrl = mutableMapOf<String, Long>()
         var pendingByteRange: ByteRange? = null
         var pendingDuration: Double? = null
+        var pendingGap = false
         var currentKey: SegmentKeySpec? = null
         var currentMap: InitializationSegment? = null
-        // The writer emits exactly one header, before segment 0, so the only
-        // map that can be honoured is the one segment 0 uses. Its key may be
-        // declared after the map tag, so the key and the media sequence are
-        // captured when segment 0 is listed.
+        // The writer emits exactly one header, before the first written
+        // segment, so the only map that can be honoured is that segment's. Its
+        // key may be declared after the map tag, so the key and the media
+        // sequence are captured when the segment is listed.
         var firstMap: InitializationSegment? = null
         var firstMapKey: SegmentKeySpec? = null
         var firstMapMediaSequence: Long = 0L
         var changedInitialization = false
         var sawLowLatencyPart = false
+        var sawGap = false
+        // Counts media segments, not only the written ones.
+        var playlistIndex = 0L
 
         for (rawLine in playlistResponse.lines()) {
             val line = rawLine.trim()
@@ -770,19 +797,15 @@ object M3u8Helper2 {
                     // file, which the empty-playlist check below reports.
                     sawLowLatencyPart = true
                 }
+                line.startsWith("#EXT-X-GAP") -> pendingGap = true
                 line.startsWith("#") -> Unit
                 else -> {
                     val time = pendingDuration
                     if (time != null) {
-                        if (allTsList.isEmpty()) {
-                            firstMap = currentMap
-                            firstMapKey = currentKey
-                            firstMapMediaSequence = mediaSequence
-                        } else if (currentMap != firstMap) {
-                            // A different map means the segments do not share a
-                            // header, and one output file cannot carry two.
-                            changedInitialization = true
-                        }
+                        val sequence = mediaSequence + playlistIndex
+                        // Resolve even for a gap segment: it can occupy a
+                        // window of a shared resource, and the next implicit
+                        // offset has to continue after that window.
                         val url = resolveUrl(playlistStream.streamUrl, line)
                         val range = pendingByteRange?.let { raw ->
                             val offset = raw.offset ?: (rangeEndByUrl[url] ?: 0L)
@@ -790,14 +813,33 @@ object M3u8Helper2 {
                             rangeEndByUrl[url] = offset + raw.length
                             resolved
                         }
-                        allTsList.add(TsLink(url = url, time = time))
-                        byteRanges.add(range)
-                        segmentKeys.add(currentKey)
+                        if (pendingGap) {
+                            // The segment is listed but has no media (RFC 8216bis
+                            // 4.4.2.7); writing nothing is correct, and the
+                            // playlist position still moves the IV base.
+                            sawGap = true
+                        } else {
+                            if (allTsList.isEmpty()) {
+                                firstMap = currentMap
+                                firstMapKey = currentKey
+                                firstMapMediaSequence = sequence
+                            } else if (currentMap != firstMap) {
+                                // A different map means the segments do not share a
+                                // header, and one output file cannot carry two.
+                                changedInitialization = true
+                            }
+                            allTsList.add(TsLink(url = url, time = time))
+                            byteRanges.add(range)
+                            segmentKeys.add(currentKey)
+                            segmentSequences.add(sequence)
+                        }
+                        playlistIndex += 1
                     }
-                    // A URI consumes both pending tags even when it is not a
-                    // media segment, so neither can leak onto the next one.
+                    // A URI consumes every pending tag even when it is not a
+                    // media segment, so none can leak onto the next one.
                     pendingDuration = null
                     pendingByteRange = null
+                    pendingGap = false
                 }
             }
         }
@@ -807,6 +849,11 @@ object M3u8Helper2 {
                 throw UnsupportedOperationException(
                     "Low-latency HLS playlist has no complete segments to download; " +
                         "wait for the stream to finish or use a source with a VOD playlist"
+                )
+            }
+            if (sawGap) {
+                throw UnsupportedOperationException(
+                    "HLS playlist lists only gap segments; there is no media to download"
                 )
             }
             throw IllegalStateException("M3u8 must contains TS files")
@@ -819,9 +866,9 @@ object M3u8Helper2 {
             )
         }
 
-        // The map that makes segment 0 decodable. RFC 8216 §4.3.2.5: a map
-        // applies to every segment that follows it, so the one in effect before
-        // segment 0 is the header of the file.
+        // The map that makes the first written segment decodable. RFC 8216
+        // §4.3.2.5: a map applies to every segment that follows it, so the one
+        // in effect before that segment is the header of the file.
         val initSegment = firstMap
         val detectedFormat =
             if (initSegment != null) HlsSegmentFormat.FMP4 else HlsSegmentFormat.MPEG_TS
@@ -846,6 +893,7 @@ object M3u8Helper2 {
                 segmentKeys = segmentKeys,
                 initializationKey = initKey,
                 initializationMediaSequence = firstMapMediaSequence,
+                segmentMediaSequences = segmentSequences,
             )
         }
     }

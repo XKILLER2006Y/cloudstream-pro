@@ -1165,17 +1165,21 @@ object VideoDownloadManager {
 
             val items = M3u8Helper2.hslLazy(m3u8, selectBest = true, requireAudio = true)
             metadata.hlsFormat = items.segmentFormat()
-            val segmentUrls = items.allTsLinks.map { it.url }
-            metadata.hlsSegmentKeys = segmentUrls.map(::hlsUrlKey)
+            // The identity carries the byte range for sub-range segments; a URL
+            // alone would make every window of one resource hash the same.
+            val segmentKeys = items.allTsLinks.indices.map {
+                hlsUrlKey(items.segmentIdentity(it))
+            }
+            metadata.hlsSegmentKeys = segmentKeys
 
             // A v2/v3 record only places a resume when it still describes this
             // playlist: the container must match, the segment must exist and,
-            // for v3, the next segment URL must match the one the writer saw.
-            // Anything else restarts.
+            // for v3, the next segment's identity must match the one the writer
+            // saw. Anything else restarts.
             val extension = items.segmentFormat().extension
             val resumeRecord = record
                 ?.takeIf { it.extension == null || it.extension == extension }
-                ?.takeIf { isHlsResumeRecordValid(it, segmentUrls) }
+                ?.takeIf { isHlsResumeRecordValid(it, segmentKeys) }
             if (resumeRecord == null) startAt = 0
 
             val displayName = getDisplayName(name, extension)
@@ -1452,17 +1456,19 @@ object VideoDownloadManager {
 
     /**
      * A resume is valid only when the record points inside the playlist and
-     * the next segment still matches the one the writer saw. v2 records carry
-     * no key, so they are trusted on the segment index alone.
+     * the next segment still matches the one the writer saw. Keys are hashes of
+     * each segment's identity (URL plus byte range), so reordering or a changed
+     * window invalidates the resume. v2 records carry no key and are trusted on
+     * the segment index alone.
      */
     internal fun isHlsResumeRecordValid(
         record: HlsResumeRecord,
-        segmentUrls: List<String>,
+        segmentKeys: List<String>,
     ): Boolean {
         if (record.segment < 0 || record.bytes < 0) return false
-        if (record.segment > segmentUrls.size) return false
+        if (record.segment > segmentKeys.size) return false
         if (record.nextSegmentKey == null) return true
-        val expected = segmentUrls.getOrNull(record.segment)?.let(::hlsUrlKey) ?: return false
+        val expected = segmentKeys.getOrNull(record.segment) ?: return false
         return record.nextSegmentKey == expected
     }
 
