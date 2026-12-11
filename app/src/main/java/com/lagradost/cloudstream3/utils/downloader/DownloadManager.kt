@@ -171,6 +171,13 @@ object VideoDownloadManager {
     /** 50MB minimum size */
     const val DOWNLOAD_PARTIAL_MIN_SIZE = 1_048_576L * 50L
 
+    /**
+     * Consecutive failed playlist refreshes before an event recording gives
+     * up. At one target duration per attempt this is about a minute of outage;
+     * a shorter blip must not kill a recording.
+     */
+    private const val MAX_HLS_REFRESH_FAILURES = 10
+
     /** bad config, skip all mirrors as every call to download will have the same bad config */
     private val DOWNLOAD_BAD_CONFIG =
         DownloadStatus(retrySame = false, tryNext = false, success = false)
@@ -269,7 +276,9 @@ object VideoDownloadManager {
         // how many segments that exist
         var hlsTotal: Int? = null,
         // A hash per segment URL. updateFileInfo persists the hash of the next
-        // segment so a refreshed playlist invalidates a stale resume.
+        // segment so a refreshed playlist invalidates a stale resume. Grows
+        // while an event feed is recorded, so it is swapped atomically.
+        @Volatile
         var hlsSegmentKeys: List<String> = emptyList(),
         // Identity of the resource a direct (single-stream) download came from;
         // persisted so a resume cannot append bytes from a different file.
@@ -1194,7 +1203,23 @@ object VideoDownloadManager {
                 )
             )
 
-            val items = M3u8Helper2.hslLazy(m3u8, selectBest = true, requireAudio = true)
+            // The recorder accepts a live edge with no completed segment yet:
+            // the feed loop waits for the first one instead of failing.
+            val items = M3u8Helper2.hslLazyForRecording(
+                m3u8,
+                selectBest = true,
+                requireAudio = true,
+            )
+            // A sliding window has no end; writing the current snapshot and
+            // reporting success would silently truncate the stream.
+            val feedKind = M3u8Helper2.feedKind(items)
+            if (feedKind == M3u8Helper2.HlsFeedKind.LIVE) {
+                throw IllegalStateException(
+                    "HLS playlist is a live stream without #EXT-X-PLAYLIST-TYPE:EVENT " +
+                        "or #EXT-X-ENDLIST; downloading its current window would " +
+                        "silently truncate the stream"
+                )
+            }
             metadata.hlsFormat = items.segmentFormat()
             // The identity carries the byte range for sub-range segments; a URL
             // alone would make every window of one resource hash the same.
@@ -1277,7 +1302,14 @@ object VideoDownloadManager {
             metadata.type = DownloadType.IsDownloading
 
             val currentMutex = Mutex()
-            val current = (startAt until items.size).iterator()
+            // The snapshot can grow while the workers drain it. An EVENT feed
+            // only appends, so an index taken against one snapshot still names
+            // the same segment in every later one.
+            val feed = HlsFeedState(
+                snapshot = items,
+                next = startAt,
+                complete = feedKind == M3u8Helper2.HlsFeedKind.FINAL,
+            )
 
             val fileMutex = Mutex()
             val pendingData: HashMap<Int, ByteArray> = hashMapOf()
@@ -1323,14 +1355,33 @@ object VideoDownloadManager {
                         }
 
                         // mutex just in case, we never want this to fail due to multithreading
-                        val index = currentMutex.withLock {
-                            if (!current.hasNext()) return@launch
-                            current.nextInt()
+                        var index = -1
+                        var work: M3u8Helper2.LazyHlsDownloadData? = null
+                        var drained = false
+                        currentMutex.withLock {
+                            if (feed.next < feed.snapshot.size) {
+                                index = feed.next
+                                work = feed.snapshot
+                                feed.next += 1
+                            } else if (feed.complete) {
+                                drained = true
+                            }
                         }
+                        if (drained) return@launch
+                        if (index < 0) {
+                            // The feed is still being written; stay alive until
+                            // it ends or the user stops the download.
+                            if (metadata.type == DownloadType.IsStopped ||
+                                metadata.type == DownloadType.IsFailed
+                            ) return@launch
+                            delay(250)
+                            continue
+                        }
+                        val snapshot = work ?: return@launch
 
                         // in case something has gone wrong set to failed if the fail is not caused by
                         // user cancellation
-                        val bytes = items.resolveLinkSafe(index) ?: run {
+                        val bytes = snapshot.resolveLinkSafe(index) ?: run {
                             fileMutex.withLock {
                                 if (metadata.type != DownloadType.IsStopped) {
                                     metadata.type = DownloadType.IsFailed
@@ -1389,12 +1440,106 @@ object VideoDownloadManager {
                 }
             }
 
+            // An EVENT playlist only appends; poll it and let the queue grow.
+            // A snapshot that rewrites or drops listed segments is refused:
+            // appending it would splice two versions of the stream into one
+            // file. Only an ENDLIST ends the recording.
+            val refresher = if (feedKind == M3u8Helper2.HlsFeedKind.APPEND_ONLY) {
+                launch(Dispatchers.IO) {
+                    var consecutiveFailures = 0
+                    while (isActive) {
+                        val state = currentMutex.withLock {
+                            if (feed.complete) null else feed.snapshot
+                        }
+                        if (state == null) break
+                        delay(M3u8Helper2.pollDelayMillis(state))
+                        val playlistUrl = state.mediaPlaylistUrl() ?: run {
+                            // Without a URL the feed can never grow; failing is
+                            // the only honest outcome, and it unblocks the jobs.
+                            logError(
+                                IllegalStateException(
+                                    "HLS event playlist has no known media playlist URL"
+                                )
+                            )
+                            metadata.type = DownloadType.IsFailed
+                            break
+                        }
+                        val refreshed = try {
+                            M3u8Helper2.hslLazyForRecording(
+                                M3u8Helper.M3u8Stream(playlistUrl, headers = state.headers),
+                                selectBest = true,
+                                requireAudio = true,
+                            )
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (t: Throwable) {
+                            // A format refusal (SAMPLE-AES, key format, part-only
+                            // edge) will never recover; only network-shaped
+                            // failures deserve the retry budget.
+                            val terminal = t is UnsupportedOperationException ||
+                                t is IllegalStateException ||
+                                t is IllegalArgumentException
+                            consecutiveFailures += 1
+                            Log.w(
+                                TAG,
+                                "HLS event refresh failed ($consecutiveFailures): ${t.message}"
+                            )
+                            if (terminal || consecutiveFailures >= MAX_HLS_REFRESH_FAILURES) {
+                                logError(t)
+                                metadata.type = DownloadType.IsFailed
+                                break
+                            }
+                            continue
+                        }
+                        consecutiveFailures = 0
+                        try {
+                            currentMutex.withLock {
+                                M3u8Helper2.verifyAppendOnly(state, refreshed)
+                                if (!refreshed.hasEndlist() &&
+                                    refreshed.playlistType() !=
+                                    M3u8Helper2.HlsPlaylistType.EVENT
+                                ) {
+                                    throw IllegalStateException(
+                                        "HLS event playlist dropped " +
+                                            "#EXT-X-PLAYLIST-TYPE:EVENT while recording"
+                                    )
+                                }
+                                // The persisted resume record hashes the segment
+                                // after the last written one, which may only
+                                // exist in a refreshed snapshot.
+                                if (refreshed.size > state.size) {
+                                    val appended = (state.size until refreshed.size).map {
+                                        hlsUrlKey(refreshed.segmentIdentity(it))
+                                    }
+                                    metadata.hlsSegmentKeys =
+                                        metadata.hlsSegmentKeys + appended
+                                }
+                                feed.snapshot = refreshed
+                                metadata.hlsTotal = refreshed.size
+                                if (refreshed.hasEndlist()) feed.complete = true
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (t: Throwable) {
+                            // Whatever was appended still belongs to the file, so
+                            // the partial is kept and marked failed with a resume
+                            // point rather than deleted.
+                            logError(t)
+                            metadata.type = DownloadType.IsFailed
+                            break
+                        }
+                    }
+                }
+            } else null
+
             // fast stop as the jobs may be in a slow request
             metadata.setOnStop {
                 jobs.cancel()
+                refresher?.cancel()
             }
 
             jobs.join()
+            refresher?.cancel()
             fileChecker.cancel()
 
             metadata.removeStopListener()
@@ -1438,6 +1583,18 @@ object VideoDownloadManager {
         val nextSegmentKey: String? = null,
         /** Container named by the record; null when it was not persisted. */
         val extension: String? = null,
+    )
+
+    /**
+     * Mutable position in a growing HLS feed. Guarded by the recording's
+     * mutex: a worker takes its next index and the snapshot that index belongs
+     * to in one step, and the refresher swaps the snapshot only after the
+     * appends are verified.
+     */
+    private class HlsFeedState(
+        var snapshot: M3u8Helper2.LazyHlsDownloadData,
+        var next: Int,
+        var complete: Boolean,
     )
 
     /**

@@ -136,9 +136,13 @@ different fragment at the old index.
 - `SAMPLE-AES` and non-identity `KEYFORMAT`s are refused rather than
   decrypted. They encrypt sample payloads (NAL units / MP4 samples), not whole
   segments, so the AES-CBC path cannot decode them.
-- Low-latency HLS is not assembled: `#EXT-X-PART` entries are ignored when the
-  completed segment is also listed, and a playlist that contains only parts
-  (live) is refused because there is no stable completed segment to write.
+- Low-latency HLS parts are not persisted: `#EXT-X-PART` entries are ignored
+  when the completed segment is also listed. The player path still refuses a
+  playlist with only parts; the downloader may accept an empty live edge and
+  wait for the first completed segment. See `docs/hls-event-recording.md`.
+- A playlist with neither `#EXT-X-ENDLIST` nor `#EXT-X-PLAYLIST-TYPE:EVENT`
+  is refused by the downloader: writing one sliding snapshot and reporting
+  success would silently truncate the stream.
 - No local Gradle build was run for this change (project hardware policy).
   Verification is the CI pipeline plus the added unit tests.
 

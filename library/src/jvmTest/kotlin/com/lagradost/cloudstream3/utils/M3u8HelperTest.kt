@@ -13,6 +13,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -96,8 +97,25 @@ class M3u8HelperTest {
                 "/keys/k1.bin" -> rotationKey1
                 "/keys/k2.bin" -> rotationKey2
                 "/ll/parts-only.m3u8" -> partsOnlyPlaylist().encodeToByteArray()
+                "/ll/parts-map.m3u8" -> partsOnlyMapPlaylist().encodeToByteArray()
                 "/ll/mixed.m3u8" -> mixedLowLatencyPlaylist().encodeToByteArray()
                 "/ll/seg0.ts" -> segment
+                "/ll/init.mp4" -> initSegment
+                "/event/index.m3u8" -> eventPlaylist().encodeToByteArray()
+                "/event/three.m3u8" -> eventPlaylist(segmentCount = 3).encodeToByteArray()
+                "/event/short.m3u8" -> eventPlaylist(segmentCount = 1).encodeToByteArray()
+                "/event/rewritten.m3u8" ->
+                    eventPlaylist(firstSegment = "rewritten.ts").encodeToByteArray()
+                "/event/finished.m3u8" -> eventPlaylist(endlist = true).encodeToByteArray()
+                "/event/seg0.ts", "/event/seg1.ts", "/event/seg2.ts" -> segment
+                "/live/index.m3u8" -> livePlaylist().encodeToByteArray()
+                "/live/no-target.m3u8" -> livePlaylist(targetDuration = null).encodeToByteArray()
+                "/live/fast.m3u8" -> livePlaylist(targetDuration = "0.5").encodeToByteArray()
+                "/live/slow.m3u8" -> livePlaylist(targetDuration = "600").encodeToByteArray()
+                "/live/seg0.ts" -> segment
+                "/vod-type/index.m3u8" -> vodTypePlaylist().encodeToByteArray()
+                "/fmp4/other-map.m3u8" ->
+                    fmp4Playlist(uri = "other-init.mp4").encodeToByteArray()
                 else -> null
             }
             val bytes = body ?: "404 not found".encodeToByteArray()
@@ -332,6 +350,60 @@ class M3u8HelperTest {
         appendLine("#EXTINF:4.0,")
         appendLine("seg0.ts")
         appendLine("#EXT-X-ENDLIST")
+    }
+
+    /**
+     * An fMP4 low-latency edge: the map is already declared, the first
+     * complete segment is not. The recorder has to write the header before it
+     * waits, or the first fragment that appears is undecodable.
+     */
+    private fun partsOnlyMapPlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:9")
+        appendLine("#EXT-X-TARGETDURATION:4")
+        appendLine("#EXT-X-PART-INF:PART-TARGET=1.0")
+        appendLine("#EXT-X-MAP:URI=\"init.mp4\"")
+        appendLine("#EXT-X-PART:DURATION=1.0,URI=\"part0.m4s\"")
+        appendLine("#EXT-X-PRELOAD-HINT:TYPE=PART,URI=\"part1.m4s\"")
+    }
+
+    /** An append-only event stream; segments are added but never removed. */
+    private fun eventPlaylist(
+        segmentCount: Int = 2,
+        endlist: Boolean = false,
+        firstSegment: String = "seg0.ts",
+    ): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:3")
+        appendLine("#EXT-X-TARGETDURATION:4")
+        appendLine("#EXT-X-PLAYLIST-TYPE:EVENT")
+        appendLine("#EXT-X-MEDIA-SEQUENCE:0")
+        val names = listOf(firstSegment) + (1 until segmentCount).map { "seg$it.ts" }
+        for (name in names) {
+            appendLine("#EXTINF:4.0,")
+            appendLine(name)
+        }
+        if (endlist) appendLine("#EXT-X-ENDLIST")
+    }
+
+    /** A sliding live window: no type, no end, segments leave the front. */
+    private fun livePlaylist(targetDuration: String? = "6"): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:3")
+        if (targetDuration != null) appendLine("#EXT-X-TARGETDURATION:$targetDuration")
+        appendLine("#EXT-X-MEDIA-SEQUENCE:7")
+        appendLine("#EXTINF:6.0,")
+        appendLine("seg0.ts")
+    }
+
+    /** VOD by declaration: RFC 8216 4.3.3.4 says it cannot change. */
+    private fun vodTypePlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:3")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-PLAYLIST-TYPE:VOD")
+        appendLine("#EXTINF:10.0,")
+        appendLine("/event/seg0.ts")
     }
 
     private fun ByteArray.toHex(): String = joinToString("") {
@@ -707,5 +779,109 @@ class M3u8HelperTest {
             requireAudio = false,
         )
         assertEquals("http://$host/a/b/seg0.ts", plain.segmentIdentity(0))
+    }
+
+    private suspend fun hsl(path: String) = M3u8Helper2.hslLazy(
+        M3u8Helper.M3u8Stream("http://$host$path"),
+        requireAudio = false,
+    )
+
+    @Test
+    fun hslLazyExposesTheSnapshotCompletionFlags() = runBlocking {
+        val vod = hsl("/a/b/index.m3u8")
+        assertTrue(vod.hasEndlist(), "ENDLIST tag not reported")
+        assertNull(vod.playlistType(), "untyped VOD playlist reported a type")
+        assertEquals(10.0, vod.targetDurationSeconds(), 0.0001)
+        assertEquals("http://$host/a/b/index.m3u8", vod.mediaPlaylistUrl())
+
+        val event = hsl("/event/index.m3u8")
+        assertFalse(event.hasEndlist(), "an unfinished event has no ENDLIST")
+        assertEquals(M3u8Helper2.HlsPlaylistType.EVENT, event.playlistType())
+        assertEquals(4.0, event.targetDurationSeconds(), 0.0001)
+    }
+
+    @Test
+    fun feedKindSeparatesFinalFromGrowingPlaylists() = runBlocking {
+        assertEquals(M3u8Helper2.HlsFeedKind.FINAL, M3u8Helper2.feedKind(hsl("/a/b/index.m3u8")))
+        // VOD by declaration cannot change, ENDLIST or not.
+        assertEquals(M3u8Helper2.HlsFeedKind.FINAL, M3u8Helper2.feedKind(hsl("/vod-type/index.m3u8")))
+        assertEquals(
+            M3u8Helper2.HlsFeedKind.APPEND_ONLY,
+            M3u8Helper2.feedKind(hsl("/event/index.m3u8")),
+        )
+        assertEquals(M3u8Helper2.HlsFeedKind.LIVE, M3u8Helper2.feedKind(hsl("/live/index.m3u8")))
+    }
+
+    @Test
+    fun pollDelayFollowsTheTargetDurationWithClamps() = runBlocking {
+        // One target duration is the spec's minimum wait between reloads.
+        assertEquals(4_000L, M3u8Helper2.pollDelayMillis(hsl("/event/index.m3u8")))
+        assertEquals(10_000L, M3u8Helper2.pollDelayMillis(hsl("/a/b/index.m3u8")))
+        // A missing target duration falls back to a sane default.
+        assertEquals(6_000L, M3u8Helper2.pollDelayMillis(hsl("/live/no-target.m3u8")))
+        // Neither a lying small value nor an absurd large one may skew polling.
+        assertEquals(1_000L, M3u8Helper2.pollDelayMillis(hsl("/live/fast.m3u8")))
+        assertEquals(30_000L, M3u8Helper2.pollDelayMillis(hsl("/live/slow.m3u8")))
+    }
+
+    @Test
+    fun hslLazyReturnsAWaitableEmptySnapshotForAnFmp4LiveEdge() = runBlocking {
+        val data = M3u8Helper2.hslLazyForRecording(
+            M3u8Helper.M3u8Stream("http://$host/ll/parts-map.m3u8"),
+            requireAudio = false,
+        )
+
+        // No complete segment yet, but the map is already known: the recorder
+        // writes the header now and appends fragments as they appear.
+        assertEquals(0, data.size)
+        assertFalse(data.hasEndlist())
+        assertEquals(M3u8Helper2.HlsSegmentFormat.FMP4, data.segmentFormat())
+        assertEquals("http://$host/ll/init.mp4", data.initializationSegment()?.url)
+        assertEquals("http://$host/ll/parts-map.m3u8", data.mediaPlaylistUrl())
+        assertContentEquals(initSegment, data.resolveInitialization())
+    }
+
+    @Test
+    fun verifyAppendOnlyAcceptsGrowth() = runBlocking {
+        val previous = hsl("/event/index.m3u8")
+        val refreshed = hsl("/event/three.m3u8")
+
+        M3u8Helper2.verifyAppendOnly(previous, refreshed)
+
+        assertEquals(3, refreshed.size)
+        assertEquals(2, previous.size)
+    }
+
+    @Test
+    fun verifyAppendOnlyRejectsARewrittenSegment() = runBlocking {
+        val previous = hsl("/event/index.m3u8")
+        val rewritten = hsl("/event/rewritten.m3u8")
+
+        val failure = assertFailsWith<IllegalStateException> {
+            M3u8Helper2.verifyAppendOnly(previous, rewritten)
+        }
+        assertTrue("rewrote segment 0" in failure.message.orEmpty(), failure.message.orEmpty())
+    }
+
+    @Test
+    fun verifyAppendOnlyRejectsALostSegment() = runBlocking {
+        val previous = hsl("/event/index.m3u8")
+        val short = hsl("/event/short.m3u8")
+
+        val failure = assertFailsWith<IllegalStateException> {
+            M3u8Helper2.verifyAppendOnly(previous, short)
+        }
+        assertTrue("lost 1 segments" in failure.message.orEmpty(), failure.message.orEmpty())
+    }
+
+    @Test
+    fun verifyAppendOnlyRejectsAChangedMap() = runBlocking {
+        val previous = hsl("/fmp4/index.m3u8")
+        val changed = hsl("/fmp4/other-map.m3u8")
+
+        val failure = assertFailsWith<IllegalStateException> {
+            M3u8Helper2.verifyAppendOnly(previous, changed)
+        }
+        assertTrue("#EXT-X-MAP" in failure.message.orEmpty(), failure.message.orEmpty())
     }
 }
