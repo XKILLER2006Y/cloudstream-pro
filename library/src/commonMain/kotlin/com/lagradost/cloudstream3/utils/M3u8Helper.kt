@@ -2,12 +2,15 @@ package com.lagradost.cloudstream3.utils
 
 import com.lagradost.api.Log
 import com.lagradost.cloudstream3.ErrorLoadingException
+import com.lagradost.cloudstream3.InternalAPI
 import com.lagradost.cloudstream3.app
 import dev.whyoleg.cryptography.CryptographyProvider
 import dev.whyoleg.cryptography.DelicateCryptographyApi
 import dev.whyoleg.cryptography.algorithms.AES
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.pow
 
 /** backwards api surface */
@@ -77,16 +80,19 @@ object M3u8Helper2 {
             }
     }
 
-    private val ENCRYPTION_DETECTION_REGEX = Regex("""#EXT-X-KEY:.*?\bMETHOD=([^,]+)""")
-    private val ENCRYPTION_URL_IV_REGEX =
-        Regex("""#EXT-X-KEY:.*?\bMETHOD=([^,]+).*?\bURI="([^"]+)".*?(?:,IV=([^\s,]+))?""")
-    private val QUALITY_REGEX =
-        Regex("""#EXT-X-STREAM-INF:(?:(?:.*?(?:RESOLUTION=\d+x(\d+)).*?\s+(.*))|(?:.*?\s+(.*)))""")
     private val TS_EXTENSION_REGEX =
         Regex("""#EXTINF:(([0-9]*[.])?[0-9]+|).*\n(.+?\n)""") // fuck it we ball, who cares about the type anyways
-    private val KEY_METHOD_REGEX = Regex("""METHOD=([^,]+)""")
-    private val KEY_URI_REGEX = Regex("""URI="?([^",]+)"?""")
-    private val KEY_IV_REGEX = Regex("""IV=([^,\s]+)""")
+    // HLS attribute lists are `TAG:ATTR=VALUE,ATTR=VALUE`; anchoring on the
+    // separator keeps `METHOD=` or `URI=` inside another attribute's value
+    // (a query string, for example) from being read as the tag's own field.
+    private val KEY_METHOD_REGEX = Regex("""(?:^|,)\s*METHOD=([^,]+)""")
+    private val KEY_URI_REGEX = Regex("""(?:^|,)\s*URI="?([^",]+)"?""")
+    private val KEY_IV_REGEX = Regex("""(?:^|,)\s*IV="?([^",\s]+)"?""")
+    private val KEY_FORMAT_REGEX = Regex("""(?:^|,)\s*KEYFORMAT="?([^",]+)"?""")
+
+    // Attributes of a #EXT-X-MAP line, per RFC 8216 4.3.2.5.
+    private val INIT_URI_REGEX = Regex("""(?:^|,)\s*URI="?([^",]+)"?""")
+    private val INIT_BYTERANGE_REGEX = Regex("""(?:^|,)\s*BYTERANGE="?(\d+)(?:@(\d+))?"?""")
 
     private fun absoluteExtensionDetermination(url: String): String? {
         val split = url.split("/")
@@ -96,7 +102,7 @@ object M3u8Helper2 {
         } else null
     }
 
-    private fun toBytes16Big(n: Int): ByteArray {
+    internal fun toBytes16Big(n: Int): ByteArray {
         return ByteArray(16) {
             val fixed = n / 256.0.pow((15 - it))
             (maxOf(0, fixed.toInt()) % 256).toByte()
@@ -187,6 +193,47 @@ object M3u8Helper2 {
         val time: Double?,
     )
 
+    /**
+     * The container the concatenated segments of a media playlist form.
+     *
+     * The name matters: a concatenation of MPEG-TS segments is a valid .ts and
+     * no player opens it as .mp4, and a concatenation of fMP4 fragments is only
+     * an .mp4 once its init segment is written in front of it.
+     */
+    @InternalAPI
+    enum class HlsSegmentFormat(val extension: String) {
+        MPEG_TS("ts"),
+        FMP4("mp4"),
+    }
+
+    /** `BYTERANGE="<length>[@<offset>]"`; the offset defaults to the previous range's end. */
+    @InternalAPI
+    data class ByteRange(val length: Long, val offset: Long? = null)
+
+    /**
+     * The `#EXT-X-MAP` header of an fMP4 playlist. Holds everything that makes
+     * the fragments decodable (ftyp, moov), so it is fetched once and written
+     * before segment 0.
+     */
+    @InternalAPI
+    data class InitializationSegment(
+        val url: String,
+        val byteRange: ByteRange? = null,
+    )
+
+    /**
+     * The `#EXT-X-KEY` in effect for a run of segments. HLS keys rotate by
+     * placing a new key tag in the playlist, so the key is a per-segment
+     * property, not a per-download one. The key bytes are fetched lazily and
+     * cached by URL when a segment is resolved.
+     */
+    internal data class SegmentKeySpec(
+        val url: String,
+        /** Explicit IV from the key tag; null means the media sequence number. */
+        val iv: ByteArray?,
+        val headers: Map<String, String>,
+    )
+
     data class LazyHlsDownloadData(
         private val encryptionData: ByteArray,
         private val encryptionIv: ByteArray,
@@ -195,6 +242,64 @@ object M3u8Helper2 {
         val relativeUrl: String,
         val headers: Map<String, String>,
     ) {
+        /**
+         * Decided while parsing; the writer names the file from this.
+         *
+         * The download plan is exposed as functions, not properties, so its
+         * public surface is a single @InternalAPI declaration per value. The
+         * ABI validator excludes those, keeping the plugin SDK unchanged.
+         */
+        private var detectedFormat: HlsSegmentFormat = HlsSegmentFormat.MPEG_TS
+        private var initSegment: InitializationSegment? = null
+        private var mediaSequence: Long = 0L
+        private var segmentByteRanges: List<ByteRange?> = emptyList()
+        private var segmentKeySpecs: List<SegmentKeySpec?> = emptyList()
+        private var initKeySpec: SegmentKeySpec? = null
+        private var initMediaSequence: Long = 0L
+        // Key bytes are shared by every segment under the same key tag; a
+        // mutex keeps parallel resolvers from fetching the same URI twice.
+        private val keyBytesByUrl = mutableMapOf<String, ByteArray>()
+        private val keyMutex = Mutex()
+
+        @InternalAPI
+        fun segmentFormat(): HlsSegmentFormat = detectedFormat
+
+        @InternalAPI
+        fun initializationSegment(): InitializationSegment? = initSegment
+
+        internal fun configure(
+            format: HlsSegmentFormat,
+            initSegment: InitializationSegment?,
+            byteRanges: List<ByteRange?>,
+            firstMediaSequence: Long,
+            segmentKeys: List<SegmentKeySpec?> = emptyList(),
+            initializationKey: SegmentKeySpec? = null,
+            initializationMediaSequence: Long = firstMediaSequence,
+        ) {
+            detectedFormat = format
+            this.initSegment = initSegment
+            segmentByteRanges = byteRanges
+            mediaSequence = firstMediaSequence
+            segmentKeySpecs = segmentKeys
+            initKeySpec = initializationKey
+            initMediaSequence = initializationMediaSequence
+        }
+
+        private suspend fun fetchKey(spec: SegmentKeySpec): ByteArray = keyMutex.withLock {
+            keyBytesByUrl[spec.url] ?: run {
+                val response = app.get(spec.url, headers = spec.headers)
+                val bytes = response.body.use { body ->
+                    if (response.code in 200..299) body.bytes() else byteArrayOf()
+                }
+                if (bytes.size != 16) {
+                    throw ErrorLoadingException(
+                        "Invalid HLS key (code=${response.code}, bytes=${bytes.size}) for ${spec.url}"
+                    )
+                }
+                keyBytesByUrl[spec.url] = bytes
+                bytes
+            }
+        }
 
         val size get() = allTsLinks.size
 
@@ -250,9 +355,16 @@ object M3u8Helper2 {
         suspend fun resolveLink(index: Int): ByteArray {
             if (index < 0 || index >= size) throw IllegalArgumentException("index must be in the bounds of the ts")
             val ts = allTsLinks[index]
+            val range = segmentByteRanges.getOrNull(index)
+            val requestHeaders = if (range == null) {
+                headers
+            } else {
+                val start = range.offset ?: 0L
+                headers + ("Range" to "bytes=$start-${start + range.length - 1}")
+            }
 
-            val tsResponse = app.get(ts.url, headers = headers)
-            val tsData = tsResponse.body.use { body ->
+            val tsResponse = app.get(ts.url, headers = requestHeaders)
+            var tsData = tsResponse.body.use { body ->
                 if (tsResponse.code in listOf(401, 403, 404, 410)) {
                     throw TerminalHttpException(tsResponse.code)
                 }
@@ -260,15 +372,125 @@ object M3u8Helper2 {
             }
             if (tsData.isEmpty()) throw ErrorLoadingException("no data")
 
-            // Some sources respond with "error 404" or similar, this checks for small responses that
-            // looks like ASCII
-            if (tsData.size < 128 && tsData.all { it >= 0 }) throw ErrorLoadingException("ASCII found instead of data")
-
-            return if (isEncrypted) {
-                getDecrypted(encryptionData, tsData, encryptionIv, index)
-            } else {
-                tsData
+            if (range != null) {
+                if (range.length > Int.MAX_VALUE) throw ErrorLoadingException("byte range too large")
+                val start = (range.offset ?: 0L).coerceAtLeast(0L)
+                // A 206 means the body is already the window; a 200 means the
+                // server ignored Range and sent the whole resource.
+                val honoredRange = tsResponse.code == 206
+                if (honoredRange) {
+                    // Only trim if the server returned more than asked for.
+                    if (tsData.size > range.length) {
+                        tsData = tsData.copyOfRange(0, range.length.toInt())
+                    }
+                } else {
+                    if (start >= tsData.size) throw ErrorLoadingException("byte range outside response")
+                    val end = (start + range.length).coerceAtMost(tsData.size.toLong())
+                    tsData = tsData.copyOfRange(start.toInt(), end.toInt())
+                }
+                if (tsData.size.toLong() != range.length) {
+                    throw ErrorLoadingException("short byte range ${tsData.size}/${range.length}")
+                }
             }
+
+            // Some sources respond with "error 404" or similar, this checks for small responses that
+            // looks like ASCII. A 206 window is the segment itself and may be small,
+            // so only the full-body case is checked.
+            val rangeHonored = range != null && tsResponse.code == 206
+            if (!rangeHonored && tsData.size < 128 && tsData.all { it >= 0 }) {
+                throw ErrorLoadingException("ASCII found instead of data")
+            }
+
+            val keySpec = segmentKeySpecs.getOrNull(index)
+            val key = when {
+                keySpec != null -> fetchKey(keySpec)
+                segmentKeySpecs.isEmpty() && isEncrypted && encryptionData.isNotEmpty() -> encryptionData
+                else -> null
+            }
+            if (key == null) return tsData
+
+            // RFC 8216 4.3.2.4: without an IV attribute the media sequence
+            // number of the segment is the IV. The legacy index+1 path stays
+            // available to getDecrypted callers, but the parser knows the real
+            // sequence here.
+            val iv = keySpec?.iv
+                ?: if (keySpec != null) {
+                    toBytes16Big((mediaSequence + index).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                } else {
+                    encryptionIv
+                }
+            return getDecrypted(key, tsData, iv, index)
+        }
+
+        /**
+         * Fetches the init segment that has to be written before segment 0.
+         * Returns null for a playlist without one, so the caller handles
+         * MPEG-TS and a missing header the same way.
+         */
+        @InternalAPI
+        suspend fun resolveInitialization(): ByteArray? {
+            val header = initSegment ?: return null
+            val range = header.byteRange
+            val requestHeaders = if (range == null) {
+                headers
+            } else {
+                val start = range.offset ?: 0L
+                headers + ("Range" to "bytes=$start-${start + range.length - 1}")
+            }
+
+            val response = app.get(header.url, headers = requestHeaders)
+            var data = response.body.use { body ->
+                if (response.code in listOf(401, 403, 404, 410)) {
+                    throw TerminalHttpException(response.code)
+                }
+                body.bytes()
+            }
+
+            if (data.isEmpty()) throw ErrorLoadingException("no init segment data")
+            // Same guard as segments: an error page is small and printable. A 206
+            // body is already the requested window, so it is trusted as binary;
+            // the full-body case is checked before any slicing because the window
+            // of a legitimate binary header can be all positive bytes on its own.
+            val honoredRange = response.code == 206
+            if (!honoredRange && data.size < 128 && data.all { it >= 0 }) {
+                throw ErrorLoadingException("ASCII found instead of init segment data")
+            }
+
+            if (range != null) {
+                if (range.length > Int.MAX_VALUE) throw ErrorLoadingException("init segment byte range too large")
+                val start = (range.offset ?: 0L).coerceAtLeast(0L)
+                if (honoredRange) {
+                    if (data.size > range.length) {
+                        data = data.copyOfRange(0, range.length.toInt())
+                    }
+                } else {
+                    if (start >= data.size) throw ErrorLoadingException("init segment byte range outside response")
+                    val end = (start + range.length).coerceAtMost(data.size.toLong())
+                    data = data.copyOfRange(start.toInt(), end.toInt())
+                }
+                if (data.isEmpty() || data.size.toLong() != range.length) {
+                    throw ErrorLoadingException("empty init segment byte range")
+                }
+            }
+
+            // The map is encrypted by the key of the segments that reference
+            // it, and the reference player decrypts it with the first segment's
+            // IV. Without an explicit IV that is the media sequence.
+            val keySpec = initKeySpec
+            val key = when {
+                keySpec != null -> fetchKey(keySpec)
+                segmentKeySpecs.isEmpty() && isEncrypted && encryptionData.isNotEmpty() -> encryptionData
+                else -> null
+            }
+            if (key == null) return data
+
+            val iv = keySpec?.iv
+                ?: if (keySpec != null) {
+                    toBytes16Big(initMediaSequence.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                } else {
+                    encryptionIv
+                }
+            return getDecrypted(key, data, iv, 0)
         }
     }
 
@@ -299,6 +521,108 @@ object M3u8Helper2 {
         } catch (_: Throwable) {
             ivString.encodeToByteArray()
         }
+    }
+
+    /** `#EXT-X-BYTERANGE:<length>[@<offset>]`; a missing offset chains from the previous range. */
+    private fun parseByteRange(value: String): ByteRange? {
+        val parts = value.trim().split('@', limit = 2)
+        val length = parts.getOrNull(0)?.toLongOrNull() ?: return null
+        if (length <= 0L) return null
+        val offset = parts.getOrNull(1)?.toLongOrNull()
+        if (offset != null && offset < 0L) return null
+        return ByteRange(length = length, offset = offset)
+    }
+
+    /** Key requests keep credentials only when the key lives on the playlist host. */
+    private fun keyHeadersFor(
+        playlistStream: M3u8Helper.M3u8Stream,
+        keyUrl: String,
+    ): Map<String, String> {
+        val streamHost = extractHostLower(playlistStream.streamUrl)
+        val keyHost = extractHostLower(keyUrl)
+        return if (streamHost != null && keyHost != null && streamHost == keyHost) {
+            playlistStream.headers
+        } else {
+            playlistStream.headers.filterKeys { k ->
+                !k.equals("authorization", ignoreCase = true) && !k.equals("cookie", ignoreCase = true)
+            }
+        }
+    }
+
+    /**
+     * Parses one `#EXT-X-KEY` tag into the key that applies to the segments
+     * after it. `METHOD=NONE` clears the key. Anything that is not identity
+     * AES-128 is refused here: sample-level encryption and DRM key formats
+     * cannot be decrypted by the whole-segment AES-CBC path, and pretending
+     * otherwise writes a corrupt file.
+     */
+    private fun parseKeyLine(
+        line: String,
+        playlistStream: M3u8Helper.M3u8Stream,
+    ): SegmentKeySpec? {
+        val attributes = line.substringAfter("#EXT-X-KEY:").trimStart()
+        val method = KEY_METHOD_REGEX.find(attributes)?.groupValues?.getOrNull(1)?.trim()
+        if (method.isNullOrBlank()) throw ErrorLoadingException("EXT-X-KEY without METHOD")
+        if (method.equals("NONE", ignoreCase = true)) return null
+        if (!method.equals("AES-128", ignoreCase = true)) {
+            throw UnsupportedOperationException(
+                "HLS encryption method $method cannot be downloaded; only AES-128 is supported"
+            )
+        }
+
+        val keyFormat = KEY_FORMAT_REGEX.find(attributes)?.groupValues?.getOrNull(1)?.trim()
+        if (!keyFormat.isNullOrBlank() && !keyFormat.equals("identity", ignoreCase = true)) {
+            throw UnsupportedOperationException(
+                "HLS KEYFORMAT $keyFormat is not supported; only identity AES-128 keys can be downloaded"
+            )
+        }
+
+        val uri = KEY_URI_REGEX.find(attributes)?.groupValues?.getOrNull(1)?.trim()
+        if (uri.isNullOrBlank()) throw ErrorLoadingException("EXT-X-KEY without URI")
+
+        val rawIv = KEY_IV_REGEX.find(attributes)?.groupValues?.getOrNull(1)?.trim()
+        val iv = if (rawIv.isNullOrBlank()) {
+            null
+        } else {
+            parseHlsIv(rawIv).takeIf { it.size == 16 }
+                ?: throw ErrorLoadingException("Invalid HLS IV in EXT-X-KEY")
+        }
+
+        val keyUrl = resolveUrl(playlistStream.streamUrl, uri)
+        return SegmentKeySpec(
+            url = keyUrl,
+            iv = iv,
+            headers = keyHeadersFor(playlistStream, keyUrl),
+        )
+    }
+
+    /** `#EXT-X-MAP` header; null when the tag has no URI and cannot be fetched. */
+    private fun parseMapLine(
+        line: String,
+        playlistUrl: String,
+    ): InitializationSegment? {
+        val attributes = line.substringAfter("#EXT-X-MAP:").trimStart()
+        val uri = INIT_URI_REGEX.find(attributes)?.groupValues?.getOrNull(1)?.trim()
+        val range = INIT_BYTERANGE_REGEX.find(attributes)?.let { match ->
+            val length = match.groupValues[1].toLongOrNull()
+            val offset = match.groupValues[2].toLongOrNull()
+            if (length == null || length <= 0L || (offset != null && offset < 0L)) {
+                null
+            } else {
+                ByteRange(length = length, offset = offset)
+            }
+        }
+
+        if (uri == null) {
+            // A map without a URI cannot be fetched, and keeping it would name
+            // an fMP4 file that has no header to write.
+            Log.w(TAG, "Ignoring #EXT-X-MAP without a URI in $playlistUrl")
+            return null
+        }
+        return InitializationSegment(
+            url = resolveUrl(playlistUrl, uri),
+            byteRange = range,
+        )
     }
 
     @Throws
@@ -390,85 +714,139 @@ object M3u8Helper2 {
 
         // This is already a "Media Segments" file
 
-        // Encryption, this is because crunchy uses it
-        var encryptionIv = byteArrayOf()
-        var encryptionData = byteArrayOf()
-
-        val keyLine = playlistResponse.lineSequence().firstOrNull { it.startsWith("#EXT-X-KEY:") }
-        val encryptionState: Boolean
-
-        if (keyLine != null && !keyLine.contains("METHOD=NONE")) {
-            val method = KEY_METHOD_REGEX.find(keyLine)?.groupValues?.getOrNull(1)
-            val uri = KEY_URI_REGEX.find(keyLine)?.groupValues?.getOrNull(1)
-            val rawIv = KEY_IV_REGEX.find(keyLine)?.groupValues?.getOrNull(1)
-
-            if (!method.isNullOrBlank() && !uri.isNullOrBlank()) {
-                val encryptionUrl = resolveUrl(playlistStream.streamUrl, uri)
-                encryptionIv = if (!rawIv.isNullOrBlank()) parseHlsIv(rawIv) else byteArrayOf()
-                val streamHost = extractHostLower(playlistStream.streamUrl)
-                val keyHost = extractHostLower(encryptionUrl)
-                val keyHeaders = if (streamHost != null && keyHost != null && streamHost == keyHost) {
-                    playlistStream.headers
-                } else {
-                    playlistStream.headers.filterKeys { k ->
-                        !k.equals("authorization", ignoreCase = true) && !k.equals("cookie", ignoreCase = true)
-                    }
-                }
-                val encryptionKeyResponse = app.get(encryptionUrl, headers = keyHeaders)
-                val keyBytes = encryptionKeyResponse.body.use { body ->
-                    if (encryptionKeyResponse.code in 200..299) body.bytes() else byteArrayOf()
-                }
-                if (keyBytes.size == 16) {
-                    encryptionState = true
-                    encryptionData = keyBytes
-                } else {
-                    Log.w(
-                        TAG,
-                        "Invalid HLS key response (code=${encryptionKeyResponse.code}, bytes=${keyBytes.size}) for $encryptionUrl"
-                    )
-                    encryptionState = false
-                    encryptionData = byteArrayOf()
-                }
-            } else {
-                encryptionState = false
-            }
-        } else {
-            encryptionState = false
-        }
-
+        // Keys rotate by adding a new #EXT-X-KEY tag; each segment carries the
+        // key in effect when it was listed. A single pass collects segments,
+        // byte ranges, and key tags in playlist order so rotation cannot be
+        // flattened into "the first key applies to everything".
         val relativeUrl = getParentLink(playlistStream.streamUrl)
+        val mediaSequence = playlistResponse.lineSequence()
+            .firstOrNull { it.trim().startsWith("#EXT-X-MEDIA-SEQUENCE:") }
+            ?.substringAfter(':')
+            ?.trim()
+            ?.toLongOrNull()
+            ?: 0L
+
         val allTsList = mutableListOf<TsLink>()
-        val playlistLines = playlistResponse.lines()
-        var lineIdx = 0
-        while (lineIdx < playlistLines.size) {
-            val line = playlistLines[lineIdx].trim()
-            if (line.startsWith("#EXTINF:")) {
-                val timeStr = line.substringAfter("#EXTINF:").substringBefore(",").trim()
-                val time = timeStr.toDoubleOrNull()
-                var nextLineIndex = lineIdx + 1
-                while (nextLineIndex < playlistLines.size) {
-                    val nextLine = playlistLines[nextLineIndex].trim()
-                    if (nextLine.isNotEmpty() && !nextLine.startsWith("#")) {
-                        val url = resolveUrl(playlistStream.streamUrl, nextLine)
+        val byteRanges = mutableListOf<ByteRange?>()
+        val segmentKeys = mutableListOf<SegmentKeySpec?>()
+        // A range without an offset continues where the previous sub-range of
+        // the same resource ended; track it per URL per RFC 8216 4.4.4.2.
+        val rangeEndByUrl = mutableMapOf<String, Long>()
+        var pendingByteRange: ByteRange? = null
+        var pendingDuration: Double? = null
+        var currentKey: SegmentKeySpec? = null
+        var currentMap: InitializationSegment? = null
+        // The writer emits exactly one header, before segment 0, so the only
+        // map that can be honoured is the one segment 0 uses. Its key may be
+        // declared after the map tag, so the key and the media sequence are
+        // captured when segment 0 is listed.
+        var firstMap: InitializationSegment? = null
+        var firstMapKey: SegmentKeySpec? = null
+        var firstMapMediaSequence: Long = 0L
+        var changedInitialization = false
+        var sawLowLatencyPart = false
+
+        for (rawLine in playlistResponse.lines()) {
+            val line = rawLine.trim()
+            when {
+                line.isEmpty() -> Unit
+                line.startsWith("#EXT-X-KEY:") -> currentKey = parseKeyLine(line, playlistStream)
+                line.startsWith("#EXT-X-MAP:") ->
+                    currentMap = parseMapLine(line, playlistStream.streamUrl)
+                line.startsWith("#EXT-X-BYTERANGE:") -> {
+                    pendingByteRange = parseByteRange(line.substringAfter(':'))
+                }
+                line.startsWith("#EXTINF:") -> {
+                    pendingDuration = line.substringAfter("#EXTINF:")
+                        .substringBefore(',')
+                        .trim()
+                        .toDoubleOrNull()
+                }
+                line.startsWith("#EXT-X-PART:") ||
+                    line.startsWith("#EXT-X-PART-INF:") ||
+                    line.startsWith("#EXT-X-PRELOAD-HINT:") -> {
+                    // Parts are redundant once the full segment is listed; a
+                    // part-only playlist has no stable media to write to a
+                    // file, which the empty-playlist check below reports.
+                    sawLowLatencyPart = true
+                }
+                line.startsWith("#") -> Unit
+                else -> {
+                    val time = pendingDuration
+                    if (time != null) {
+                        if (allTsList.isEmpty()) {
+                            firstMap = currentMap
+                            firstMapKey = currentKey
+                            firstMapMediaSequence = mediaSequence
+                        } else if (currentMap != firstMap) {
+                            // A different map means the segments do not share a
+                            // header, and one output file cannot carry two.
+                            changedInitialization = true
+                        }
+                        val url = resolveUrl(playlistStream.streamUrl, line)
+                        val range = pendingByteRange?.let { raw ->
+                            val offset = raw.offset ?: (rangeEndByUrl[url] ?: 0L)
+                            val resolved = ByteRange(length = raw.length, offset = offset)
+                            rangeEndByUrl[url] = offset + raw.length
+                            resolved
+                        }
                         allTsList.add(TsLink(url = url, time = time))
-                        lineIdx = nextLineIndex
-                        break
+                        byteRanges.add(range)
+                        segmentKeys.add(currentKey)
                     }
-                    nextLineIndex++
+                    // A URI consumes both pending tags even when it is not a
+                    // media segment, so neither can leak onto the next one.
+                    pendingDuration = null
+                    pendingByteRange = null
                 }
             }
-            lineIdx++
         }
 
-        if (allTsList.isEmpty()) throw IllegalStateException("M3u8 must contains TS files")
+        if (allTsList.isEmpty()) {
+            if (sawLowLatencyPart) {
+                throw UnsupportedOperationException(
+                    "Low-latency HLS playlist has no complete segments to download; " +
+                        "wait for the stream to finish or use a source with a VOD playlist"
+                )
+            }
+            throw IllegalStateException("M3u8 must contains TS files")
+        }
+
+        if (changedInitialization) {
+            throw UnsupportedOperationException(
+                "HLS playlist changes #EXT-X-MAP mid-stream; a single output file " +
+                    "cannot carry more than one initialization section"
+            )
+        }
+
+        // The map that makes segment 0 decodable. RFC 8216 §4.3.2.5: a map
+        // applies to every segment that follows it, so the one in effect before
+        // segment 0 is the header of the file.
+        val initSegment = firstMap
+        val detectedFormat =
+            if (initSegment != null) HlsSegmentFormat.FMP4 else HlsSegmentFormat.MPEG_TS
+        val initKey = if (initSegment != null) firstMapKey else null
+        val encryptionState = segmentKeys.any { it != null } || initKey != null
 
         return LazyHlsDownloadData(
-            encryptionData = encryptionData,
-            encryptionIv = encryptionIv,
+            // Key bytes are fetched per segment from the parsed specs; the
+            // constructor fields remain for hand-built instances and ABI.
+            encryptionData = byteArrayOf(),
+            encryptionIv = byteArrayOf(),
             isEncrypted = encryptionState,
             allTsLinks = allTsList,
             relativeUrl = relativeUrl,
-            headers = playlistStream.headers
-        )
+            headers = playlistStream.headers,
+        ).also {
+            it.configure(
+                format = detectedFormat,
+                initSegment = initSegment,
+                byteRanges = byteRanges,
+                firstMediaSequence = mediaSequence,
+                segmentKeys = segmentKeys,
+                initializationKey = initKey,
+                initializationMediaSequence = firstMapMediaSequence,
+            )
+        }
     }
 }

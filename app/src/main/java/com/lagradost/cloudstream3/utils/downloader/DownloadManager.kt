@@ -242,6 +242,9 @@ object VideoDownloadManager {
         return StreamData(fileLength, file)
     }
 
+    /** A contiguous written position: the fragment count and its byte offset in one value. */
+    private data class HlsWriteMark(val segment: Int, val bytes: Long)
+
     /** This class handles the notifications, as well as the relevant key */
     data class DownloadMetaData(
         private val id: Int?,
@@ -259,17 +262,30 @@ object VideoDownloadManager {
         @Volatile
         private var internalType: DownloadType = DownloadType.IsPending,
         val isHLS : Boolean,
+        /** Decided by the playlist parser; names the file and gates the header write. */
+        var hlsFormat: M3u8Helper2.HlsSegmentFormat = M3u8Helper2.HlsSegmentFormat.MPEG_TS,
         // how many segments that we have downloaded
         var hlsProgress: Int = 0,
         // how many segments that exist
         var hlsTotal: Int? = null,
-        // this is how many segments that has been written to the file
-        // will always be <= hlsProgress as we may keep some in a buffer
-        var hlsWrittenProgress: Int = 0,
-
+        // A hash per segment URL. updateFileInfo persists the hash of the next
+        // segment so a refreshed playlist invalidates a stale resume.
+        var hlsSegmentKeys: List<String> = emptyList(),
         // this is used for copy with metadata on how much we have downloaded for setKey
         private var downloadFileInfoTemplate: DownloadedFileInfo? = null
     ) : Closeable {
+        // Read as a pair: a segment index and a byte offset taken at different
+        // moments would place a resume after a fragment that was never fully
+        // written, and appending there duplicates bytes on disk.
+        @Volatile
+        private var hlsWriteMark = HlsWriteMark(segment = 0, bytes = 0)
+
+        // this is how many segments that has been written to the file
+        // will always be <= hlsProgress as we may keep some in a buffer
+        val hlsWrittenProgress: Int get() = hlsWriteMark.segment
+        // how many contiguous bytes have been written, the init segment
+        // included; this is the offset a resume must start at
+        val hlsWrittenBytes: Long get() = hlsWriteMark.bytes
         fun setResumeLength(length: Long) {
             bytesDownloaded = length
             bytesWritten = length
@@ -320,6 +336,9 @@ object VideoDownloadManager {
 
         private fun updateFileInfo() {
             if (id == null) return
+            // One read of the pair, so the persisted record describes a real
+            // position on disk even when a write lands mid-update.
+            val mark = hlsWriteMark
             downloadFileInfoTemplate?.let { template ->
                 /** This looks strange, but fixes an issue where we do an instant retry, and it fails immediately,
                  * eg. by turning off wifi */
@@ -347,7 +366,19 @@ object VideoDownloadManager {
                     template.copy(
                         linkHash = linkHash,
                         totalBytes = totalBytesValue,
-                        extraInfo = if (isHLS) hlsWrittenProgress.toString() else null
+                        // The segment index alone is not a resume point: the
+                        // format and the byte offset are what tell the next run
+                        // where the data on disk actually ends. v3 also carries
+                        // the hash of the next segment URL so a refreshed
+                        // playlist cannot append a different fragment at the
+                        // saved index. The v2 form stays readable for partials
+                        // written before the key was added.
+                        extraInfo = if (isHLS) {
+                            // The list holds keys, already hashed at parse time;
+                            // hashing again here would never match the validator.
+                            val nextKey = hlsSegmentKeys.getOrNull(mark.segment)
+                            "v3:${hlsFormat.extension}:${mark.segment}:${mark.bytes}:${nextKey ?: "-"}"
+                        } else null
                     )
                 )
             }
@@ -385,7 +416,7 @@ object VideoDownloadManager {
 
         fun onDelete() {
             bytesDownloaded = 0
-            hlsWrittenProgress = 0
+            hlsWriteMark = HlsWriteMark(segment = 0, bytes = 0)
             hlsProgress = 0
             if (id != null)
                 downloadDeleteEvent(id)
@@ -472,6 +503,7 @@ object VideoDownloadManager {
             if (type == DownloadType.IsDownloading) checkNotification()
         }
 
+        /** called whenever bytes are written to the disk */
         fun addBytesWritten(length: Long) {
             bytesWritten += length
         }
@@ -482,10 +514,30 @@ object VideoDownloadManager {
             addBytes(length)
         }
 
-        fun setWrittenSegment(segmentIndex: Int) {
-            hlsWrittenProgress = segmentIndex + 1
-            // in case of abort we need to save every written progress
+        /**
+         * Advances the resume mark after a contiguous region of `length` bytes
+         * ending with fragment `segmentIndex` landed on disk. The fragment
+         * count and the byte offset move in the same volatile write, so a
+         * persisted record can never point past the bytes actually written.
+         */
+        fun markHlsWrite(length: Long, segmentIndex: Int) {
+            hlsWriteMark = HlsWriteMark(
+                segment = segmentIndex + 1,
+                bytes = hlsWriteMark.bytes + length,
+            )
+            // Persist on every segment: the resume validator requires the saved
+            // byte length to equal the file length exactly, so a lagging record
+            // would make the next run distrust the file and restart from zero.
             updateFileInfo()
+        }
+
+        /**
+         * Places the mark at a resumed file's real end: `segment` fragments and
+         * `bytes` bytes are already there. Callers pass what they verified
+         * against the file length, not what a saved record claimed.
+         */
+        fun resetHlsMark(segment: Int, bytes: Long) {
+            hlsWriteMark = HlsWriteMark(segment = segment, bytes = bytes)
         }
     }
 
@@ -1070,7 +1122,7 @@ object VideoDownloadManager {
         name: String,
         folder: String,
         parentId: Int?,
-        startIndex: Int?,
+        record: HlsResumeRecord?,
         createNotificationCallback: (CreateNotificationMetadata) -> Unit,
         parallelConnections: Int = 3
     ): DownloadStatus = withContext(Dispatchers.IO) {
@@ -1084,10 +1136,9 @@ object VideoDownloadManager {
         )
         var fileStream: OutputStream? = null
         try {
-            val extension = "mp4"
-
-            // the start .ts index
-            var startAt = startIndex ?: 0
+            // the start segment index; reset below if the record does not
+            // describe the playlist that was just fetched
+            var startAt = record?.segment ?: 0
 
             // set up the file data
             val (baseFile, basePath) = context.getBasePath()
@@ -1100,17 +1151,58 @@ object VideoDownloadManager {
                 return@withContext DOWNLOAD_BAD_CONFIG
             }
 
+            // The playlist is parsed before the file is created, because the
+            // container the segments form decides the extension. An fMP4
+            // playlist only becomes an mp4 once its init segment is written in
+            // front of it, and a TS concatenation named .mp4 opens nowhere.
+            val m3u8 = M3u8Helper.M3u8Stream(
+                link.url, link.quality, link.headers.appendAndDontOverride(
+                    mapOf(
+                        "user-agent" to USER_AGENT,
+                    ) + if (link.referer.isNotBlank()) mapOf("referer" to link.referer) else emptyMap()
+                )
+            )
+
+            val items = M3u8Helper2.hslLazy(m3u8, selectBest = true, requireAudio = true)
+            metadata.hlsFormat = items.segmentFormat()
+            val segmentUrls = items.allTsLinks.map { it.url }
+            metadata.hlsSegmentKeys = segmentUrls.map(::hlsUrlKey)
+
+            // A v2/v3 record only places a resume when it still describes this
+            // playlist: the container must match, the segment must exist and,
+            // for v3, the next segment URL must match the one the writer saw.
+            // Anything else restarts.
+            val extension = items.segmentFormat().extension
+            val resumeRecord = record
+                ?.takeIf { it.extension == null || it.extension == extension }
+                ?.takeIf { isHlsResumeRecordValid(it, segmentUrls) }
+            if (resumeRecord == null) startAt = 0
+
             val displayName = getDisplayName(name, extension)
-            val stream =
-                setupStream(baseFile, name, folder, extension, startAt > 0)
+            // Existing partials from builds that named every HLS container
+            // ".mp4" are intentionally not adopted: their v1 record has no byte
+            // length, so appending would splice at an unknown offset. They are
+            // left on disk rather than deleted, because the same path may hold
+            // a completed download.
+            val hasRecord = resumeRecord != null
+            var stream = setupStream(baseFile, name, folder, extension, tryResume = hasRecord)
+
+            // A record that claims a different length than the file holds is
+            // not describing this file; appending would splice two byte
+            // streams at a boundary that never existed.
+            if (stream.resume && stream.startAt != resumeRecord?.bytes) {
+                stream.delete()
+                stream = setupStream(baseFile, name, folder, extension, false)
+            }
 
             if (!stream.resume) startAt = 0
-            fileStream = stream.open()
+            val output = stream.open()
+            fileStream = output
 
             // push the metadata
             metadata.setResumeLength(stream.startAt)
+            metadata.resetHlsMark(segment = startAt, bytes = stream.startAt)
             metadata.hlsProgress = startAt
-            metadata.hlsWrittenProgress = startAt
             metadata.type = DownloadType.IsPending
             metadata.setDownloadFileInfoTemplate(
                 DownloadedFileInfo(
@@ -1121,25 +1213,6 @@ object VideoDownloadManager {
                 )
             )
 
-            // do the initial get request to fetch the segments
-            val m3u8 = M3u8Helper.M3u8Stream(
-                link.url, link.quality, link.headers.appendAndDontOverride(
-                    mapOf(
-                        "user-agent" to USER_AGENT,
-                    ) + if (link.referer.isNotBlank()) mapOf("referer" to link.referer) else emptyMap()
-                )
-            )
-
-            val items = M3u8Helper2.hslLazy(m3u8, selectBest = true, requireAudio = true)
-
-            fun abortStopped(): DownloadStatus {
-                // We need to close before deleting the underlying stream file
-                fileStream.closeQuietly()
-                metadata.onDelete()
-                stream.delete()
-                return DOWNLOAD_STOPPED
-            }
-
             if (metadata.type == DownloadType.IsStopped) {
                 fileStream.closeQuietly()
                 metadata.onDelete()
@@ -1148,6 +1221,24 @@ object VideoDownloadManager {
             }
 
             metadata.hlsTotal = items.size
+
+            // ftyp and moov live in the init segment; fragments without it
+            // open in no player. A fresh fMP4 download without one is refused
+            // rather than written as a file that cannot play. Gated on the
+            // mark, not the segment index: a resume whose file holds only the
+            // header has segment zero next but the header already in place.
+            if (metadata.hlsWrittenBytes == 0L) {
+                val header = items.resolveInitialization()
+                if (header == null && items.segmentFormat() == M3u8Helper2.HlsSegmentFormat.FMP4) {
+                    throw IllegalStateException("fMP4 playlist without #EXT-X-MAP")
+                }
+                if (header != null) {
+                    output.write(header)
+                    metadata.addBytesWritten(header.size.toLong())
+                    metadata.markHlsWrite(length = header.size.toLong(), segmentIndex = -1)
+                }
+            }
+
             metadata.type = DownloadType.IsDownloading
 
             val currentMutex = Mutex()
@@ -1229,10 +1320,10 @@ object VideoDownloadManager {
 
                                 // directly write the bytes if you are first
                                 if (metadata.hlsWrittenProgress == index) {
-                                    fileStream.write(bytes)
+                                    output.write(bytes)
 
                                     metadata.addBytesWritten(segmentLength)
-                                    metadata.setWrittenSegment(index)
+                                    metadata.markHlsWrite(length = segmentLength, segmentIndex = index)
                                 } else {
                                     // no need to clone as there will be no modification of this bytearray
                                     pendingData[index] = bytes
@@ -1240,14 +1331,14 @@ object VideoDownloadManager {
 
                                 // write the cached bytes submitted by other threads
                                 while (true) {
-                                    val cache =
-                                        pendingData.remove(metadata.hlsWrittenProgress) ?: break
+                                    val next = metadata.hlsWrittenProgress
+                                    val cache = pendingData.remove(next) ?: break
                                     val cacheLength = cache.size.toLong()
 
-                                    fileStream.write(cache)
+                                    output.write(cache)
 
                                     metadata.addBytesWritten(cacheLength)
-                                    metadata.setWrittenSegment(metadata.hlsWrittenProgress)
+                                    metadata.markHlsWrite(length = cacheLength, segmentIndex = next)
                                 }
                             } catch (e: CancellationException) {
                                 throw e
@@ -1304,6 +1395,77 @@ object VideoDownloadManager {
         return "$name.$extension"
     }
 
+    /** The persisted position of an HLS partial. */
+    internal data class HlsResumeRecord(
+        val segment: Int,
+        val bytes: Long,
+        /** Hash of the next segment URL; absent in v2 records. */
+        val nextSegmentKey: String? = null,
+        /** Container named by the record; null when it was not persisted. */
+        val extension: String? = null,
+    )
+
+    /**
+     * Only a record written by a writer that tracked both the container and the
+     * byte length can place a resume. v3 adds the hash of the next segment URL
+     * so a refreshed playlist that reorders content invalidates the resume
+     * instead of appending the wrong fragment.
+     */
+    internal fun parseHlsResumeRecord(extraInfo: String): HlsResumeRecord? {
+        val parts = extraInfo.split(':')
+        val version = parts.getOrNull(0)
+        val expectedSize = when (version) {
+            "v2" -> 4
+            "v3" -> 5
+            else -> return null
+        }
+        if (parts.size != expectedSize) return null
+        val knownFormat = M3u8Helper2.HlsSegmentFormat.entries.any { it.extension == parts[1] }
+        if (!knownFormat) return null
+        val segment = parts[2].toIntOrNull() ?: return null
+        val bytes = parts[3].toLongOrNull() ?: return null
+        if (segment < 0 || bytes < 0) return null
+        val nextSegmentKey = if (version == "v3") {
+            parts[4].takeUnless { it == "-" || it.isBlank() }
+        } else null
+        return HlsResumeRecord(
+            segment = segment,
+            bytes = bytes,
+            nextSegmentKey = nextSegmentKey,
+            extension = parts[1],
+        )
+    }
+
+    /**
+     * A stable key for a segment URL. Query strings carry expiring tokens, so
+     * they are stripped; a token in the path is rare enough that this still
+     * catches playlist reordering.
+     */
+    internal fun hlsUrlKey(url: String): String {
+        val normalized = url.substringBefore('?').substringBefore('#')
+        var hash = 14695981039346656037uL
+        for (ch in normalized) {
+            hash = (hash xor ch.code.toULong()) * 1099511628211uL
+        }
+        return hash.toString(16)
+    }
+
+    /**
+     * A resume is valid only when the record points inside the playlist and
+     * the next segment still matches the one the writer saw. v2 records carry
+     * no key, so they are trusted on the segment index alone.
+     */
+    internal fun isHlsResumeRecordValid(
+        record: HlsResumeRecord,
+        segmentUrls: List<String>,
+    ): Boolean {
+        if (record.segment < 0 || record.bytes < 0) return false
+        if (record.segment > segmentUrls.size) return false
+        if (record.nextSegmentKey == null) return true
+        val expected = segmentUrls.getOrNull(record.segment)?.let(::hlsUrlKey) ?: return false
+        return record.nextSegmentKey == expected
+    }
+
     private suspend fun downloadSingleEpisode(
         context: Context,
         source: String?,
@@ -1357,12 +1519,12 @@ object VideoDownloadManager {
         try {
             when (link.type) {
                 ExtractorLinkType.M3U8 -> {
-                    val startIndex = if (tryResume) {
+                    val record = if (tryResume) {
                         context.getKey<DownloadedFileInfo>(
                             KEY_DOWNLOAD_INFO,
                             ep.id.toString(),
                             null
-                        )?.extraInfo?.toIntOrNull()
+                        )?.extraInfo?.let(::parseHlsResumeRecord)
                     } else null
 
                     return downloadHLS(
@@ -1371,7 +1533,7 @@ object VideoDownloadManager {
                         name,
                         folder ?: "",
                         ep.id,
-                        startIndex,
+                        record,
                         callback, parallelConnections = maxConcurrentConnections(context)
                     )
                 }
