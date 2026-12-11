@@ -39,6 +39,17 @@
                 android:src="@drawable/ic_mic"
                 app:tint="?attr/textColor" />
 
+            <ImageView
+                android:id="@+id/discover_button"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="center_vertical"
+                android:background="?selectableItemBackgroundBorderless"
+                android:contentDescription="@string/discover_open"
+                android:padding="12dp"
+                android:src="@drawable/ic_baseline_explore_24"
+                app:tint="?attr/textColor" />
+
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="48dp"

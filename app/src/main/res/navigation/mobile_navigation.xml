@@ -89,6 +89,14 @@
         app:popExitAnim="@anim/exit_anim" />
 
     <action
+        android:id="@+id/global_to_navigation_discover"
+        app:destination="@id/navigation_discover"
+        app:enterAnim="@anim/enter_anim"
+        app:exitAnim="@anim/exit_anim"
+        app:popEnterAnim="@anim/enter_anim"
+        app:popExitAnim="@anim/exit_anim" />
+
+    <action
         android:id="@+id/global_to_navigation_subtitles"
         app:destination="@id/navigation_subtitles"
         app:enterAnim="@anim/enter_anim"
@@ -306,6 +314,16 @@
             app:popEnterAnim="@anim/enter_anim"
             app:popExitAnim="@anim/exit_anim" />
     </fragment>
+
+    <fragment
+        android:id="@+id/navigation_discover"
+        android:name="com.lagradost.cloudstream3.ui.discover.DiscoverFragment"
+        android:label="@string/discover_title"
+        app:enterAnim="@anim/enter_anim"
+        app:exitAnim="@anim/exit_anim"
+        app:popEnterAnim="@anim/enter_anim"
+        app:popExitAnim="@anim/exit_anim"
+        tools:layout="@layout/fragment_discover" />
 
     <fragment
         android:id="@+id/navigation_search"
