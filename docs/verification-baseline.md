@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `5d307d206`, push run 48827806017. This file is
+Last verified: commit `3ee9b71df`, push run 48850804480. This file is
 documentation only; its own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
@@ -37,7 +37,7 @@ push. Leave it alone.
 | --- | --- |
 | Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
 | Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compileStableReleaseKotlin` |
-| Unit tests | `:app:testPrereleaseDebugUnitTest` (420) + `:library:jvmTest` (581) |
+| Unit tests | `:app:testPrereleaseDebugUnitTest` (456) + `:library:jvmTest` (581) |
 | Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
 | Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
 
@@ -51,6 +51,15 @@ concurrent-edit behavior, and `CloudSyncWebDavTest` (12) for the HTTP adapter
 against a loopback `com.sun.net.httpserver`. The contract is documented in
 `docs/cloud-sync.md`. CI proves the JVM behavior only: a real WebDAV server,
 WorkManager scheduling and the settings UI still need a device.
+
+Discovery adds 36 app tests: `ActorFilmographyRepositoryTest` (8) and
+`TmdbCatalogTest` (9) cover person resolution, credit mapping and the
+filmography filter rules; `DiscoverQueryTest` (10) covers the catalogue-aware
+TMDB query builder; `DiscoverRepositoryTest` (9) covers `/discover` payload
+mapping, dedupe and pagination. TMDB is catalogue-only - selecting a card starts
+a normal provider search. CI proves the JVM behavior only: TMDB is unconfigured
+in CI (no API key), and no device has rendered the sheet, the Discover grid or
+the TV focus path.
 
 The previous workflow ran the app tests only. The library JVM suite (547 tests
 at the time) had never been executed by any workflow, and `:desktopApp` had
@@ -240,10 +249,10 @@ Anti-patterns are filtered by annotation in `library/build.gradle.kts`:
 `@Prerelease` and `@InternalAPI` are excluded from the dump, so anything
 tagged unstable can move without tripping the gate.
 
-## Lint: 0 errors, 311 warnings
+## Lint: 0 errors, 312 warnings
 
 `NewApi = 0`. That is the important number: `minSdk 23` is clean and there
-are no hidden crash-on-old-Android call sites. The 311 warnings are triaged
+are no hidden crash-on-old-Android call sites. The 312 warnings are triaged
 below so nobody re-derives them.
 
 Real, still open:
@@ -259,8 +268,8 @@ Real, still open:
 Noise, not worth chasing: `ContentDescription` (59), `NewerVersionAvailable` /
 `GradleDependency` / `AndroidGradlePluginVersion` (43 combined, Dependabot owns
 these), `HardcodedText` (19), `UnusedAttribute` (18), `SetTextI18n` (18),
-`VectorRaster` / `VectorPath` / `IconDuplicates` / `IconLocation` (44), and a
-long tail of layout/style advisories.
+`PluralsCandidate` (11), `VectorRaster` / `VectorPath` / `IconDuplicates` /
+`IconLocation` (44), and a long tail of layout/style advisories.
 
 Cloud sync adds `UseKtx` (3) and `ApplySharedPref` (1). The journal write keeps
 `commit()` on purpose: it must be durable before the network call, and `apply()`
@@ -386,7 +395,7 @@ justified, not redundant: it carries recursive SeekHead traversal and embedded
 attachment parsing that upstream cannot express, and `MatroskaExtractor.read()`
 being `public final` rules out the subclass route. The hazard is drift -
 nothing automated catches a missed re-port when media3 moves, and this is the
-one file where a clean compile and the full 1,001-test suite prove nothing. See
+one file where a clean compile and the full 1,037-test suite prove nothing. See
 `docs/matroska-extractor-audit.md`.
 
 **The Node 20 action runtime was migrated.** All eleven actions moved to
