@@ -206,6 +206,30 @@ object M3u8Helper2 {
         FMP4("mp4"),
     }
 
+    /** `#EXT-X-PLAYLIST-TYPE`; null when the tag is absent. */
+    @InternalAPI
+    enum class HlsPlaylistType {
+        VOD,
+        EVENT,
+    }
+
+    /**
+     * How a parsed snapshot can be turned into a file. A sliding window cannot
+     * be captured one-shot without silently truncating it, so the writer
+     * refuses it instead of reporting success.
+     */
+    @InternalAPI
+    enum class HlsFeedKind {
+        /** `#EXT-X-ENDLIST`, or `PLAYLIST-TYPE:VOD`, makes this the whole stream. */
+        FINAL,
+
+        /** `PLAYLIST-TYPE:EVENT`: the server may only append, so polling extends it. */
+        APPEND_ONLY,
+
+        /** A sliding live window with no end; a snapshot is not the stream. */
+        LIVE,
+    }
+
     /** `BYTERANGE="<length>[@<offset>]"`; the offset defaults to the previous range's end. */
     @InternalAPI
     data class ByteRange(val length: Long, val offset: Long? = null)
@@ -258,6 +282,12 @@ object M3u8Helper2 {
         private var segmentKeySpecs: List<SegmentKeySpec?> = emptyList()
         private var initKeySpec: SegmentKeySpec? = null
         private var initMediaSequence: Long = 0L
+        // Snapshot state used to decide whether a playlist is finished and how
+        // long a recorder must wait before refreshing it.
+        private var hasEndlist: Boolean = false
+        private var playlistType: HlsPlaylistType? = null
+        private var targetDurationSeconds: Double = 0.0
+        private var mediaPlaylistUrl: String? = null
         // Key bytes are shared by every segment under the same key tag; a
         // mutex keeps parallel resolvers from fetching the same URI twice.
         private val keyBytesByUrl = mutableMapOf<String, ByteArray>()
@@ -268,6 +298,21 @@ object M3u8Helper2 {
 
         @InternalAPI
         fun initializationSegment(): InitializationSegment? = initSegment
+
+        /** True when the snapshot carried `#EXT-X-ENDLIST`. */
+        @InternalAPI
+        fun hasEndlist(): Boolean = hasEndlist
+
+        @InternalAPI
+        fun playlistType(): HlsPlaylistType? = playlistType
+
+        /** `#EXT-X-TARGETDURATION` in seconds, 0 when absent. */
+        @InternalAPI
+        fun targetDurationSeconds(): Double = targetDurationSeconds
+
+        /** The media playlist URL after resolving a master playlist. */
+        @InternalAPI
+        fun mediaPlaylistUrl(): String? = mediaPlaylistUrl
 
         /**
          * A stable identity for one segment: its URL plus, when it is a
@@ -291,6 +336,10 @@ object M3u8Helper2 {
             initializationKey: SegmentKeySpec? = null,
             initializationMediaSequence: Long = firstMediaSequence,
             segmentMediaSequences: List<Long> = emptyList(),
+            hasEndlist: Boolean = false,
+            playlistType: HlsPlaylistType? = null,
+            targetDurationSeconds: Double = 0.0,
+            mediaPlaylistUrl: String? = null,
         ) {
             detectedFormat = format
             this.initSegment = initSegment
@@ -300,6 +349,10 @@ object M3u8Helper2 {
             initKeySpec = initializationKey
             initMediaSequence = initializationMediaSequence
             this.segmentMediaSequences = segmentMediaSequences
+            this.hasEndlist = hasEndlist
+            this.playlistType = playlistType
+            this.targetDurationSeconds = targetDurationSeconds
+            this.mediaPlaylistUrl = mediaPlaylistUrl
         }
 
         private suspend fun fetchKey(spec: SegmentKeySpec): ByteArray = keyMutex.withLock {
@@ -652,6 +705,31 @@ object M3u8Helper2 {
         selectBest: Boolean = true,
         requireAudio: Boolean,
         depth: Int = 3,
+    ): LazyHlsDownloadData =
+        hslLazyInternal(playlistStream, selectBest, requireAudio, depth, allowEmptyLiveEdge = false)
+
+    /**
+     * The recorder entry point. Unlike [hslLazy], a low-latency live edge that
+     * has parts but no completed segment returns an empty waitable snapshot
+     * instead of failing; the recorder polls until a segment exists or the
+     * playlist ends.
+     */
+    @InternalAPI
+    @Throws
+    suspend fun hslLazyForRecording(
+        playlistStream: M3u8Helper.M3u8Stream,
+        selectBest: Boolean = true,
+        requireAudio: Boolean,
+        depth: Int = 3,
+    ): LazyHlsDownloadData =
+        hslLazyInternal(playlistStream, selectBest, requireAudio, depth, allowEmptyLiveEdge = true)
+
+    private suspend fun hslLazyInternal(
+        playlistStream: M3u8Helper.M3u8Stream,
+        selectBest: Boolean,
+        requireAudio: Boolean,
+        depth: Int,
+        allowEmptyLiveEdge: Boolean,
     ): LazyHlsDownloadData {
         // Allow nesting, but not too much:
         // Master Playlist (different videos)
@@ -721,7 +799,7 @@ object M3u8Helper2 {
             }
 
             val quality = bestVideo.format.height
-            return hslLazy(
+            return hslLazyInternal(
                 playlistStream = M3u8Helper.M3u8Stream(
                     bestVideo.url.toString(),
                     if (quality > 0) quality else null,
@@ -729,7 +807,8 @@ object M3u8Helper2 {
                 ),
                 selectBest = selectBest,
                 requireAudio = requireAudio,
-                depth = depth - 1
+                depth = depth - 1,
+                allowEmptyLiveEdge = allowEmptyLiveEdge,
             )
         }
 
@@ -774,11 +853,25 @@ object M3u8Helper2 {
         var sawGap = false
         // Counts media segments, not only the written ones.
         var playlistIndex = 0L
+        var hasEndlist = false
+        var playlistType: HlsPlaylistType? = null
+        var targetDurationSeconds = 0.0
 
         for (rawLine in playlistResponse.lines()) {
             val line = rawLine.trim()
             when {
                 line.isEmpty() -> Unit
+                line == "#EXT-X-ENDLIST" -> hasEndlist = true
+                line.startsWith("#EXT-X-PLAYLIST-TYPE:") -> {
+                    playlistType = when (line.substringAfter(':').trim().uppercase()) {
+                        "VOD" -> HlsPlaylistType.VOD
+                        "EVENT" -> HlsPlaylistType.EVENT
+                        else -> null
+                    }
+                }
+                line.startsWith("#EXT-X-TARGETDURATION:") -> {
+                    targetDurationSeconds = line.substringAfter(':').trim().toDoubleOrNull() ?: 0.0
+                }
                 line.startsWith("#EXT-X-KEY:") -> currentKey = parseKeyLine(line, playlistStream)
                 line.startsWith("#EXT-X-MAP:") ->
                     currentMap = parseMapLine(line, playlistStream.streamUrl)
@@ -847,6 +940,42 @@ object M3u8Helper2 {
         }
 
         if (allTsList.isEmpty()) {
+            if (allowEmptyLiveEdge && sawLowLatencyPart && !hasEndlist) {
+                // A live edge can have parts but no completed segment yet. The
+                // recorder waits and refreshes; the player path still refuses,
+                // because it has nothing to render.
+                //
+                // The map and key in effect at the edge are carried even with
+                // no segment listed: the recorder writes the header before it
+                // waits, and an fMP4 file whose init section arrives one poll
+                // late starts with a fragment no player can decode.
+                val edgeMap = currentMap
+                return LazyHlsDownloadData(
+                    encryptionData = byteArrayOf(),
+                    encryptionIv = byteArrayOf(),
+                    isEncrypted = currentKey != null,
+                    allTsLinks = emptyList(),
+                    relativeUrl = relativeUrl,
+                    headers = playlistStream.headers,
+                ).also {
+                    it.configure(
+                        format = if (edgeMap != null) HlsSegmentFormat.FMP4
+                        else HlsSegmentFormat.MPEG_TS,
+                        initSegment = edgeMap,
+                        byteRanges = emptyList(),
+                        firstMediaSequence = mediaSequence,
+                        initializationKey = currentKey,
+                        // The map precedes the segment that is still being
+                        // packaged; its IV defaults to that segment's number,
+                        // which is the next position in the playlist.
+                        initializationMediaSequence = mediaSequence + playlistIndex,
+                        hasEndlist = hasEndlist,
+                        playlistType = playlistType,
+                        targetDurationSeconds = targetDurationSeconds,
+                        mediaPlaylistUrl = playlistStream.streamUrl,
+                    )
+                }
+            }
             if (sawLowLatencyPart) {
                 throw UnsupportedOperationException(
                     "Low-latency HLS playlist has no complete segments to download; " +
@@ -896,7 +1025,74 @@ object M3u8Helper2 {
                 initializationKey = initKey,
                 initializationMediaSequence = firstMapMediaSequence,
                 segmentMediaSequences = segmentSequences,
+                hasEndlist = hasEndlist,
+                playlistType = playlistType,
+                targetDurationSeconds = targetDurationSeconds,
+                mediaPlaylistUrl = playlistStream.streamUrl,
             )
         }
     }
+
+    /** How long a recorder waits before refreshing an unfinished playlist. */
+    @InternalAPI
+    fun feedKind(data: LazyHlsDownloadData): HlsFeedKind = when {
+        data.hasEndlist() || data.playlistType() == HlsPlaylistType.VOD -> HlsFeedKind.FINAL
+        data.playlistType() == HlsPlaylistType.EVENT -> HlsFeedKind.APPEND_ONLY
+        else -> HlsFeedKind.LIVE
+    }
+
+    /**
+     * The refresh interval in milliseconds. RFC 8216 6.3.4 requires at least
+     * one target duration between reloads; the clamp keeps a lying server from
+     * turning the recorder into a hot loop or a stall.
+     */
+    @InternalAPI
+    fun pollDelayMillis(data: LazyHlsDownloadData): Long {
+        val target = data.targetDurationSeconds().takeIf { it > 0.0 } ?: DEFAULT_POLL_SECONDS
+        return (target * 1000.0).toLong().coerceIn(MIN_POLL_MS, MAX_POLL_MS)
+    }
+
+    /**
+     * A refreshed snapshot must extend the previous one, not rewrite it. Only
+     * an EVENT playlist is guaranteed append-only (RFC 8216 4.3.3.4); any
+     * overlap mismatch means the file on disk would splice two versions of the
+     * stream, so the writer fails instead of appending the wrong bytes.
+     */
+    @InternalAPI
+    fun verifyAppendOnly(
+        previous: LazyHlsDownloadData,
+        refreshed: LazyHlsDownloadData,
+    ) {
+        if (refreshed.segmentFormat() != previous.segmentFormat()) {
+            throw IllegalStateException(
+                "HLS playlist changed segment format while recording: " +
+                    "${previous.segmentFormat().extension} -> " +
+                    "${refreshed.segmentFormat().extension}"
+            )
+        }
+        if (refreshed.initializationSegment() != previous.initializationSegment()) {
+            throw IllegalStateException(
+                "HLS playlist changed #EXT-X-MAP while recording; a single output " +
+                    "file cannot carry more than one initialization section"
+            )
+        }
+        if (refreshed.size < previous.size) {
+            throw IllegalStateException(
+                "HLS playlist lost ${previous.size - refreshed.size} segments while " +
+                    "recording; an event playlist may only append"
+            )
+        }
+        for (i in 0 until previous.size) {
+            if (refreshed.segmentIdentity(i) != previous.segmentIdentity(i)) {
+                throw IllegalStateException(
+                    "HLS playlist rewrote segment $i while recording; " +
+                        "an event playlist may only append"
+                )
+            }
+        }
+    }
+
+    private const val DEFAULT_POLL_SECONDS = 6.0
+    private const val MIN_POLL_MS = 1_000L
+    private const val MAX_POLL_MS = 30_000L
 }
