@@ -526,19 +526,19 @@ object M3u8Helper2 {
             .ifBlank { null }
     }
 
-    private fun parseHlsIv(ivString: String): ByteArray {
+    private fun parseHlsIv(ivString: String): ByteArray? {
         val clean = ivString.trim().removePrefix("0x").removePrefix("0X")
+        if (clean.isEmpty() || clean.length > 32) return null
+        // String.toInt(radix) accepts a leading sign, so a chunk like "-1" or
+        // "+f" would parse. Require hex digits before interpreting anything.
+        if (!clean.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
+        val padded = clean.padStart(32, '0')
         return try {
-            val padded = clean.padStart(32, '0')
-            if (padded.length == 32) {
-                ByteArray(16) { i ->
-                    padded.substring(i * 2, i * 2 + 2).toInt(16).toByte()
-                }
-            } else {
-                ivString.encodeToByteArray()
+            ByteArray(16) { i ->
+                padded.substring(i * 2, i * 2 + 2).toInt(16).toByte()
             }
         } catch (_: Throwable) {
-            ivString.encodeToByteArray()
+            null
         }
     }
 
@@ -603,7 +603,9 @@ object M3u8Helper2 {
         val iv = if (rawIv.isNullOrBlank()) {
             null
         } else {
-            parseHlsIv(rawIv).takeIf { it.size == 16 }
+            // parseHlsIv only returns a full 128-bit IV; anything else is a
+            // tag error, not a value to decrypt with.
+            parseHlsIv(rawIv)
                 ?: throw ErrorLoadingException("Invalid HLS IV in EXT-X-KEY")
         }
 
