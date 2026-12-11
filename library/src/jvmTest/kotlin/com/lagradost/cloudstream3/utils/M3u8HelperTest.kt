@@ -9,6 +9,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class M3u8HelperTest {
@@ -16,6 +17,7 @@ class M3u8HelperTest {
     private lateinit var host: String
     private val requestedPaths: MutableList<String> = Collections.synchronizedList(mutableListOf())
     private val segment = ByteArray(256) { (it or 0x80).toByte() }
+    private val initSegment = ByteArray(128) { it.toByte() }
 
     @BeforeTest
     fun setUp() {
@@ -29,6 +31,11 @@ class M3u8HelperTest {
                 "/a/b/encrypted.m3u8" -> playlist(key = "/keys/k.bin").encodeToByteArray()
                 "/a/b/seg0.ts", "/root/seg1.ts", "/proto/seg2.ts" -> segment
                 "/keys/k.bin" -> ByteArray(16)
+                "/fmp4/index.m3u8" -> fmp4Playlist(uri = "init.mp4").encodeToByteArray()
+                "/fmp4-ranged/index.m3u8" -> fmp4Playlist(uri = "init.mp4", byteRange = "64@32").encodeToByteArray()
+                "/fmp4/init.mp4", "/fmp4-ranged/init.mp4" -> initSegment
+                "/fmp4/seg0.m4s", "/fmp4/seg1.m4s",
+                "/fmp4-ranged/seg0.m4s", "/fmp4-ranged/seg1.m4s" -> segment
                 else -> null
             }
             val bytes = body ?: "404 not found".encodeToByteArray()
@@ -53,6 +60,25 @@ class M3u8HelperTest {
         appendLine("/root/seg1.ts")
         appendLine("#EXTINF:10.0,")
         appendLine("//$host/proto/seg2.ts")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    /**
+     * A media playlist in the fMP4 layout: the .m4s fragments carry only movie
+     * fragments (moof/mdat) and are undecodable without the #EXT-X-MAP header,
+     * which holds ftyp and moov.
+     */
+    private fun fmp4Playlist(uri: String, byteRange: String? = null): String = buildString {
+        val range = if (byteRange != null) ",BYTERANGE=\"$byteRange\"" else ""
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:7")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-PLAYLIST-TYPE:VOD")
+        appendLine("#EXT-X-MAP:URI=\"$uri\"$range")
+        appendLine("#EXTINF:10.0,")
+        appendLine("seg0.m4s")
+        appendLine("#EXTINF:10.0,")
+        appendLine("seg1.m4s")
         appendLine("#EXT-X-ENDLIST")
     }
 
@@ -84,5 +110,43 @@ class M3u8HelperTest {
         )
 
         assertTrue("/keys/k.bin" in requestedPaths, "requested: $requestedPaths")
+    }
+
+    @Test
+    fun hslLazyExposesTheInitSegmentOfAnFmp4Playlist() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/fmp4/index.m3u8"),
+            requireAudio = false,
+        )
+
+        assertEquals(M3u8Helper2.HlsSegmentFormat.FMP4, data.segmentFormat)
+        assertEquals("mp4", data.segmentFormat.extension)
+        assertEquals("http://$host/fmp4/init.mp4", data.initializationSegment?.url)
+        // The concatenation of the fragments is not a file until this header is
+        // in front of it; without it the download opens nowhere.
+        assertContentEquals(initSegment, data.resolveInitialization())
+    }
+
+    @Test
+    fun hslLazyAppliesTheInitSegmentByteRange() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/fmp4-ranged/index.m3u8"),
+            requireAudio = false,
+        )
+
+        assertContentEquals(initSegment.copyOfRange(32, 96), data.resolveInitialization())
+    }
+
+    @Test
+    fun hslLazyReportsMpegTsWhenThePlaylistHasNoInitSegment() = runBlocking {
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/a/b/index.m3u8"),
+            requireAudio = false,
+        )
+
+        assertEquals(M3u8Helper2.HlsSegmentFormat.MPEG_TS, data.segmentFormat)
+        assertEquals("ts", data.segmentFormat.extension)
+        assertNull(data.initializationSegment)
+        assertNull(data.resolveInitialization())
     }
 }
