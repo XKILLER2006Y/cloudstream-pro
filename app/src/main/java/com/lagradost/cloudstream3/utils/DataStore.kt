@@ -88,6 +88,11 @@ data class Editor(
         }
     }
 
+    /** Always remember to call apply after */
+    fun removeKeyRaw(path: String) {
+        editor.remove(path)
+    }
+
     fun apply() {
         editor.apply()
         DataStore.invalidateKeyCache()

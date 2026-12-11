@@ -1,33 +1,59 @@
 package com.lagradost.cloudstream3.ui.settings
 
 import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.integerArrayResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.lagradost.cloudstream3.BuildConfig
 import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.CommonActivity.activity
+import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.MainActivityScreen
 import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.cloudsync.CloudSyncManager
+import com.lagradost.cloudstream3.cloudsync.CloudSyncResult
+import com.lagradost.cloudstream3.cloudsync.CloudSyncScheduler
 import com.lagradost.cloudstream3.services.BackupWorkManager
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.launchSafe
 import com.lagradost.cloudstream3.ui.settings.utils.rememberDirectoryPicker
 import com.lagradost.cloudstream3.utils.BackupUtils
 import com.lagradost.cloudstream3.utils.BackupUtils.restorePrompt
 import com.lagradost.cloudstream3.utils.InAppUpdater.installPreReleaseIfNeeded
+import com.lagradost.cloudstream3.utils.SecureStore
 import com.lagradost.cloudstream3.utils.UIHelper.navigate
+import com.lagradost.cloudstream4.AppSettings
+import com.lagradost.cloudstream4.CloudSyncKeys
 import com.lagradost.cloudstream4.rememberAppSettings
 import com.lagradost.cloudstream4.viewmodels.GithubAction
+import com.mihon.material.padding
 import com.mihon.presentation.settings.Preference
 import com.mihon.presentation.settings.SearchableSettings
 import com.mihon.presentation.settings.collectAsState
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
 
 object SettingsUpdatesScreen : SearchableSettings {
     @Composable
@@ -45,9 +71,45 @@ object SettingsUpdatesScreen : SearchableSettings {
         val visualBackupPath by settings.backup.visualPath.collectAsState()
         var showDialog by remember { mutableStateOf(false) }
 
+        val context = LocalContext.current
+        val resources = LocalResources.current
+        val coroutineScope = rememberCoroutineScope()
+        val cloudSyncEnabled by settings.cloudSync.enabled.collectAsState()
+        val cloudSyncUrl by settings.cloudSync.webDavUrl.collectAsState()
+        val cloudSyncLastSyncAt by settings.cloudSync.lastSyncAt.collectAsState()
+        val cloudSyncLastChanged by settings.cloudSync.lastChangedKeys.collectAsState()
+        val cloudSyncLastError by settings.cloudSync.lastError.collectAsState()
+        var showCloudSyncDialog by remember { mutableStateOf(false) }
+        var cloudSyncRunning by remember { mutableStateOf(false) }
+
+        val cloudSyncStatus: String = when {
+            !cloudSyncEnabled -> stringResource(R.string.cloud_sync_status_disabled)
+            cloudSyncRunning -> stringResource(R.string.cloud_sync_syncing)
+            cloudSyncLastError == CloudSyncKeys.ERROR_AUTHORIZATION ->
+                stringResource(R.string.cloud_sync_status_auth)
+
+            cloudSyncLastError.isNotBlank() ->
+                stringResource(R.string.cloud_sync_status_error, cloudSyncLastError)
+
+            cloudSyncLastSyncAt > 0 -> stringResource(
+                R.string.cloud_sync_status_success,
+                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                    .format(Date(cloudSyncLastSyncAt)),
+                cloudSyncLastChanged,
+            )
+
+            else -> stringResource(R.string.cloud_sync_never)
+        }
+
         if (showDialog) {
             com.lagradost.cloudstream3.ui.settings.logcat.LogcatDialog {
                 showDialog = false
+            }
+        }
+
+        if (showCloudSyncDialog) {
+            CloudSyncSettingsDialog(settings) {
+                showCloudSyncDialog = false
             }
         }
 
@@ -138,6 +200,91 @@ object SettingsUpdatesScreen : SearchableSettings {
                 )
             ),
             Preference.PreferenceGroup(
+                title = stringResource(R.string.pref_category_cloud_sync),
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        title = stringResource(R.string.cloud_sync_enabled),
+                        subtitle = stringResource(R.string.cloud_sync_enabled_summary),
+                        icon = painterResource(R.drawable.save_as_24px),
+                        preference = settings.cloudSync.enabled,
+                        onValueChanged = { value ->
+                            if (value) {
+                                CloudSyncManager.primeLocalJournal(context)
+                            }
+                            CloudSyncScheduler.schedule(
+                                context,
+                                if (value) settings.cloudSync.intervalHours.get().toLong() else 0L,
+                            )
+                            true
+                        }
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(R.string.cloud_sync_webdav),
+                        subtitle = if (cloudSyncUrl.isBlank()) {
+                            stringResource(R.string.cloud_sync_not_configured)
+                        } else {
+                            cloudSyncUrl
+                        },
+                        icon = painterResource(R.drawable.save_as_24px),
+                        onClick = {
+                            showCloudSyncDialog = true
+                        }
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        title = stringResource(R.string.cloud_sync_interval),
+                        icon = painterResource(R.drawable.save_clock_24px),
+                        entries = integerArrayResource(R.array.periodic_work_values).zip(
+                            stringArrayResource(R.array.periodic_work_names)
+                        ).toMap(),
+                        preference = settings.cloudSync.intervalHours,
+                        enabled = cloudSyncEnabled,
+                        onValueChanged = { value ->
+                            CloudSyncScheduler.schedule(
+                                context,
+                                if (cloudSyncEnabled) value.toLong() else 0L,
+                            )
+                            true
+                        }
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(R.string.cloud_sync_sync_now),
+                        subtitle = cloudSyncStatus,
+                        icon = painterResource(R.drawable.restore_page_24px),
+                        enabled = cloudSyncEnabled && !cloudSyncRunning,
+                        onClick = {
+                            if (!cloudSyncRunning) {
+                                coroutineScope.launch {
+                                    cloudSyncRunning = true
+                                    val result = CloudSyncManager.sync(context)
+                                    cloudSyncRunning = false
+                                    when (result) {
+                                        is CloudSyncResult.Success -> showToast(
+                                            resources.getString(
+                                                R.string.cloud_sync_result_success,
+                                                result.changedKeys,
+                                            )
+                                        )
+
+                                        CloudSyncResult.AuthorizationRequired ->
+                                            showToast(R.string.cloud_sync_status_auth)
+
+                                        CloudSyncResult.Disabled ->
+                                            showToast(R.string.cloud_sync_status_disabled)
+
+                                        is CloudSyncResult.Unavailable -> showToast(
+                                            resources.getString(
+                                                R.string.cloud_sync_status_error,
+                                                result.message,
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    ),
+                )
+            ),
+            Preference.PreferenceGroup(
                 title = stringResource(R.string.pref_category_extensions),
                 preferenceItems = persistentListOf(
                     Preference.PreferenceItem.SwitchPreference(
@@ -176,4 +323,73 @@ object SettingsUpdatesScreen : SearchableSettings {
             )
         )
     }
+}
+
+@Composable
+private fun CloudSyncSettingsDialog(
+    settings: AppSettings,
+    onDismiss: () -> Unit,
+) {
+    var url by remember { mutableStateOf(settings.cloudSync.webDavUrl.get()) }
+    var username by remember { mutableStateOf(settings.cloudSync.webDavUsername.get()) }
+    var password by remember {
+        mutableStateOf(SecureStore.decrypt(settings.cloudSync.webDavPasswordEncrypted.get()))
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(text = stringResource(R.string.cloud_sync_dialog_title))
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    label = { Text(text = stringResource(R.string.cloud_sync_url)) },
+                    placeholder = { Text(text = stringResource(R.string.cloud_sync_url_hint)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = { Text(text = stringResource(R.string.cloud_sync_username)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text(text = stringResource(R.string.cloud_sync_password)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = stringResource(R.string.cloud_sync_password_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    settings.cloudSync.webDavUrl.set(url.trim())
+                    settings.cloudSync.webDavUsername.set(username.trim())
+                    settings.cloudSync.webDavPasswordEncrypted.set(SecureStore.encrypt(password))
+                    onDismiss()
+                }
+            ) {
+                Text(text = stringResource(android.R.string.ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(android.R.string.cancel))
+            }
+        },
+    )
 }

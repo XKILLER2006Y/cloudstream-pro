@@ -118,7 +118,10 @@ object BackupUtils {
     )
 
     /** false if key should not be contained in backup */
-    private fun String.isTransferable(): Boolean {
+    internal fun String.isTransferable(): Boolean {
+        // Internal app state and private preferences must never travel in a backup.
+        if (this.startsWith("__APP_STATE_")) return false
+        if (this.startsWith("__PRIVATE_")) return false
         return !nonTransferableKeys.any { this.contains(it) }
     }
 

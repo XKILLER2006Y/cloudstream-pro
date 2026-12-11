@@ -31,6 +31,7 @@ class AppSettings internal constructor(
     val security = SecurityPreferences(preferences)
     val updates = UpdatePreferences(preferences)
     val backup = BackupPreferences(preferences)
+    val cloudSync = CloudSyncPreferences(preferences)
     val plugins = PluginPreferences(preferences)
 }
 
