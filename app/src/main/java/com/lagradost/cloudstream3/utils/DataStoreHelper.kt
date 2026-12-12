@@ -241,6 +241,7 @@ object DataStoreHelper {
 
     fun setAccount(account: Account, showToast : Boolean = true) {
         val homepage = currentHomePage
+        val hiddenPlugins = profileHiddenPlugins.toSet()
         selectedKeyIndex = account.keyIndex
         AccountManager.updateAccountIds()
         if(showToast) {
@@ -249,8 +250,8 @@ object DataStoreHelper {
         MainActivity.bookmarksUpdatedEvent(true)
         MainActivity.reloadLibraryEvent(true)
         val oldAccount = accounts.find { it.keyIndex == account.keyIndex }
-        if (oldAccount != null && currentHomePage != homepage) {
-            // This is not a new account, and the homepage has changed, reload it
+        if (oldAccount != null && (currentHomePage != homepage || profileHiddenPlugins.toSet() != hiddenPlugins)) {
+            // This is not a new account, and the homepage or the visible extensions have changed
             MainActivity.reloadHomeEvent(true)
         }
         _selectedAccountNumberFlow.value += 1
@@ -933,6 +934,21 @@ object DataStoreHelper {
     var pinnedProviders: Array<String>
         get() = getKey<Array<String>>(USER_PINNED_PROVIDERS) ?: emptyArray<String>()
         set(value) = setKey(USER_PINNED_PROVIDERS, value)
+
+    private var profileHiddenPluginsRaw: List<String> by UserPreferenceDelegate(
+        "profile_hidden_plugins",
+        List(0) { "" }
+    )
+
+    /**
+     * Installed extensions hidden in the current profile, keyed by plugin file name. The raw value
+     * is account-scoped by [UserPreferenceDelegate], so switching profiles swaps the whole set.
+     */
+    var profileHiddenPlugins: List<String>
+        get() = ProfilePluginVisibility.normalize(profileHiddenPluginsRaw)
+        set(value) {
+            profileHiddenPluginsRaw = ProfilePluginVisibility.normalize(value)
+        }
 
     const val HIDDEN_MEDIA_FOLDER = "hidden_media_items"
 

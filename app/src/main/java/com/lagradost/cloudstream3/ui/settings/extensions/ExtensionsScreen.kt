@@ -118,7 +118,10 @@ import kotlinx.coroutines.withContext
 import com.lagradost.cloudstream3.PROVIDER_STATUS_DOWN
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.TvType
+import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.plugins.PluginManager
+import com.lagradost.cloudstream3.utils.DataStoreHelper
+import com.lagradost.cloudstream3.utils.ProfilePluginVisibility
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen
 import com.lagradost.cloudstream3.ui.settings.toStringRes
 import com.lagradost.cloudstream3.ui.settings.extensions.RepoAdapter.Companion.SHAREABLE_REPO_SEPARATOR
@@ -1139,11 +1142,49 @@ object ExtensionsScreen : Screen {
                     extendedDialog = false
                 },
                 confirmButton = {
+                    val downloadLocation = plugin.downloadLocation
                     val repository = plugin.info.repositoryUrl
-                    if (repository != null) {
-                        /** TODO filter this based on trusted urls? */
-                        WhiteButton(text = stringResource(R.string.result_open_in_browser)) {
-                            openBrowser(repository)
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        // Profiles isolate data today; this lets one profile hide an installed
+                        // extension from Home/search without touching the file or other profiles.
+                        if (downloadLocation != null) {
+                            var hiddenInProfile by remember(plugin.uuid, downloadLocation) {
+                                mutableStateOf(
+                                    ProfilePluginVisibility.isHidden(
+                                        DataStoreHelper.profileHiddenPlugins,
+                                        downloadLocation,
+                                    )
+                                )
+                            }
+                            WhiteButton(
+                                text = stringResource(
+                                    if (hiddenInProfile) R.string.profile_show_plugin
+                                    else R.string.profile_hide_plugin
+                                )
+                            ) {
+                                hiddenInProfile = !hiddenInProfile
+                                DataStoreHelper.profileHiddenPlugins =
+                                    ProfilePluginVisibility.toggle(
+                                        DataStoreHelper.profileHiddenPlugins,
+                                        downloadLocation,
+                                    )
+                                showToast(
+                                    activity,
+                                    if (hiddenInProfile) R.string.profile_plugin_hidden
+                                    else R.string.profile_plugin_shown,
+                                    Toast.LENGTH_SHORT,
+                                )
+                                MainActivity.reloadHomeEvent(true)
+                            }
+                        }
+                        if (repository != null) {
+                            /** TODO filter this based on trusted urls? */
+                            WhiteButton(text = stringResource(R.string.result_open_in_browser)) {
+                                openBrowser(repository)
+                            }
                         }
                     }
                 },

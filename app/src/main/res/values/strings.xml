@@ -704,6 +704,10 @@
     <string name="delete_repository_plugins">This will also delete all repository plugins</string>
     <string name="delete_repository">Delete repository</string>
     <string name="delete_plugin">Delete plugin</string>
+    <string name="profile_hide_plugin">Hide in this profile</string>
+    <string name="profile_show_plugin">Show in this profile</string>
+    <string name="profile_plugin_hidden">Hidden from Home and search in this profile</string>
+    <string name="profile_plugin_shown">Visible in this profile again</string>
     <string name="setup_extensions_subtext">Download the list of sites you want to use</string>
     <string name="plugins_downloaded" formatted="true">Downloaded: %d</string>
     <string name="plugins_disabled" formatted="true">Disabled: %d</string>
