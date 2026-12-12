@@ -5,6 +5,7 @@ import com.lagradost.cloudstream3.AllLanguagesName
 import com.lagradost.cloudstream3.DubStatus
 import com.lagradost.cloudstream3.SearchQuality
 import com.lagradost.cloudstream3.TvType
+import com.lagradost.cloudstream3.utils.videoskip.SkipType
 import com.lagradost.cloudstream4.theme.LiquidGlassConfig
 import com.lagradost.cloudstream4.theme.LiquidGlassPreset
 import com.mihon.common.preference.PreferenceStore
@@ -277,6 +278,9 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val startPaused = preferences.getBoolean("start_paused_key", false)
     val skipOpEnabled = preferences.getBoolean("enable_skip_op_from_database", true)
     val autoSkipOpEnabled = preferences.getBoolean("auto_skip_op_enabled_key", true)
+    val autoSkipCountdown = preferences.getInt("auto_skip_countdown_key", 5)
+    val autoSkipTypes =
+        preferences.getEnumSet("auto_skip_types_key", SkipType.entries.toSet())
     val autoBingeCountdownEnabled = preferences.getBoolean("auto_binge_countdown_key", true)
     val nextEpisodePreBuffer = preferences.getBoolean("next_episode_prebuffer_warmup_key", true)
     val crossProviderFailover = preferences.getBoolean("cross_provider_failover_key", true)
