@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `830aa5d92`, push run 48957634062. This file is
+Last verified: commit `d50d2d383`, push run 48963898212. This file is
 documentation only; its own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
@@ -37,7 +37,7 @@ push. Leave it alone.
 | --- | --- |
 | Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
 | Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compileStableReleaseKotlin` |
-| Unit tests | `:app:testPrereleaseDebugUnitTest` (502) + `:library:jvmTest` (581) |
+| Unit tests | `:app:testPrereleaseDebugUnitTest` (515) + `:library:jvmTest` (581) |
 | Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
 | Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
 
@@ -101,6 +101,17 @@ the 8.1 output. No device has played a remux through the path, so decoder
 quirks, tunneled playback with HDR10 metadata and seek behaviour are
 device-only checks. HLS and DASH are not covered at all: the wrap sits on the
 container `ExtractorsFactory`, and adaptive streams never pass through it.
+
+Local library adds 13 app tests: `LocalLibraryIndexTest` pins the video
+extension filter (case, `.part`/`.tmp`, hidden and extensionless files), folder
+grouping with the root labelled "Downloads", natural name order (`Episode 2`
+before `Episode 10`), URI dedupe, folder and file filtering, and size totals.
+The scanner (#54) walks the configured download folder through `SafeFile` on
+`Dispatchers.IO`, capped at depth 6 and 2000 files, and keeps partial results
+when a provider throws; the sheet is read-only and plays through
+`OfflinePlaybackHelper.playUri`. CI proves the pure index only: no device has
+listed a MediaStore-backed default directory, focused the sheet with a D-pad,
+or played a file from it.
 
 The previous workflow ran the app tests only. The library JVM suite (547 tests
 at the time) had never been executed by any workflow, and `:desktopApp` had
@@ -295,6 +306,11 @@ tagged unstable can move without tripping the gate.
 `NewApi = 0`. That is the important number: `minSdk 23` is clean and there
 are no hidden crash-on-old-Android call sites. The 308 warnings are triaged
 below so nobody re-derives them.
+
+The total moves between runs of the same tree: `NewerVersionAvailable` (6 or 23)
+and `GradleDependency` (20 or 21) depend on whether the version metadata was
+reachable. #54's branch reported 294 and 310 warnings for identical code.
+Compare issue ids, not the total.
 
 Real, still open:
 

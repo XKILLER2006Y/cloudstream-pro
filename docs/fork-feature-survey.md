@@ -183,6 +183,21 @@ Android 8.1+, and adds 1DM/MX Player actions. `AryanMir15` adds
 The two solve the same problem from different ends: one indexes existing
 files, the other manages the cache this app writes.
 
+**Shipped here.** #54 takes the local-index half, not the MediaStore library or
+the metadata layer. A **Local library** sheet on the downloads screen walks the
+folder configured for downloads (`download_path_key`, SAF tree or plain path)
+through the same `SafeFile` layer the downloader writes with, groups videos per
+folder and plays them through the existing offline path. Only video extensions
+are indexed - hidden files and `.part`/`.tmp` partials are skipped - duplicate
+URIs are dropped, names sort naturally (`Episode 2` before `Episode 10`) and a
+text filter narrows by folder or file name. The walk is capped at depth 6 and
+2000 files and runs on `Dispatchers.IO`; a provider throwing mid-walk returns
+the partial index. Grouping, filtering and sorting are pure JVM code with 13
+tests. Limits: read-only, so no delete, metadata swap or cache-management
+screen; the scan covers the download folder only rather than all device
+storage; and the MediaStore path (the default directory goes through
+`SafeFile.fromMedia`) has not been exercised on a device.
+
 **Offline cache with metadata swap** - `AryanMir15/cloudcache`. Beyond the
 scanner: a `CacheCoordinator`/`CacheKey` layer, metadata swapping (attach a
 different show/movie's metadata to a cached file), collision handling,
