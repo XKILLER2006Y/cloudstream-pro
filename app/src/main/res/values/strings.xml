@@ -1103,6 +1103,14 @@
     <string name="cast_rewind_10">Rewind 10 seconds</string>
     <string name="cast_forward_10">Forward 10 seconds</string>
     <string name="cast_tv_remote_hint">You can also pause/play and seek directly using your TV remote.</string>
+    <string name="cast_browser_button">Play in a TV browser</string>
+    <string name="cast_browser_title">Scan to play on the TV</string>
+    <string name="cast_browser_hint">Scan the code with the TV browser, or type the link into it. Phone and TV must be on the same Wi-Fi, with VPN off.</string>
+    <string name="cast_browser_copy">Copy link</string>
+    <string name="cast_browser_close">Close</string>
+    <string name="cast_browser_copied">Link copied</string>
+    <string name="cast_browser_qr_description">Remote play QR code</string>
+    <string name="cast_browser_unavailable">Could not build a local link. Connect the phone to Wi-Fi and try again.</string>
     <string name="volume_down">Volume down</string>
     <string name="volume_up">Volume up</string>
     <string name="episode_action_cast_episode">Cast to TV</string>
