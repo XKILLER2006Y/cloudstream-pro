@@ -1783,6 +1783,9 @@ object VideoDownloadManager {
             context.cacheDir,
             DashExport.tempFileName(parentId, link.url.hashCode()),
         )
+        // A stale export from an earlier attempt would look like progress and
+        // may make the muxer fail; every attempt starts from an empty file.
+        tempFile.delete()
         var stream: StreamData? = null
         var fileStream: OutputStream? = null
         var pollJob: Job? = null

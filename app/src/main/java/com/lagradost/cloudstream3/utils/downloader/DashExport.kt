@@ -19,8 +19,9 @@ import androidx.media3.transformer.Transformer
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
@@ -126,72 +127,75 @@ internal object DashExport {
         userAgent: String,
         registerCancel: (() -> Unit) -> Unit,
     ): String? = withContext(Dispatchers.Main) {
-        suspendCancellableCoroutine<String?> { cont ->
-            val mainHandler = Handler(Looper.getMainLooper())
-            // Stop arrives from the notification thread; the reference keeps
-            // the cancel action visible to it and to the coroutine at once.
-            val transformerRef = AtomicReference<Transformer?>(null)
-            fun resumeOnce(result: String?) {
-                val token = cont.tryResume(result) ?: return
-                cont.completeResume(token)
-            }
-            registerCancel {
-                mainHandler.post { runCatching { transformerRef.get()?.cancel() } }
-                resumeOnce("cancelled")
-            }
-            try {
-                // The export uses the app's HTTP stack with the link's own
-                // headers; the platform default data source gets 403s from
-                // provider CDNs that play the same link fine.
-                val dataSourceFactory = OkHttpDataSource.Factory(app.baseClient)
-                    .setUserAgent(userAgent)
-                    .setDefaultRequestProperties(link.getAllHeaders())
-                val mediaItem = MediaItem.Builder()
-                    .setUri(link.url)
-                    .setMimeType(MimeTypes.APPLICATION_MPD)
-                    .build()
-                val built = Transformer.Builder(context)
-                    .setAssetLoaderFactory(
-                        ExoPlayerAssetLoader.Factory(
-                            context,
-                            DefaultDecoderFactory(context),
-                            Clock.DEFAULT,
-                            DefaultMediaSourceFactory(dataSourceFactory),
-                        )
+        // A deferred, not a continuation: the Transformer callbacks and the
+        // notification's Stop can both finish the export, and complete() is
+        // the one idempotent way to accept whichever lands first. The internal
+        // tryResume() continuation API is off-limits outside kotlinx.
+        val result = CompletableDeferred<String?>()
+        val mainHandler = Handler(Looper.getMainLooper())
+        val transformerRef = AtomicReference<Transformer?>(null)
+        registerCancel {
+            mainHandler.post { runCatching { transformerRef.get()?.cancel() } }
+            result.complete("cancelled")
+        }
+        try {
+            // The export uses the app's HTTP stack with the link's own
+            // headers; the platform default data source gets 403s from
+            // provider CDNs that play the same link fine.
+            val dataSourceFactory = OkHttpDataSource.Factory(app.baseClient)
+                .setUserAgent(userAgent)
+                .setDefaultRequestProperties(link.getAllHeaders())
+            val mediaItem = MediaItem.Builder()
+                .setUri(link.url)
+                .setMimeType(MimeTypes.APPLICATION_MPD)
+                .build()
+            val built = Transformer.Builder(context)
+                .setAssetLoaderFactory(
+                    ExoPlayerAssetLoader.Factory(
+                        context,
+                        DefaultDecoderFactory(context),
+                        Clock.DEFAULT,
+                        DefaultMediaSourceFactory(dataSourceFactory),
                     )
-                    .setMaxDelayBetweenMuxerSamplesMs(MAX_MUXER_GAP_MS)
-                    .addListener(object : Transformer.Listener {
-                        override fun onCompleted(
-                            composition: Composition,
-                            exportResult: ExportResult,
-                        ) {
-                            resumeOnce(null)
-                        }
-
-                        override fun onError(
-                            composition: Composition,
-                            exportResult: ExportResult,
-                            exportException: ExportException,
-                        ) {
-                            logError(exportException)
-                            resumeOnce(
-                                "export ${exportException.errorCode}: " +
-                                    (exportException.message ?: "failed")
-                            )
-                        }
-                    })
-                    .build()
-                transformerRef.set(built)
-                cont.invokeOnCancellation {
-                    mainHandler.post { runCatching { built.cancel() } }
-                }
-                built.start(
-                    EditedMediaItem.Builder(mediaItem).build(),
-                    outputFile.absolutePath,
                 )
-            } catch (t: Throwable) {
-                logError(t)
-                resumeOnce("export: ${t.message ?: t.javaClass.simpleName}")
+                .setMaxDelayBetweenMuxerSamplesMs(MAX_MUXER_GAP_MS)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(
+                        composition: Composition,
+                        exportResult: ExportResult,
+                    ) {
+                        result.complete(null)
+                    }
+
+                    override fun onError(
+                        composition: Composition,
+                        exportResult: ExportResult,
+                        exportException: ExportException,
+                    ) {
+                        logError(exportException)
+                        result.complete(
+                            "export ${exportException.errorCode}: " +
+                                (exportException.message ?: "failed")
+                        )
+                    }
+                })
+                .build()
+            transformerRef.set(built)
+            built.start(
+                EditedMediaItem.Builder(mediaItem).build(),
+                outputFile.absolutePath,
+            )
+            result.await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            logError(t)
+            "export: ${t.message ?: t.javaClass.simpleName}"
+        } finally {
+            // Cancelling the download must stop the exporter too; otherwise it
+            // keeps buffering into a temp file nobody will read.
+            if (!result.isCompleted) {
+                mainHandler.post { runCatching { transformerRef.get()?.cancel() } }
             }
         }
     }
