@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `23f2a92ed`, push run 48945824213. This file is
+Last verified: commit `e9e75bb20`, push run 48951722372. This file is
 documentation only; its own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
@@ -37,7 +37,7 @@ push. Leave it alone.
 | --- | --- |
 | Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
 | Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compileStableReleaseKotlin` |
-| Unit tests | `:app:testPrereleaseDebugUnitTest` (475) + `:library:jvmTest` (581) |
+| Unit tests | `:app:testPrereleaseDebugUnitTest` (484) + `:library:jvmTest` (581) |
 | Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
 | Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
 
@@ -71,6 +71,20 @@ transform-only reveal, kept the accessibility label stable (remaining time via
 tap decline through the touch layer, TV focus, haptic intensity and TalkBack
 output still need a device. Stamp retrieval (AniSkip, TheIntroDB, IntroDb,
 AnimeSkip) already existed and stays network-bound; the tests never call it.
+
+DASH downloads add 9 app tests: `DashExportTest` covers manifest-URL detection,
+the per-episode cache name, ISO-8601 duration parsing (days, hours, minutes,
+seconds, fractional seconds, truncated input rejected), the size estimate
+(duration x top bandwidth x1.15, single-quoted attributes, missing/zero/
+oversized input) and a pin that `LOADTYPE_INAPP_DOWNLOAD` admits `DASH`. The
+export path (#50) runs media3 Transformer - the engine that plays the manifest
+- with the link's own headers and copies the resulting MP4 into the normal
+download folder; Stop cancels it and a failed or stopped export removes its
+placeholder entry. CI proves it compiles and that the pure decisions hold. No
+device has exported a manifest, cancelled one with Stop, or copied a large
+result over SAF, and Transformer selects the manifest's highest tracks, so a
+low-quality label on a manifest that carries every quality downloads the top
+one.
 
 The previous workflow ran the app tests only. The library JVM suite (547 tests
 at the time) had never been executed by any workflow, and `:desktopApp` had
@@ -260,10 +274,10 @@ Anti-patterns are filtered by annotation in `library/build.gradle.kts`:
 `@Prerelease` and `@InternalAPI` are excluded from the dump, so anything
 tagged unstable can move without tripping the gate.
 
-## Lint: 0 errors, 307 warnings
+## Lint: 0 errors, 308 warnings
 
 `NewApi = 0`. That is the important number: `minSdk 23` is clean and there
-are no hidden crash-on-old-Android call sites. The 307 warnings are triaged
+are no hidden crash-on-old-Android call sites. The 308 warnings are triaged
 below so nobody re-derives them.
 
 Real, still open:
@@ -277,7 +291,7 @@ Real, still open:
 | `ClickableViewAccessibility` | 1 | `LiquidGlassNavBar#onTouchEvent` does not call `performClick`. Cosmetic; safe to fix whenever that file is next touched. |
 
 Noise, not worth chasing: `ContentDescription` (59), `NewerVersionAvailable` /
-`GradleDependency` (42 combined, Dependabot owns these), `HardcodedText` (19),
+`GradleDependency` (43 combined, Dependabot owns these), `HardcodedText` (19),
 `UnusedAttribute` (18), `SetTextI18n` (13), `PluralsCandidate` (11),
 `VectorRaster` / `VectorPath` / `IconDuplicates` / `IconLocation` (44), and a
 long tail of layout/style advisories.
@@ -406,7 +420,7 @@ justified, not redundant: it carries recursive SeekHead traversal and embedded
 attachment parsing that upstream cannot express, and `MatroskaExtractor.read()`
 being `public final` rules out the subclass route. The hazard is drift -
 nothing automated catches a missed re-port when media3 moves, and this is the
-one file where a clean compile and the full 1,056-test suite prove nothing. See
+one file where a clean compile and the full 1,065-test suite prove nothing. See
 `docs/matroska-extractor-audit.md`.
 
 **The Node 20 action runtime was migrated.** All eleven actions moved to

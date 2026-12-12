@@ -145,6 +145,19 @@ takes the other route: media3 `Transformer` exports DASH to MP4 with the
 link's headers, and fixes download extraction so DASH is not excluded. This
 tree's downloader handles HLS/direct only, so either route is a real gap.
 
+**Shipped here.** #50 takes the Transformer route: the link is not copied, it
+is exported. `DashExport` runs media3 Transformer - the engine that plays the
+manifest - against the URL with the link's own headers and writes one
+progressive MP4, copied into the normal download folder so SAF never sees
+media3. Progress is `mediaPresentationDuration` x top `bandwidth` x1.15, Stop
+cancels the export, a failed or stopped export deletes its placeholder entry,
+and a stale cache file is removed before each attempt. `LOADTYPE_INAPP_DOWNLOAD`
+now admits `DASH`, so the link picker offers these sources. Limits: exports do
+not resume or pause, live DASH with unknown duration is out of scope, and
+Transformer selects the manifest's highest tracks - a low-quality label on a
+manifest that carries every quality downloads the top one. No device has
+exercised a manifest export yet.
+
 **Scan for downloads + unified video library** -
 `storm2ak192/Mycloudstream` registers a MediaStore-backed video library,
 connects the downloads screen to it, preserves nested media folders on
