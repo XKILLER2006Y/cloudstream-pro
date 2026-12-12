@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -47,7 +48,6 @@ import com.lagradost.cloudstream4.compose.focusOutline
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.util.Locale
 
 /**
  * The next seven days of TMDB airings, grouped per day.
@@ -209,8 +209,7 @@ private fun ScheduleContent(
 
 @Composable
 private fun DayHeader(day: ScheduleDay) {
-    val context = LocalContext.current
-    val locale = context.resources.configuration.locale
+    val locale = LocalConfiguration.current.locale
     val today = remember { LocalDate.now() }
     val label = when (day.date) {
         today -> stringResource(R.string.schedule_today)
