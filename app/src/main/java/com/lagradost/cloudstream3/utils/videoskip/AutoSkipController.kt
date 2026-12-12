@@ -31,6 +31,15 @@ internal data class SkipUiState(
 }
 
 /**
+ * Whole seconds shown on the button. Rounded up so the label never reads 0 while the skip is still
+ * pending, and clamped because a late tick can report a negative remainder.
+ */
+internal val SkipUiState.countdownSecondsLeft: Int?
+    get() = countdownRemainingMs?.let { remaining ->
+        ((remaining + 999L) / 1000L).toInt().coerceAtLeast(0)
+    }
+
+/**
  * Cancellable auto-skip countdown. Pure and clock-injected so the behavior the reference fork had
  * to debug on devices (restarts on buffering, countdown surviving seeks, declined windows coming
  * back) is covered by JVM tests.
