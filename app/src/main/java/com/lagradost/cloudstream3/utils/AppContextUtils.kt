@@ -488,8 +488,13 @@ object AppContextUtils {
         } ?: default
         val langs = this.getApiProviderLangSettings()
         val hasUniversal = langs.contains(AllLanguagesName)
+        val hiddenPlugins = DataStoreHelper.profileHiddenPlugins
         val allApis =
-            apis.filter { api -> (hasUniversal || langs.contains(api.lang)) && (api.hasMainPage || !hasHomePageIsRequired) }
+            apis.filter { api ->
+                (hasUniversal || langs.contains(api.lang)) &&
+                    (api.hasMainPage || !hasHomePageIsRequired) &&
+                    !ProfilePluginVisibility.isProviderHidden(hiddenPlugins, api.sourcePlugin)
+            }
         return if (currentPrefMedia.isEmpty()) {
             allApis
         } else {

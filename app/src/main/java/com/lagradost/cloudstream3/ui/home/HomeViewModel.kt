@@ -43,6 +43,7 @@ import com.lagradost.cloudstream3.utils.Coroutines.ioWorkSafe
 import com.lagradost.cloudstream3.utils.DOWNLOAD_HEADER_CACHE
 import com.lagradost.cloudstream3.utils.DOWNLOAD_HEADER_CACHE_BACKUP
 import com.lagradost.cloudstream3.utils.DataStoreHelper
+import com.lagradost.cloudstream3.utils.ProfilePluginVisibility
 import com.lagradost.cloudstream3.utils.DataStoreHelper.deleteAllResumeStateIds
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getAllResumeStateIds
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getAllWatchStateIds
@@ -594,7 +595,15 @@ class HomeViewModel : ViewModel() {
                     APIRepository.clearCache(preferredApiName)
                 }
 
-                val api = getApiFromNameNull(preferredApiName)
+                val preferredApi = getApiFromNameNull(preferredApiName)
+                // An extension hidden in this profile must not load just because it is the
+                // selected homepage; fall through to the normal auto-pick instead.
+                val api = preferredApi?.takeUnless {
+                    ProfilePluginVisibility.isProviderHidden(
+                        DataStoreHelper.profileHiddenPlugins,
+                        it.sourcePlugin
+                    )
+                }
                 if (preferredApiName == noneApi.name) {
                     // just set to random
                     if (fromUI) DataStoreHelper.currentHomePage = noneApi.name
@@ -611,7 +620,8 @@ class HomeViewModel : ViewModel() {
                         if (fromUI) DataStoreHelper.currentHomePage = apiRandom.name
                     }
                 } else if (api == null) {
-                    val autoApi = if (preferredApiName == null && !PluginManager.isSafeMode()) {
+                    // Also auto-pick when a hidden profile extension was the selected homepage.
+                    val autoApi = if ((preferredApiName == null || preferredApi != null) && !PluginManager.isSafeMode()) {
                         val validAPIs = context?.filterProviderByPreferredMedia()?.filter { it.hasMainPage }
                         validAPIs?.firstOrNull {
                             it.name.equals("4K HDHUB", ignoreCase = true) ||
