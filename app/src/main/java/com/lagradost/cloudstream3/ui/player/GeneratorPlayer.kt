@@ -2853,7 +2853,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                 .translationX(0f)
                 .setDuration(SKIP_REVEAL_MS)
                 .setInterpolator(DecelerateInterpolator())
-                .start()
+                .apply { start() }
         } else {
             skipAnimator = btn.animate()
                 .alpha(0f)
@@ -2874,7 +2874,8 @@ class GeneratorPlayer : FullScreenPlayer() {
                         }
                     }
                 }
-                .start()
+                .apply { start() }
+        }
         }
     }
 
