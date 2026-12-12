@@ -387,8 +387,7 @@
             android:backgroundTint="?attr/primaryGrayBackground"
             android:contentDescription="@string/local_library"
             android:src="@drawable/folder_24px"
-            app:tint="?attr/textColor"
-            android:tooltipText="@string/local_library" />
+            app:tint="?attr/textColor" />
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/open_local_video_button"
