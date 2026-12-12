@@ -24,6 +24,8 @@ import com.lagradost.cloudstream3.ui.settings.SettingsFragment.Companion.getFold
 import com.lagradost.cloudstream3.ui.subtitles.ChromecastSubtitlesFragment
 import com.lagradost.cloudstream3.ui.subtitles.SubtitlesFragment
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
+import com.lagradost.cloudstream3.utils.videoskip.SkipType
+import com.lagradost.cloudstream3.utils.videoskip.res
 import com.lagradost.cloudstream4.compose.EMULATOR
 import com.lagradost.cloudstream4.compose.PHONE
 import com.lagradost.cloudstream4.compose.TV
@@ -31,6 +33,7 @@ import com.lagradost.cloudstream4.compose.isLayout
 import com.lagradost.cloudstream4.rememberAppSettings
 import com.mihon.presentation.settings.Preference
 import com.mihon.presentation.settings.SearchableSettings
+import com.mihon.presentation.settings.collectAsState
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,6 +46,7 @@ object SettingsPlayerScreen : SearchableSettings {
     @Composable
     override fun getPreferences(): List<Preference> {
         val settings = rememberAppSettings()
+        val autoSkipEnabled by settings.player.autoSkipOpEnabled.collectAsState()
 
         LaunchedEffect(Unit) {
             val raw = settings.player.softwareDecoding.get()
@@ -224,6 +228,21 @@ object SettingsPlayerScreen : SearchableSettings {
                         title = stringResource(R.string.auto_skip_op_title),
                         subtitle = stringResource(R.string.auto_skip_op_desc),
                         icon = painterResource(R.drawable.keyboard_double_arrow_right_24px),
+                    ),
+                    Preference.PreferenceItem.SliderPreference(
+                        preference = settings.player.autoSkipCountdown,
+                        title = stringResource(R.string.auto_skip_countdown_settings),
+                        subtitle = stringResource(R.string.auto_skip_countdown_settings_des),
+                        icon = painterResource(R.drawable.hourglass_24),
+                        valueRange = 0..10,
+                        enabled = autoSkipEnabled,
+                    ),
+                    Preference.PreferenceItem.MultiSelectListPreference(
+                        preference = settings.player.autoSkipTypes,
+                        title = stringResource(R.string.auto_skip_types_settings),
+                        icon = painterResource(R.drawable.filter_alt_24px),
+                        entries = SkipType.entries.associateWith { stringResource(it.res) },
+                        enabled = autoSkipEnabled,
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = settings.player.autoBingeCountdownEnabled,

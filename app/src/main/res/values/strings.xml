@@ -689,11 +689,15 @@
     <string name="skip_type_credits">Credits</string>
     <string name="skip_type_preview">Preview</string>
     <string name="skip_type_intro">Intro</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
     <string name="clear_history">Clear history</string>
     <string name="history">History</string>
     <string name="enable_skip_op_from_database_des">Show skip popups for opening/ending</string>
-    <string name="auto_skip_op_title">Auto-Skip Opening &amp; Ending</string>
-    <string name="auto_skip_op_desc">Automatically skip intro sequences without pressing any buttons</string>
+    <string name="auto_skip_op_title">Auto-Skip Intro &amp; Outro</string>
+    <string name="auto_skip_op_desc">Skip openings and endings after a countdown. Tap the player or press any key to cancel.</string>
+    <string name="auto_skip_countdown_settings">Auto-skip countdown (seconds)</string>
+    <string name="auto_skip_countdown_settings_des">How long to wait before skipping automatically. Set to 0 to skip instantly.</string>
+    <string name="auto_skip_types_settings">Auto-skip types</string>
     <string name="auto_binge_title">Smart Auto-Binge</string>
     <string name="auto_binge_desc">Auto-play next episode with a countdown when credits roll</string>
     <string name="next_episode_prebuffer_title">Next-Episode Stream Warmup</string>
