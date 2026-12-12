@@ -210,13 +210,14 @@ private fun ScheduleContent(
 @Composable
 private fun DayHeader(day: ScheduleDay) {
     val context = LocalContext.current
+    val locale = context.resources.configuration.locale
     val today = remember { LocalDate.now() }
     val label = when (day.date) {
         today -> stringResource(R.string.schedule_today)
         today.plusDays(1) -> stringResource(R.string.schedule_tomorrow)
-        else -> day.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+        else -> day.date.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
     }
-    val date = day.date.format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()))
+    val date = day.date.format(DateTimeFormatter.ofPattern("MMM d", locale))
     val countText = pluralStringResource(
         R.plurals.schedule_episode_count,
         day.entries.size,
