@@ -244,6 +244,13 @@ with 3-state genre/tag filters, default filter sets, and a large amount of
 AniList API hardening (search hang fixes, JSON corruption, OAuth IDs). If
 Discover ships first, this is the anime-specific extension of the same idea.
 
+**Shipped here.** #59 adds an AniList anime sheet behind the Discover header:
+`Page.media(type: ANIME)` with 3-state genre and tag filters, search, sort,
+season, year, format and four built-in presets, on a 10-second transport with
+defensive parsing. Rows route to provider search. Not ported: the dedicated
+bottom-nav Browse tab, user-saved default filter sets, the full ~430-tag list
+and the reference's OAuth-specific search fixes.
+
 **Android TV home channels** - `AryanSingh04/cloudstream` branch
 `android-tv-channel-ui`: a `TvChannelUtils` that inserts watch-next programs
 into the TV provider in batches. `vijay00git/cloudstream_Off_VJ` goes further:
