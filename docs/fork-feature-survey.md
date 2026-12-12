@@ -231,6 +231,14 @@ display with stale-while-refresh, title matching with synonyms and
 Levenshtein distance, and new-episode notifications. Large implementation
 (42 KB manager alone); valuable for ongoing shows.
 
+**Shipped here.** #57 adds a today-forward seven-day sheet behind the Discover
+header: `tv/on_the_air` candidates from up to three pages, one `tv/{id}` call
+per candidate to read `next_episode_to_air`, and a six-hour JSON cache that
+serves stale entries when a refresh fails. Rows start a normal provider search.
+Not ported: the reference's Monday-start calendar week, banner/logo art
+(posters only), title matching against the provider catalogue and new-episode
+notifications.
+
 **AniList Browse filters** - `AryanMir15/cloudcache`. A dedicated Browse tab
 with 3-state genre/tag filters, default filter sets, and a large amount of
 AniList API hardening (search hang fixes, JSON corruption, OAuth IDs). If

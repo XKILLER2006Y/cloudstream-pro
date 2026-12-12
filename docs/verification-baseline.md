@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `d50d2d383`, push run 48963898212. This file is
+Last verified: commit `2b7e194e1`, push run 48969246380. This file is
 documentation only; its own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
@@ -37,7 +37,7 @@ push. Leave it alone.
 | --- | --- |
 | Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
 | Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compileStableReleaseKotlin` |
-| Unit tests | `:app:testPrereleaseDebugUnitTest` (515) + `:library:jvmTest` (581) |
+| Unit tests | `:app:testPrereleaseDebugUnitTest` (538) + `:library:jvmTest` (581) |
 | Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
 | Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
 
@@ -112,6 +112,25 @@ when a provider throws; the sheet is read-only and plays through
 `OfflinePlaybackHelper.playUri`. CI proves the pure index only: no device has
 listed a MediaStore-backed default directory, focused the sheet with a D-pad,
 or played a file from it.
+
+Weekly schedule adds 23 app tests: `WeeklyScheduleTest` pins the today-forward
+seven-day window (ordered buckets, 1-31 clamp, out-of-range dates dropped, name
+then season/episode order within a day), the dedupe identity
+(show/season/episode, falling back to show/date), ISO air-date parsing (`null`,
+empty, `"null"` and slash formats rejected), the TMDB mapping (`on_the_air`
+page parsing, `next_episode_to_air` as the only air date, window filtering,
+poster prefix, candidate id/name fallback) and the cache contract against a
+fake transport (a fresh cache skips the network, force bypasses it, a failed
+refresh serves the stale cache, no cache plus a failed fetch returns null, and
+a week where every detail call fails takes the error path instead of caching an
+empty week). The repository (#57) reads up to three `tv/on_the_air` pages and
+makes one detail call per candidate, six in flight; the sheet is a Compose
+dialog behind the Discover header, and every row starts a provider search
+through `QuickSearchFragment`. CI proves the pure JVM behavior only: TMDB is
+unconfigured in CI (no API key), so no run has shown a real week, and the
+DataStore-backed 6-hour cache only round-trips in tests. Device-only: the lazy
+list, D-pad focus on the rows, Coil poster loading and the locale-aware day
+headers.
 
 The previous workflow ran the app tests only. The library JVM suite (547 tests
 at the time) had never been executed by any workflow, and `:desktopApp` had
@@ -452,7 +471,7 @@ justified, not redundant: it carries recursive SeekHead traversal and embedded
 attachment parsing that upstream cannot express, and `MatroskaExtractor.read()`
 being `public final` rules out the subclass route. The hazard is drift -
 nothing automated catches a missed re-port when media3 moves, and this is the
-one file where a clean compile and the full 1,083-test suite prove nothing. See
+one file where a clean compile and the full 1,119-test suite prove nothing. See
 `docs/matroska-extractor-audit.md`.
 
 **The Node 20 action runtime was migrated.** All eleven actions moved to
