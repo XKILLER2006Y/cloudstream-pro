@@ -91,6 +91,22 @@ core DTS from DTS-HD MA/DTS:X, which stock Media3 gets wrong. Also ships a
 DV8-to-HDR10 option and AV1 HDR10+ stripping. Big, real, and directly
 relevant to this project's custom `UpdatedMatroskaExtractor`.
 
+**Shipped here.** #52 takes the HDR10 base-layer half, not the 8.1 conversion.
+On TV and emulator layouts a `dvhe.07`/`dvh1.07` video track is relabelled
+`video/hevc` with a Main10 codec string and the Dolby-only NALs are dropped:
+type 62 (RPU), type 63 (enhancement layer) and any NAL whose `nuh_layer_id` is
+non-zero. Matroska and TS samples arrive as Annex-B and are stripped directly;
+MP4/fMP4 samples are length-delimited and the width is learned from the first
+sample that frames cleanly, because media3 does not expose hvcC's
+`lengthSizeMinusOne`. Phones keep native Dolby Vision, profile 8 falls back
+only when the new "Dolby Vision 8 as HDR10" player setting is on, DRM-tagged
+tracks are never rewritten, and the wrapper is a strict pass-through when it is
+inactive. Limits: the native libdovi conversion to 8.1 is out of scope, so the
+enhancement layer is discarded rather than folded into a better HDR10 image;
+the reference's DTS sniffing and AV1 HDR10+ stripping were not ported; no
+device has played a DV7 remux through the path; and HLS/DASH are not covered,
+since those streams bypass the container extractor factory.
+
 **Anime4K GPU upscaling** - `AryanMir15/cloudcache`, default branch. Ports
 the AVBox media3 Anime4K engine: parser, pass planner, GLES2 adapter,
 multi-pass chain, float intermediates with 8-bit fallback, sharpen present

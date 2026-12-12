@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `e9e75bb20`, push run 48951722372. This file is
+Last verified: commit `830aa5d92`, push run 48957634062. This file is
 documentation only; its own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
@@ -37,7 +37,7 @@ push. Leave it alone.
 | --- | --- |
 | Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
 | Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compileStableReleaseKotlin` |
-| Unit tests | `:app:testPrereleaseDebugUnitTest` (484) + `:library:jvmTest` (581) |
+| Unit tests | `:app:testPrereleaseDebugUnitTest` (502) + `:library:jvmTest` (581) |
 | Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
 | Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
 
@@ -85,6 +85,22 @@ device has exported a manifest, cancelled one with Stop, or copied a large
 result over SAF, and Transformer selects the manifest's highest tracks, so a
 low-quality label on a manifest that carries every quality downloads the top
 one.
+
+Dolby Vision adds 18 app tests: `DolbyVisionHdr10Test` (12) pins profile
+parsing from codec strings, the TV/phone/profile-8 decision, Annex-B stripping
+(RPU, enhancement layer, non-zero layer id, 3- and 4-byte start codes) and
+length-delimited stripping with the malformed/unchanged split that lets the
+caller probe a framing width. `DolbyVisionHdr10TrackOutputTest` (6) drives the
+real `TrackOutput` seam with a recording delegate: the exact `Format` rewrite
+to `video/hevc` + `hvc1.2.4.L153.B0`, the sample bytes that reach the renderer,
+the strict pass-through on a phone, and the 2-byte length probe. The fallback
+(#52) relabels a profile 7 track and drops its Dolby-only NALs, which is what
+makes the HDR10 base layer decodable on TV; it does not convert DV7 to DV8.1,
+because that needs the reference's native libdovi bridge and a device to prove
+the 8.1 output. No device has played a remux through the path, so decoder
+quirks, tunneled playback with HDR10 metadata and seek behaviour are
+device-only checks. HLS and DASH are not covered at all: the wrap sits on the
+container `ExtractorsFactory`, and adaptive streams never pass through it.
 
 The previous workflow ran the app tests only. The library JVM suite (547 tests
 at the time) had never been executed by any workflow, and `:desktopApp` had
@@ -420,7 +436,7 @@ justified, not redundant: it carries recursive SeekHead traversal and embedded
 attachment parsing that upstream cannot express, and `MatroskaExtractor.read()`
 being `public final` rules out the subclass route. The hazard is drift -
 nothing automated catches a missed re-port when media3 moves, and this is the
-one file where a clean compile and the full 1,065-test suite prove nothing. See
+one file where a clean compile and the full 1,083-test suite prove nothing. See
 `docs/matroska-extractor-audit.md`.
 
 **The Node 20 action runtime was migrated.** All eleven actions moved to
