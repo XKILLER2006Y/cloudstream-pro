@@ -107,6 +107,19 @@
     <string name="update_started">Update Started</string>
     <string name="stream">Network stream</string>
     <string name="open_local_video">Open local video</string>
+    <string name="local_library">Local library</string>
+    <string name="local_library_refresh">Refresh</string>
+    <string name="local_library_close">Close</string>
+    <string name="local_library_empty">No videos found in the download folder.</string>
+    <string name="local_library_error">Could not read the download folder.</string>
+    <string name="local_library_retry">Retry</string>
+    <string name="local_library_filter">Filter videos</string>
+    <string name="local_library_truncated">Stopped after the first %1$d files.</string>
+    <string name="local_library_folder_summary">%1$s · %2$s</string>
+    <plurals name="local_library_video_count">
+        <item quantity="one">%1$d video</item>
+        <item quantity="other">%1$d videos</item>
+    </plurals>
 <string name="error_file_io_toast">Error occurred when writing to the file. Try setting a new download directory.</string>
     <string name="error_file_unknown_toast">Error occurred when downloading the file. Try again.</string>
     <string name="error_file_invalid_toast">Download source is invalid. Try another source.</string>

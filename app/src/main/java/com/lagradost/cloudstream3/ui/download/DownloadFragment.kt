@@ -31,6 +31,7 @@ import com.lagradost.cloudstream3.mvvm.observeNullable
 import com.lagradost.cloudstream3.ui.BaseFragment
 import com.lagradost.cloudstream3.ui.download.DownloadButtonSetup.handleDownloadClick
 import com.lagradost.cloudstream3.ui.download.queue.DownloadQueueViewModel
+import com.lagradost.cloudstream3.ui.local.LocalLibrarySheet
 import com.lagradost.cloudstream3.ui.player.BasicLink
 import com.lagradost.cloudstream3.ui.player.GeneratorPlayer
 import com.lagradost.cloudstream3.ui.player.LinkGenerator
@@ -150,6 +151,9 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
                 binding.downloadStreamButton.iconTint = accentTint
                 binding.downloadStreamButton.setTextColor(monochromeColor)
                 binding.openLocalVideoButton.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                    (if (isLight) "#F2FFFFFF" else "#E014151A").toColorInt()
+                )
+                binding.localLibraryButton.backgroundTintList = android.content.res.ColorStateList.valueOf(
                     (if (isLight) "#F2FFFFFF" else "#E014151A").toColorInt()
                 )
             } catch (_: Throwable) {}
@@ -330,6 +334,9 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
         }
 
         binding.apply {
+            localLibraryButton.setOnClickListener {
+                LocalLibrarySheet.show(parentFragmentManager)
+            }
             openLocalVideoButton.apply {
                 isGone = isLayout(TV)
                 setOnClickListener { openLocalVideo() }
