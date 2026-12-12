@@ -357,6 +357,12 @@ object SettingsPlayerScreen : SearchableSettings {
                         subtitle = stringResource(R.string.tunneled_playback_summary),
                         icon = painterResource(R.drawable.high_res_24px),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.dolbyVisionAsHdr10,
+                        title = stringResource(R.string.dolby_vision_as_hdr10_settings),
+                        subtitle = stringResource(R.string.dolby_vision_as_hdr10_settings_des),
+                        icon = painterResource(R.drawable.high_res_24px),
+                    ),
                     Preference.PreferenceItem.SliderPreference(
                         preference = settings.player.tvSeekOnTime,
                         title = stringResource(R.string.android_tv_interface_on_seek_settings),
