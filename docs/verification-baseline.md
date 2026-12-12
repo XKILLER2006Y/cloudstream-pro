@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `ab16ed394`, push run 48941249594. This file is
+Last verified: commit `23f2a92ed`, push run 48945824213. This file is
 documentation only; its own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
@@ -37,7 +37,7 @@ push. Leave it alone.
 | --- | --- |
 | Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
 | Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compileStableReleaseKotlin` |
-| Unit tests | `:app:testPrereleaseDebugUnitTest` (474) + `:library:jvmTest` (581) |
+| Unit tests | `:app:testPrereleaseDebugUnitTest` (475) + `:library:jvmTest` (581) |
 | Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
 | Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
 
@@ -61,13 +61,16 @@ a normal provider search. CI proves the JVM behavior only: TMDB is unconfigured
 in CI (no API key), and no device has rendered the sheet, the Discover grid or
 the TV focus path.
 
-Auto-skip adds 18 app tests: `AutoSkipControllerTest` covers the configured
+Auto-skip adds 19 app tests: `AutoSkipControllerTest` covers the configured
 countdown, expiry, re-report no-op, declined windows, pause/tap cancel,
 backward-seek re-arm (inside and after leaving the window), window-exit
-dismissal and per-type filtering. CI proves the JVM state machine only: the
-skip button label/ticker, tap decline through the touch layer and TV focus
-still need a device. Stamp retrieval (AniSkip, TheIntroDB, IntroDb, AnimeSkip)
-already existed and stays network-bound; the tests never call it.
+dismissal, per-type filtering and the rounded label seconds. CI proves the JVM
+state machine only. A second pass (#48) replaced the width animation with
+transform-only reveal, kept the accessibility label stable (remaining time via
+`stateDescription`), and gated label updates to once a second - but the motion,
+tap decline through the touch layer, TV focus, haptic intensity and TalkBack
+output still need a device. Stamp retrieval (AniSkip, TheIntroDB, IntroDb,
+AnimeSkip) already existed and stays network-bound; the tests never call it.
 
 The previous workflow ran the app tests only. The library JVM suite (547 tests
 at the time) had never been executed by any workflow, and `:desktopApp` had
@@ -257,10 +260,10 @@ Anti-patterns are filtered by annotation in `library/build.gradle.kts`:
 `@Prerelease` and `@InternalAPI` are excluded from the dump, so anything
 tagged unstable can move without tripping the gate.
 
-## Lint: 0 errors, 312 warnings
+## Lint: 0 errors, 307 warnings
 
 `NewApi = 0`. That is the important number: `minSdk 23` is clean and there
-are no hidden crash-on-old-Android call sites. The 312 warnings are triaged
+are no hidden crash-on-old-Android call sites. The 307 warnings are triaged
 below so nobody re-derives them.
 
 Real, still open:
@@ -274,10 +277,10 @@ Real, still open:
 | `ClickableViewAccessibility` | 1 | `LiquidGlassNavBar#onTouchEvent` does not call `performClick`. Cosmetic; safe to fix whenever that file is next touched. |
 
 Noise, not worth chasing: `ContentDescription` (59), `NewerVersionAvailable` /
-`GradleDependency` / `AndroidGradlePluginVersion` (43 combined, Dependabot owns
-these), `HardcodedText` (19), `UnusedAttribute` (18), `SetTextI18n` (18),
-`PluralsCandidate` (11), `VectorRaster` / `VectorPath` / `IconDuplicates` /
-`IconLocation` (44), and a long tail of layout/style advisories.
+`GradleDependency` (42 combined, Dependabot owns these), `HardcodedText` (19),
+`UnusedAttribute` (18), `SetTextI18n` (13), `PluralsCandidate` (11),
+`VectorRaster` / `VectorPath` / `IconDuplicates` / `IconLocation` (44), and a
+long tail of layout/style advisories.
 
 Cloud sync adds `UseKtx` (3) and `ApplySharedPref` (1). The journal write keeps
 `commit()` on purpose: it must be durable before the network call, and `apply()`
@@ -403,7 +406,7 @@ justified, not redundant: it carries recursive SeekHead traversal and embedded
 attachment parsing that upstream cannot express, and `MatroskaExtractor.read()`
 being `public final` rules out the subclass route. The hazard is drift -
 nothing automated catches a missed re-port when media3 moves, and this is the
-one file where a clean compile and the full 1,055-test suite prove nothing. See
+one file where a clean compile and the full 1,056-test suite prove nothing. See
 `docs/matroska-extractor-audit.md`.
 
 **The Node 20 action runtime was migrated.** All eleven actions moved to
