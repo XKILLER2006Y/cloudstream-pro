@@ -79,7 +79,7 @@ internal class DolbyVisionHdr10ExtractorsFactory(
     }
 }
 
-private enum class NalFormat { ANNEX_B, LENGTH_DELIMITED }
+internal enum class NalFormat { ANNEX_B, LENGTH_DELIMITED }
 
 @UnstableApi
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -150,7 +150,7 @@ private class DolbyVisionHdr10ExtractorOutput(
  */
 @UnstableApi
 @androidx.annotation.OptIn(UnstableApi::class)
-private class DolbyVisionHdr10TrackOutput(
+internal class DolbyVisionHdr10TrackOutput(
     private val delegate: TrackOutput,
     private val nalFormat: NalFormat,
     private val profile7Auto: Boolean,
@@ -163,7 +163,9 @@ private class DolbyVisionHdr10TrackOutput(
     private val scratch = ParsableByteArray()
 
     private var process = false
-    private var nalLengthFieldLength = 4
+
+    // 0 until the first sample tells us which length width the file uses.
+    private var nalLengthFieldLength = 0
 
     // Reused across samples so a 4K frame costs no buffer allocation.
     private val stripOut = ReusableByteArrayOutputStream(256 * 1024)
@@ -181,11 +183,10 @@ private class DolbyVisionHdr10TrackOutput(
             delegate.format(format)
             return
         }
-        val csd = format.initializationData.firstOrNull()
-        nalLengthFieldLength = DolbyVisionHdr10.nalUnitLengthFieldLengthFromHvcC(csd)
+        nalLengthFieldLength = 0
         val outFormat = format.buildUpon()
             .setSampleMimeType(MimeTypes.VIDEO_H265)
-            .setCodecs(DolbyVisionHdr10.hevcCodecString(DolbyVisionHdr10.levelIdcFromHvcC(csd)))
+            .setCodecs(DolbyVisionHdr10.HEVC_MAIN10_CODECS)
             .build()
         delegate.format(outFormat)
     }
@@ -249,9 +250,7 @@ private class DolbyVisionHdr10TrackOutput(
             NalFormat.ANNEX_B ->
                 DolbyVisionHdr10.stripAnnexBInto(pending, sampleEnd, stripOut)
             NalFormat.LENGTH_DELIMITED ->
-                DolbyVisionHdr10.stripLengthDelimitedInto(
-                    pending, sampleEnd, nalLengthFieldLength, stripOut
-                )
+                stripLengthDelimited(pending, sampleEnd) == StripResult.STRIPPED
         }
 
         // An empty result means the sample held nothing but Dolby NALs (a
@@ -268,6 +267,30 @@ private class DolbyVisionHdr10TrackOutput(
             System.arraycopy(pending, sampleEnd, pending, 0, carrySize)
         }
         pendingLen = carrySize
+    }
+
+    /**
+     * Strips a length-delimited sample and learns the NAL length field width
+     * from the first sample that parses cleanly. media3 does not expose the
+     * hvcC `lengthSizeMinusOne`, so 4 is tried first (what remuxers write) and
+     * the other legal widths follow.
+     */
+    private fun stripLengthDelimited(sample: ByteArray, sampleLen: Int): StripResult {
+        if (nalLengthFieldLength > 0) {
+            return DolbyVisionHdr10.stripLengthDelimitedInto(
+                sample, sampleLen, nalLengthFieldLength, stripOut
+            )
+        }
+        for (candidate in LENGTH_FIELD_CANDIDATES) {
+            val result = DolbyVisionHdr10.stripLengthDelimitedInto(
+                sample, sampleLen, candidate, stripOut
+            )
+            if (result != StripResult.MALFORMED) {
+                nalLengthFieldLength = candidate
+                return result
+            }
+        }
+        return StripResult.MALFORMED
     }
 
     private fun appendPending(source: ByteArray, length: Int) {
@@ -288,5 +311,10 @@ private class DolbyVisionHdr10TrackOutput(
         var scratchSize = if (inputScratch.isEmpty()) 16 * 1024 else inputScratch.size
         while (scratchSize < size) scratchSize = scratchSize shl 1
         inputScratch = ByteArray(scratchSize)
+    }
+
+    private companion object {
+        /** Legal HEVC NAL length field widths, most common first. */
+        val LENGTH_FIELD_CANDIDATES = intArrayOf(4, 2, 1, 3)
     }
 }

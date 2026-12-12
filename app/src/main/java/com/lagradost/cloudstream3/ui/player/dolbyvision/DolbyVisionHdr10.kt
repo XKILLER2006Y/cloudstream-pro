@@ -29,7 +29,14 @@ internal object DolbyVisionHdr10 {
 
     private const val NAL_TYPE_DV_RPU = 62
     private const val NAL_TYPE_DV_ENHANCEMENT = 63
-    private const val HEVC_MAIN10_LEVEL_IDC_FALLBACK = 153
+
+    /**
+     * HEVC Main10 level 5.1, the level UHD Blu-ray is authored at. media3
+     * passes the codec-specific data as start-code separated VPS/SPS/PPS, not
+     * as the hvcC record, so the level is not available here; 5.1 covers every
+     * profile 7 source that exists.
+     */
+    const val HEVC_MAIN10_CODECS = "hvc1.2.4.L153.B0"
 
     private val DV_CODEC_REGEX = Regex("""^(dvhe|dvh1)\.(\d+)""", RegexOption.IGNORE_CASE)
 
@@ -68,29 +75,6 @@ internal object DolbyVisionHdr10 {
             8 -> profile8Enabled
             else -> false
         }
-    }
-
-    /**
-     * An HEVC Main10 codec string for the base layer. The platform picks the
-     * decoder from this string, so it must not mention Dolby Vision any more.
-     * The level comes from the hvcC record; 153 (level 5.1) is the usual UHD
-     * Blu-ray level and the fallback when the record is missing.
-     */
-    fun hevcCodecString(levelIdc: Int?): String {
-        val level = levelIdc?.takeIf { it in 30..186 } ?: HEVC_MAIN10_LEVEL_IDC_FALLBACK
-        return "hvc1.2.4.L$level.B0"
-    }
-
-    /** `general_level_idc` (byte 12) from an HEVC configuration record. */
-    fun levelIdcFromHvcC(csd: ByteArray?): Int? {
-        if (csd == null || csd.size < 13 || csd[0].toInt() != 1) return null
-        return csd[12].toInt() and 0xFF
-    }
-
-    /** `lengthSizeMinusOne` (byte 21) from an HEVC configuration record. */
-    fun nalUnitLengthFieldLengthFromHvcC(csd: ByteArray?): Int {
-        if (csd == null || csd.size <= 21 || csd[0].toInt() != 1) return 4
-        return (csd[21].toInt() and 0x03) + 1
     }
 
     /**
@@ -151,17 +135,23 @@ internal object DolbyVisionHdr10 {
 
     /**
      * Removes Dolby Vision NAL units from a length-delimited sample (MP4 and
-     * fragmented MP4) into [out]. Returns true when something was removed and
-     * the framing was valid; the caller can then read [out] without a copy.
+     * fragmented MP4) into [out].
+     *
+     * media3 does not expose the hvcC `lengthSizeMinusOne`, so the framing
+     * width is not always known. [MALFORMED] means the sample does not fit
+     * [nalLengthFieldLength] and the caller may try another width; [UNCHANGED]
+     * means the framing matched and the sample held no Dolby NALs.
      */
     fun stripLengthDelimitedInto(
         sample: ByteArray,
         sampleLen: Int,
         nalLengthFieldLength: Int,
         out: ReusableByteArrayOutputStream,
-    ): Boolean {
+    ): StripResult {
         out.reset()
-        if (nalLengthFieldLength !in 1..4 || sampleLen < nalLengthFieldLength) return false
+        if (nalLengthFieldLength !in 1..4 || sampleLen < nalLengthFieldLength) {
+            return StripResult.MALFORMED
+        }
         var pos = 0
         var changed = false
         while (pos + nalLengthFieldLength <= sampleLen) {
@@ -170,7 +160,7 @@ internal object DolbyVisionHdr10 {
                 nalSize = (nalSize shl 8) or (sample[pos + i].toInt() and 0xFF)
             }
             val nalBegin = pos + nalLengthFieldLength
-            if (nalSize <= 0 || nalBegin + nalSize > sampleLen) return false
+            if (nalSize <= 0 || nalBegin + nalSize > sampleLen) return StripResult.MALFORMED
             val nalType = (sample[nalBegin].toInt() ushr 1) and 0x3F
             val layerId = if (nalBegin + 1 < sampleLen) {
                 ((sample[nalBegin].toInt() and 0x01) shl 5) or
@@ -189,8 +179,8 @@ internal object DolbyVisionHdr10 {
             pos = nalBegin + nalSize
         }
         // A partial trailing NAL means the framing is not what we assumed.
-        if (pos != sampleLen) return false
-        return changed
+        if (pos != sampleLen) return StripResult.MALFORMED
+        return if (changed) StripResult.STRIPPED else StripResult.UNCHANGED
     }
 
     /**
@@ -204,7 +194,9 @@ internal object DolbyVisionHdr10 {
         nalLengthFieldLength: Int,
     ): ByteArray? {
         val out = ReusableByteArrayOutputStream(sampleLen)
-        return if (stripLengthDelimitedInto(sample, sampleLen, nalLengthFieldLength, out)) {
+        return if (stripLengthDelimitedInto(sample, sampleLen, nalLengthFieldLength, out) ==
+            StripResult.STRIPPED
+        ) {
             out.toByteArray()
         } else {
             null
@@ -240,3 +232,10 @@ internal object DolbyVisionHdr10 {
             3
         }
 }
+
+/**
+ * Outcome of one length-delimited strip pass. [MALFORMED] is distinct from
+ * [UNCHANGED] so a caller that does not know the NAL length field width can
+ * try another width instead of mistaking bad framing for clean content.
+ */
+internal enum class StripResult { STRIPPED, UNCHANGED, MALFORMED }

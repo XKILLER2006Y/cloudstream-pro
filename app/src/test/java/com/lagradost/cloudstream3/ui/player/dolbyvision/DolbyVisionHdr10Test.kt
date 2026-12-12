@@ -38,15 +38,6 @@ class DolbyVisionHdr10Test {
         return out.toByteArray()
     }
 
-    private fun hvcC(levelIdc: Int = 153, lengthSizeMinusOne: Int = 3): ByteArray {
-        val csd = ByteArray(23)
-        csd[0] = 1
-        csd[1] = 0x22 // Main10, profile space 0
-        csd[12] = levelIdc.toByte()
-        csd[21] = lengthSizeMinusOne.toByte()
-        return csd
-    }
-
     // ---- profile / decision ----
 
     @Test
@@ -80,28 +71,33 @@ class DolbyVisionHdr10Test {
     }
 
     @Test
-    fun `hevc codec string uses the hvcC level and falls back to 5_1`() {
-        assertEquals("hvc1.2.4.L153.B0", DolbyVisionHdr10.hevcCodecString(153))
-        assertEquals("hvc1.2.4.L120.B0", DolbyVisionHdr10.hevcCodecString(120))
-        assertEquals("hvc1.2.4.L153.B0", DolbyVisionHdr10.hevcCodecString(null))
-        assertEquals("hvc1.2.4.L153.B0", DolbyVisionHdr10.hevcCodecString(0))
-        assertEquals("hvc1.2.4.L153.B0", DolbyVisionHdr10.hevcCodecString(255))
+    fun `the hdr10 codec string is hevc main10 at level 5_1`() {
+        // media3 hands over start-code separated VPS/SPS/PPS, not the hvcC
+        // record, so there is no level to read; 5.1 covers UHD Blu-ray.
+        assertEquals("hvc1.2.4.L153.B0", DolbyVisionHdr10.HEVC_MAIN10_CODECS)
     }
 
     @Test
-    fun `hvcC parsing reads level and nal length field`() {
-        assertEquals(153, DolbyVisionHdr10.levelIdcFromHvcC(hvcC(153)))
-        assertEquals(120, DolbyVisionHdr10.levelIdcFromHvcC(hvcC(120)))
-        assertEquals(4, DolbyVisionHdr10.nalUnitLengthFieldLengthFromHvcC(hvcC(lengthSizeMinusOne = 3)))
-        assertEquals(2, DolbyVisionHdr10.nalUnitLengthFieldLengthFromHvcC(hvcC(lengthSizeMinusOne = 1)))
+    fun `length delimited separates malformed framing from clean content`() {
+        val out = ReusableByteArrayOutputStream(32)
 
-        assertNull(DolbyVisionHdr10.levelIdcFromHvcC(null))
-        assertNull(DolbyVisionHdr10.levelIdcFromHvcC(ByteArray(12)))
-        assertEquals(4, DolbyVisionHdr10.nalUnitLengthFieldLengthFromHvcC(ByteArray(12)))
+        val fourByte = lengthDelimited(4, nal(type = 32), nal(type = 1))
+        assertEquals(
+            StripResult.UNCHANGED,
+            DolbyVisionHdr10.stripLengthDelimitedInto(fourByte, fourByte.size, 4, out)
+        )
 
-        val invalidVersion = hvcC().also { it[0] = 2 }
-        assertNull(DolbyVisionHdr10.levelIdcFromHvcC(invalidVersion))
-        assertEquals(4, DolbyVisionHdr10.nalUnitLengthFieldLengthFromHvcC(invalidVersion))
+        // The same sample read with the wrong width must be reported as
+        // malformed so the caller can probe another width.
+        val twoByte = lengthDelimited(2, nal(type = 32), nal(type = 1))
+        assertEquals(
+            StripResult.MALFORMED,
+            DolbyVisionHdr10.stripLengthDelimitedInto(twoByte, twoByte.size, 4, out)
+        )
+        assertEquals(
+            StripResult.UNCHANGED,
+            DolbyVisionHdr10.stripLengthDelimitedInto(twoByte, twoByte.size, 2, out)
+        )
     }
 
     // ---- Annex-B ----
