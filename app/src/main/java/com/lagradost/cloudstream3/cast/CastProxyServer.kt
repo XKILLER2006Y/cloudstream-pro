@@ -10,6 +10,7 @@ import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.context as appContext
 import com.lagradost.cloudstream3.ui.player.SubtitleData
+import com.lagradost.cloudstream3.ui.player.SubtitleOrigin
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
@@ -569,6 +570,17 @@ object CastProxyServer {
         }
     }
 
+    /**
+     * The URL a TV browser opens: a small HTML page that points a `<video>` back at this proxy.
+     * The page keeps the same session token, so subtitles, HLS segments and Range requests all
+     * stay on the proxy and no extra route has to re-resolve the source.
+     */
+    fun getPlayUrl(context: Context, entry: StreamEntry): String? {
+        val ip = getLocalWifiIpAddress(context) ?: return null
+        val p = ensureStarted()
+        return "http://$ip:$p${RemotePlayPage.playPath(entry.token)}"
+    }
+
     fun getSubtitleUrl(context: Context, entry: StreamEntry, subIndex: Int, format: String = "vtt"): String? {
         if (subIndex !in entry.subtitles.indices) return null
         val ip = getLocalWifiIpAddress(context) ?: return null
@@ -712,6 +724,22 @@ object CastProxyServer {
                         }
                         val dump = traceLog.joinToString("\n")
                         writeSimpleResponse(output, 200, "OK", dump.ifBlank { "(empty)" })
+                    }
+
+                    pathOnly.startsWith("/play/") -> {
+                        if (method != "GET" && method != "HEAD") {
+                            writeSimpleResponse(output, 405, "Method Not Allowed", "Only GET and HEAD are supported")
+                            return
+                        }
+                        val token = pathOnly.removePrefix("/play/").substringBefore('/')
+                        val entry = sessions[token]
+                        if (entry == null) {
+                            writeSimpleResponse(output, 404, "Not Found", "Stream session expired")
+                            return
+                        }
+                        entry.lastClientActivityMs = System.currentTimeMillis()
+                        recordTrace("PAGE $token")
+                        writeHtmlResponse(output, method, buildPlayPage(entry))
                     }
 
                     pathOnly.startsWith("/stream/") -> {
@@ -1597,6 +1625,63 @@ object CastProxyServer {
             append("\r\n")
         }
         output.write(headers.toByteArray(Charsets.US_ASCII))
+        output.flush()
+    }
+
+    private fun buildPlayPage(entry: StreamEntry): String {
+        val isHls = entry.link.type == ExtractorLinkType.M3U8 ||
+            entry.extension.equals("m3u8", ignoreCase = true)
+        val isDash = entry.link.type == ExtractorLinkType.DASH ||
+            entry.extension.equals("mpd", ignoreCase = true)
+        val mode = when {
+            isDash -> RemotePlayPage.Mode.UNSUPPORTED
+            isHls -> RemotePlayPage.Mode.HLS
+            else -> RemotePlayPage.Mode.DIRECT
+        }
+        val streamPath = if (mode == RemotePlayPage.Mode.HLS) {
+            RemotePlayPage.hlsPath(entry.token)
+        } else {
+            RemotePlayPage.streamPath(entry.token, entry.extension)
+        }
+        val subtitles = entry.subtitles.mapIndexedNotNull { index, sub ->
+            // Embedded tracks live inside the container; only sidecar files have a URL to serve.
+            if (sub.origin == SubtitleOrigin.EMBEDDED_IN_VIDEO) return@mapIndexedNotNull null
+            RemotePlayPage.SubtitleTrack(
+                label = sub.name.ifBlank { "Subtitle ${index + 1}" },
+                language = sub.getIETF_tag(),
+                path = RemotePlayPage.subtitlePath(entry.token, index),
+            )
+        }
+        val source = listOf(entry.link.name.trim(), Qualities.getStringByInt(entry.link.quality))
+            .filter { it.isNotBlank() }
+            .joinToString(" \u2022 ")
+            .takeIf { it != entry.link.name.trim() }
+            .orEmpty()
+        return RemotePlayPage.build(
+            RemotePlayPage.PageSpec(
+                title = entry.link.name,
+                source = source,
+                streamPath = streamPath,
+                mimeType = entry.mimeType,
+                mode = mode,
+                subtitles = subtitles,
+            )
+        )
+    }
+
+    private fun writeHtmlResponse(output: OutputStream, method: String, body: String) {
+        val bytes = body.toByteArray(Charsets.UTF_8)
+        val headers = buildString {
+            append("HTTP/1.1 200 OK\r\n")
+            append("Content-Type: text/html; charset=utf-8\r\n")
+            append("Content-Length: ${bytes.size}\r\n")
+            appendCommonCastHeaders(supportsRange = false)
+            append("Cache-Control: no-store\r\n")
+            append("Connection: close\r\n")
+            append("\r\n")
+        }
+        output.write(headers.toByteArray(Charsets.US_ASCII))
+        if (method != "HEAD") output.write(bytes)
         output.flush()
     }
 

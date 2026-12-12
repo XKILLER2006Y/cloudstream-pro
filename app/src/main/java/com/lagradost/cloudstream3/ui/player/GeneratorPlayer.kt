@@ -3608,12 +3608,60 @@ class GeneratorPlayer : FullScreenPlayer() {
                 }
             }
 
+            // A TV with no DLNA/Chromecast can still play through its own browser via the LAN
+            // page. Register the same stream the cast flow would use and hand off a QR code.
+            val browserLocalUri = localUri?.takeIf { sortedLinks.isEmpty() }
+            val browserLink = currentLink ?: sortedLinks.getOrNull(startIdx) ?: sortedLinks.firstOrNull()
+            val showBrowserPlay: (com.lagradost.cloudstream3.cast.CastProxyServer.StreamEntry, String) -> Unit =
+                { entry, browserTitle ->
+                    val playUrl = com.lagradost.cloudstream3.cast.CastProxyServer.getPlayUrl(act, entry)
+                    if (playUrl == null) {
+                        showToast(R.string.cast_browser_unavailable, Toast.LENGTH_LONG)
+                    } else {
+                        // The phone has to keep the socket and Wi-Fi alive while the TV reads it.
+                        com.lagradost.cloudstream3.cast.CastProxyService.start(act)
+                        com.lagradost.cloudstream3.cast.RemotePlayQrDialog.show(act, playUrl, browserTitle)
+                    }
+                }
+            val onBrowserPlay: (() -> Unit)? = when {
+                browserLocalUri != null -> {
+                    {
+                        val entry = com.lagradost.cloudstream3.cast.CastProxyServer.registerLocalStream(
+                            act,
+                            browserLocalUri,
+                            subs,
+                        )
+                        if (entry == null) {
+                            val isPlaylist = com.lagradost.cloudstream3.cast.CastProxyServer
+                                .describeLocalMedia(act, browserLocalUri)
+                                ?.let { com.lagradost.cloudstream3.cast.CastProxyServer.isLocalPlaylist(it.extension) } == true
+                            showToast(
+                                if (isPlaylist) R.string.cast_error_local_playlist
+                                else R.string.cast_browser_unavailable,
+                                Toast.LENGTH_LONG,
+                            )
+                        } else {
+                            showBrowserPlay(entry, localTitle)
+                        }
+                    }
+                }
+                browserLink != null -> {
+                    {
+                        val entry = com.lagradost.cloudstream3.cast.CastProxyServer
+                            .registerStream(browserLink, subs)
+                        showBrowserPlay(entry, response?.name ?: browserLink.name)
+                    }
+                }
+                else -> null
+            }
+
             if (com.lagradost.cloudstream3.cast.TvCastManager.isAnyCastConnected(act)) {
                 triggerCast()
             } else {
                 com.lagradost.cloudstream3.cast.TvCastPickerSheet.show(
                     act,
-                    viewLifecycleOwner
+                    viewLifecycleOwner,
+                    onBrowserPlay = onBrowserPlay,
                 ) {
                     triggerCast()
                 }

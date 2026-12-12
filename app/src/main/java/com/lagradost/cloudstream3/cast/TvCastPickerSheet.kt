@@ -37,6 +37,7 @@ object TvCastPickerSheet {
     fun show(
         activity: Activity,
         lifecycleOwner: LifecycleOwner,
+        onBrowserPlay: (() -> Unit)? = null,
         onDeviceSelected: ((TvCastManager.TvDevice) -> Unit)? = null,
     ) {
         val view = LayoutInflater.from(activity)
@@ -71,6 +72,7 @@ object TvCastPickerSheet {
         val connectedMode = view.findViewById<TextView>(R.id.cast_picker_connected_mode)
         val openRemoteBtn = view.findViewById<MaterialButton>(R.id.cast_picker_open_remote)
         val disconnectBtn = view.findViewById<MaterialButton>(R.id.cast_picker_disconnect)
+        val browserBtn = view.findViewById<MaterialButton>(R.id.cast_picker_browser)
         val recycler = view.findViewById<RecyclerView>(R.id.cast_picker_list)
         val emptyText = view.findViewById<TextView>(R.id.cast_picker_empty)
         val tipText = view.findViewById<TextView>(R.id.cast_picker_tip)
@@ -102,6 +104,15 @@ object TvCastPickerSheet {
         disconnectBtn.setOnClickListener {
             TvCastManager.stopAndDisconnect(activity)
             dialog.dismissSafe(activity)
+        }
+
+        // A TV with no DLNA/Chromecast can still open the LAN page in its own browser, so the
+        // caller supplies the stream registration; without one the row stays hidden.
+        browserBtn.isVisible = onBrowserPlay != null
+        browserBtn.setOnClickListener {
+            val open = onBrowserPlay ?: return@setOnClickListener
+            dialog.dismissSafe(activity)
+            open()
         }
 
         val job = lifecycleOwner.lifecycleScope.launch {
