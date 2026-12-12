@@ -14,6 +14,7 @@ import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.databinding.FragmentDiscoverBinding
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.ui.BaseFragment
+import com.lagradost.cloudstream3.ui.anilist.AniListBrowseSheet
 import com.lagradost.cloudstream3.ui.quicksearch.QuickSearchFragment
 import com.lagradost.cloudstream3.ui.schedule.WeeklyScheduleSheet
 import com.lagradost.cloudstream3.ui.search.SEARCH_ACTION_LOAD
@@ -80,6 +81,9 @@ class DiscoverFragment : BaseFragment<FragmentDiscoverBinding>(
         }
         binding.discoverSchedule.setOnClickListener {
             WeeklyScheduleSheet.show(parentFragmentManager)
+        }
+        binding.discoverAnilist.setOnClickListener {
+            AniListBrowseSheet.show(parentFragmentManager)
         }
         binding.discoverRetry.setOnClickListener { reload() }
 
