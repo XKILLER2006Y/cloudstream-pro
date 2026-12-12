@@ -4,6 +4,17 @@ All notable changes to **CloudStream Pro** (`XKILLER2006Y/cloudstream-pro`) are 
 
 ---
 
+## [4.9.16] - 2026-12-12
+
+### Added
+- **Fork survey features:** auto-skip intro/outro with a cancellable countdown and per-type settings (#46, #48), WebDAV cloud sync for library, history and settings (#41), TMDB Discover with actor filmography (#43, #44), DASH downloads through media3 (#50), a read-only local video library (#54), a today-forward seven-day air schedule (#57), AniList browse filters (#59), LAN/QR remote play in any TV browser (#61) and per-profile extension visibility (#64).
+- **Dolby Vision profile 7 to HDR10:** base-layer fallback for TVs without DV7 support (#52).
+
+### Changed
+- **Verification baseline:** 1,167 JVM tests (app 586, library 581), Android Lint 0 errors / 308 warnings, both plugin ABI dumps verified, and a 93.9 MB prerelease debug APK.
+
+---
+
 ## [4.9.4] - 2026-12-02
 
 ### Added
