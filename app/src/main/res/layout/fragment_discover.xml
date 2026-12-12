@@ -38,6 +38,16 @@
             android:textSize="20sp"
             android:textStyle="bold" />
 
+        <ImageView
+            android:id="@+id/discover_schedule"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?selectableItemBackgroundBorderless"
+            android:contentDescription="@string/schedule_title"
+            android:padding="12dp"
+            android:src="@drawable/ic_schedule_calendar"
+            app:tint="?attr/textColor" />
+
         <TextView
             android:id="@+id/discover_source"
             android:layout_width="wrap_content"

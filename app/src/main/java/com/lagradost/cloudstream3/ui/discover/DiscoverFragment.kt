@@ -15,6 +15,7 @@ import com.lagradost.cloudstream3.databinding.FragmentDiscoverBinding
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.ui.BaseFragment
 import com.lagradost.cloudstream3.ui.quicksearch.QuickSearchFragment
+import com.lagradost.cloudstream3.ui.schedule.WeeklyScheduleSheet
 import com.lagradost.cloudstream3.ui.search.SEARCH_ACTION_LOAD
 import com.lagradost.cloudstream3.ui.search.SEARCH_ACTION_PLAY_FILE
 import com.lagradost.cloudstream3.ui.search.SEARCH_ACTION_SHOW_METADATA
@@ -76,6 +77,9 @@ class DiscoverFragment : BaseFragment<FragmentDiscoverBinding>(
             filters = DiscoverFilters.DEFAULT
             updateChipBar()
             reload()
+        }
+        binding.discoverSchedule.setOnClickListener {
+            WeeklyScheduleSheet.show(parentFragmentManager)
         }
         binding.discoverRetry.setOnClickListener { reload() }
 
