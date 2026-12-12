@@ -42,6 +42,8 @@ import kotlin.math.roundToLong
  * - a manifest whose size cannot be estimated shows no progress until bytes
  *   land (the estimate is duration x top bandwidth, x[SIZE_OVERHEAD])
  */
+@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 internal object DashExport {
     /** Headroom for container overhead and the audio track. */
     private const val SIZE_OVERHEAD = 1.15
@@ -119,7 +121,6 @@ internal object DashExport {
      *
      * Returns null on success, or a short reason on failure.
      */
-    @OptIn(UnstableApi::class)
     suspend fun export(
         context: Context,
         link: ExtractorLink,
