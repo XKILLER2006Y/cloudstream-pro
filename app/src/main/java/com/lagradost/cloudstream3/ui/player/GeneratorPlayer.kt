@@ -2876,7 +2876,6 @@ class GeneratorPlayer : FullScreenPlayer() {
                 }
                 .apply { start() }
         }
-        }
     }
 
     override fun onTimestampSkipped(timestamp: VideoSkipStamp) {
