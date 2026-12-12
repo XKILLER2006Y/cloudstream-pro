@@ -83,6 +83,7 @@ import com.lagradost.cloudstream3.mvvm.debugAssert
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.cloudstream3.ui.player.CustomDecoder.Companion.fixSubtitleAlignment
+import com.lagradost.cloudstream3.ui.player.dolbyvision.DolbyVisionHdr10ExtractorsFactory
 import com.lagradost.cloudstream3.ui.player.live.LiveHelper
 import com.lagradost.cloudstream3.ui.player.live.PREFERRED_LIVE_OFFSET
 import com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
@@ -1358,11 +1359,21 @@ class CS3IPlayer : IPlayer {
         // This includes the updated MKV extractor that enabled seeking in formats where the seek information is at the back of the file
         val baseExtractorFactory = UpdatedDefaultExtractorsFactory()
             .setFragmentedMp4ExtractorFlags(FragmentedMp4Extractor.FLAG_MERGE_FRAGMENTED_SIDX)
+        // Profile 7 is the dual-layer UHD Blu-ray format; Android TV decoders
+        // implement profiles 5 and 8, so the HDR10 base layer is what they can
+        // play. Phones keep native Dolby Vision. Profile 8 is only offered as
+        // HDR10 on request (its base layer is already viewable).
+        val dolbyVisionFactory = DolbyVisionHdr10ExtractorsFactory.wrapIfActive(
+            delegate = baseExtractorFactory,
+            profile7Auto = isLayout(TV or EMULATOR),
+            profile8Enabled = PreferenceManager.getDefaultSharedPreferences(context)
+                .getBoolean(context.getString(R.string.dolby_vision_as_hdr10_key), false),
+        )
         val extractorFactor: androidx.media3.extractor.ExtractorsFactory =
             if (assHandler != null && assParserFactory != null) {
-                LibAssHelper.wrapExtractorsFactory(baseExtractorFactory, assParserFactory, assHandler)
+                LibAssHelper.wrapExtractorsFactory(dolbyVisionFactory, assParserFactory, assHandler)
             } else {
-                baseExtractorFactory
+                dolbyVisionFactory
             }
 
         // Create an online connection with cache for all online sources

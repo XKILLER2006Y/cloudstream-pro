@@ -77,6 +77,7 @@
     <string name="speedup_key">speedup_key</string>
     <string name="speedup_speed_key">speedup_speed_key</string>
 <string name="tunneled_playback_key">player_tunneled_playback</string>
+    <string name="dolby_vision_as_hdr10_key">dolby_vision_as_hdr10_key</string>
     <string name="extra_brightness_key">extra_brightness_key</string>
 <string name="anilist_key">anilist_key</string>
     <string name="simkl_key">simkl_key</string>

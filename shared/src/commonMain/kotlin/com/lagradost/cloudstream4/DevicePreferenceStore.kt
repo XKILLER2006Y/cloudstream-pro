@@ -273,6 +273,7 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val tiktokSpeed = preferences.getInt("speedup_speed_key", 200)
     val matchFrameRate = preferences.getBoolean("player_match_frame_rate", true)
     val tunneledPlayback = preferences.getBoolean("player_tunneled_playback", true)
+    val dolbyVisionAsHdr10 = preferences.getBoolean("dolby_vision_as_hdr10_key", false)
     val confirmPlayerExit = preferences.getBoolean("player_exit_confirmation_key", false)
     val autoPlayEnabled = preferences.getBoolean("autoplay_next_key", true)
     val startPaused = preferences.getBoolean("start_paused_key", false)

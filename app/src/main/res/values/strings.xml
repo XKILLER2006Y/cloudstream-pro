@@ -699,6 +699,8 @@
     <string name="enable_skip_op_from_database_des">Show skip popups for opening/ending</string>
     <string name="auto_skip_op_title">Auto-Skip Intro &amp; Outro</string>
     <string name="auto_skip_op_desc">Skip openings and endings after a countdown. Pause or tap the player to cancel.</string>
+    <string name="dolby_vision_as_hdr10_settings">Dolby Vision 8 as HDR10</string>
+    <string name="dolby_vision_as_hdr10_settings_des">Play the HDR10 base layer of Dolby Vision profile 8 files. Profile 7 already plays as HDR10 on TV because Android TV decoders do not support it.</string>
     <string name="auto_skip_countdown_settings">Auto-skip countdown (seconds)</string>
     <string name="auto_skip_countdown_settings_des">How long to wait before skipping. Set to 0 to skip instantly.</string>
     <string name="auto_skip_types_settings">Auto-skip types</string>
