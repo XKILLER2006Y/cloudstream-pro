@@ -13,6 +13,7 @@ val LOADTYPE_INAPP = setOf(
 
 val LOADTYPE_INAPP_DOWNLOAD = setOf(
     ExtractorLinkType.VIDEO,
+    ExtractorLinkType.DASH, // exported to MP4, see DashExport
     ExtractorLinkType.M3U8
 )
 

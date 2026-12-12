@@ -1,5 +1,7 @@
 package com.lagradost.cloudstream3.utils.downloader
 
+import com.lagradost.cloudstream3.ui.player.LOADTYPE_INAPP_DOWNLOAD
+import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -7,6 +9,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DashExportTest {
+
+    @Test
+    fun downloadLinkFilterAdmitsDashLinks() {
+        assertTrue(LOADTYPE_INAPP_DOWNLOAD.contains(ExtractorLinkType.DASH))
+    }
 
     @Test
     fun manifestUrl_isOnlyTrueForAnActualMpdTarget() {
