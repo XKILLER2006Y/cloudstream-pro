@@ -54,7 +54,28 @@ gaps below are real gaps against that list.
 | 9 | Roku companion | [reinansantos9090-debug](https://github.com/reinansantos9090-debug/cloudstream) | H | Whole new TV platform via phone-as-bridge |
 | 10 | Watch together | [ilhamgusti](https://github.com/ilhamgusti/cloudstream-nobar) | M-H | Differentiator; needs a sync server |
 | 11 | LAN/QR remote play | [forker112](https://github.com/forker112/cloudstream) | L-M | Cheap fallback for TVs without Chromecast |
-| 12 | User profiles + per-account plugins | [zevidriz-cmd](https://github.com/zevidriz-cmd/cloudstream), [Rey12p7eu](https://github.com/Rey12p7eu/cloudstream/tree/custom-dns) | H | Accounts are currently global; plugins leak across them |
+| 12 | User profiles + per-account plugins | [zevidriz-cmd](https://github.com/zevidriz-cmd/cloudstream), [Rey12p7eu](https://github.com/Rey12p7eu/cloudstream/tree/custom-dns) | H | Profiles exist locally; plugin storage is global |
+
+### Delivery status (December 2026)
+
+Nine of the twelve items are merged; each "Shipped here" block below names the
+PR, the commit and what was deliberately left out. The other three are declined
+for the reasons recorded in their catalog entries.
+
+| # | Feature | Status |
+| --- | --- | --- |
+| 1 | Auto-skip intro/outro | Shipped, #46 + polish #48 |
+| 2 | Cloud sync (WebDAV) | Shipped, #41 |
+| 3 | Discover + actor filmography | Shipped, #43 + #44 |
+| 4 | DASH download | Shipped, #50 |
+| 5 | Dolby Vision 7 to HDR10 | Shipped as base-layer fallback, #52 |
+| 6 | Video library + scan downloads | Shipped as the read-only local index, #54 |
+| 7 | Weekly air schedule | Shipped, #57 |
+| 8 | AniList Browse filters | Shipped, #59 |
+| 9 | Roku companion | Declined - BrightScript outside the CI gate |
+| 10 | Watch together | Declined - needs a sync server |
+| 11 | LAN/QR remote play | Shipped, #61 |
+| 12 | User profiles + per-account plugins | Declined as a whole - local profiles already upstream |
 
 ## Feature catalog
 
@@ -280,6 +301,16 @@ means a project and `google-services.json` to ship. A local-profile variant
 would avoid that; `Rey12p7eu` shows a lighter path: per-account plugin
 storage, per-account repositories, and plugin switching on account change.
 
+**Not ported as a whole.** The profile half is already upstream:
+`DataStoreHelper.Account` stores a name, image and PIN, and the
+`${currentAccount}/...` keys already isolate preferences, watch state, resume,
+bookmarks, favourites, subscriptions and hidden items per profile. The missing
+half is plugin *storage* isolation: `PluginManager` loads one global folder into
+global provider maps, so per-account plugins need a lifecycle refactor
+(load/unload on switch, per-account repositories, scoped deletion) that only a
+device with real plugins can verify. The reference's Firebase backend is
+exactly what "What not to copy" rejects.
+
 **Per-account plugin isolation** - `Rey12p7eu/cloudstream`, branch
 `custom-dns` (62 commits). Extensions and repositories are stored per
 account, unloaded/switched on account change, and deleted only for the
@@ -300,6 +331,12 @@ compatibility rules. The `roku/` folder contains a full BrightScript channel
 episode cards, player buttons) and its own CI workflow. Pairing is done from
 the Android app; the Roku channel is a thin client. This is a large but
 self-contained expansion.
+
+**Not ported.** The `roku/` channel is BrightScript, outside this repo's
+Kotlin/Android gate: `.github/workflows/ci.yml` cannot compile it, and no Roku
+device is on this bench. Shipping a second platform with zero verification
+would break the rule that every adopted feature needs a JVM-testable core and a
+CI compile proof. Revisit when a BrightScript CI lane and a device exist.
 
 **Android Auto** - `j4ckp0t85/cloudstream`, branch `android-auto` (63
 commits). A real `androidx.car.app` integration: `CSCarAppService`,
@@ -357,6 +394,12 @@ requests, host handover, and room state. Uses the anchor-line model
 (position + server time + rate + waiting set), which is the correct way to
 sync playback. Adoption needs a syncroom-compatible server or a reimplementation
 of the protocol; the client is already written.
+
+**Not ported.** The reference vendors the syncroom SDK (transport, clock sync,
+scheduler, room protocol); adoption needs a compatible server or a
+reimplementation of it. A new realtime protocol only proves itself with two
+live players, which this environment cannot run. Revisit once a server
+endpoint, or a LAN protocol with a JVM test harness, is agreed.
 
 **LAN/QR remote play** - `forker112/cloudstream` (28 commits). `RemotePlayServer`
 starts an HTTP server, `RemotePlayActivity` shows a QR code with the local IP,
