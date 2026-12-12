@@ -583,6 +583,21 @@
     <string name="discover_empty">No titles match these filters.</string>
     <string name="discover_error">Could not load titles from TMDB.</string>
     <string name="discover_not_configured">TMDB is not configured in this build.</string>
+    <string name="schedule_title">This week</string>
+    <string name="schedule_today">Today</string>
+    <string name="schedule_tomorrow">Tomorrow</string>
+    <string name="schedule_day_header">%1$s · %2$s</string>
+    <string name="schedule_refresh">Refresh</string>
+    <string name="schedule_close">Close</string>
+    <string name="schedule_retry">Retry</string>
+    <string name="schedule_empty">Nothing airs in the next seven days.</string>
+    <string name="schedule_error">Could not load the schedule from TMDB.</string>
+    <string name="schedule_stale">Showing the last saved schedule.</string>
+    <string name="schedule_not_configured">TMDB is not configured in this build.</string>
+    <plurals name="schedule_episode_count">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
     <string name="home_source">Source</string>
     <string name="home_random">Random</string>
     <string name="coming_soon">Coming soon…</string>
