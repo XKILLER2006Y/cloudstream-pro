@@ -1,6 +1,5 @@
 package com.lagradost.cloudstream3.ui.player
 
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Dialog
 import android.content.Context
@@ -12,9 +11,13 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.text.Spanned
 import android.util.Log
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewPropertyAnimator
+import android.view.animation.AccelerateInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.widget.AbsListView
 import android.widget.ArrayAdapter
 import android.widget.ImageView
@@ -25,7 +28,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.MainThread
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AlertDialog
-import androidx.core.animation.addListener
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.content.withStyledAttributes
@@ -134,6 +136,7 @@ import com.lagradost.cloudstream3.utils.videoskip.AutoSkipController
 import com.lagradost.cloudstream3.utils.videoskip.AutoSkipSettings
 import com.lagradost.cloudstream3.utils.videoskip.SkipUiState
 import com.lagradost.cloudstream3.utils.videoskip.VideoSkipStamp
+import com.lagradost.cloudstream3.utils.videoskip.countdownSecondsLeft
 import com.lagradost.cloudstream3.utils.videoskip.SkipType
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream3.CommonActivity
@@ -166,6 +169,12 @@ class GeneratorPlayer : FullScreenPlayer() {
 
         /** How often the auto-skip button label is refreshed while the countdown runs. */
         private const val AUTO_SKIP_TICK_MS = 250L
+
+        /** Skip pill reveal: transform-only so a playing video never relayouts for an overlay. */
+        private const val SKIP_REVEAL_MS = 220L
+        private const val SKIP_HIDE_MS = 160L
+        private const val SKIP_HIDDEN_SCALE = 0.92f
+        private const val SKIP_SLIDE_DP = 12
 
         /**
          * Returns true when subtitle auto-select has been explicitly turned off (empty string or
@@ -2814,53 +2823,58 @@ class GeneratorPlayer : FullScreenPlayer() {
     override fun pickLayout(): Int =
         if (isLayout(TV or EMULATOR)) R.layout.fragment_player_tv else R.layout.fragment_player
 
-    var skipAnimator: ValueAnimator? = null
+    var skipAnimator: ViewPropertyAnimator? = null
     var skipIndex = 0
 
     private fun displayTimeStamp(show: Boolean) {
         if (timestampShowState == show) return
         skipIndex++
         timestampShowState = show
-        playerBinding?.skipChapterButton?.apply {
-            val showWidth = 170.toPx
-            val noShowWidth = 10.toPx
-            val to = if (show) showWidth else noShowWidth
-            val from = if (!show) showWidth else noShowWidth
+        val btn = playerBinding?.skipChapterButton ?: return
 
-            skipAnimator?.cancel()
-            isVisible = true
+        skipAnimator?.cancel()
+        val slide = SKIP_SLIDE_DP.toPx.toFloat()
+
+        if (show) {
+            btn.isVisible = true
 
             /** Focus instantly to make the focus color appear instantly */
-            if (show && !isShowing) {
+            if (!isShowing) {
                 // Automatically request focus if the menu is not opened
-                playerBinding?.skipChapterButton?.requestFocus()
+                btn.requestFocus()
             }
 
-            // just in case
-            val lay = layoutParams
-            lay.width = from
-            layoutParams = lay
-            skipAnimator = ValueAnimator.ofInt(
-                from, to
-            ).apply {
-                addListener(onEnd = {
-                    if (!show) {
-                        playerBinding?.skipChapterButton?.isVisible = false
+            btn.alpha = 0f
+            btn.scaleX = SKIP_HIDDEN_SCALE
+            btn.translationX = slide
+            skipAnimator = btn.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .translationX(0f)
+                .setDuration(SKIP_REVEAL_MS)
+                .setInterpolator(DecelerateInterpolator())
+                .apply { start() }
+        } else {
+            skipAnimator = btn.animate()
+                .alpha(0f)
+                .scaleX(SKIP_HIDDEN_SCALE)
+                .translationX(slide)
+                .setDuration(SKIP_HIDE_MS)
+                .setInterpolator(AccelerateInterpolator())
+                .withEndAction {
+                    // A reveal may have cancelled this hide; only collapse if still hidden.
+                    if (!timestampShowState) {
+                        btn.isVisible = false
+                        btn.alpha = 1f
+                        btn.scaleX = 1f
+                        btn.translationX = 0f
                         if (!isShowing) {
                             // Automatically return focus to play pause
                             playerBinding?.playerPausePlay?.requestFocus()
                         }
                     }
-                })
-                addUpdateListener { valueAnimator ->
-                    val value = valueAnimator.animatedValue as Int
-                    val layoutParams: ViewGroup.LayoutParams = layoutParams
-                    layoutParams.width = value
-                    setLayoutParams(layoutParams)
                 }
-                duration = 500
-                start()
-            }
+                .apply { start() }
         }
     }
 
@@ -2879,6 +2893,9 @@ class GeneratorPlayer : FullScreenPlayer() {
 
     private val autoSkipController = AutoSkipController()
     private var autoSkipTickRunnable: Runnable? = null
+    private var lastRenderedSkip: VideoSkipStamp? = null
+    private var lastRenderedSkipSeconds: Int? = null
+    private var lastHapticSkip: VideoSkipStamp? = null
 
     private fun currentAutoSkipSettings(): AutoSkipSettings {
         val playerSettings = context?.let { AppSettings(it).player } ?: return AutoSkipSettings.DEFAULT
@@ -2918,28 +2935,65 @@ class GeneratorPlayer : FullScreenPlayer() {
     private fun renderSkipState(state: SkipUiState) {
         val timestamp = state.timestamp
         if (timestamp == null) {
+            lastHapticSkip = null
             displayTimeStamp(false)
             return
         }
         if (state.shouldSkip) {
-            performAutoSkip(timestamp)
+            performAutoSkip()
             return
         }
-        val remaining = state.countdownRemainingMs
-        if (remaining == null) {
+        val seconds = state.countdownSecondsLeft
+        if (seconds == null) {
+            lastHapticSkip = null
+            lastRenderedSkip = null
+            lastRenderedSkipSeconds = null
             showManualSkip(timestamp)
         } else {
-            val seconds = ((remaining + 999L) / 1000L).toInt().coerceAtLeast(0)
-            playerBinding?.skipChapterButton?.setText(
-                txt(R.string.skip_chapter_countdown_format, timestamp.uiText, seconds)
-            )
-            displayTimeStamp(true)
+            renderSkipCountdown(timestamp, seconds)
+        }
+    }
+
+    /**
+     * The label only changes once a second while the ticker runs four times a second, so skip the
+     * relayout for identical text. The accessibility label stays stable instead of reading the
+     * countdown aloud on every tick; the remaining time is exposed as a state description.
+     */
+    private fun renderSkipCountdown(timestamp: VideoSkipStamp, seconds: Int) {
+        val btn = playerBinding?.skipChapterButton ?: return
+        if (seconds != lastRenderedSkipSeconds || timestamp != lastRenderedSkip) {
+            lastRenderedSkip = timestamp
+            lastRenderedSkipSeconds = seconds
+            btn.setText(txt(R.string.skip_chapter_countdown_format, timestamp.uiText, seconds))
+            applySkipAccessibility(btn, timestamp, seconds)
+        }
+        if (lastHapticSkip != timestamp) {
+            lastHapticSkip = timestamp
+            btn.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+        displayTimeStamp(true)
+    }
+
+    private fun applySkipAccessibility(btn: View, timestamp: VideoSkipStamp, seconds: Int?) {
+        val label = timestamp.uiText.asStringNull(context)
+        if (label != null && btn.contentDescription != label) {
+            btn.contentDescription = label
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            btn.stateDescription = seconds?.let { left ->
+                context?.resources?.getQuantityString(
+                    R.plurals.skip_chapter_seconds_left,
+                    left,
+                    left,
+                )
+            }
         }
     }
 
     private fun showManualSkip(timestamp: VideoSkipStamp) {
         val btn = playerBinding?.skipChapterButton ?: return
         btn.setText(timestamp.uiText)
+        applySkipAccessibility(btn, timestamp, null)
         displayTimeStamp(true)
         timestampHideRunnable?.let { btn.removeCallbacks(it) }
         val currentIndex = skipIndex
@@ -2950,13 +3004,11 @@ class GeneratorPlayer : FullScreenPlayer() {
         btn.postDelayed(runnable, 6000)
     }
 
-    private fun performAutoSkip(timestamp: VideoSkipStamp) {
+    private fun performAutoSkip() {
         cancelAutoSkipTick()
         autoSkipController.onSkipped()
-        val label = context?.let { timestamp.uiText.asStringNull(it) }.orEmpty()
-        if (label.isNotBlank()) {
-            CommonActivity.showToast(activity, "Auto-skipped: $label", Toast.LENGTH_SHORT)
-        }
+        playerBinding?.skipChapterButton
+            ?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         displayTimeStamp(false)
         player.handleEvent(CSPlayerEvent.SkipCurrentChapter)
     }
@@ -3029,6 +3081,7 @@ class GeneratorPlayer : FullScreenPlayer() {
             bingeCard.visibility = View.VISIBLE
             bingeCard.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
         } else {
+            btn.setText(txt(R.string.auto_binge_countdown_format, totalSeconds))
             displayTimeStamp(true)
         }
 
@@ -3039,9 +3092,15 @@ class GeneratorPlayer : FullScreenPlayer() {
                     displayTimeStamp(false)
                     nextEpisode()
                 } else {
-                    bingeCountdownText?.text = "UP NEXT IN ${bingeCountdownSeconds}S"
+                    bingeCountdownText.setText(
+                        txt(R.string.auto_binge_countdown_format, bingeCountdownSeconds)
+                    )
                     bingeProgress?.setProgressCompat(bingeCountdownSeconds, true)
-                    btn?.text = "Next Ep in ${bingeCountdownSeconds}s [Tap]"
+                    if (bingeCard == null) {
+                        btn.setText(
+                            txt(R.string.auto_binge_countdown_format, bingeCountdownSeconds)
+                        )
+                    }
                     bingeCountdownSeconds--
                     btn?.postDelayed(this, 1000L)
                 }

@@ -40,6 +40,21 @@ class AutoSkipControllerTest {
     }
 
     @Test
+    fun `button seconds round up and clamp at zero`() {
+        fun seconds(remainingMs: Long?) =
+            SkipUiState(countdownRemainingMs = remainingMs).countdownSecondsLeft
+
+        assertEquals(5, seconds(5_000L))
+        assertEquals(5, seconds(4_001L))
+        assertEquals(2, seconds(1_500L))
+        assertEquals(1, seconds(1L))
+        assertEquals(1, seconds(999L))
+        assertEquals(0, seconds(0L))
+        assertEquals(0, seconds(-250L))
+        assertNull(seconds(null))
+    }
+
+    @Test
     fun `countdown expires and asks for a skip until acknowledged`() {
         val controller = controller()
         controller.onTimestamp(stamp(), settings(), 60_000L, isPaused = false)

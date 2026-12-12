@@ -317,10 +317,12 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/skip_chapter_button"
                 style="@style/VideoButtonTV"
-                android:layout_width="150dp"
+                android:layout_width="wrap_content"
                 android:layout_height="40dp"
+                android:minWidth="150dp"
                 android:layout_marginEnd="100dp"
                 android:maxLines="1"
+                android:fontFeatureSettings="tnum"
                 android:nextFocusLeft="@id/player_pause_play"
                 android:nextFocusUp="@id/player_restart"
                 android:nextFocusDown="@id/player_pause_play"
