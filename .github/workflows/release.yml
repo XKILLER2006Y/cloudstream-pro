@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. pre-release or v4.9.4)"
+        description: "Release tag (e.g. pre-release or v4.9.16)"
         required: false
         default: "pre-release"
       prerelease:
@@ -203,16 +203,15 @@ jobs:
           Rolling signed prerelease build from \`main\` commit \`${GITHUB_SHA}\`.
 
           ### Highlights
-          - Canonical Genre Filter (21 genres, up to 2-genre combos, 3-tier discovery, parallel TMDB Discover fallback, inline loading spinner)
-          - Fixed stuck backdrop `RenderEffect` blur when navigating from "See More" bottom sheets (`DialogBlurController`)
-          - Apple Liquid Glass UI polish across Phone, Tablet, and Android TV surfaces
-          - Media3 / libass / Ghost Scanner / Multi-Tier DoH DNS / Waves 1–4 audit hardening
+          - Every stable feature through v4.9.16: auto-skip, WebDAV sync, Discover + filmography, DASH download, DV7 HDR10 fallback, local library, weekly schedule, AniList browse, LAN/QR remote play and per-profile extension visibility
+          - Liquid Glass UI, the stuck-blur fix and TV D-pad focus
+          - Multi-Tier DoH DNS, TLS verification and scoped HLS AES-128 key headers
 
           ### Verification
-          ```bash
+          \`\`\`bash
           sha256sum -c SHA256SUMS.txt
           gh attestation verify app-prerelease-release.apk --owner XKILLER2006Y
-          ```
+          \`\`\`
           EOF
 
             if gh release view "pre-release" >/dev/null 2>&1; then
@@ -252,18 +251,27 @@ jobs:
           - \`SHA256SUMS.txt\` — SHA-256 verification checksums
 
           ### Verification
-          ```bash
+          \`\`\`bash
           sha256sum -c SHA256SUMS.txt
           gh attestation verify ${STABLE_ASSET_NAME} --owner XKILLER2006Y
-          ```
+          \`\`\`
 
           > Rolling pre-release builds (\`app-prerelease-release.apk\`) are published on the [\`pre-release\`](https://github.com/XKILLER2006Y/cloudstream-pro/releases/tag/pre-release) tag.
 
           ### What's New & Hardened
-          - **Canonical Genre Filter & TMDB Discover:** 21 canonical genres, 3-tier provider discovery with 5-min cache, up to 2-genre combos, inline loading state, pagination, and QuickSearch routing
-          - **Liquid Glass UI & Blur Fix:** Fixed stuck host `RenderEffect` blur when navigating from "See More" sheets while keeping True GPU Liquid Glass (`LiquidGlassNavBar`, light/dark palettes, TV D-pad focus) intact
-          - **Media3 & Player Reliability:** Self-healing decoder escalation, Ghost Scanner validation, live `libass` subtitle restyling, Next-Episode Warmup, and Cross-Provider Auto-Failover
-          - **Network & Security Hardening (Waves 1–4):** Multi-Tier DoH DNS with bogon filtering, TLS verification, isolated HTTP caches, scoped HLS AES-128 keys, persistent OAuth PKCE state, and CodeQL CI verification
+          - **Auto-skip intro/outro:** cancellable countdown, per-type settings, AniSkip/TheIntroDB sources (#46, #48)
+          - **WebDAV cloud sync:** library, history and settings with conflict and tombstone rules (#41)
+          - **Discover + actor filmography:** TMDB browse, filters, paging and credits (#43, #44)
+          - **DASH downloads:** media3 export with stop and cleanup (#50)
+          - **Dolby Vision 7 to HDR10:** base-layer fallback for TVs without DV7 (#52)
+          - **Local video library:** scan the download folder into a read-only index (#54)
+          - **Weekly air schedule:** today-forward seven-day TMDB sheet (#57)
+          - **AniList browse:** genre and tag filters, presets, paging (#59)
+          - **LAN/QR remote play:** play a stream in any TV browser from the cast picker (#61)
+          - **Per-profile extension visibility:** hide an installed extension in one profile without deleting it (#64)
+          - **Liquid Glass UI & blur fix:** stuck host RenderEffect fixed while keeping LiquidGlassNavBar, light/dark palettes and TV D-pad focus
+          - **Media3 / player reliability:** decoder escalation, Ghost Scanner validation, libass restyling, Next-Episode Warmup and cross-provider failover
+          - **Network & security hardening:** Multi-Tier DoH DNS, TLS verification, isolated HTTP caches, scoped HLS AES-128 keys and persistent OAuth PKCE state
           EOF
 
             if [ -n "$AUTO_NOTES" ]; then
