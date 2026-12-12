@@ -146,8 +146,9 @@ class LocalLibrarySheet : BaseDialogComposeFragment(), Screen {
                             )
                             if (current.result.truncated) {
                                 Text(
-                                    text = stringResource(
-                                        R.string.local_library_truncated,
+                                    text = pluralStringResource(
+                                        R.plurals.local_library_truncated,
+                                        LocalLibraryScanner.MAX_FILES,
                                         LocalLibraryScanner.MAX_FILES
                                     ),
                                     style = MaterialTheme.typography.bodySmall,

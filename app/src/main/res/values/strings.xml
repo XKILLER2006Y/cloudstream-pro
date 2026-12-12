@@ -114,7 +114,10 @@
     <string name="local_library_error">Could not read the download folder.</string>
     <string name="local_library_retry">Retry</string>
     <string name="local_library_filter">Filter videos</string>
-    <string name="local_library_truncated">Stopped after the first %1$d files.</string>
+    <plurals name="local_library_truncated">
+        <item quantity="one">Stopped after the first %1$d file.</item>
+        <item quantity="other">Stopped after the first %1$d files.</item>
+    </plurals>
     <string name="local_library_folder_summary">%1$s · %2$s</string>
     <plurals name="local_library_video_count">
         <item quantity="one">%1$d video</item>
