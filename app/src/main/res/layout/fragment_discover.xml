@@ -39,6 +39,16 @@
             android:textStyle="bold" />
 
         <ImageView
+            android:id="@+id/discover_anilist"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?selectableItemBackgroundBorderless"
+            android:contentDescription="@string/anilist_browse_title"
+            android:padding="12dp"
+            android:src="@drawable/ic_anilist_icon"
+            app:tint="?attr/textColor" />
+
+        <ImageView
             android:id="@+id/discover_schedule"
             android:layout_width="48dp"
             android:layout_height="48dp"
