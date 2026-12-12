@@ -59,11 +59,11 @@ internal object DolbyVisionHdr10 {
         profile7Auto: Boolean,
         profile8Enabled: Boolean,
     ): Boolean {
-        val profile = profile(codecs) ?: return false
+        val profileValue = profile(codecs) ?: return false
         val isDolbyVision = isHevcDolbyVision(codecs) ||
             sampleMimeType.equals(MIME_DOLBY_VISION, ignoreCase = true)
         if (!isDolbyVision) return false
-        return when (profile) {
+        return when (profileValue) {
             7 -> profile7Auto
             8 -> profile8Enabled
             else -> false
