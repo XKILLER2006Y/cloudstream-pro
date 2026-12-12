@@ -366,6 +366,15 @@ takes a similar route with `RemoteCastHelper` and `VideoProxyServer`, and
 proxy for Chromecast, so the gap is narrower than it looks: the new part is
 "any TV browser via QR", not the proxy itself.
 
+**Shipped here.** #61 adds the "any TV browser" half. The cast proxy serves
+`/play/<token>`, a self-contained HTML page that plays the same proxied stream:
+Range for direct files, the rewritten HLS playlist, sidecar WebVTT tracks. The
+cast picker gains a "Play in a TV browser" row that registers the current link
+or downloaded file, starts the cast service and shows a QR code with the local
+URL plus a copy action. Not ported: the reference's separate remote-play
+activity and its webOS/LG-specific path; this reuses the existing cast proxy and
+QR stack.
+
 **Stremio addon bridge** - `trigco/cloudstream-Pro` (256 commits, but heavily
 UI). `stremio/AddonRepository` persists addon manifests (with a built-in
 Cinemeta entry), and the fork wires Stremio catalogs/streams into providers.

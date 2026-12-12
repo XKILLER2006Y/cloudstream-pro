@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `bf70bd160`, push run 48972839124. This file is
+Last verified: commit `3582625b2`, push run 48981476673. This file is
 documentation only; its own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
@@ -37,7 +37,7 @@ push. Leave it alone.
 | --- | --- |
 | Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
 | Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compileStableReleaseKotlin` |
-| Unit tests | `:app:testPrereleaseDebugUnitTest` (563) + `:library:jvmTest` (581) |
+| Unit tests | `:app:testPrereleaseDebugUnitTest` (576) + `:library:jvmTest` (581) |
 | Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
 | Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
 
@@ -150,6 +150,20 @@ no test calls AniList, the sheet has never rendered on a device, and D-pad
 focus, the dropdown menus and Coil posters are device-only. Not ported: the
 reference's dedicated tab, user-saved default filter sets, the full tag
 taxonomy and the OAuth-specific search fixes (browse is unauthenticated).
+
+LAN/QR remote play adds 13 app tests: `RemotePlayPageTest` pins the route
+builders (`/play`, `/stream`, `/hls`, `/sub`), the unknown-extension clamp to
+mp4, the direct/HLS/unsupported page states, subtitle `<track>` emission (label,
+`srclang` only when a tag is known, sidecar paths), header title and source
+rendering, the blank-title fallback and full HTML escaping of titles, labels and
+paths. The page (#61) is served by the existing cast proxy at `/play/<token>`;
+the cast picker's new row registers the selected link or downloaded file, starts
+the cast foreground service and shows the QR hand-off. Direct streams reuse
+`/stream` with Range support, HLS the rewritten `/hls` playlist, and sidecar
+subtitles `/sub` as WebVTT. DASH sources render a notice instead of a broken
+`<video>`. CI proves the markup and route builders only: no test opens a socket,
+no TV has scanned the code, and native HLS on Tizen/webOS plus D-pad focus in
+the picker remain device-only.
 
 The previous workflow ran the app tests only. The library JVM suite (547 tests
 at the time) had never been executed by any workflow, and `:desktopApp` had
@@ -490,7 +504,7 @@ justified, not redundant: it carries recursive SeekHead traversal and embedded
 attachment parsing that upstream cannot express, and `MatroskaExtractor.read()`
 being `public final` rules out the subclass route. The hazard is drift -
 nothing automated catches a missed re-port when media3 moves, and this is the
-one file where a clean compile and the full 1,144-test suite prove nothing. See
+one file where a clean compile and the full 1,157-test suite prove nothing. See
 `docs/matroska-extractor-audit.md`.
 
 **The Node 20 action runtime was migrated.** All eleven actions moved to
