@@ -85,6 +85,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.Closeable
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 
@@ -1735,6 +1736,174 @@ object VideoDownloadManager {
         return record.nextSegmentKey == expected
     }
 
+    /**
+     * DASH links are exported, not copied: the URL is a manifest that names
+     * separate video and audio streams. [DashExport] runs media3 Transformer
+     * against it with the link's own headers and writes one MP4, which is then
+     * copied into the download folder.
+     *
+     * Exports cannot resume and cannot pause - media3 has no pause for them -
+     * so Stop cancels and a retry starts clean. A paused row is folded back
+     * into downloading instead of freezing while bytes still land.
+     */
+    private suspend fun downloadDash(
+        context: Context,
+        link: ExtractorLink,
+        name: String,
+        folder: String,
+        parentId: Int?,
+        notificationCallback: (CreateNotificationMetadata) -> Unit,
+    ): DownloadStatus = withContext(Dispatchers.IO) {
+        val (baseFile, basePath) = context.getBasePath()
+        if (baseFile == null) {
+            main { showToast(R.string.storage_error, Toast.LENGTH_LONG) }
+            return@withContext DOWNLOAD_BAD_CONFIG
+        }
+        if (DownloadFileManagement.getAvailableStorageBytes(context) < DOWNLOAD_PARTIAL_MIN_SIZE) {
+            main { showToast(R.string.storage_error, Toast.LENGTH_LONG) }
+            return@withContext DOWNLOAD_BAD_CONFIG
+        }
+
+        val displayName = getDisplayName(name, "mp4")
+        val metadata = DownloadMetaData(
+            totalBytes = null,
+            bytesDownloaded = 0,
+            createNotificationCallback = notificationCallback,
+            id = parentId,
+            linkHash = link.url.hashCode(),
+            isHLS = false,
+        )
+        val fileInfoTemplate = DownloadedFileInfo(
+            totalBytes = 0,
+            relativePath = folder,
+            displayName = displayName,
+            basePath = basePath,
+        )
+        val tempFile = File(
+            context.cacheDir,
+            DashExport.tempFileName(parentId, link.url.hashCode()),
+        )
+        // A stale export from an earlier attempt would look like progress and
+        // may make the muxer fail; every attempt starts from an empty file.
+        tempFile.delete()
+        var stream: StreamData? = null
+        var fileStream: OutputStream? = null
+        var pollJob: Job? = null
+        var succeeded = false
+        try {
+            // Only a manifest URL is probed; fetching a direct media URL here
+            // would pull the whole stream twice.
+            if (DashExport.isManifestUrl(link.url)) {
+                val estimate = runCatching {
+                    val response = app.get(link.url, headers = link.getAllHeaders())
+                    if (response.isSuccessful) DashExport.estimateTotalBytes(response.text) else null
+                }.getOrNull()
+                if (estimate != null) metadata.totalBytes = estimate
+            }
+
+            val target = setupStream(baseFile, name, folder, "mp4", false)
+            stream = target
+            metadata.setDownloadFileInfoTemplate(fileInfoTemplate)
+            // Stop can land while the manifest estimate is being fetched.
+            // Bail before the export instead of clobbering it below.
+            if (metadata.type == DownloadType.IsStopped) {
+                metadata.onDelete()
+                target.delete()
+                return@withContext DOWNLOAD_STOPPED
+            }
+            metadata.type = DownloadType.IsDownloading
+
+            pollJob = launch(Dispatchers.IO) {
+                var last = 0L
+                while (isActive) {
+                    val length = if (tempFile.exists()) tempFile.length() else 0L
+                    if (length > last) {
+                        val delta = length - last
+                        metadata.addBytes(delta)
+                        metadata.addBytesWritten(delta)
+                        last = length
+                    }
+                    if ((metadata.totalBytes ?: 0L) < length) metadata.totalBytes = length
+                    if (metadata.type == DownloadType.IsPaused) {
+                        metadata.type = DownloadType.IsDownloading
+                    }
+                    delay(700)
+                }
+            }
+
+            val exportFailure = try {
+                DashExport.export(context, link, tempFile, USER_AGENT) { cancel ->
+                    metadata.setOnStop { cancel() }
+                }
+            } finally {
+                pollJob?.cancel()
+                metadata.removeStopListener()
+            }
+
+            if (metadata.type == DownloadType.IsStopped) {
+                metadata.onDelete()
+                target.delete()
+                return@withContext DOWNLOAD_STOPPED
+            }
+            if (exportFailure != null || !tempFile.exists() || tempFile.length() <= 0L) {
+                Log.e(TAG, "DASH export failed for ${link.url}: $exportFailure")
+                metadata.onDelete()
+                target.delete()
+                return@withContext DOWNLOAD_FAILED
+            }
+
+            val output = target.open()
+            fileStream = output
+            tempFile.inputStream().use { input ->
+                input.copyTo(output, DEFAULT_BUFFER_SIZE * 128)
+            }
+            output.flush()
+
+            if (metadata.type == DownloadType.IsStopped) {
+                output.closeQuietly()
+                metadata.onDelete()
+                target.delete()
+                return@withContext DOWNLOAD_STOPPED
+            }
+
+            // The export streamed into cache, so report the real final size
+            // and persist it; otherwise a finished export stays at
+            // totalBytes = 0 and never shows up in Downloads.
+            val size = tempFile.length()
+            if (metadata.bytesDownloaded < size) metadata.addBytes(size - metadata.bytesDownloaded)
+            if (metadata.bytesWritten < size) metadata.addBytesWritten(size - metadata.bytesWritten)
+            metadata.setDownloadFileInfoTemplate(fileInfoTemplate.copy(totalBytes = size))
+            metadata.totalBytes = size
+            metadata.type = DownloadType.IsDone
+            succeeded = true
+            DOWNLOAD_SUCCESS
+        } catch (e: CancellationException) {
+            runCatching {
+                metadata.onDelete()
+                stream?.delete()
+            }
+            throw e
+        } catch (t: Throwable) {
+            logError(t)
+            main { showToast(R.string.error_file_unknown_toast) }
+            runCatching {
+                metadata.onDelete()
+                stream?.delete()
+            }
+            DOWNLOAD_FAILED
+        } finally {
+            pollJob?.cancel()
+            fileStream?.closeQuietly()
+            metadata.close()
+            // A failed or stopped export must not leave a file entry behind:
+            // it would point at an empty placeholder in the download folder.
+            if (!succeeded) {
+                parentId?.let { context.removeKey(KEY_DOWNLOAD_INFO, it.toString()) }
+            }
+            tempFile.delete()
+        }
+    }
+
     private suspend fun downloadSingleEpisode(
         context: Context,
         source: String?,
@@ -1745,7 +1914,7 @@ object VideoDownloadManager {
         tryResume: Boolean = false,
     ): DownloadStatus {
         // no support for these file formats
-        if (link.type == ExtractorLinkType.MAGNET || link.type == ExtractorLinkType.TORRENT || link.type == ExtractorLinkType.DASH) {
+        if (link.type == ExtractorLinkType.MAGNET || link.type == ExtractorLinkType.TORRENT) {
             return DOWNLOAD_INVALID_INPUT
         }
 
@@ -1787,6 +1956,17 @@ object VideoDownloadManager {
 
         try {
             when (link.type) {
+                ExtractorLinkType.DASH -> {
+                    return downloadDash(
+                        context,
+                        link,
+                        name,
+                        folder ?: "",
+                        ep.id,
+                        callback,
+                    )
+                }
+
                 ExtractorLinkType.M3U8 -> {
                     val record = if (tryResume) {
                         context.getKey<DownloadedFileInfo>(

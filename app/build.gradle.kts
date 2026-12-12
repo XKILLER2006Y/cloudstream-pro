@@ -313,6 +313,7 @@ dependencies {
 
     // Media 3 (ExoPlayer)
     implementation(libs.bundles.media3)
+    implementation(libs.media3.transformer) // DASH downloads export to MP4
     implementation(libs.video)
 
     // FFmpeg Decoding
