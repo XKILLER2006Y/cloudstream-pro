@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `3582625b2`, push run 48981476673. This file is
+Last verified: commit `aceebd69e`, push run 48990755577. This file is
 documentation only; its own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
@@ -37,7 +37,7 @@ push. Leave it alone.
 | --- | --- |
 | Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
 | Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compileStableReleaseKotlin` |
-| Unit tests | `:app:testPrereleaseDebugUnitTest` (576) + `:library:jvmTest` (581) |
+| Unit tests | `:app:testPrereleaseDebugUnitTest` (586) + `:library:jvmTest` (581) |
 | Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
 | Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
 
@@ -164,6 +164,23 @@ subtitles `/sub` as WebVTT. DASH sources render a notice instead of a broken
 `<video>`. CI proves the markup and route builders only: no test opens a socket,
 no TV has scanned the code, and native HLS on Tizen/webOS plus D-pad focus in
 the picker remain device-only.
+
+Per-profile extension visibility adds 10 app tests:
+`ProfilePluginVisibilityTest` pins the path-to-file-name normalization (forward
+and Windows separators, blank and directory-only input), set normalization
+(trim, dedupe, drop blanks), the toggle round trip, case sensitivity, and the
+rule that a provider is hidden only when its owning plugin is hidden - bundled
+providers have no `sourcePlugin` and stay visible. The feature (#64) stores the
+hidden set through `UserPreferenceDelegate`, so it is account-scoped like the
+rest of the profile data, and `filterProviderByPreferredMedia` drops hidden
+plugins for home, quick search and search in one place. A hidden extension is
+also skipped when it is the selected home page, and `setAccount` reloads home
+when two profiles hide different sets. CI proves the pure helper only: no test
+renders the extension dialog, switches profiles or observes a provider map, so
+the toggle, the toast, the home fallback and D-pad focus in the dialog remain
+device-only. Plugin *storage* is still global: hiding is a visibility filter,
+not a sandbox, and an existing library entry can still reach the hidden
+provider.
 
 The previous workflow ran the app tests only. The library JVM suite (547 tests
 at the time) had never been executed by any workflow, and `:desktopApp` had
@@ -504,7 +521,7 @@ justified, not redundant: it carries recursive SeekHead traversal and embedded
 attachment parsing that upstream cannot express, and `MatroskaExtractor.read()`
 being `public final` rules out the subclass route. The hazard is drift -
 nothing automated catches a missed re-port when media3 moves, and this is the
-one file where a clean compile and the full 1,157-test suite prove nothing. See
+one file where a clean compile and the full 1,167-test suite prove nothing. See
 `docs/matroska-extractor-audit.md`.
 
 **The Node 20 action runtime was migrated.** All eleven actions moved to

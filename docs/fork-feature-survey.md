@@ -58,9 +58,11 @@ gaps below are real gaps against that list.
 
 ### Delivery status (December 2026)
 
-Nine of the twelve items are merged; each "Shipped here" block below names the
-PR, the commit and what was deliberately left out. The other three are declined
-for the reasons recorded in their catalog entries.
+Ten of the twelve items have merged code; each "Shipped here" block below names
+the PR, the commit and what was deliberately left out. #9 and #10 are declined,
+and #12 shipped only its visibility half - per-profile hiding of installed
+extensions - while plugin storage isolation stays declined. Those rationales
+sit in the catalog entries.
 
 | # | Feature | Status |
 | --- | --- | --- |
@@ -75,7 +77,7 @@ for the reasons recorded in their catalog entries.
 | 9 | Roku companion | Declined - BrightScript outside the CI gate |
 | 10 | Watch together | Declined - needs a sync server |
 | 11 | LAN/QR remote play | Shipped, #61 |
-| 12 | User profiles + per-account plugins | Declined as a whole - local profiles already upstream |
+| 12 | User profiles + per-account plugins | Partially shipped, #64 (per-profile visibility); plugin storage declined |
 
 ## Feature catalog
 
@@ -301,15 +303,21 @@ means a project and `google-services.json` to ship. A local-profile variant
 would avoid that; `Rey12p7eu` shows a lighter path: per-account plugin
 storage, per-account repositories, and plugin switching on account change.
 
-**Not ported as a whole.** The profile half is already upstream:
+**Shipped here.** The profile half was already upstream:
 `DataStoreHelper.Account` stores a name, image and PIN, and the
 `${currentAccount}/...` keys already isolate preferences, watch state, resume,
-bookmarks, favourites, subscriptions and hidden items per profile. The missing
-half is plugin *storage* isolation: `PluginManager` loads one global folder into
-global provider maps, so per-account plugins need a lifecycle refactor
-(load/unload on switch, per-account repositories, scoped deletion) that only a
-device with real plugins can verify. The reference's Firebase backend is
-exactly what "What not to copy" rejects.
+bookmarks, favourites, subscriptions and hidden items per profile. #64 adds the
+missing discovery boundary: an installed extension can be hidden in the current
+profile from its detail dialog, the hidden set is account-scoped, and
+`filterProviderByPreferredMedia` drops the plugin's APIs from home, quick
+search and search. A hidden extension does not load even when it is the
+selected home page - the normal auto-pick takes over - and switching to a
+profile with a different hidden set reloads home. Ten JVM tests cover the pure
+helper. Not ported: plugin *storage* isolation. `PluginManager` still loads one
+global folder into global provider maps, so per-account plugins need a
+lifecycle refactor (load/unload on switch, per-account repositories, scoped
+deletion) that only a device with real plugins can verify. The reference's
+Firebase backend is exactly what "What not to copy" rejects.
 
 **Per-account plugin isolation** - `Rey12p7eu/cloudstream`, branch
 `custom-dns` (62 commits). Extensions and repositories are stored per
