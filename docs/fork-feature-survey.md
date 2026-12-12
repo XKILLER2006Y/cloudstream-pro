@@ -71,6 +71,15 @@ restarting on buffering/seek events. `AryanMir15` ships a simpler version
 chapter markers or plugin hints for the rest. This is the highest
 value-per-line item in the survey.
 
+**Shipped here.** The fork already carried the videoskip clients (AniSkip,
+TheIntroDB, IntroDb, AnimeSkip) and the manual skip button; #46 adds the
+countdown half: `AutoSkipController` as a pure JVM state machine, a 0-10 s
+countdown, a per-type multi-select, tap or pause to decline a window,
+backward-seek re-arm, and window-exit dismissal. The reference's skip margin
+was not needed, and Smart Auto-Binge still owns ending windows that have a
+next episode. Stamps for non-anime content still depend on chapter markers or
+plugin hints, and no device has exercised the touch or TV path.
+
 **Dolby Vision Profile 7 to HDR10 / Profile 8 handling** -
 `khalsatorrent-droid/cloudstreamtv`, default branch. The `dolbyvision`
 package (ported from NuvioTV, GPL-3.0, same licence family) converts DV7 to
