@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `2b7e194e1`, push run 48969246380. This file is
+Last verified: commit `bf70bd160`, push run 48972839124. This file is
 documentation only; its own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
@@ -37,7 +37,7 @@ push. Leave it alone.
 | --- | --- |
 | Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
 | Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compileStableReleaseKotlin` |
-| Unit tests | `:app:testPrereleaseDebugUnitTest` (538) + `:library:jvmTest` (581) |
+| Unit tests | `:app:testPrereleaseDebugUnitTest` (563) + `:library:jvmTest` (581) |
 | Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
 | Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
 
@@ -131,6 +131,25 @@ unconfigured in CI (no API key), so no run has shown a real week, and the
 DataStore-backed 6-hour cache only round-trips in tests. Device-only: the lazy
 list, D-pad focus on the rows, Coil poster loading and the locale-aware day
 headers.
+
+AniList browse adds 25 app tests: `AniListBrowseTest` pins the three-state
+selection cycle (off -> include -> exclude -> off, never both buckets), the
+GraphQL variable mapping (`genre_in`/`genre_not_in`/`tag_in`/`tag_not_in`,
+trimmed search, season, year, format, a one-element sort list and
+`isAdult: false`), the page and per-page clamps, the out-of-range year drop,
+the preset rules (season from the calendar quarter, This season pins the
+current year and TV format, Movies pins the format) and the parser/repository
+contract against a fake transport (English -> romaji -> native titles,
+medium-poster fallback, movie format, dropped adult/blank/id-less rows,
+duplicate collapse, GraphQL errors, malformed JSON, and a page whose every row
+was dropped suppressing `hasNext`). The sheet (#59) reads
+`Page.media(type: ANIME)` behind the Discover header through a 10-second
+transport; genre and tag chips cycle three states, with search, sort, season,
+year, format and four built-in presets. CI proves the pure JVM behavior only:
+no test calls AniList, the sheet has never rendered on a device, and D-pad
+focus, the dropdown menus and Coil posters are device-only. Not ported: the
+reference's dedicated tab, user-saved default filter sets, the full tag
+taxonomy and the OAuth-specific search fixes (browse is unauthenticated).
 
 The previous workflow ran the app tests only. The library JVM suite (547 tests
 at the time) had never been executed by any workflow, and `:desktopApp` had
@@ -471,7 +490,7 @@ justified, not redundant: it carries recursive SeekHead traversal and embedded
 attachment parsing that upstream cannot express, and `MatroskaExtractor.read()`
 being `public final` rules out the subclass route. The hazard is drift -
 nothing automated catches a missed re-port when media3 moves, and this is the
-one file where a clean compile and the full 1,119-test suite prove nothing. See
+one file where a clean compile and the full 1,144-test suite prove nothing. See
 `docs/matroska-extractor-audit.md`.
 
 **The Node 20 action runtime was migrated.** All eleven actions moved to
