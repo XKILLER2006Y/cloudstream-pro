@@ -13,8 +13,8 @@
     android:clickable="true"
     android:clipChildren="false"
     android:clipToPadding="false"
-    android:defaultFocusHighlightEnabled="false">
-    tools:targetApi="o"
+    android:defaultFocusHighlightEnabled="false"
+    tools:targetApi="o">
 
     <FrameLayout
         android:layout_width="wrap_content"

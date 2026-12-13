@@ -751,7 +751,7 @@
     <string name="compressor_threshold_hint">Sounds louder than %d dB get turned down</string>
     <string name="compressor_makeup_hint">Turns up the overall volume by +%d dB</string>
     <string name="audio_tracks">Audio tracks</string>
-    <string name="source_audio_badge">%1$d Audio</string>
+    <string name="source_audio_badge" tools:ignore="PluralsCandidate">%1$d Audio</string>
     <string name="audio_boost_100" translatable="false">100%</string>
     <string name="audio_boost_125" translatable="false">125%</string>
     <string name="audio_boost_150" translatable="false">150%</string>
