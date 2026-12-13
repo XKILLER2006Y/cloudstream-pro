@@ -1,7 +1,7 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `aceebd69e`, push run 48990755577. This file is
+Last verified: commit `5efda074b`, push run 49091656261. This file is
 documentation only; its own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
@@ -181,6 +181,13 @@ the toggle, the toast, the home fallback and D-pad focus in the dialog remain
 device-only. Plugin *storage* is still global: hiding is a visibility filter,
 not a sandbox, and an existing library entry can still reach the hidden
 provider.
+
+The upstream audit (#67) adds no tests: the subtitle-id and player-URI fixes are
+input-validation branches, the two leak fixes are lifecycle references, and the
+NSFW switch reuses the preference reader that already existed in `MainActivity`.
+CI proves compile, the 1,167-test suite and the ABI. The leaks, the provider
+opt-in and malformed-intent handling remain device-only checks, as does
+everything that needs a real extension.
 
 The previous workflow ran the app tests only. The library JVM suite (547 tests
 at the time) had never been executed by any workflow, and `:desktopApp` had

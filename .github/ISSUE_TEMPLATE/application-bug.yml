@@ -40,7 +40,7 @@ body:
     attributes:
       label: CloudStream Pro Version & Commit Hash
       description: Found in Settings → Updates. Include the 7-character commit hash if using Pre-release.
-      placeholder: 'Example: "4.9.16 859dd5e"'
+      placeholder: 'Example: "4.9.17 859dd5e"'
     validations:
       required: true
 

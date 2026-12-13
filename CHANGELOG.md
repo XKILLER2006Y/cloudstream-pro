@@ -4,6 +4,20 @@ All notable changes to **CloudStream Pro** (`XKILLER2006Y/cloudstream-pro`) are 
 
 ---
 
+## [4.9.17] - 2026-12-13
+
+### Fixed
+- **Subtitle search crash:** TMDB, MAL and AniList sync ids are parsed with `toIntOrNull`, so a provider that returns a non-numeric id no longer crashes the player during a subtitle search.
+- **Malformed player links:** `cloudstreamplayer:` URIs are checked for an authority before query parameters are read, and a failing URL decode falls back to the raw authority.
+- **Activity leaks:** the home adapter is no longer retained past its view, and the activity-result callback holds its activity weakly.
+- **Offline playback intents:** `pos`/`dur` and the standard `position`/`duration` extras are accepted as Long or Int; only internal calls may update watch state.
+- **NSFW provider opt-in:** restored the settings switch that writes `enable_nsfw_on_providers_key`. The preference and its reader already existed.
+
+### Changed
+- **Upstream audit:** every commit in `upstream/master..main` was checked before porting. The Kodi and Nova players, tunneled playback, software decoding, auto-skip, download failure toasts, `LiveHelper` release and the per-host `CloudflareKiller` lock were already present and were left alone.
+
+---
+
 ## [4.9.16] - 2026-12-12
 
 ### Added
