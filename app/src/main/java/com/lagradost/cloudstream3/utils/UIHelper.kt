@@ -413,28 +413,27 @@ object UIHelper {
         window?.navigationBarColor = colorFromAttribute(resourceId)
     }
 
-    fun Context.getStatusBarHeight(): Int {
-        if (isLayout(TV or EMULATOR)) {
-            return 0
-        }
-
-        var result = 0
-        val resourceId = resources.getIdentifier("status_bar_height", "dimen", "android")
-        if (resourceId > 0) {
-            result = resources.getDimensionPixelSize(resourceId)
-        }
-        return result
+    /**
+     * Top inset of the system bars, read from the window instead of the framework's
+     * private `status_bar_height` dimension. TV and emulator layouts keep the old
+     * zero-inset behaviour because their windows are full-screen overlays.
+     */
+    fun View.getStatusBarInsetTop(): Int {
+        if (isLayout(TV or EMULATOR)) return 0
+        return ViewCompat.getRootWindowInsets(this)
+            ?.getInsets(WindowInsetsCompat.Type.statusBars())
+            ?.top ?: 0
     }
 
     fun fixPaddingStatusbarMargin(v: View?) {
         if (v == null) return
-        val ctx = v.context ?: return
+        val topInset = v.getStatusBarInsetTop()
 
         v.layoutParams = v.layoutParams.apply {
             if (this is MarginLayoutParams) {
                 setMargins(
                     v.marginLeft,
-                    v.marginTop + ctx.getStatusBarHeight(),
+                    v.marginTop + topInset,
                     v.marginRight,
                     v.marginBottom
                 )
@@ -444,9 +443,8 @@ object UIHelper {
 
     fun fixPaddingStatusbarView(v: View?) {
         if (v == null) return
-        val ctx = v.context ?: return
         val params = v.layoutParams
-        params.height = ctx.getStatusBarHeight()
+        params.height = v.getStatusBarInsetTop()
         v.layoutParams = params
     }
 
@@ -528,15 +526,6 @@ object UIHelper {
                 override fun onViewDetachedFromWindow(view: View) = Unit
             })
         }
-    }
-
-    fun Context.getNavigationBarHeight(): Int {
-        var result = 0
-        val resourceId = resources.getIdentifier("navigation_bar_height", "dimen", "android")
-        if (resourceId > 0) {
-            result = resources.getDimensionPixelSize(resourceId)
-        }
-        return result
     }
 
     fun Context?.isBottomLayout(): Boolean {

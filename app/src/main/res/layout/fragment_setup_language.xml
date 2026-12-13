@@ -14,7 +14,7 @@
         android:gravity="center">
 
         <ImageView
-            android:id="@+id/app_icon_image"
+            android:id="@+id/app_icon_image"
             android:importantForAccessibility="no"
             android:layout_width="50dp"
             android:layout_height="50dp" />
