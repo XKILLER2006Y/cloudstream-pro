@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.discover
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.SearchResponse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -7,9 +8,9 @@ import kotlinx.serialization.decodeFromString
 
 @Serializable
 private data class TmdbDiscoverPayload(
-    @SerialName("page") val page: Int? = null,
-    @SerialName("total_pages") val totalPages: Int? = null,
-    @SerialName("results") val results: List<TmdbTitle>? = null,
+    @JsonProperty("page") @SerialName("page") val page: Int? = null,
+    @JsonProperty("total_pages") @SerialName("total_pages") val totalPages: Int? = null,
+    @JsonProperty("results") @SerialName("results") val results: List<TmdbTitle>? = null,
 )
 
 internal data class DiscoverPage(

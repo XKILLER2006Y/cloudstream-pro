@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.discover
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.BuildConfig
 import com.lagradost.cloudstream3.MainAPI
@@ -64,14 +65,17 @@ internal data class TmdbTitle(
     @JsonProperty("genre_ids") @SerialName("genre_ids") val genreIds: List<Int>? = null,
     @JsonProperty("original_language") @SerialName("original_language") val originalLanguage: String? = null,
 ) {
+    @get:JsonIgnore
     val displayTitle: String
         get() = listOf(title, name, originalTitle, originalName)
             .firstOrNull { !it.isNullOrBlank() }?.trim().orEmpty()
 
+    @get:JsonIgnore
     val year: Int?
         get() = (releaseDate?.takeIf { it.isNotBlank() } ?: firstAirDate)
             ?.take(4)?.toIntOrNull()
 
+    @get:JsonIgnore
     val usable: Boolean
         get() = adult != true && (id ?: 0) > 0 && displayTitle.isNotBlank()
 

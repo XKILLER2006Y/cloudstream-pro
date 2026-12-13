@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.search
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.BuildConfig
 import com.lagradost.cloudstream3.MainAPI
@@ -61,9 +62,11 @@ object GenreDiscoverApi {
         @JsonProperty("release_date") @SerialName("release_date") val releaseDate: String? = null,
         @JsonProperty("first_air_date") @SerialName("first_air_date") val firstAirDate: String? = null,
     ) {
+        @get:JsonIgnore
         val displayTitle: String
             get() = title ?: originalTitle ?: name ?: originalName ?: ""
 
+        @get:JsonIgnore
         val releaseYear: Int?
             get() = (releaseDate ?: firstAirDate)?.take(4)?.toIntOrNull()
     }

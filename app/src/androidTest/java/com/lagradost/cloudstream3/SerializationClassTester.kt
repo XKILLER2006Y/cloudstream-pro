@@ -20,6 +20,10 @@ import kotlin.test.assertNotNull
 
 @RunWith(AndroidJUnit4::class)
 class SerializationClassTester {
+    // Nightly-only: Instancio walks every @Serializable class in the dex, which
+    // is too slow for the merge gate. Instancio is pinned to 3.x on purpose:
+    // 6.x calls ServiceLoader.stream(), absent on Android, and the test fails
+    // in provider loading instead of comparing serializers.
     // Same as app, or using app reference
     val jacksonMapper = mapper
     val kotlinxMapper = json

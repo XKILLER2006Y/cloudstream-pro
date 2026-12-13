@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.anilist
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.AnimeSearchResponse
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.Score
@@ -95,7 +96,7 @@ internal data class AniListError(
 
 @Serializable
 internal data class AniListBrowseData(
-    @SerialName("Page") val page: AniListPage? = null,
+    @JsonProperty("Page") @SerialName("Page") val page: AniListPage? = null,
 )
 
 @Serializable

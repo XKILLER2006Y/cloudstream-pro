@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.cloudsync
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -70,21 +71,27 @@ data class CloudSyncValue(
 
 @Serializable
 enum class CloudSyncValueType {
+    @JsonProperty("string")
     @SerialName("string")
     STRING,
 
+    @JsonProperty("boolean")
     @SerialName("boolean")
     BOOLEAN,
 
+    @JsonProperty("int")
     @SerialName("int")
     INT,
 
+    @JsonProperty("long")
     @SerialName("long")
     LONG,
 
+    @JsonProperty("float")
     @SerialName("float")
     FLOAT,
 
+    @JsonProperty("string_set")
     @SerialName("string_set")
     STRING_SET,
 }

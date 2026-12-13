@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.schedule
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.ui.discover.TmdbJson
 import com.lagradost.cloudstream3.ui.discover.TmdbTitle
 import kotlinx.serialization.SerialName
@@ -9,25 +10,25 @@ import java.time.LocalDate
 
 @Serializable
 internal data class TmdbOnAirPayload(
-    @SerialName("page") val page: Int? = null,
-    @SerialName("total_pages") val totalPages: Int? = null,
-    @SerialName("results") val results: List<TmdbTitle>? = null,
+    @JsonProperty("page") @SerialName("page") val page: Int? = null,
+    @JsonProperty("total_pages") @SerialName("total_pages") val totalPages: Int? = null,
+    @JsonProperty("results") @SerialName("results") val results: List<TmdbTitle>? = null,
 )
 
 @Serializable
 internal data class TmdbNextEpisode(
-    @SerialName("air_date") val airDate: String? = null,
-    @SerialName("season_number") val seasonNumber: Int? = null,
-    @SerialName("episode_number") val episodeNumber: Int? = null,
-    @SerialName("name") val name: String? = null,
+    @JsonProperty("air_date") @SerialName("air_date") val airDate: String? = null,
+    @JsonProperty("season_number") @SerialName("season_number") val seasonNumber: Int? = null,
+    @JsonProperty("episode_number") @SerialName("episode_number") val episodeNumber: Int? = null,
+    @JsonProperty("name") @SerialName("name") val name: String? = null,
 )
 
 @Serializable
 internal data class TmdbShowDetails(
-    @SerialName("id") val id: Int? = null,
-    @SerialName("name") val name: String? = null,
-    @SerialName("poster_path") val posterPath: String? = null,
-    @SerialName("next_episode_to_air") val nextEpisode: TmdbNextEpisode? = null,
+    @JsonProperty("id") @SerialName("id") val id: Int? = null,
+    @JsonProperty("name") @SerialName("name") val name: String? = null,
+    @JsonProperty("poster_path") @SerialName("poster_path") val posterPath: String? = null,
+    @JsonProperty("next_episode_to_air") @SerialName("next_episode_to_air") val nextEpisode: TmdbNextEpisode? = null,
 )
 
 internal data class OnAirPage(
