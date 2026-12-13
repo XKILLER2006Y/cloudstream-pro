@@ -63,6 +63,9 @@ object BatteryOptimizationChecker {
         return isRestricted && isOptimizedNotShown && isLayout(PHONE)
     }
 
+    // Triggered only from the explicit user-facing dialog above, and this build is not
+    // distributed through the Play Store, which is what the policy check assumes.
+    @Suppress("BatteryLife")
     fun Context.showRequestIgnoreBatteryOptDialog() {
         try {
             val intent = Intent().apply {

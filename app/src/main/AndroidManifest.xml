@@ -302,11 +302,14 @@
             android:name=".ui.ControllerActivity"
             android:exported="false" />
 
+        <!-- Fullscreen cast controller, locked to the sensor orientation like the player itself.
+             Android 16 ignores the lock on large screens, which the player already handles. -->
         <activity
             android:name=".cast.TvCastControllerActivity"
             android:exported="false"
             android:launchMode="singleTop"
-            android:screenOrientation="fullSensor" />
+            android:screenOrientation="fullSensor"
+            tools:ignore="DiscouragedApi" />
 
         <service
             android:name=".cast.CastProxyService"

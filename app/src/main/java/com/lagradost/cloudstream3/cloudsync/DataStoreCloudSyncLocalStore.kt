@@ -2,6 +2,7 @@ package com.lagradost.cloudstream3.cloudsync
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.utils.BackupUtils.isTransferable
 import com.lagradost.cloudstream3.utils.DataStore
@@ -45,14 +46,18 @@ class DataStoreCloudSyncLocalStore(
             // Keep the unreadable journal for diagnosis, then start over. The engine treats a
             // missing journal as a first snapshot, which prefers the remote document on ties.
             logError(error)
-            journalPreferences.edit()
-                .putString(KEY_CORRUPT_JOURNAL, raw)
-                .remove(KEY_JOURNAL)
-                .commit()
+            journalPreferences.edit(commit = true) {
+                putString(KEY_CORRUPT_JOURNAL, raw)
+                remove(KEY_JOURNAL)
+            }
             CloudSyncDocument()
         }
     }
 
+    // The journal is the sync baseline; a silently dropped write would resync from a stale
+    // snapshot, so this one keeps the blocking commit and checks its result. KTX `edit` returns
+    // Unit and cannot report that failure.
+    @Suppress("UseKtx")
     override suspend fun saveJournal(document: CloudSyncDocument) = withContext(Dispatchers.IO) {
         val encoded = CloudSyncJson.encodeToString(document)
         if (!journalPreferences.edit().putString(KEY_JOURNAL, encoded).commit()) {
