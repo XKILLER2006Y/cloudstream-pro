@@ -1,0 +1,94 @@
+name: Android Instrumentation
+
+# Runs the device-side regression tests on a hardware-accelerated emulator.
+# Not part of the merge gate while it stabilises: `build` in ci.yml remains the
+# only required context. The merge gate still proves the androidTest sources
+# compile (`:app:compilePrereleaseDebugAndroidTestKotlin` in ci.yml), so a broken
+# test source can never sit on main unnoticed.
+on:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'site/**'
+      - 'docs/**'
+  # Safe to path-filter: this workflow is not a required status check. The
+  # required check lives in ci.yml and is never filtered.
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'app/src/**'
+      - 'app/build.gradle.kts'
+      - 'shared/**'
+      - 'library/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - '.github/workflows/android-instrumentation.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: "android-instrumentation-${{ github.ref }}"
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  instrumented:
+    name: Instrumented tests (API 34)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # Standard GitHub-hosted Linux runners expose /dev/kvm to public
+      # repositories; without this rule the emulator falls back to software and
+      # the job times out instead of failing fast.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Only deterministic classes run here. ExampleInstrumentedTest's provider
+      # tests hit every provider over the network, and SerializationClassTester
+      # reflects over every serializable class with Instancio; both belong in a
+      # separate nightly lane, not in a signal that must stay trustworthy.
+      - name: Run instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          TEST_CLASSES: "com.lagradost.cloudstream3.ExampleInstrumentedTest#layoutTest,com.lagradost.cloudstream3.utils.serializers.UriSerializerTest,com.lagradost.cloudstream3.utils.PlayerDeepLinkTest,com.lagradost.cloudstream3.ui.player.OfflinePlaybackExtrasTest,com.lagradost.cloudstream3.ui.settings.NsfwProviderPreferenceTest"
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # The action parses `script` line by line and runs each line in its own
+          # `sh -c`, so a trailing backslash is not a continuation: it becomes a
+          # literal "\" task argument. Keep the command on one line.
+          script: ./gradlew :app:connectedPrereleaseDebugAndroidTest -P"android.testInstrumentationRunnerArguments.class=${TEST_CLASSES}" --console=plain
+
+      - name: Upload instrumentation reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-instrumentation-reports
+          path: |
+            app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/

@@ -67,7 +67,8 @@ jobs:
       # desktop demo, not a shipping app - compiled so it cannot rot unnoticed).
       # :docs is deliberately absent: it is a Dokka aggregator with no src/ at all.
       # This is the single source of truth for "does the tree compile" - no local
-      # build is required or expected.
+      # build is required or expected. The androidTest source set is compiled here
+      # too, so test code cannot rot when the emulator lane is skipped.
       - name: Compile all modules
         run: |
           ./gradlew \
@@ -76,6 +77,7 @@ jobs:
             :shared:compileAndroidMain \
             :desktopApp:compileKotlinJvm \
             :app:compilePrereleaseDebugKotlin \
+            :app:compilePrereleaseDebugAndroidTestKotlin \
             :app:compileStableReleaseKotlin \
             --console=plain --warning-mode all
 
