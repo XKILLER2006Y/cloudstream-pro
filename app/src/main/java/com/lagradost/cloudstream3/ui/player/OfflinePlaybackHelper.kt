@@ -35,6 +35,13 @@ object OfflinePlaybackHelper {
         )
     }
 
+    private fun getLongExtra(intent: Intent, name: String): Long? {
+        val value = intent.getLongExtra(name, -1L)
+        if (value != -1L) return value
+        val intValue = intent.getIntExtra(name, -1)
+        return if (intValue == -1) null else intValue.toLong()
+    }
+
     // See CloudStreamPackage
     fun playIntent(activity: Activity, intent: Intent?): Boolean {
         if (intent == null) return false
@@ -47,16 +54,16 @@ object OfflinePlaybackHelper {
 
         val id = intent.getIntExtra(CloudStreamPackage.ID_EXTRA, -1)
         //val title = intent.getStringExtra(CloudStreamPackage.TITLE_EXTRA) // unused
-        val pos = intent.getLongExtra(CloudStreamPackage.POSITION_EXTRA, -1L)
-        val dur = intent.getLongExtra(CloudStreamPackage.DURATION_EXTRA, -1L)
+        val pos = getLongExtra(intent, CloudStreamPackage.POSITION_EXTRA)
+            ?: getLongExtra(intent, CloudStreamPackage.POSITION_EXTRA_ALT)
+        val dur = getLongExtra(intent, CloudStreamPackage.DURATION_EXTRA)
+            ?: getLongExtra(intent, CloudStreamPackage.DURATION_EXTRA_ALT)
 
         // Only allow internal calls from self to mutate persisted watch state
         val isInternalCall = (activity.callingPackage != null && activity.callingPackage == activity.packageName) ||
                 (intent.getStringExtra(CloudStreamPackage.INTERNAL_TOKEN_EXTRA) == CloudStreamPackage.INTERNAL_CALL_TOKEN)
-        if (isInternalCall && id != -1 && pos != -1L) {
-            val duration = if (dur != -1L) {
-                dur
-            } else DataStoreHelper.getViewPos(id)?.duration ?: pos
+        if (isInternalCall && id != -1 && pos != null) {
+            val duration = dur ?: (DataStoreHelper.getViewPos(id)?.duration ?: pos)
             DataStoreHelper.setViewPos(id, pos, duration)
         }
 

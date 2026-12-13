@@ -69,6 +69,12 @@ object SettingsProvidersScreen : SearchableSettings {
             entries = TvType.entries.associate {
                     it.ordinal.toString() to stringResource(it.toStringRes())
                 }),
+            Preference.PreferenceItem.SwitchPreference(
+                title = stringResource(R.string.enable_nsfw_on_providers),
+                subtitle = stringResource(R.string.apply_on_restart),
+                icon = painterResource(R.drawable.outline_18_up_rating_24),
+                preference = settings.provider.enableNsfwOnProviders
+            ),
             Preference.PreferenceItem.MultiSelectListPreference(
             title = stringResource(R.string.display_subbed_dubbed_settings),
             icon = painterResource(R.drawable.audio_capture_24px),
