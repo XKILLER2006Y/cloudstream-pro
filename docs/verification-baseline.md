@@ -87,8 +87,8 @@ touch the workflow or `app/src/androidTest/**` - a workflow that only exists on
 a PR cannot be dispatched, and androidTest sources only execute here. It is not
 a required check.
 
-The run is `SerializationClassTester` plus the 18 deterministic tests above:
-20 tests, 5.8 minutes at commit `d0eb53adf`.
+The run is `SerializationClassTester`, the 18 deterministic tests above and the
+3 `ExtensionLoadTest` tests: 23 tests.
 
 `SerializationClassTester` walks every `@Serializable` class in the dex with
 Instancio and compares Jackson against kotlinx, in both directions. Two
@@ -104,10 +104,33 @@ constraints keep it working:
   serialized but kotlinx ignored (`TmdbTitle.displayTitle/year/usable`,
   `TmdbDiscoverItem.displayTitle/releaseYear`, now `@get:JsonIgnore`).
 
-Provider network tests are still excluded: a fresh CI install has zero
-extensions, so `APIHolder.allProviders` is empty and
-`providerCorrectHomepage` / `testAllProvidersCorrect` pass vacuously. They
-remain a local-device check until CI can install a pinned extension.
+Provider tests no longer pass vacuously. `:testplugin` is a pinned extension
+built in this lane, copied into the androidTest assets and loaded with
+`PluginManager.loadPlugin` - the same `PathClassLoader(plugin, host)` path a
+`.cs3` takes. `ExtensionLoadTest` (3 tests) asserts that:
+
+- `manifest.json` at the APK root is parsed, the class named in it is
+  instantiated, and `BasePlugin.load()` registers a provider whose
+  `sourcePlugin` is the fixture file, so a bundled provider of the same name
+  could not satisfy the test
+- `search`, `load` and `loadLinks` reach a loopback HTTP server the test starts,
+  and the paths that arrived are asserted, so a result that never left the
+  process fails the test
+- `unloadPlugin` removes the provider and its plugin mapping again
+
+Writing the test found a real leak. `removeAll { }` on the atomic provider lists
+resolves to the stdlib extension, which walks `AtomicMutableList.iterator()` -
+a snapshot - so it removed nothing: an uninstalled extension kept every provider
+registered, and its per-provider home-cache entries alive, for the rest of the
+process. `unloadPlugin` and the eviction in `APIRepository` now take a snapshot
+and remove by element.
+
+The site behind it is a small fixture server, not a real provider. The lane
+proves the extension pipeline and the network stack on a device; it does not
+prove any third-party extension or any live site. That is still why
+`ExampleInstrumentedTest`'s `providerCorrectHomepage` / `testAllProvidersCorrect`
+stay out of both lanes: they need real sites, and a red run would say nothing
+about this tree.
 
 A failed scheduled or dispatched run opens one issue labelled `nightly` (or
 comments on the existing one); a green run closes it. Pull-request validation
@@ -257,7 +280,9 @@ the NSFW switch reuses the preference reader that already existed in
 `MainActivity`. The device lane (#69) now covers the player-link parser, the
 offline-intent extras and the NSFW key agreement. The leak fixes, the actual
 provider opt-in filtering and the malformed-intent Activity path remain
-device-only checks, as does everything that needs a real extension.
+device-only checks, as does everything that needs a real third-party extension -
+the nightly lane loads a fixture extension, which covers the loader and the
+provider pipeline but not any site it would talk to.
 
 The previous workflow ran the app tests only. The library JVM suite (547 tests
 at the time) had never been executed by any workflow, and `:desktopApp` had
