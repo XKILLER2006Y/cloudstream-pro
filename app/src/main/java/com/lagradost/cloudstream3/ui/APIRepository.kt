@@ -98,13 +98,15 @@ class APIRepository(val api: MainAPI) {
                 CloudStreamApp.removeKeys(HOME_CACHE_FOLDER)
             } else {
                 cache.withLock {
-                    cache.removeAll { it.hash.first == apiName }
+                    // Snapshot, then remove by element: the stdlib `removeAll { }`
+                    // extension iterates a copy of an atomic list and removes nothing.
+                    cache.filter { it.hash.first == apiName }.forEach { cache.remove(it) }
                     if (cacheIndex >= cache.size) {
                         cacheIndex = 0
                     }
                 }
                 homeCache.withLock {
-                    homeCache.removeAll { it.hash.first == apiName }
+                    homeCache.filter { it.hash.first == apiName }.forEach { homeCache.remove(it) }
                     if (homeCacheIndex >= homeCache.size) {
                         homeCacheIndex = 0
                     }

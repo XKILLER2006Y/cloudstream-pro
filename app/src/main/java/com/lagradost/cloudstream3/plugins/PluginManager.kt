@@ -771,16 +771,26 @@ object PluginManager {
             removePluginMapping(it)
         }
 
+        // Predicate removal cannot go through the stdlib `removeAll { }` extension:
+        // AtomicMutableList.iterator() hands out a snapshot, so that extension
+        // removed nothing and every provider of an uninstalled extension stayed
+        // registered forever. Take a snapshot, then remove by element.
         APIHolder.allProviders.withLock {
-            APIHolder.allProviders.removeAll { provider -> provider.sourcePlugin == plugin.filename }
+            APIHolder.allProviders
+                .filter { provider -> provider.sourcePlugin == plugin.filename }
+                .forEach { provider -> APIHolder.allProviders.remove(provider) }
         }
 
         extractorApis.withLock {
-            extractorApis.removeAll { provider -> provider.sourcePlugin == plugin.filename }
+            extractorApis
+                .filter { provider -> provider.sourcePlugin == plugin.filename }
+                .forEach { provider -> extractorApis.remove(provider) }
         }
 
         VideoClickActionHolder.allVideoClickActions.withLock {
-            VideoClickActionHolder.allVideoClickActions.removeAll { action -> action.sourcePlugin == plugin.filename }
+            VideoClickActionHolder.allVideoClickActions
+                .filter { action -> action.sourcePlugin == plugin.filename }
+                .forEach { action -> VideoClickActionHolder.allVideoClickActions.remove(action) }
         }
 
         synchronized(classLoaders) {
