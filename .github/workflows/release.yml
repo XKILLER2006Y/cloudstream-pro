@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. pre-release or v4.9.16)"
+        description: "Release tag (e.g. pre-release or v4.9.17)"
         required: false
         default: "pre-release"
       prerelease:
@@ -203,9 +203,10 @@ jobs:
           Rolling signed prerelease build from \`main\` commit \`${GITHUB_SHA}\`.
 
           ### Highlights
-          - Every stable feature through v4.9.16: auto-skip, WebDAV sync, Discover + filmography, DASH download, DV7 HDR10 fallback, local library, weekly schedule, AniList browse, LAN/QR remote play and per-profile extension visibility
+          - Every stable feature through v4.9.17: auto-skip, WebDAV sync, Discover + filmography, DASH download, DV7 HDR10 fallback, local library, weekly schedule, AniList browse, LAN/QR remote play and per-profile extension visibility
           - Liquid Glass UI, the stuck-blur fix and TV D-pad focus
           - Multi-Tier DoH DNS, TLS verification and scoped HLS AES-128 key headers
+          - Upstream audit fixes: subtitle-id crash, malformed player links, activity leaks and the NSFW provider switch (#67)
 
           ### Verification
           \`\`\`bash
@@ -269,6 +270,7 @@ jobs:
           - **AniList browse:** genre and tag filters, presets, paging (#59)
           - **LAN/QR remote play:** play a stream in any TV browser from the cast picker (#61)
           - **Per-profile extension visibility:** hide an installed extension in one profile without deleting it (#64)
+          - **Upstream audit fixes:** non-numeric subtitle sync ids no longer crash, malformed player links are rejected, the home and activity-result leaks are closed, the NSFW provider opt-in is restored, and offline playback accepts Long or Int position extras (#67)
           - **Liquid Glass UI & blur fix:** stuck host RenderEffect fixed while keeping LiquidGlassNavBar, light/dark palettes and TV D-pad focus
           - **Media3 / player reliability:** decoder escalation, Ghost Scanner validation, libass restyling, Next-Episode Warmup and cross-provider failover
           - **Network & security hardening:** Multi-Tier DoH DNS, TLS verification, isolated HTTP caches, scoped HLS AES-128 keys and persistent OAuth PKCE state

@@ -13,7 +13,7 @@
 
 <p align="left">
   <a href="https://xkiller2006y.github.io/cloudstream-pro/"><strong>🌐 Interactive Showcase &amp; Download Hub</strong></a> ·
-  <a href="https://github.com/XKILLER2006Y/cloudstream-pro/releases/latest"><strong>Download Latest Stable (v4.9.16)</strong></a> ·
+  <a href="https://github.com/XKILLER2006Y/cloudstream-pro/releases/latest"><strong>Download Latest Stable (v4.9.17)</strong></a> ·
   <a href="https://github.com/XKILLER2006Y/cloudstream-pro/releases/download/pre-release/app-prerelease-release.apk"><strong>Rolling Pre-Release</strong></a> ·
   <a href="https://github.com/XKILLER2006Y/cloudstream-pro/discussions"><strong>Discussions</strong></a>
 </p>
@@ -93,7 +93,7 @@ Captured live on a **OnePlus 11R (Android 17)** running signed CloudStream Pro b
 | **Downloads & Batch Queue** | Cancels prior batch episode `loadLinks` jobs; stalls on network drops | Isolated non-cancelling **Batch Downloads**, **Auto-Pause / Auto-Resume** via `ConnectivityManager.NetworkCallback`, pre-download server chooser, 64KB buffers |
 | **Android TV & Refresh Rate** | Basic D-pad support; manual refresh rate | Strict DPAD focus routing (zero focus traps), **Auto Frame Rate (AFR)** on TV, **120Hz LTPO** on phones, `SurfaceView` HDR10/Dolby Vision, IPTV channel zapping |
 | **Security & Supply Chain** | Raw catches & global HTTP cache sharing | Enforced TLS in probes, isolated insecure HTTP caches, scoped HLS AES-128 key headers, CodeQL + Dependency Review, signed APKs + **Build Provenance Attestations** |
-| **Updates & Builds** | Upstream prerelease / secrets dependency | Standalone self-signed CI & Release workflows (`cloudstream-pro-4.9.16.apk`, `app-prerelease-release.apk`, `SHA256SUMS.txt`) with built-in updater targeting this repo |
+| **Updates & Builds** | Upstream prerelease / secrets dependency | Standalone self-signed CI & Release workflows (`cloudstream-pro-4.9.17.apk`, `app-prerelease-release.apk`, `SHA256SUMS.txt`) with built-in updater targeting this repo |
 
 ---
 
@@ -146,15 +146,15 @@ Captured live on a **OnePlus 11R (Android 17)** running signed CloudStream Pro b
 
 ## Installation & Verification
 
-1. Download **`cloudstream-pro-4.9.16.apk`** (Stable, package `com.lagradost.cloudstream3`) or **`app-prerelease-release.apk`** (Pre-release, package `com.lagradost.cloudstream3.prerelease`) from the [Releases page](https://github.com/XKILLER2006Y/cloudstream-pro/releases) or [Showcase Site](https://xkiller2006y.github.io/cloudstream-pro/).
+1. Download **`cloudstream-pro-4.9.17.apk`** (Stable, package `com.lagradost.cloudstream3`) or **`app-prerelease-release.apk`** (Pre-release, package `com.lagradost.cloudstream3.prerelease`) from the [Releases page](https://github.com/XKILLER2006Y/cloudstream-pro/releases) or [Showcase Site](https://xkiller2006y.github.io/cloudstream-pro/).
 2. *(Optional)* Verify SHA-256 checksum & cryptographic GitHub Build Provenance:
    ```bash
    sha256sum -c SHA256SUMS.txt
-   gh attestation verify cloudstream-pro-4.9.16.apk --owner XKILLER2006Y
+   gh attestation verify cloudstream-pro-4.9.17.apk --owner XKILLER2006Y
    ```
 3. Install via Android package installer or ADB:
    ```bash
-   adb install -r cloudstream-pro-4.9.16.apk
+   adb install -r cloudstream-pro-4.9.17.apk
    ```
    > **Note:** Both Stable (`com.lagradost.cloudstream3`) and Pre-release (`com.lagradost.cloudstream3.prerelease`) variants install side-by-side cleanly.
 
