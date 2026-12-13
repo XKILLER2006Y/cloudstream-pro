@@ -11,7 +11,6 @@ kotlin {
         // Must be unique
         namespace = "com.lagradost.cloudstream4"
         compileSdk = libs.versions.compileSdk.get().toInt()
-        compileSdkMinor = libs.versions.compileSdkMinor.get().toInt()
         minSdk = libs.versions.minSdk.get().toInt()
 
         androidResources {
