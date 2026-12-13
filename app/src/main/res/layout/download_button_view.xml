@@ -31,6 +31,7 @@
         android:scaleY="?attr/download_icon_scale"
         tools:visibility="visible"
         android:id="@+id/image_download_status"
+        android:importantForAccessibility="no"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_gravity="center"

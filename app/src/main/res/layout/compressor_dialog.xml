@@ -94,6 +94,7 @@
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/threshold_minus"
+            android:contentDescription="@string/content_desc_decrease"
             style="@style/ExtendedFloatingActionButton"
             android:layout_gravity="center_vertical"
             android:foreground="@drawable/outline_drawable"
@@ -125,6 +126,7 @@
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/threshold_plus"
+            android:contentDescription="@string/content_desc_increase"
             style="@style/ExtendedFloatingActionButton"
             android:layout_gravity="center_vertical"
             android:foreground="@drawable/outline_drawable"
@@ -162,6 +164,7 @@
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/ratio_minus"
+            android:contentDescription="@string/content_desc_decrease"
             style="@style/ExtendedFloatingActionButton"
             android:layout_gravity="center_vertical"
             android:foreground="@drawable/outline_drawable"
@@ -193,6 +196,7 @@
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/ratio_plus"
+            android:contentDescription="@string/content_desc_increase"
             style="@style/ExtendedFloatingActionButton"
             android:layout_gravity="center_vertical"
             android:foreground="@drawable/outline_drawable"

@@ -36,6 +36,7 @@
 
                 <ImageView
                     android:id="@+id/result_sync_sub_episode"
+                    android:contentDescription="@string/content_desc_remove_episode"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="end|center_vertical"
@@ -68,6 +69,7 @@
 
                 <ImageView
                     android:id="@+id/result_sync_add_episode"
+                    android:contentDescription="@string/content_desc_add_episode"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="end|center_vertical"

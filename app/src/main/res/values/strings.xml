@@ -757,6 +757,18 @@
     <string name="audio_boost_150" translatable="false">150%</string>
     <string name="audio_boost_200" translatable="false">200%</string>
     <string name="version_delimiter" translatable="false">•</string>
+    <string name="content_desc_fullscreen">Fullscreen</string>
+    <string name="content_desc_decrease">Decrease</string>
+    <string name="content_desc_increase">Increase</string>
+    <string name="content_desc_slower">Slower</string>
+    <string name="content_desc_faster">Faster</string>
+    <string name="content_desc_increase_priority">Increase priority</string>
+    <string name="content_desc_decrease_priority">Decrease priority</string>
+    <string name="content_desc_add_episode">Add episode</string>
+    <string name="content_desc_remove_episode">Remove episode</string>
+    <string name="content_desc_open_source">Open source</string>
+    <string name="content_desc_profile_locked">Profile locked</string>
+    <string name="content_desc_plugin_settings">Extension settings</string>
     <string name="video_tracks">Video tracks</string>
 <string name="restart">Restart</string>
     <string name="stop">Stop</string>

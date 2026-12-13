@@ -66,6 +66,7 @@
 
             <ImageView
                 android:id="@+id/episode_play_icon"
+                android:importantForAccessibility="no"
                 style="@style/ContinueWatchingPlayUnderlayProgress"
                 android:layout_margin="4dp"/>
 

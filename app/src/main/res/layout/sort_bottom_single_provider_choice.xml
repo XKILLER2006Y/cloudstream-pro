@@ -47,7 +47,8 @@
             android:contentDescription="@string/title_settings" />
 
         <ImageView
-            android:id="@+id/pinicon"
+            android:id="@+id/pinicon"
+            android:importantForAccessibility="no"
             android:layout_width="50dp"
             android:layout_height="24dp"
             android:layout_gravity="center_vertical"

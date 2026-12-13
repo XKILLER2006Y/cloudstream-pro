@@ -29,7 +29,9 @@
                 android:layout_width="60dp"
                 android:layout_height="60dp"
                 android:layout_gravity="center"
-                android:src="@drawable/delete_all" />
+                android:src="@drawable/delete_all"
+                    android:importantForAccessibility="no"
+                />
 
         </androidx.cardview.widget.CardView>
 

@@ -14,6 +14,7 @@
     android:clipChildren="false"
     android:clipToPadding="false"
     android:defaultFocusHighlightEnabled="false">
+    tools:targetApi="o"
 
     <FrameLayout
         android:layout_width="wrap_content"
@@ -35,6 +36,7 @@
 
             <ImageView
                 android:id="@+id/account_image"
+                android:importantForAccessibility="no"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:alpha="0.4"
@@ -42,6 +44,7 @@
 
             <ImageView
                 android:id="@+id/pencil_icon"
+                android:importantForAccessibility="no"
                 android:layout_width="36dp"
                 android:layout_height="36dp"
                 android:layout_gravity="center"
@@ -52,6 +55,7 @@
 
         <ImageView
             android:id="@+id/lock_icon"
+            android:contentDescription="@string/content_desc_profile_locked"
             android:layout_width="26dp"
             android:layout_height="26dp"
             android:layout_gravity="top|end"

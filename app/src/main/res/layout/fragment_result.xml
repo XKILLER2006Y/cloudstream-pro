@@ -298,6 +298,7 @@
 
                         <ImageView
                             android:id="@+id/result_poster_background"
+                            android:importantForAccessibility="no"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
                             android:scaleType="centerCrop" />
@@ -524,6 +525,7 @@
 
                                     <ImageView
                                         android:id="@+id/episode_play_icon"
+                                        android:importantForAccessibility="no"
                                         style="@style/ContinueWatchingPlayUnderlayProgress"
                                         app:tint="@color/black" />
 
