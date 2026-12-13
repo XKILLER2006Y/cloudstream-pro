@@ -44,7 +44,6 @@ import com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
 import com.lagradost.cloudstream3.ui.settings.Globals.PHONE
 import com.lagradost.cloudstream3.ui.settings.Globals.TV
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
-import com.lagradost.cloudstream3.utils.UIHelper.getStatusBarHeight
 import com.lagradost.cloudstream3.utils.Vector2
 import kotlin.math.abs
 import kotlin.math.absoluteValue
@@ -1285,7 +1284,10 @@ class PlayerGestureHelper(private val playerView: PlayerView) {
             return validHeight && validWidth
         }
 
-        return rawY > context.getStatusBarHeight() && rawX < screenWidthWithOrientation
+        val holder = playerView.playerHolder ?: return true
+        @Suppress("DEPRECATION")
+        val topInset = holder.rootWindowInsets?.systemWindowInsetTop ?: 0
+        return rawY > topInset && rawX < screenWidthWithOrientation
     }
 
     private fun handleGesture(view: View, event: MotionEvent): Boolean {

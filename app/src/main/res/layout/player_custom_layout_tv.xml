@@ -942,7 +942,7 @@
                     style="@style/ExoMediaButton"
                     android:tintMode="src_in"
                     app:tint="?attr/colorPrimaryDark"
-                    tools:ignore="ContentDescription" />
+                    tools:ignore="ContentDescription,PrivateResource" />
 
 
                 <ImageButton
