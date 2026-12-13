@@ -156,19 +156,22 @@
                     app:tint="?attr/textColor" />
             </FrameLayout>
 
-            <ListView
-                android:id="@+id/result_sync_check"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_rowWeight="1"
-                tools:listitem="@layout/sort_bottom_single_choice" />
-
             <com.google.android.material.button.MaterialButton
                 style="@style/WhiteButton"
                 android:layout_width="match_parent"
                 android:layout_marginTop="10dp"
                 android:text="@string/type_watching"
                 android:visibility="gone" />
+            <!-- The status list is a checked list the sync code drives through
+                 setItemChecked; it is short enough not to need its own scroll. -->
+            <ListView
+                android:id="@+id/result_sync_check"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_rowWeight="1"
+                tools:ignore="NestedScrolling"
+                tools:listitem="@layout/sort_bottom_single_choice" />
+
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/result_sync_set_score"

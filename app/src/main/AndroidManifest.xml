@@ -81,9 +81,15 @@
     <uses-feature
         android:name="android.software.leanback"
         android:required="false" />
+    <!-- The wifi permissions are for LAN discovery and casting; Ethernet-only TVs still work. -->
+    <uses-feature
+        android:name="android.hardware.wifi"
+        android:required="false" />
 
     <!-- Without the large heap Exoplayer buffering gets reset due to OOM. -->
     <!--TODO https://stackoverflow.com/questions/41799732/chromecast-button-not-visible-in-android-->
+    <!-- PiP needs setAutoEnterEnabled/setSourceRectHint for a good transition on Android 12+;
+         that change needs a device to validate, so the manifest suppression stands in until then. -->
     <application
         android:name=".CloudStreamApp"
         android:allowBackup="false"
@@ -101,7 +107,8 @@
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true"
         android:networkSecurityConfig="@xml/network_security_config"
-        tools:targetApi="${target_sdk_version}">
+        tools:targetApi="${target_sdk_version}"
+        tools:ignore="PictureInPictureIssue">
 
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
@@ -302,11 +309,14 @@
             android:name=".ui.ControllerActivity"
             android:exported="false" />
 
+        <!-- Fullscreen cast controller, locked to the sensor orientation like the player itself.
+             Android 16 ignores the lock on large screens, which the player already handles. -->
         <activity
             android:name=".cast.TvCastControllerActivity"
             android:exported="false"
             android:launchMode="singleTop"
-            android:screenOrientation="fullSensor" />
+            android:screenOrientation="fullSensor"
+            tools:ignore="DiscouragedApi" />
 
         <service
             android:name=".cast.CastProxyService"

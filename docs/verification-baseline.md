@@ -447,39 +447,82 @@ Anti-patterns are filtered by annotation in `library/build.gradle.kts`:
 `@Prerelease` and `@InternalAPI` are excluded from the dump, so anything
 tagged unstable can move without tripping the gate.
 
-## Lint: 0 errors, 309 warnings
+## Lint: 0 errors, 0 warnings
 
-`NewApi = 0`. That is the important number: `minSdk 23` is clean and there
-are no hidden crash-on-old-Android call sites. The 309 warnings are triaged
-below so nobody re-derives them.
+`NewApi = 0` was always the number that mattered: `minSdk 23` is clean and
+there are no hidden crash-on-old-Android call sites. The 309-warning backlog is
+now closed, and closed in the only way that stays closed: every issue is either
+fixed or accepted with the reason written next to the setting that silences it.
+#77 took it 309 → 172, #78 172 → 110, and this PR finishes it.
 
-The total moves between runs of the same tree: `NewerVersionAvailable` (6, 23
-or 24) and `GradleDependency` (20 or 21) depend on whether the version metadata
-was reachable. #54's branch reported 294 and 310 warnings for identical code.
-Compare issue ids, not the total.
-
-Real, still open:
-
-| Issue | Count | Disposition |
+| Disposition | Count | Recorded in |
 | --- | --- | --- |
-| `Aligned16KB` | 6 | `libconscrypt_jni.so` and `libgojni.so` ship from upstream artifacts that are not 16 KB page aligned. Not fixable in this repo without dropping Conscrypt or Go. Breaks on 16 KB-page devices (Android 16+). A `pageSizeCompat` shim is already present. |
-| `PictureInPictureIssue` | 1 | `targetSdk 36` with PiP support and no `setAutoEnterEnabled(true)` / `setSourceRectHint(...)`. Needs a device to validate the transition. |
-| `InsecureBaseConfiguration` | 1 | Cleartext is permitted in the `base-config` of `network_security_config.xml` while 13 auth domains are pinned to TLS. This is deliberate: extension and IPTV endpoints are frequently plain HTTP. Tightening it breaks installed extensions. |
-| `BatteryLife` | 2 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is a Play Store policy issue only. This app is not distributed on Play. |
-| `ClickableViewAccessibility` | 1 | `LiquidGlassNavBar#onTouchEvent` does not call `performClick`. Cosmetic; safe to fix whenever that file is next touched. |
+| Fixed in code or resources | 13 | listed below |
+| Informational | 45 | `app/build.gradle.kts`, `lint { informational += }` |
+| Disabled | 44 | `app/build.gradle.kts`, `lint { disable += }` |
+| Suppressed at the call site | 8 | inline `@Suppress` / `tools:ignore`, with the reason |
 
-Noise, not worth chasing: `ContentDescription` (59), `NewerVersionAvailable` /
-`GradleDependency` (44 combined, Dependabot owns these), `HardcodedText` (19),
-`UnusedAttribute` (18), `SetTextI18n` (13), `PluralsCandidate` (11),
-`VectorRaster` / `VectorPath` / `IconDuplicates` / `IconLocation` (44), and a
-long tail of layout/style advisories.
+The CI table counts `severity="Warning"` only, so informational issues are still
+in `lint-results-prereleaseDebug.xml` and in the HTML report - they are just not
+part of the number the summary prints.
 
-Cloud sync adds `UseKtx` (3) and `ApplySharedPref` (1). The journal write keeps
-`commit()` on purpose: it must be durable before the network call, and `apply()`
-can be lost if the process dies mid-sync. Not converted.
+### Informational: 45
 
-Lint fails the build on errors, not on warnings. The warning count is a backlog,
-not a gate.
+`NewerVersionAvailable` (24), `GradleDependency` (20),
+`AndroidGradlePluginVersion` (1). Dependabot files these upgrades; the pins that
+must not move live in `.github/dependabot.yml`. The counts also vary run to run
+with Maven-metadata reachability - 294 and 310 warnings for identical code in
+#54 - so they are noise in a per-PR number.
+
+### Disabled: 44
+
+| Issue | Count | Why |
+| --- | --- | --- |
+| `UselessParent` | 11 | each instance is a wrapper carrying an id, a runtime `visibility`, a weight or scroll flags that the screen binds; hoisting its attributes changes the ids code resolves |
+| `NestedWeights` | 9 | proportional player and track-picker layouts; replacing weights with constraint percentages is a visual change CI cannot check |
+| `UseCompoundDrawables` | 8 | in every flagged pair the icon is its own click target, or is assigned in code; merging it into the `TextView` deletes the hit area |
+| `Aligned16KB` | 6 | `libconscrypt_jni.so` (conscrypt-android 2.5.2) and `libgojni.so` (torrentserver) ship from upstream artifacts that are not 16 KB page aligned. Not fixable here without dropping Conscrypt or Go. Breaks on 16 KB-page devices; the `pageSizeCompat` shim is already in the manifest |
+| `TooManyViews` | 5 | the five player/result screens exceed the 80-view hint; they are `<include>`-assembled and split per layout flavour |
+| `MergeRootFrame` | 2 | a `<merge>` root changes the include contract: the caller's `android:id` on `<include>` lands on a different view, and `PieFetchButton` inflates its layout without a parent |
+| `OldTargetApi` | 2 | `targetSdk 36` until 37 can be device-tested; the behaviour change is edge-to-edge and inset related |
+| `TooDeepLayout` | 1 | same screen family as `TooManyViews` |
+
+### Suppressed at the call site: 8
+
+| Issue | Count | Reason |
+| --- | --- | --- |
+| `BatteryLife` | 2 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is requested only from the explicit user dialog, and this app is not distributed through Play - the manifest permission carries the same comment |
+| `SourceLockedOrientationActivity` | 1 | `PlayerView.exitFullscreen()` restores the player's own orientation; Android 16 ignores the lock on large screens rather than failing |
+| `DiscouragedApi` | 1 | the cast controller keeps its `fullSensor` lock for the same reason |
+| `SetJavaScriptEnabled` | 1 | the plugin WebView runs Cloudflare and login pages; file and content access are disabled |
+| `InsecureBaseConfiguration` | 1 | cleartext is allowed only in the base config - extensions and IPTV playlists are routinely plain HTTP, while the 13 auth and metadata domains are pinned to TLS |
+| `PictureInPictureIssue` | 1 | `setAutoEnterEnabled` / `setSourceRectHint` needs a device to validate the transition; the ignore sits on `<application>`, which is where the detector reports |
+| `NestedScrolling` | 1 | `result_sync_check` is the checked status list the sync code drives with `setItemChecked`; it sits in the sync dialog's `ScrollView` because the dialog scrolls as one page |
+
+### Fixed in this pass: 13
+
+`UseKtx` 3 (`SharedPreferences.edit { }`, with `edit(commit = true) { }` where the
+journal write must stay durable), `UseTomlInstead` 2 (`gson` and `fuzzywuzzy`
+moved into the version catalog), `ApplySharedPref` 1, `AppBundleLocaleChanges`
+1 (fixed in the build script: `bundle { language { enableSplit = false } }`,
+because the APK ships every translation), `UselessLeaf` 1 (a `LinearLayout`
+whose only child was a commented-out button), `SmallSp` 1, `RtlSymmetry` 1,
+`RelativeOverlap` 1 (the account dialog footer is a horizontal `LinearLayout`
+now, so long localised labels push instead of overlapping),
+`ClickableViewAccessibility` 1
+(`LiquidGlassNavBar` now calls `performClick()`), and `LeanbackUsesWifi` 1
+(resolved in the manifest: `android.hardware.wifi` is declared
+`required="false"`, so Ethernet-only TVs can install).
+
+Earlier passes closed `ContentDescription`, `HardcodedText` + `SetTextI18n`,
+`UnusedAttribute`, `PluralsCandidate` (with the policy note above `strings.xml`),
+the icon and vector family (`IconLocation`, `IconDuplicates`, `UnusedResources`,
+`VectorRaster`, `VectorPath`) and every private-resource
+reference (`PrivateResource`, `InternalInsetResource`, `DiscouragedApi` in
+`UIHelper`).
+
+Lint still fails the build on errors only. The remaining informational issues are
+the accepted backlog; nothing here hides an error.
 
 ## Release path
 

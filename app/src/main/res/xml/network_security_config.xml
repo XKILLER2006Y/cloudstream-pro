@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<network-security-config>
+<!-- Cleartext stays allowed for the base config only: extensions and IPTV playlists are
+     routinely plain HTTP, while the auth and metadata domains above are pinned to TLS. -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="true">github.com</domain>
         <domain includeSubdomains="true">githubusercontent.com</domain>
@@ -15,7 +17,7 @@
         <domain includeSubdomains="true">trakt.tv</domain>
         <domain includeSubdomains="true">jsdelivr.net</domain>
     </domain-config>
-    <base-config cleartextTrafficPermitted="true">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

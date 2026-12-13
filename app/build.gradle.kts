@@ -253,6 +253,41 @@ android {
 
     lint {
         checkReleaseBuilds = false
+
+        // Toolchain and dependency upgrades are filed by Dependabot (.github/dependabot.yml),
+        // not by whoever touches a feature. They stay in the HTML report but out of the CI
+        // warning count, which also removes their Maven-metadata-dependent variance from CI.
+        informational += setOf(
+            "GradleDependency",
+            "NewerVersionAvailable",
+            "AndroidGradlePluginVersion",
+        )
+
+        // Accepted and recorded in docs/verification-baseline.md.
+        // - OldTargetApi: targetSdk stays on 36 until a release can be device-tested on 37.
+        // - Aligned16KB: only the prebuilt conscrypt-android 2.5.2 and torrentserver arm64
+        //   libraries are unaligned; both are pinned for compatibility and cannot be rebuilt here.
+        // - The layout heuristics below fire on hand-tuned player/TV screens whose weights, ids and
+        //   drawable hit areas are driven from code. Rewriting them without a device in CI is a
+        //   visual regression risk for an advisory inflation count.
+        disable += setOf(
+            "OldTargetApi",
+            "Aligned16KB",
+            "NestedWeights",
+            "TooManyViews",
+            "TooDeepLayout",
+            "MergeRootFrame",
+            "UseCompoundDrawables",
+            "UselessParent",
+        )
+    }
+
+    bundle {
+        language {
+            // Every translation ships in the base APK and the in-app locale switcher relies on
+            // all of them being present, so a bundle build must not split by language.
+            enableSplit = false
+        }
     }
 
     buildFeatures {
@@ -347,9 +382,9 @@ dependencies {
     implementation(libs.zipline)
 
     // Temp/deprecated; will be removed once extensions have time to migrate from using it
-    implementation("com.google.code.gson:gson:2.15.0")
+    implementation(libs.gson)
     // Deprecated; will be removed once extensions have time to migrate from using it
-    implementation("me.xdrop:fuzzywuzzy:1.4.0")
+    implementation(libs.fuzzywuzzy)
 
     // Torrent Support
     implementation(libs.torrentserver)

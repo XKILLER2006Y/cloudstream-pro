@@ -51,21 +51,28 @@ object CloudSyncSettings {
     }
 
     internal fun recordResult(context: Context, result: CloudSyncResult) {
-        val editor = preferences(context).edit()
-        when (result) {
-            is CloudSyncResult.Success -> editor
-                .putLong(CloudSyncKeys.LAST_SYNC_AT, System.currentTimeMillis())
-                .putInt(CloudSyncKeys.LAST_CHANGED_KEYS, result.changedKeys)
-                .putString(CloudSyncKeys.LAST_ERROR, "")
+        if (result is CloudSyncResult.Disabled) return
+        preferences(context).edit {
+            when (result) {
+                is CloudSyncResult.Success -> putLong(
+                    CloudSyncKeys.LAST_SYNC_AT,
+                    System.currentTimeMillis()
+                )
+                    .putInt(CloudSyncKeys.LAST_CHANGED_KEYS, result.changedKeys)
+                    .putString(CloudSyncKeys.LAST_ERROR, "")
 
-            CloudSyncResult.AuthorizationRequired -> editor
-                .putString(CloudSyncKeys.LAST_ERROR, CloudSyncKeys.ERROR_AUTHORIZATION)
+                CloudSyncResult.AuthorizationRequired -> putString(
+                    CloudSyncKeys.LAST_ERROR,
+                    CloudSyncKeys.ERROR_AUTHORIZATION
+                )
 
-            is CloudSyncResult.Unavailable -> editor
-                .putString(CloudSyncKeys.LAST_ERROR, result.message)
+                is CloudSyncResult.Unavailable -> putString(
+                    CloudSyncKeys.LAST_ERROR,
+                    result.message
+                )
 
-            CloudSyncResult.Disabled -> return
+                CloudSyncResult.Disabled -> Unit
+            }
         }
-        editor.apply()
     }
 }
