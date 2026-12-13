@@ -60,6 +60,6 @@ class FixtureProvider : MainAPI() {
         return true
     }
 
-    private suspend fun fetch(path: String, params: Map<String, String>? = null): String =
+    private suspend fun fetch(path: String, params: Map<String, String> = emptyMap()): String =
         app.get(mainUrl + path, params = params).text.trim()
 }
