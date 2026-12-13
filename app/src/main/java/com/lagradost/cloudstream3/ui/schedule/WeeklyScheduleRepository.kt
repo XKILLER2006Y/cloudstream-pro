@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.schedule
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKey
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import com.lagradost.cloudstream3.ui.discover.TmdbCatalog
@@ -157,18 +158,18 @@ internal class WeeklyScheduleRepository(
 
 @Serializable
 private data class CachedSchedulePayload(
-    @SerialName("entries") val entries: List<CachedScheduleEntry> = emptyList(),
+    @JsonProperty("entries") @SerialName("entries") val entries: List<CachedScheduleEntry> = emptyList(),
 )
 
 @Serializable
 private data class CachedScheduleEntry(
-    @SerialName("tmdb_id") val tmdbId: Int,
-    @SerialName("show_name") val showName: String,
-    @SerialName("season") val season: Int? = null,
-    @SerialName("episode") val episode: Int? = null,
-    @SerialName("episode_name") val episodeName: String? = null,
-    @SerialName("air_date") val airDate: String,
-    @SerialName("poster_url") val posterUrl: String? = null,
+    @JsonProperty("tmdb_id") @SerialName("tmdb_id") val tmdbId: Int,
+    @JsonProperty("show_name") @SerialName("show_name") val showName: String,
+    @JsonProperty("season") @SerialName("season") val season: Int? = null,
+    @JsonProperty("episode") @SerialName("episode") val episode: Int? = null,
+    @JsonProperty("episode_name") @SerialName("episode_name") val episodeName: String? = null,
+    @JsonProperty("air_date") @SerialName("air_date") val airDate: String,
+    @JsonProperty("poster_url") @SerialName("poster_url") val posterUrl: String? = null,
 ) {
     fun toModel(): ScheduleEntry? {
         if (tmdbId <= 0 || showName.isBlank()) return null
