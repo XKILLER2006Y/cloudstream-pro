@@ -79,14 +79,10 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            set +e
-            ./gradlew :app:connectedPrereleaseDebugAndroidTest \
-              -P"android.testInstrumentationRunnerArguments.class=${TEST_CLASSES}" \
-              --console=plain
-            GRADLE_EXIT=$?
-            adb logcat -d -v threadtime > instrumentation-logcat.txt 2>&1 || true
-            exit $GRADLE_EXIT
+          # The action parses `script` line by line and runs each line in its own
+          # `sh -c`, so a trailing backslash is not a continuation: it becomes a
+          # literal "\" task argument. Keep the command on one line.
+          script: ./gradlew :app:connectedPrereleaseDebugAndroidTest -P"android.testInstrumentationRunnerArguments.class=${TEST_CLASSES}" --console=plain
 
       - name: Upload instrumentation reports
         if: always()
@@ -96,4 +92,3 @@ jobs:
           path: |
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/
-            instrumentation-logcat.txt
