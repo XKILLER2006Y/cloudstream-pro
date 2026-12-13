@@ -1,0 +1,106 @@
+name: Android Nightly
+
+# The signal that is too slow or too reflective for the merge gate:
+# SerializationClassTester walks every @Serializable class in the dex with
+# Instancio and compares Jackson against kotlinx, and the deterministic device
+# suite re-runs daily so an emulator/OS change is visible even on quiet weeks.
+#
+# Provider network tests are deliberately absent: a fresh CI install has zero
+# extensions, so APIHolder.allProviders is empty and those tests pass
+# vacuously. They stay a local-device check until CI can install a pinned
+# extension.
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+  # A workflow that only exists in a pull request cannot be dispatched, so the
+  # PR that edits this file runs it once before merge. Issue reporting is gated
+  # to main below.
+  pull_request:
+    paths:
+      - '.github/workflows/android-nightly.yml'
+
+concurrency:
+  group: "android-nightly-${{ github.ref }}"
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  nightly:
+    name: Nightly device tests (API 34)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The action parses `script` line by line and runs each line in its own
+      # `sh -c`, so keep the command on one line.
+      - name: Run nightly instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          TEST_CLASSES: "com.lagradost.cloudstream3.SerializationClassTester,com.lagradost.cloudstream3.ExampleInstrumentedTest#layoutTest,com.lagradost.cloudstream3.utils.serializers.UriSerializerTest,com.lagradost.cloudstream3.utils.PlayerDeepLinkTest,com.lagradost.cloudstream3.ui.player.OfflinePlaybackExtrasTest,com.lagradost.cloudstream3.ui.settings.NsfwProviderPreferenceTest"
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: ./gradlew :app:connectedPrereleaseDebugAndroidTest -P"android.testInstrumentationRunnerArguments.class=${TEST_CLASSES}" --console=plain
+
+      - name: Upload nightly reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-nightly-reports
+          path: |
+            app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
+
+      # A red scheduled run is easy to miss, so it mirrors into one issue and
+      # dedupes by label. Pull-request validation runs never touch issues.
+      - name: Open or update the nightly failure issue
+        if: failure() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh label create nightly --repo "$GITHUB_REPOSITORY" --color B60205 --description "Nightly device lane failure" 2>/dev/null || true
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --label nightly --state open --limit 1 --json number --jq '.[0].number // empty')
+          body="Nightly device lane failed on ${GITHUB_SHA}. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "Nightly device lane failing" --label nightly --body "$body"
+          fi
+
+      - name: Close the nightly issue after a recovery
+        if: success() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for number in $(gh issue list --repo "$GITHUB_REPOSITORY" --label nightly --state open --json number --jq '.[].number'); do
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "Nightly device lane recovered on ${GITHUB_SHA}."
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY"
+          done
