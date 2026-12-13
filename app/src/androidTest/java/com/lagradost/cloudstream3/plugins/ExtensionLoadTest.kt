@@ -92,7 +92,9 @@ class ExtensionLoadTest {
         val provider = requireProvider()
 
         runBlocking {
-            val results = provider.search("fixture")
+            val results = requireNotNull(provider.search("fixture")) {
+                "search() returned null; the fixture server was not reached"
+            }
             assertEquals(1, results.size)
             assertEquals("fixture", results.single().name)
 
