@@ -29,6 +29,13 @@ updates:
       # biometric - AndroidX has moved its floor to API 24.
       - dependency-name: "androidx.palette*"
         versions: [">=1.1.0"]
+      # coil-compose 3.7.0 declares minSdk 24, rejected by the manifest merger
+      # against API 23 - the same wall as navigation, work, biometric and
+      # palette. It also drags Compose foundation 1.13.0 in, so it needs the
+      # 37.1 platform as well. Blocked from 3.7 up, so 3.6.x patches still
+      # arrive.
+      - dependency-name: "io.coil-kt.coil3*"
+        versions: [">=3.7.0"]
       # Compose Multiplatform 1.13.0 requires compileSdk 37.1 - its material3
       # and animation artifacts fail AAR metadata against this project's 37.0.
       # Bound is 1.13.0-0, not 1.13.0: semver orders 1.13.0-rc01 *below*
