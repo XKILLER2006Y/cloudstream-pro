@@ -496,7 +496,7 @@ with Maven-metadata reachability - 294 and 310 warnings for identical code in
 | `DiscouragedApi` | 1 | the cast controller keeps its `fullSensor` lock for the same reason |
 | `SetJavaScriptEnabled` | 1 | the plugin WebView runs Cloudflare and login pages; file and content access are disabled |
 | `InsecureBaseConfiguration` | 1 | cleartext is allowed only in the base config - extensions and IPTV playlists are routinely plain HTTP, while the 13 auth and metadata domains are pinned to TLS |
-| `PictureInPictureIssue` | 1 | `setAutoEnterEnabled` / `setSourceRectHint` needs a device to validate the transition; the ignore sits on `<application>`, which is where the detector reports |
+| `PictureInPictureIssue` | 1 | `setAutoEnterEnabled` / `setSourceRectHint` needs a device to validate the transition; the ignore sits on `<application>`, which is where the detector reports |
 | `NestedScrolling` | 1 | `result_sync_check` is the checked status list the sync code drives with `setItemChecked`; it sits in the sync dialog's `ScrollView` because the dialog scrolls as one page |
 
 ### Fixed in this pass: 13
