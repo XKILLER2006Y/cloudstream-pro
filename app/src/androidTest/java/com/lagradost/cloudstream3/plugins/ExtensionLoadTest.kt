@@ -46,8 +46,13 @@ class ExtensionLoadTest {
         server = FixtureHttpServer()
         System.setProperty(FIXTURE_BASE_URL_PROPERTY, server.baseUrl)
 
-        pluginFile = File(targetContext.noBackupFilesDir, "fixture-extension/$PLUGIN_ASSET")
+        // Deliberately outside filesDir and noBackupFilesDir: for those two the
+        // loader uses the file in place and marks it read-only, which makes the
+        // next test's copy fail with EACCES. From anywhere else it copies into
+        // noBackupFilesDir/secure_plugins itself, so this file stays writable.
+        pluginFile = File(targetContext.cacheDir, "fixture-extension/$PLUGIN_ASSET")
         pluginFile.parentFile?.mkdirs()
+        pluginFile.delete()
         val source = try {
             testContext.assets.open(PLUGIN_ASSET)
         } catch (e: FileNotFoundException) {
