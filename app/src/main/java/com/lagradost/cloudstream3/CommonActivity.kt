@@ -251,6 +251,8 @@ object CommonActivity {
         AccountManager.initMainAPI()
         NewPipe.init(DownloaderTestImpl.getInstance())
 
+        // Avoid a memory leak: the launcher outlives the activity
+        val weakActivity = WeakReference(act)
         val launcher =
             componentActivity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
                 if (result.resultCode == AppCompatActivity.RESULT_OK) {
@@ -259,7 +261,8 @@ object CommonActivity {
                     Log.d(TAG, "Loading action $actionUid result handler")
                     val action = VideoClickActionHolder.getByUniqueId(actionUid) as? OpenInAppAction
                         ?: return@registerForActivityResult
-                    val actInstance = activity ?: act
+                    val actInstance = activity ?: weakActivity.get()
+                        ?: return@registerForActivityResult
                     action.onResultSafe(actInstance, result.data)
                     removeKey("last_click_action")
                     removeKey("last_opened")

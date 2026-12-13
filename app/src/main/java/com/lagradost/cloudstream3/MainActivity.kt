@@ -367,8 +367,10 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         return true
                     } else if (safeURI(str)?.scheme == APP_STRING_PLAYER) {
                         val uri = str.toUri()
-                        val name = uri.getQueryParameter("name")
+                        // "cloudstreamplayer:x" and "cloudstreamplayer:/x" have no authority,
+                        // and getQueryParameter can throw on the first, so check before reading it
                         val authority = uri.authority ?: return false
+                        val name = uri.getQueryParameter("name")
                         val url = try {
                             URLDecoder.decode(authority, "UTF-8")
                         } catch (t: Throwable) {

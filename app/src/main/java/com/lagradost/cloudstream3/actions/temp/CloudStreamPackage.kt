@@ -51,6 +51,8 @@ class CloudStreamPackage : OpenInAppAction(
             "id" // Identification number for the video(s), used to store start time (Int)
         const val POSITION_EXTRA: String = "pos" // Start time in MS (Long)
         const val DURATION_EXTRA: String = "dur" // Duration time in MS (Long)
+        const val POSITION_EXTRA_ALT: String = "position" // Start time in MS, third-party convention
+        const val DURATION_EXTRA_ALT: String = "duration" // Duration time in MS, third-party convention
         internal const val INTERNAL_TOKEN_EXTRA: String = "cs_internal_call_token"
         internal val INTERNAL_CALL_TOKEN: String = java.util.UUID.randomUUID().toString()
     }
