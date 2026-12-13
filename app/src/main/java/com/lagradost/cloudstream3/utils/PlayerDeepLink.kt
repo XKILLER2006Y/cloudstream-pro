@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.utils
 
 import android.net.Uri
+import androidx.core.net.toUri
 import java.net.URLDecoder
 
 /** A parsed `cloudstreamplayer:` deep link. */
@@ -21,7 +22,7 @@ data class PlayerDeepLink(
  * contain escaped characters.
  */
 fun parsePlayerDeepLink(raw: String): PlayerDeepLink? {
-    val uri = Uri.parse(raw)
+    val uri = raw.toUri()
     val authority = uri.encodedAuthority?.takeIf { it.isNotBlank() } ?: return null
     val name = runCatching { uri.getQueryParameter("name") }.getOrNull()
     val url = runCatching { URLDecoder.decode(authority, "UTF-8") }.getOrDefault(authority)
