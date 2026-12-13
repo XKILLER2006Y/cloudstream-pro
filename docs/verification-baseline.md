@@ -1,9 +1,9 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `e6993a93f`, push run 49100946154; device lane run
-49100946173. This file is documentation only; its own commits do not change the
-verified tree.
+Last verified: commit `d0eb53adf`, push run 49105595876; device lane run
+49105595834; nightly lane run 49105612816. This file is documentation only; its
+own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
 Kotlin and NDK work is CPU/thermal/SSD-expensive and is treated as hardware
@@ -78,6 +78,41 @@ What the lane still cannot prove: hardware decode (DV/HDR10/tunneled playback),
 real TV input and HDMI, cast/LAN, WebView Cloudflare flows, provider network
 behavior, real-session lifecycle leaks, and the actual `handleAppIntent`
 navigation (the parser is covered, the Activity path is not).
+
+### Nightly lane
+
+Workflow: `.github/workflows/android-nightly.yml`, job **`nightly`**. It runs on
+the same API 34 emulator at 03:00 UTC, on dispatch, and on pull requests that
+touch the workflow or `app/src/androidTest/**` - a workflow that only exists on
+a PR cannot be dispatched, and androidTest sources only execute here. It is not
+a required check.
+
+The run is `SerializationClassTester` plus the 18 deterministic tests above:
+20 tests, 5.8 minutes at commit `d0eb53adf`.
+
+`SerializationClassTester` walks every `@Serializable` class in the dex with
+Instancio and compares Jackson against kotlinx, in both directions. Two
+constraints keep it working:
+
+- Instancio is pinned to **3.7.0**. 6.x calls `ServiceLoader.stream()`, which
+  Android's `ServiceLoader` does not have; the test died in provider loading on
+  438 classes before comparing anything. Dependabot ignores 4.0.0 and up.
+- The first successful run found **14 annotation drifts**, all fixed: fields
+  with only `@SerialName` that Jackson wrote camelCase (TMDB discover, weekly
+  schedule and cache payloads, AniList `Page`), `@Serializable` enum constants
+  without `@JsonProperty` (`CloudSyncValueType`), and computed getters Jackson
+  serialized but kotlinx ignored (`TmdbTitle.displayTitle/year/usable`,
+  `TmdbDiscoverItem.displayTitle/releaseYear`, now `@get:JsonIgnore`).
+
+Provider network tests are still excluded: a fresh CI install has zero
+extensions, so `APIHolder.allProviders` is empty and
+`providerCorrectHomepage` / `testAllProvidersCorrect` pass vacuously. They
+remain a local-device check until CI can install a pinned extension.
+
+A failed scheduled or dispatched run opens one issue labelled `nightly` (or
+comments on the existing one); a green run closes it. Pull-request validation
+never touches issues. The issue path was exercised on `d0eb53adf`: the recovery
+step ran, found no open issue and succeeded.
 
 Cloud sync adds 36 app tests: `CloudSyncMergeTest` (15) for value encoding and
 the merge/tombstone/tie-break rules, `CloudSyncEngineTest` (9) for conflict and
@@ -412,15 +447,15 @@ Anti-patterns are filtered by annotation in `library/build.gradle.kts`:
 `@Prerelease` and `@InternalAPI` are excluded from the dump, so anything
 tagged unstable can move without tripping the gate.
 
-## Lint: 0 errors, 308 warnings
+## Lint: 0 errors, 309 warnings
 
 `NewApi = 0`. That is the important number: `minSdk 23` is clean and there
-are no hidden crash-on-old-Android call sites. The 308 warnings are triaged
+are no hidden crash-on-old-Android call sites. The 309 warnings are triaged
 below so nobody re-derives them.
 
-The total moves between runs of the same tree: `NewerVersionAvailable` (6 or 23)
-and `GradleDependency` (20 or 21) depend on whether the version metadata was
-reachable. #54's branch reported 294 and 310 warnings for identical code.
+The total moves between runs of the same tree: `NewerVersionAvailable` (6, 23
+or 24) and `GradleDependency` (20 or 21) depend on whether the version metadata
+was reachable. #54's branch reported 294 and 310 warnings for identical code.
 Compare issue ids, not the total.
 
 Real, still open:
@@ -434,7 +469,7 @@ Real, still open:
 | `ClickableViewAccessibility` | 1 | `LiquidGlassNavBar#onTouchEvent` does not call `performClick`. Cosmetic; safe to fix whenever that file is next touched. |
 
 Noise, not worth chasing: `ContentDescription` (59), `NewerVersionAvailable` /
-`GradleDependency` (43 combined, Dependabot owns these), `HardcodedText` (19),
+`GradleDependency` (44 combined, Dependabot owns these), `HardcodedText` (19),
 `UnusedAttribute` (18), `SetTextI18n` (13), `PluralsCandidate` (11),
 `VectorRaster` / `VectorPath` / `IconDuplicates` / `IconLocation` (44), and a
 long tail of layout/style advisories.
@@ -585,7 +620,10 @@ gh run watch <run-id>
 gh run view <run-id> --log-failed          # names file and line
 gh run download <run-id> -n cloudstream-ci-reports
 gh run download <run-id> -n android-instrumentation-reports
+gh run download <run-id> -n android-nightly-reports
+gh workflow run android-nightly.yml --ref main
 gh run list --workflow "Android Instrumentation"
+gh run list --workflow "Android Nightly"
 gh api repos/XKILLER2006Y/cloudstream-pro/branches/main/protection   # 404: ruleset, not protection
 gh api repos/XKILLER2006Y/cloudstream-pro/rules/branches/main        # actual rules
 ```
