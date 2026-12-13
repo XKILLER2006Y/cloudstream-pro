@@ -1,8 +1,8 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `d0eb53adf`, push run 49105595876; device lane run
-49105595834; nightly lane run 49105612816. This file is documentation only; its
+Last verified: commit `11a805625`, push run 49131161533; device lane run
+49131161516; nightly lane run 49105612816. This file is documentation only; its
 own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
@@ -453,7 +453,7 @@ tagged unstable can move without tripping the gate.
 there are no hidden crash-on-old-Android call sites. The 309-warning backlog is
 now closed, and closed in the only way that stays closed: every issue is either
 fixed or accepted with the reason written next to the setting that silences it.
-#77 took it 309 → 172, #78 172 → 110, and this PR finishes it.
+#77 took it 309 → 172, #78 172 → 110, and #79 closes it.
 
 | Disposition | Count | Recorded in |
 | --- | --- | --- |
