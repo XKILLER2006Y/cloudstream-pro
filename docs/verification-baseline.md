@@ -1,8 +1,9 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `5efda074b`, push run 49091656261. This file is
-documentation only; its own commits do not change the verified tree.
+Last verified: commit `e6993a93f`, push run 49100946154; device lane run
+49100946173. This file is documentation only; its own commits do not change the
+verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
 Kotlin and NDK work is CPU/thermal/SSD-expensive and is treated as hardware
@@ -36,7 +37,7 @@ push. Leave it alone.
 | Step | Covers |
 | --- | --- |
 | Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
-| Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compileStableReleaseKotlin` |
+| Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compilePrereleaseDebugAndroidTestKotlin`, `:app:compileStableReleaseKotlin` |
 | Unit tests | `:app:testPrereleaseDebugUnitTest` (586) + `:library:jvmTest` (581) |
 | Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
 | Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
@@ -44,6 +45,39 @@ push. Leave it alone.
 `:desktopApp` is a 97-line Compose desktop demo, not a shipping app. It is
 compiled only so it cannot rot unnoticed. `:docs` is a Dokka aggregator with
 no source files and is not built.
+
+### Instrumentation lane
+
+Workflow: `.github/workflows/android-instrumentation.yml`, job **`instrumented`**.
+It is deliberately **not** a required check: `build` stays the only merge gate.
+It runs on pushes to `main`, on pull requests that touch `app/`, `shared/`,
+`library/`, `gradle/` or the workflow itself, and on dispatch. The job uses an
+API 34 `google_apis` x86_64 emulator on `ubuntu-latest` with `/dev/kvm`
+(`reactivecircus/android-emulator-runner@v2`) and runs
+`:app:connectedPrereleaseDebugAndroidTest` with a curated class filter:
+
+| Test | Proves on a device |
+| --- | --- |
+| `ExampleInstrumentedTest#layoutTest` | `MainActivity` launches and every view binding binds its layout. Repaired in #69: the trailer layout was cross-bound to the player binding, which broke when `player_binge_cancel_button` was added. |
+| `UriSerializerTest` (3) | `Uri` serialization and round trips through kotlinx. |
+| `PlayerDeepLinkTest` (6) | Opaque, path-only and blank-authority `cloudstreamplayer:` links are rejected before `getQueryParameter`; the encoded URL is decoded once; `name` and malformed escapes behave. |
+| `OfflinePlaybackExtrasTest` (6) | `pos`/`position` and `dur`/`duration` are read as Long or Int, and the extra keys are stable. |
+| `NsfwProviderPreferenceTest` (2) | The Providers switch and `MainActivity`'s raw preference read agree on `enable_nsfw_on_providers_key`, default off. |
+
+Baseline: run 49100946173 on `e6993a93f`, 18/18 tests, 8.3 minutes. The runner
+is GitHub-hosted: no local emulator, SDK or Gradle is involved.
+
+Deliberately excluded from this lane: `ExampleInstrumentedTest`'s provider tests
+(every provider over the network) and `SerializationClassTester` (Instancio over
+every serializable class). Both are slow and flaky and would make the lane
+untrustworthy; they belong in a separate nightly lane. The androidTest sources
+are still compiled by the required `build` job, so test code cannot rot silently
+when this lane is skipped.
+
+What the lane still cannot prove: hardware decode (DV/HDR10/tunneled playback),
+real TV input and HDMI, cast/LAN, WebView Cloudflare flows, provider network
+behavior, real-session lifecycle leaks, and the actual `handleAppIntent`
+navigation (the parser is covered, the Activity path is not).
 
 Cloud sync adds 36 app tests: `CloudSyncMergeTest` (15) for value encoding and
 the merge/tombstone/tie-break rules, `CloudSyncEngineTest` (9) for conflict and
@@ -182,12 +216,13 @@ device-only. Plugin *storage* is still global: hiding is a visibility filter,
 not a sandbox, and an existing library entry can still reach the hidden
 provider.
 
-The upstream audit (#67) adds no tests: the subtitle-id and player-URI fixes are
-input-validation branches, the two leak fixes are lifecycle references, and the
-NSFW switch reuses the preference reader that already existed in `MainActivity`.
-CI proves compile, the 1,167-test suite and the ABI. The leaks, the provider
-opt-in and malformed-intent handling remain device-only checks, as does
-everything that needs a real extension.
+The upstream audit (#67) adds no JVM tests: the subtitle-id and player-URI fixes
+are input-validation branches, the two leak fixes are lifecycle references, and
+the NSFW switch reuses the preference reader that already existed in
+`MainActivity`. The device lane (#69) now covers the player-link parser, the
+offline-intent extras and the NSFW key agreement. The leak fixes, the actual
+provider opt-in filtering and the malformed-intent Activity path remain
+device-only checks, as does everything that needs a real extension.
 
 The previous workflow ran the app tests only. The library JVM suite (547 tests
 at the time) had never been executed by any workflow, and `:desktopApp` had
@@ -549,6 +584,8 @@ gh workflow run ci.yml --ref <branch>
 gh run watch <run-id>
 gh run view <run-id> --log-failed          # names file and line
 gh run download <run-id> -n cloudstream-ci-reports
+gh run download <run-id> -n android-instrumentation-reports
+gh run list --workflow "Android Instrumentation"
 gh api repos/XKILLER2006Y/cloudstream-pro/branches/main/protection   # 404: ruleset, not protection
 gh api repos/XKILLER2006Y/cloudstream-pro/rules/branches/main        # actual rules
 ```
