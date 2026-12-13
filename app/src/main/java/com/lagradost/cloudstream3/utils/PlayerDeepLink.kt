@@ -15,10 +15,14 @@ data class PlayerDeepLink(
  * Opaque links such as `cloudstreamplayer:x` have no authority, and
  * [Uri.getQueryParameter] throws on them. Rejecting anything without a
  * non-blank authority keeps the malformed-link crash away from navigation.
+ *
+ * The encoded authority is read on purpose: [Uri.getAuthority] already
+ * percent-decodes, and decoding it a second time would corrupt links that
+ * contain escaped characters.
  */
 fun parsePlayerDeepLink(raw: String): PlayerDeepLink? {
     val uri = Uri.parse(raw)
-    val authority = uri.authority?.takeIf { it.isNotBlank() } ?: return null
+    val authority = uri.encodedAuthority?.takeIf { it.isNotBlank() } ?: return null
     val name = runCatching { uri.getQueryParameter("name") }.getOrNull()
     val url = runCatching { URLDecoder.decode(authority, "UTF-8") }.getOrDefault(authority)
     return PlayerDeepLink(url = url, name = name)
