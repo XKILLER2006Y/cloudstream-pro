@@ -58,7 +58,7 @@ video = "1.0.0"
 workRuntimeKtx = "2.11.2"
 zipline = "1.28.0"
 composeMaterial3 = "1.12.0-alpha03"
-composeMultiplatform = "1.13.0"
+composeMultiplatform = "1.12.2"
 lifecycleViewmodelCompose = "2.11.0"
 profileinstaller = "1.4.1"
 haze = "2.2.0"
@@ -71,9 +71,6 @@ jvmTarget = "11"
 jdkToolchain = "17"
 minSdk = "23"
 compileSdk = "37"
-# Minor platform. androidx.compose 1.13 (reached through coil 3.7) refuses to
-# link against anything below 37.1, which is what the AAR metadata check reports.
-compileSdkMinor = "1"
 targetSdk = "36"
 
 versionCode = "84"

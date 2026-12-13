@@ -36,12 +36,17 @@ updates:
       # arrive.
       - dependency-name: "io.coil-kt.coil3*"
         versions: [">=3.7.0"]
-      # Compose Multiplatform 1.13.0 requires compileSdk 37.1 - its material3
-      # and animation artifacts fail AAR metadata against this project's 37.0.
+      # Compose Multiplatform 1.13.0 declares minSdk 24 in
+      # org.jetbrains.compose.animation:animation-core-android, rejected by the
+      # manifest merger against API 23 - the same wall as navigation, work,
+      # biometric, palette and coil 3.7. Its artifacts also demand compileSdk
+      # 37.1, which is the second wall. Bumping the platform alone does not
+      # unblock it: verified on #83, where compileSdkMinor = 1 cleared the AAR
+      # metadata check and 1.13.0 then failed the merger on minSdk instead.
       # Bound is 1.13.0-0, not 1.13.0: semver orders 1.13.0-rc01 *below*
       # 1.13.0, so a ">=1.13.0" bound still lets every release candidate
       # through and #21 was proposed against a known-broken SDK floor.
-      # Remove when the SDK platform moves deliberately.
+      # Remove when minSdk moves to 24 deliberately.
       - dependency-name: "org.jetbrains.compose*"
         versions: [">=1.13.0-0"]
       # Kotlin 2.5's ABI plugin also expects library/api/android/library.api,
