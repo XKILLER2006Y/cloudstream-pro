@@ -115,7 +115,9 @@
         <ImageView
             android:layout_width="match_parent"
             android:layout_height="5dp"
-            android:src="@drawable/dashed_line_horizontal" />
+            android:src="@drawable/dashed_line_horizontal"
+                android:importantForAccessibility="no"
+            />
     </LinearLayout>
 
 

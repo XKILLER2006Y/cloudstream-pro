@@ -98,7 +98,7 @@
     <string name="action_open_play">@string/home_play</string>
     <string name="vpn_might_be_needed">Uma VPN pode ser necessária para esse fornecedor funcionar corretamente</string>
     <string name="vpn_torrent">Esse fornecedor é um torrent, uma VPN é recomendada</string>
-    <string name="provider_info_meta">Metadados não são oferecidas pelo site, o carregamento do video pode falhar se ele não existir no site.</string>
+    <string name="provider_info_meta">Metadados não são oferecidas pelo site, o carregamento do vídeo pode falhar se ele não existir no site.</string>
     <string name="torrent_plot">Descrição</string>
     <string name="normal_no_plot">Sinopse não encontrada</string>
     <string name="torrent_no_plot">Descrição não encontrada</string>
@@ -456,8 +456,8 @@
     <string name="extension_authors">Autores</string>
     <string name="extension_install_first">Instale a extensão primeiro</string>
     <string name="skip_type_credits">Créditos</string>
-    <string name="history">Historico</string>
-    <string name="clear_history">Limpar historico</string>
+    <string name="history">Histórico</string>
+    <string name="clear_history">Limpar histórico</string>
     <string name="clipboard_too_large">Tem Muito texto. Não é possível salvar no clipboard.</string>
     <string name="player_pref">Player de vídeo preferido</string>
     <string name="start">Iniciar</string>
@@ -467,7 +467,7 @@
 <string name="safe_mode_crash_info">Visualização info de crash</string>
     <string name="audio_tracks">Faixas de áudio</string>
     <string name="sort_updated_new">Adicionado em (novo para antigo)</string>
-    <string name="video_tracks">Faixas de video</string>
+    <string name="video_tracks">Faixas de vídeo</string>
     <string name="pref_category_subtitles">Legendas</string>
     <string name="is_adult">18+</string>
     <string name="pref_category_links">Links</string>

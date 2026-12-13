@@ -34,6 +34,7 @@
 
                 <ImageView
                     android:id="@+id/player_movie_logo"
+                    android:importantForAccessibility="no"
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
                     android:adjustViewBounds="true"
@@ -83,6 +84,7 @@
     <ImageView
         android:visibility="gone"
         android:id="@+id/video_outline"
+        android:importantForAccessibility="no"
         android:src="@drawable/video_outline"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
@@ -166,6 +168,7 @@
         <!-- atm this is useless, however it might be used for PIP one day? -->
         <ImageView
             android:id="@+id/player_fullscreen"
+            android:contentDescription="@string/content_desc_fullscreen"
             android:layout_width="30dp"
             android:layout_height="30dp"
             android:layout_gravity="center_vertical"
@@ -265,6 +268,7 @@
                             tools:text="Hello world " />
                         <ImageView
                             android:id="@+id/offline_pin"
+                            android:importantForAccessibility="no"
                             android:layout_width="16dp"
                             android:layout_height="16dp"
                             android:layout_marginStart="2dp"
@@ -579,6 +583,7 @@
 
                         <ImageView
                             android:id="@+id/download_header_toggle"
+                            android:contentDescription="@string/title_downloads"
                             android:layout_width="40dp"
                             android:layout_height="40dp"
                             android:layout_gravity="center_vertical|start"

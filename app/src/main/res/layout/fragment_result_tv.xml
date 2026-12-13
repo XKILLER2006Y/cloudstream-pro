@@ -42,7 +42,9 @@ https://developer.android.com/design/ui/tv/samples/jet-fit
             android:layout_width="match_parent"
             android:layout_height="120dp"
             android:layout_gravity="bottom"
-            android:src="@drawable/background_shadow" />
+            android:src="@drawable/background_shadow"
+                android:importantForAccessibility="no"
+            />
 
     </FrameLayout>
 
@@ -275,6 +277,7 @@ https://developer.android.com/design/ui/tv/samples/jet-fit
 
                         <ImageView
                             android:id="@+id/episode_play_icon"
+                            android:importantForAccessibility="no"
                             style="@style/ContinueWatchingPlayUnderlayProgress"/>
 
                         <com.google.android.material.progressindicator.CircularProgressIndicator

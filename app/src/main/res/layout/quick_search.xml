@@ -18,6 +18,7 @@
 
         <ImageView
             android:id="@+id/quick_search_back"
+            android:contentDescription="@string/go_back_img_des"
             android:layout_width="25dp"
             android:layout_height="wrap_content"
             android:layout_gravity="center"

@@ -109,7 +109,8 @@ class PlayerSourceAdapter(
 
         if (info.audioTrackCount > 0) {
             holder.audioBadge.isVisible = true
-            holder.audioBadge.text = "${info.audioTrackCount} Audio"
+            holder.audioBadge.text =
+                context.getString(R.string.source_audio_badge, info.audioTrackCount)
             holder.audioBadge.alpha = badgeAlpha
             applySubtlePillStyle(holder.audioBadge)
             visiblePillCount++

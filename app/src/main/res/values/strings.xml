@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--https://newbedev.com/concatenate-multiple-strings-in-xml--><resources>
+<!--https://newbedev.com/concatenate-multiple-strings-in-xml--><resources xmlns:tools="http://schemas.android.com/tools">
     <!-- FORMAT MIGHT TRANSLATE, WILL CAUSE CRASH IF APPLIED WRONG -->
+    <!-- PluralsCandidate is suppressed below in two cases: %d is an episode or season
+         number rather than a quantity, or the key already carries translations written
+         against the current text and converting it to <plurals> would fall back to English
+         until Weblate regenerates those locales. -->
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s Ep %2$d</string>
     <string name="cast_format" formatted="true">Cast: %s</string>
-    <string name="next_episode_format" formatted="true">Episode %d will be released in</string>
-    <string name="next_season_episode_format" formatted="true">Season %1$d Episode %2$d will be released in</string>
+    <string name="next_episode_format" formatted="true" tools:ignore="PluralsCandidate">Episode %d will be released in</string>
+    <string name="next_season_episode_format" formatted="true" tools:ignore="PluralsCandidate">Season %1$d Episode %2$d will be released in</string>
     <string name="next_episode_time_day_format" formatted="true">%1$dd %2$dh %3$dm</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dh %2$dm</string>
     <string name="next_episode_time_min_format" formatted="true">%dm</string>
@@ -45,6 +49,7 @@
     <string name="no_genre_results">No %1$s titles found on your providers. Try another genre or enable extensions that expose genre catalogs.</string>
     <string name="genre_clear_filter">Clear genre filter</string>
     <string name="genre_empty_hint">Try another genre, enable extensions with genre catalogs, or clear the filter.</string>
+    <string name="search_genre_clear_format">× %1$s</string>
     <string name="genre_loading">Browsing %1$s…</string>
     <string name="genre_action">Action</string>
     <string name="genre_adventure">Adventure</string>
@@ -161,7 +166,7 @@
     <string name="subs_subtitle_elevation">Subtitle Elevation</string>
     <string name="subs_font">Font</string>
     <string name="subs_font_size">Font Size</string>
-<string name="benene_count_text">%d Benenes given to devs</string>
+<string name="benene_count_text" tools:ignore="PluralsCandidate">%d Benenes given to devs</string>
     <string name="benene_count_text_none">No Benenes given</string>
     <string name="subs_auto_select_language">Auto-Select Language</string>
     <string name="subs_download_languages">Download Languages</string>
@@ -193,7 +198,10 @@
     <string name="restore_all_hidden">Restore all</string>
     <string name="no_hidden_content">No hidden titles</string>
     <string name="hidden_content_restored">All hidden titles restored</string>
-    <string name="hidden_content_dialog_msg">You currently have %d title(s) hidden from Home and recommendations. Would you like to restore them?</string>
+    <plurals name="hidden_content_dialog_msg">
+        <item quantity="one">You currently have %d title hidden from Home and recommendations. Would you like to restore it?</item>
+        <item quantity="other">You currently have %d titles hidden from Home and recommendations. Would you like to restore them?</item>
+    </plurals>
     <string name="player_subtitles_settings">Subtitles</string>
     <string name="player_subtitles_settings_des">Player subtitles settings</string>
     <string name="chromecast_subtitles_settings">Chromecast Subtitles</string>
@@ -278,6 +286,7 @@
     <string name="start">Start</string>
     <string name="test_failed">Failed</string>
     <string name="test_passed">Passed</string>
+    <string name="test_progress_format">%1$s / %2$s</string>
     <string name="test_warning">Warning</string>
     <string name="resume">Resume</string>
 <string name="go_forward_30">+30</string>
@@ -395,7 +404,10 @@
     <string name="cloud_sync_sync_now">Sync now</string>
     <string name="cloud_sync_syncing">Syncing…</string>
     <string name="cloud_sync_never">Never synced</string>
-    <string name="cloud_sync_status_success">Last sync: %1$s · %2$d change(s)</string>
+    <plurals name="cloud_sync_status_success">
+        <item quantity="one">Last sync: %1$s · %2$d change</item>
+        <item quantity="other">Last sync: %1$s · %2$d changes</item>
+    </plurals>
     <string name="cloud_sync_status_auth">Last sync failed: sign-in rejected</string>
     <string name="cloud_sync_status_error">Last sync failed: %1$s</string>
     <string name="cloud_sync_status_disabled">Cloud sync is off</string>
@@ -405,7 +417,10 @@
     <string name="cloud_sync_username">Username</string>
     <string name="cloud_sync_password">Password</string>
     <string name="cloud_sync_password_hint">Use an app-specific password. It is encrypted on this device and never included in sync data.</string>
-    <string name="cloud_sync_result_success">Cloud sync complete: %1$d change(s)</string>
+    <plurals name="cloud_sync_result_success">
+        <item quantity="one">Cloud sync complete: %1$d change</item>
+        <item quantity="other">Cloud sync complete: %1$d changes</item>
+    </plurals>
     <string name="pref_category_extensions">Extensions</string>
     <string name="pref_category_actions">Actions</string>
     <string name="pref_category_cache">Cache</string>
@@ -579,7 +594,7 @@
     <string name="discover_language_spanish">Spanish</string>
     <string name="discover_language_french">French</string>
     <string name="discover_language_german">German</string>
-    <string name="discover_genre_count">%1$d selected</string>
+    <string name="discover_genre_count" tools:ignore="PluralsCandidate">%1$d selected</string>
     <string name="discover_reset">Reset</string>
     <string name="discover_retry">Retry</string>
     <string name="discover_empty">No titles match these filters.</string>
@@ -714,7 +729,7 @@
     <string name="plugins_downloaded" formatted="true">Downloaded: %d</string>
     <string name="plugins_disabled" formatted="true">Disabled: %d</string>
     <string name="plugins_not_downloaded" formatted="true">Not downloaded: %d</string>
-    <string name="plugins_updated" formatted="true">Updated %d plugins</string>
+    <string name="plugins_updated" formatted="true" tools:ignore="PluralsCandidate">Updated %d plugins</string>
     <string name="blank_repo_message">CloudStream has no sites installed by default. You need to install the sites from repositories.
 \n
 \nJoin our Discord or search online.</string>
@@ -736,6 +751,24 @@
     <string name="compressor_threshold_hint">Sounds louder than %d dB get turned down</string>
     <string name="compressor_makeup_hint">Turns up the overall volume by +%d dB</string>
     <string name="audio_tracks">Audio tracks</string>
+    <string name="source_audio_badge" tools:ignore="PluralsCandidate">%1$d Audio</string>
+    <string name="audio_boost_100" translatable="false">100%</string>
+    <string name="audio_boost_125" translatable="false">125%</string>
+    <string name="audio_boost_150" translatable="false">150%</string>
+    <string name="audio_boost_200" translatable="false">200%</string>
+    <string name="version_delimiter" translatable="false">•</string>
+    <string name="content_desc_fullscreen">Fullscreen</string>
+    <string name="content_desc_decrease">Decrease</string>
+    <string name="content_desc_increase">Increase</string>
+    <string name="content_desc_slower">Slower</string>
+    <string name="content_desc_faster">Faster</string>
+    <string name="content_desc_increase_priority">Increase priority</string>
+    <string name="content_desc_decrease_priority">Decrease priority</string>
+    <string name="content_desc_add_episode">Add episode</string>
+    <string name="content_desc_remove_episode">Remove episode</string>
+    <string name="content_desc_open_source">Open source</string>
+    <string name="content_desc_profile_locked">Profile locked</string>
+    <string name="content_desc_plugin_settings">Extension settings</string>
     <string name="video_tracks">Video tracks</string>
 <string name="restart">Restart</string>
     <string name="stop">Stop</string>
@@ -844,7 +877,7 @@
     <string name="subscription_list_name">Subscribed</string>
     <string name="subscription_new">Subscribed to %s</string>
     <string name="subscription_deleted">Unsubscribed from %s</string>
-    <string name="subscription_episode_released">Episode %d released!</string>
+    <string name="subscription_episode_released" tools:ignore="PluralsCandidate">Episode %d released!</string>
     <string name="action_subscribe">Subscribe</string>
     <string name="action_unsubscribe">Unsubscribe</string>
     <string name="profile_number">Profile %d</string>
@@ -970,7 +1003,7 @@
 <!--Manual Update Button-->
     <string name="update_plugins_manually">Update plugins manually</string>
     <string name="starting_plugin_update_manually">Starting plugin update process!</string>
-    <string name="plugins_updated_manually">Successfully updated %d plugin(s)</string>
+    <string name="plugins_updated_manually" tools:ignore="PluralsCandidate">Successfully updated %d plugin(s)</string>
     <string name="no_plugins_updated_manually">No plugins were updated.</string>
     <string name="player_notification_channel_name">Player notifications</string>
     <string name="player_notification_channel_description">The player notification for controlling the playback from the background</string>
@@ -1080,7 +1113,7 @@
     <string name="search_isolated_provider">Isolated search to %s</string>
 <string name="jump_to_episode">Jump to Episode</string>
     <string name="enter_episode_number">Enter episode number</string>
-    <string name="episode_not_found">Episode %d not found</string>
+    <string name="episode_not_found" tools:ignore="PluralsCandidate">Episode %d not found</string>
     <string name="jumped_to_episode">Jumped to Episode %d</string>
     <string name="download_waiting_for_network">Waiting for network…</string>
 

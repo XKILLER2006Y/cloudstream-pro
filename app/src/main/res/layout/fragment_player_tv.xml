@@ -76,11 +76,13 @@
                 android:layout_height="30dp"
                 android:layout_gravity="center"
                 android:src="@drawable/ic_baseline_arrow_back_24"
+                android:importantForAccessibility="no"
                 app:tint="@android:color/white" />
 
             <ImageView
                 android:tag="@string/tv_no_focus_tag"
                 android:id="@+id/player_loading_go_back"
+                android:contentDescription="@string/go_back_img_des"
                 android:layout_width="70dp"
                 android:layout_height="70dp"
                 android:layout_gravity="center"

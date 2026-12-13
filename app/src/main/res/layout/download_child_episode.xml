@@ -44,6 +44,7 @@
 
                 <ImageView
                     android:id="@+id/download_child_episode_play"
+                    android:importantForAccessibility="no"
                     style="@style/ContinueWatchingPlayUnderlayProgress"
                     android:layout_margin="4dp"/>
 

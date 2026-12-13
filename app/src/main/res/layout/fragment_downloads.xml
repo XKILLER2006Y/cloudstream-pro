@@ -354,6 +354,7 @@
             android:layout_gravity="center"
             android:alpha="0.72"
             android:src="@drawable/round_keyboard_arrow_up_24"
+            android:importantForAccessibility="no"
             app:tint="?attr/textColor" />
 
         <TextView
@@ -400,7 +401,9 @@
             android:contentDescription="@string/open_local_video"
             android:src="@drawable/netflix_play"
             app:tint="?attr/textColor"
-            android:tooltipText="@string/open_local_video" />
+            android:tooltipText="@string/open_local_video" 
+            tools:targetApi="o"
+            />
 
         <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
             android:id="@+id/download_stream_button"

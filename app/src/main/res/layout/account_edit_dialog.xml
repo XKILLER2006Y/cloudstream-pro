@@ -49,6 +49,7 @@
                 android:layout_gravity="center"
                 android:foreground="@drawable/outline_drawable_forced_round"
                 android:defaultFocusHighlightEnabled="false"
+                tools:targetApi="o"
                 android:nextFocusRight="@id/edit_profile_photo_button_holder"
                 android:nextFocusDown="@id/edit_profile_photo_button_holder"
                 app:cardCornerRadius="100dp"
@@ -72,6 +73,7 @@
                 android:layout_height="32dp"
                 android:layout_gravity="bottom|end"
                 android:defaultFocusHighlightEnabled="false"
+                tools:targetApi="o"
                 android:foreground="@drawable/outline_drawable_forced_round"
                 android:nextFocusLeft="@id/account_image_holder"
                 android:nextFocusUp="@id/account_image_holder"
@@ -82,6 +84,7 @@
 
                 <ImageView
                     android:id="@+id/edit_profile_photo_button"
+                    android:contentDescription="@string/edit_profile_image_title"
                     android:layout_width="18dp"
                     android:layout_height="18dp"
                     android:layout_gravity="center"

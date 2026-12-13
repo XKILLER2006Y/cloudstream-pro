@@ -65,6 +65,7 @@ import androidx.core.graphics.toColorInt
 import androidx.preference.PreferenceManager
 import com.lagradost.cloudstream3.ui.setRecycledViewPool
 import com.lagradost.cloudstream3.utils.UIHelper.toPx
+import java.text.NumberFormat
 
 class HomeParentItemAdapterPreview(
     private val viewModel: HomeViewModel,
@@ -322,7 +323,7 @@ class HomeParentItemAdapterPreview(
                 homePreviewScore.isGone = scoreText == null
 
                 item.year?.let { year ->
-                    homePreviewYear.text = year.toString()
+                    homePreviewYear.text = NumberFormat.getIntegerInstance().format(year)
                 }
                 homePreviewYear.isGone = item.year == null
 

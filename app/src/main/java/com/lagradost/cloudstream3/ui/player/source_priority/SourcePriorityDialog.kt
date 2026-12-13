@@ -11,6 +11,7 @@ import com.lagradost.cloudstream3.utils.txt
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.UIHelper.dismissSafe
 import com.lagradost.cloudstream3.utils.UIHelper.fixSystemBarsPadding
+import java.text.NumberFormat
 
 class SourcePriorityDialog(
     val ctx: Context,
@@ -39,12 +40,17 @@ class SourcePriorityDialog(
             isSingleLine = true
             isFocusable = true
         }
+        var priorityValue =
+            QualityDataHelper.getProfileSetting(profile.id, ProfileSettings.SourceRegexPriority)
         val priorityText = android.widget.TextView(ctx).apply {
-            text = QualityDataHelper.getProfileSetting(profile.id, ProfileSettings.SourceRegexPriority).toString()
+            text = NumberFormat.getIntegerInstance().format(priorityValue)
             gravity = android.view.Gravity.CENTER
             minWidth = (36 * ctx.resources.displayMetrics.density).toInt()
             textSize = 14f
             setTextColor(ctx.getColor(R.color.white))
+        }
+        val renderPriority = {
+            priorityText.text = NumberFormat.getIntegerInstance().format(priorityValue)
         }
         val minusBtn = android.widget.ImageView(ctx).apply {
             setImageResource(com.lagradost.cloudstream3.R.drawable.ic_baseline_remove_24)
@@ -53,8 +59,8 @@ class SourcePriorityDialog(
             setPadding(8, 8, 8, 8)
             isFocusable = true
             setOnClickListener {
-                val v = (priorityText.text.toString().toIntOrNull() ?: 0) - 1
-                priorityText.text = v.coerceAtLeast(0).toString()
+                priorityValue = (priorityValue - 1).coerceAtLeast(0)
+                renderPriority()
             }
         }
         val plusBtn = android.widget.ImageView(ctx).apply {
@@ -64,8 +70,8 @@ class SourcePriorityDialog(
             setPadding(8, 8, 8, 8)
             isFocusable = true
             setOnClickListener {
-                val v = (priorityText.text.toString().toIntOrNull() ?: 0) + 1
-                priorityText.text = v.toString()
+                priorityValue += 1
+                renderPriority()
             }
         }
         val regexRow = android.widget.LinearLayout(ctx).apply {
@@ -142,7 +148,7 @@ class SourcePriorityDialog(
                     }
                 }
                 QualityDataHelper.setProfileSetting(profile.id, ProfileSettings.SourceRegex, pattern)
-                QualityDataHelper.setProfileSetting(profile.id, ProfileSettings.SourceRegexPriority, priorityText.text.toString().toIntOrNull() ?: 0)
+                QualityDataHelper.setProfileSetting(profile.id, ProfileSettings.SourceRegexPriority, priorityValue)
 
                 val savedProfileName = profileTextEditable.text.toString()
                 if (savedProfileName.isBlank()) {

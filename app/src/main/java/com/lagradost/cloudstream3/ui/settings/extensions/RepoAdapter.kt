@@ -60,6 +60,9 @@ class RepoAdapter(
                     actionButton.isVisible = shouldShowAction
                     if (shouldShowAction) {
                         actionButton.setImageResource(drawable)
+                        actionButton.contentDescription = root.context.getString(
+                            if (isSetup) R.string.download else R.string.delete_repository
+                        )
                         actionButton.setOnClickListener {
                             imageClickCallback(item)
                         }
@@ -95,6 +98,9 @@ class RepoAdapter(
                     actionButton.isVisible = shouldShowAction
                     if (shouldShowAction) {
                         actionButton.setImageResource(drawable)
+                        actionButton.contentDescription = root.context.getString(
+                            if (isSetup) R.string.download else R.string.delete_repository
+                        )
                         actionButton.setOnClickListener {
                             imageClickCallback(item)
                         }

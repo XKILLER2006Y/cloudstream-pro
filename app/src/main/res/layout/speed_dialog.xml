@@ -25,6 +25,7 @@
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/speed_minus"
+            android:contentDescription="@string/content_desc_slower"
             style="@style/ExtendedFloatingActionButton"
             android:layout_gravity="center_vertical"
 
@@ -64,6 +65,7 @@
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/speed_plus"
+            android:contentDescription="@string/content_desc_faster"
             style="@style/ExtendedFloatingActionButton"
             android:layout_gravity="center_vertical"
             android:foreground="@drawable/outline_drawable"

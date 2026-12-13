@@ -96,6 +96,9 @@ class PluginAdapter(
 
         binding.nsfwMarker.isVisible = metadata.tvTypes?.contains(TvType.NSFW.name) ?: false
         binding.actionButton.setImageResource(drawableInt)
+        binding.actionButton.contentDescription = itemView.context.getString(
+            if (item.isDownloaded) R.string.delete_plugin else R.string.download
+        )
 
         binding.actionButton.setOnClickListener {
             iconClickCallback.invoke(item.pluginWrapper)
