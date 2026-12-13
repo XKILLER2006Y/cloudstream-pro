@@ -299,7 +299,13 @@ object SettingsUIScreen : SearchableSettings {
                             } else {
                                 val builder = androidx.appcompat.app.AlertDialog.Builder(act, R.style.AlertDialogCustom)
                                 builder.setTitle(R.string.hidden_content_title)
-                                builder.setMessage(act.getString(R.string.hidden_content_dialog_msg, hiddenCount))
+                                builder.setMessage(
+                                    act.resources.getQuantityString(
+                                        R.plurals.hidden_content_dialog_msg,
+                                        hiddenCount,
+                                        hiddenCount
+                                    )
+                                )
                                 builder.setPositiveButton(R.string.restore_all_hidden) { dialog, _ ->
                                     com.lagradost.cloudstream3.utils.DataStoreHelper.clearAllHiddenMedia()
                                     com.lagradost.cloudstream3.CommonActivity.showToast(R.string.hidden_content_restored)

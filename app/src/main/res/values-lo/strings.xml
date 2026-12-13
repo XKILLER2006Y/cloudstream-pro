@@ -302,7 +302,7 @@
     <string name="dns_pref_summary">ມີປະໂຫຍດໃນການຂ້າມການບລັອກຈາກ ISP</string>
     <string name="jsdelivr_proxy">GitHub Proxy</string>
     <string name="jsdelivr_enabled">ບໍ່ສາມາດເຊື່ອມຕໍ່ GitHub ໄດ້. ກຳລັງເປີດໃຊ້ jsDelivr proxy…</string>
-    <string name="jsdelivr_proxy_summary">ຂ້າມການບລັອກ URL ຂອງ GitHub ໂດຍໃຊ້ jsDelivr. ອາດຈະເຮັດໃຫ້ການອັບເດດຊ້າລົງ 2-3 ມື້.</string>
+    <string name="jsdelivr_proxy_summary">ຂ້າມການບລັອກ URL ຂອງ GitHub ໂດຍໃຊ້ jsDelivr. ອາດຈະເຮັດໃຫ້ການອັບເດດຊ້າລົງ 2–3 ມື້.</string>
     <string name="add_site_pref">ຄັດລອກເວັບໄຊທ໌</string>
     <string name="remove_site_pref">ລຶບເວັບໄຊທ໌</string>
     <string name="add_site_summary">ເພີ່ມເວັບໄຊທ໌ທີ່ຄືກັບເວັບໄຊທ໌ທີ່ມີຢູ່ແລ້ວ ແຕ່ໃຊ້ URL ອື່ນ</string>

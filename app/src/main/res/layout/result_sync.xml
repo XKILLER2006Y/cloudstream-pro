@@ -24,7 +24,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                android:text="MyAnimeList, AniList"
+                tools:text="MyAnimeList, AniList"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -113,7 +113,7 @@
                     android:layout_gravity="center_vertical"
                     android:layout_marginStart="0dp"
                     android:minWidth="0dp"
-                    android:text="7/10" />
+                    tools:text="7/10" />
             </LinearLayout>
 
             <com.google.android.material.slider.Slider

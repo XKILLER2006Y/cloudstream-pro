@@ -633,7 +633,10 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                 }
                 if (isFiltering) {
                     val activeModels = activeGenres.mapNotNull { GenreCatalog.byId(it) }
-                    chip.text = "× ${GenreCatalog.formatLabels(group.context, activeModels)}"
+                    chip.text = getString(
+                        R.string.search_genre_clear_format,
+                        GenreCatalog.formatLabels(group.context, activeModels)
+                    )
                     chip.alpha = 1.0f
                 }
                 continue

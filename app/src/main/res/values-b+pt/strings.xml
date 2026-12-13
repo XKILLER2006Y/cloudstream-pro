@@ -214,7 +214,7 @@
     <string name="dont_show_again">Não mostrar de novo</string>
     <string name="skip_update">Saltar esta Atualização</string>
     <string name="update">Atualizar</string>
-<string name="limit_title">Máximo de caracteres do título no player de video</string>
+<string name="limit_title">Máximo de caracteres do título no player de vídeo</string>
 <string name="video_buffer_size_settings">Tamanho do buffer do vídeo</string>
     <string name="video_buffer_length_settings">Comprimento do buffer do vídeo</string>
     <string name="video_buffer_disk_settings">Cache do vídeo em disco</string>
@@ -426,7 +426,7 @@
     <string name="video_tracks">Faixas de vídeo</string>
     <string name="delayed_update_notice">O aplicativo será atualizado ao sair</string>
     <string name="subscription_in_progress_notification">Atualizando shows inscritos</string>
-    <string name="sort_alphabetical_a">Alfabético (A a Z)</string>
+    <string name="sort_alphabetical_a">Alfabético (A–Z)</string>
     <string name="sort_rating_asc">Avaliações (Crescente)</string>
     <string name="empty_library_no_accounts_message">A sua biblioteca está vazia :( \nEntre numa conta da biblioteca ou adicione espectáculos à sua biblioteca local.</string>
     <string name="safe_mode_file">Arquivo de modo de segurança encontrado! \nNenhuma extensão será carregada na inicialização do app até que o arquivo seja removido.</string>
@@ -435,8 +435,8 @@
     <string name="pref_category_player_features">Recursos do Player</string>
     <string name="pref_category_ui_features">Recursos</string>
     <string name="pref_category_app_updates">Atualizações de aplicativos</string>
-<string name="android_tv_interface_on_seek_settings_summary">Quantidade de busca (em segundos) usada quando o player de video está visível</string>
-    <string name="android_tv_interface_off_seek_settings_summary">Quantidade de busca (em segundos) usada quando o player de video está oculto</string>
+<string name="android_tv_interface_on_seek_settings_summary">Quantidade de busca (em segundos) usada quando o player de vídeo está visível</string>
+    <string name="android_tv_interface_off_seek_settings_summary">Quantidade de busca (em segundos) usada quando o player de vídeo está oculto</string>
     <string name="jsdelivr_enabled">Não foi possível chegar ao GitHub. Ativando o proxy jsDelivr…</string>
     <string name="pref_category_cache">Cache</string>
     <string name="pref_category_android_tv">Android TV</string>

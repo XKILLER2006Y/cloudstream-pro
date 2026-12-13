@@ -49,7 +49,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
                 android:layout_marginEnd="5dp"
-                android:text="🇷🇼"
+                tools:text="🇷🇼"
 
                 android:textColor="?attr/grayTextColor"
                 android:visibility="gone"
@@ -61,7 +61,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_vertical"
                 android:layout_marginEnd="5dp"
-                android:text="v1"
+                tools:text="v1"
                 android:textColor="?attr/grayTextColor"
                 android:visibility="gone"
                 tools:visibility="visible" />
@@ -72,7 +72,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_vertical"
                 android:layout_marginEnd="5dp"
-                android:text="100MB"
+                tools:text="100MB"
                 android:textColor="?attr/grayTextColor"
                 android:visibility="gone"
                 tools:visibility="visible" />

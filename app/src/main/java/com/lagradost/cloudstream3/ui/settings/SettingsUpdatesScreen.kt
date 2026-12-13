@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.integerArrayResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -91,8 +92,9 @@ object SettingsUpdatesScreen : SearchableSettings {
             cloudSyncLastError.isNotBlank() ->
                 stringResource(R.string.cloud_sync_status_error, cloudSyncLastError)
 
-            cloudSyncLastSyncAt > 0 -> stringResource(
-                R.string.cloud_sync_status_success,
+            cloudSyncLastSyncAt > 0 -> pluralStringResource(
+                R.plurals.cloud_sync_status_success,
+                cloudSyncLastChanged,
                 DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
                     .format(Date(cloudSyncLastSyncAt)),
                 cloudSyncLastChanged,
@@ -259,8 +261,9 @@ object SettingsUpdatesScreen : SearchableSettings {
                                     cloudSyncRunning = false
                                     when (result) {
                                         is CloudSyncResult.Success -> showToast(
-                                            resources.getString(
-                                                R.string.cloud_sync_result_success,
+                                            resources.getQuantityString(
+                                                R.plurals.cloud_sync_result_success,
+                                                result.changedKeys,
                                                 result.changedKeys,
                                             )
                                         )

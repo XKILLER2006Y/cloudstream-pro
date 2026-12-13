@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import com.lagradost.cloudstream3.databinding.PlayerPrioritizeItemBinding
 import com.lagradost.cloudstream3.ui.NoStateAdapter
 import com.lagradost.cloudstream3.ui.ViewHolderState
+import java.text.NumberFormat
 
 data class SourcePriority<T>(
     val data: T,
@@ -34,7 +35,8 @@ class PriorityAdapter<T>() :
         binding.priorityText.text = item.name
 
         fun updatePriority() {
-            binding.priorityNumber.text = item.priority.toString()
+            binding.priorityNumber.text =
+                NumberFormat.getIntegerInstance().format(item.priority)
         }
 
         updatePriority()
