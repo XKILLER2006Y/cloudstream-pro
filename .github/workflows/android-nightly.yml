@@ -15,10 +15,12 @@ on:
   workflow_dispatch:
   # A workflow that only exists in a pull request cannot be dispatched, so the
   # PR that edits this file runs it once before merge. Issue reporting is gated
-  # to main below.
+  # to main below. androidTest changes are included because this lane is the
+  # only place those tests execute.
   pull_request:
     paths:
       - '.github/workflows/android-nightly.yml'
+      - 'app/src/androidTest/**'
 
 concurrency:
   group: "android-nightly-${{ github.ref }}"

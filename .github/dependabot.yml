@@ -41,6 +41,12 @@ updates:
       # so the upgrade adds a second committed contract baseline before
       # anything is known about compilation. Remove when that baseline is
       # adopted deliberately.
+      - dependency-name: "org.instancio:instancio-core"
+        # Instancio 6 is built for Java 17 and calls ServiceLoader.stream(),
+        # which Android's ServiceLoader does not have: the serialization parity
+        # test dies in provider loading before producing a single result.
+        # 3.7.0 is Java 8 bytecode and runs on the nightly API 34 emulator.
+        versions: [">=4.0.0"]
       - dependency-name: "org.jetbrains.kotlin*"
         versions: [">=2.5.0"]
     groups:
