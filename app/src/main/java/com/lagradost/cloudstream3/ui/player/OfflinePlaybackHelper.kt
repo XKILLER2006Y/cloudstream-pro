@@ -35,7 +35,7 @@ object OfflinePlaybackHelper {
         )
     }
 
-    private fun getLongExtra(intent: Intent, name: String): Long? {
+    fun getLongExtra(intent: Intent, name: String): Long? {
         val value = intent.getLongExtra(name, -1L)
         if (value != -1L) return value
         val intValue = intent.getIntExtra(name, -1)

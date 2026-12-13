@@ -181,6 +181,7 @@ import com.lagradost.cloudstream3.utils.UIHelper.toPx
 import com.lagradost.cloudstream3.utils.USER_PROVIDER_API
 import com.lagradost.cloudstream3.utils.USER_SELECTED_HOMEPAGE_API
 import com.lagradost.cloudstream3.utils.downloader.DownloadQueueManager
+import com.lagradost.cloudstream3.utils.parsePlayerDeepLink
 import com.lagradost.cloudstream3.utils.setText
 import com.lagradost.cloudstream3.utils.setTextHtml
 import com.lagradost.cloudstream3.utils.txt
@@ -366,25 +367,17 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             R.id.navigation_search
                         return true
                     } else if (safeURI(str)?.scheme == APP_STRING_PLAYER) {
-                        val uri = str.toUri()
-                        // "cloudstreamplayer:x" and "cloudstreamplayer:/x" have no authority,
-                        // and getQueryParameter can throw on the first, so check before reading it
-                        val authority = uri.authority ?: return false
-                        val name = uri.getQueryParameter("name")
-                        val url = try {
-                            URLDecoder.decode(authority, "UTF-8")
-                        } catch (t: Throwable) {
-                            logError(t)
-                            authority
-                        }
+                        // Malformed links like "cloudstreamplayer:x" have no authority and
+                        // used to throw inside getQueryParameter; the parser rejects them.
+                        val link = parsePlayerDeepLink(str) ?: return false
 
                         navigate(
                             R.id.global_to_navigation_player,
                             GeneratorPlayer.newInstance(
                                 LinkGenerator(
-                                    listOf(BasicLink(url, name)),
+                                    listOf(BasicLink(link.url, link.name)),
                                     extract = true,
-                                    id = url.hashCode()
+                                    id = link.url.hashCode()
                                 ), 0
                             )
                         )
