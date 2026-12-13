@@ -124,6 +124,7 @@ android {
     }
 
     compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdkMinor = libs.versions.compileSdkMinor.get().toInt()
 
     val gitCommitTimestamp = providers.exec {
         commandLine("git", "log", "-1", "--format=%ct")
