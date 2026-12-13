@@ -118,6 +118,13 @@ built in this lane, copied into the androidTest assets and loaded with
   process fails the test
 - `unloadPlugin` removes the provider and its plugin mapping again
 
+Writing the test found a real leak. `removeAll { }` on the atomic provider lists
+resolves to the stdlib extension, which walks `AtomicMutableList.iterator()` -
+a snapshot - so it removed nothing: an uninstalled extension kept every provider
+registered, and its per-provider home-cache entries alive, for the rest of the
+process. `unloadPlugin` and the eviction in `APIRepository` now take a snapshot
+and remove by element.
+
 The site behind it is a small fixture server, not a real provider. The lane
 proves the extension pipeline and the network stack on a device; it does not
 prove any third-party extension or any live site. That is still why
