@@ -21,3 +21,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "CloudStream"
 include(":app", ":shared", ":library", ":docs", ":desktopApp")
+
+// Builds the pinned extension the instrumentation lanes load through the real
+// plugin path. Test-only: :app does not depend on it.
+include(":testplugin")

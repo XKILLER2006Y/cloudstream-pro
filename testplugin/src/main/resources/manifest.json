@@ -1,0 +1,6 @@
+{
+  "name": "Test Fixture",
+  "pluginClassName": "com.lagradost.cloudstream3.plugins.fixture.FixturePlugin",
+  "requiresResources": false,
+  "version": 1
+}

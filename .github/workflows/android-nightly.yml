@@ -5,10 +5,11 @@ name: Android Nightly
 # Instancio and compares Jackson against kotlinx, and the deterministic device
 # suite re-runs daily so an emulator/OS change is visible even on quiet weeks.
 #
-# Provider network tests are deliberately absent: a fresh CI install has zero
-# extensions, so APIHolder.allProviders is empty and those tests pass
-# vacuously. They stay a local-device check until CI can install a pinned
-# extension.
+# Provider tests run against a pinned fixture extension (:testplugin). Without
+# one, a fresh CI install has zero extensions, APIHolder.allProviders is empty
+# and every provider test passes without opening a socket. The fixture is built
+# here, copied into the androidTest assets and driven against a loopback HTTP
+# server, so the provider pipeline is exercised deterministically.
 on:
   schedule:
     - cron: '0 3 * * *'
@@ -21,6 +22,7 @@ on:
     paths:
       - '.github/workflows/android-nightly.yml'
       - 'app/src/androidTest/**'
+      - 'testplugin/**'
 
 concurrency:
   group: "android-nightly-${{ github.ref }}"
@@ -56,12 +58,30 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # The fixture extension is built as a real plugin APK and dropped into the
+      # androidTest assets: ExtensionLoadTest loads it through the same
+      # PathClassLoader path a .cs3 takes. manifest.json has to sit at the APK
+      # root or PluginManager.loadPlugin fails before it reaches the plugin class,
+      # so the build is verified here rather than trusted.
+      - name: Build the fixture extension
+        run: |
+          ./gradlew :testplugin:assembleDebug --console=plain
+          mkdir -p app/src/androidTest/assets
+          cp testplugin/build/outputs/apk/debug/testplugin-debug.apk app/src/androidTest/assets/fixture-plugin.apk
+          python3 - <<'PY'
+          import sys, zipfile
+          names = zipfile.ZipFile("app/src/androidTest/assets/fixture-plugin.apk").namelist()
+          if "manifest.json" not in names:
+              sys.exit("manifest.json is missing from the APK root: " + ", ".join(names[:20]))
+          print("fixture extension carries manifest.json at the APK root")
+          PY
+
       # The action parses `script` line by line and runs each line in its own
       # `sh -c`, so keep the command on one line.
       - name: Run nightly instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          TEST_CLASSES: "com.lagradost.cloudstream3.SerializationClassTester,com.lagradost.cloudstream3.ExampleInstrumentedTest#layoutTest,com.lagradost.cloudstream3.utils.serializers.UriSerializerTest,com.lagradost.cloudstream3.utils.PlayerDeepLinkTest,com.lagradost.cloudstream3.ui.player.OfflinePlaybackExtrasTest,com.lagradost.cloudstream3.ui.settings.NsfwProviderPreferenceTest"
+          TEST_CLASSES: "com.lagradost.cloudstream3.SerializationClassTester,com.lagradost.cloudstream3.ExampleInstrumentedTest#layoutTest,com.lagradost.cloudstream3.utils.serializers.UriSerializerTest,com.lagradost.cloudstream3.utils.PlayerDeepLinkTest,com.lagradost.cloudstream3.ui.player.OfflinePlaybackExtrasTest,com.lagradost.cloudstream3.ui.settings.NsfwProviderPreferenceTest,com.lagradost.cloudstream3.plugins.ExtensionLoadTest"
         with:
           api-level: 34
           target: google_apis
