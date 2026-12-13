@@ -457,10 +457,10 @@ fixed or accepted with the reason written next to the setting that silences it.
 
 | Disposition | Count | Recorded in |
 | --- | --- | --- |
-| Fixed in code or resources | 13 | listed below |
+| Fixed in code or resources | 12 | listed below |
 | Informational | 45 | `app/build.gradle.kts`, `lint { informational += }` |
 | Disabled | 44 | `app/build.gradle.kts`, `lint { disable += }` |
-| Suppressed at the call site | 8 | inline `@Suppress` / `tools:ignore`, with the reason |
+| Suppressed at the call site | 9 | inline `@Suppress` / `tools:ignore`, with the reason |
 
 The CI table counts `severity="Warning"` only, so informational issues are still
 in `lint-results-prereleaseDebug.xml` and in the HTML report - they are just not
@@ -487,7 +487,7 @@ with Maven-metadata reachability - 294 and 310 warnings for identical code in
 | `OldTargetApi` | 2 | `targetSdk 36` until 37 can be device-tested; the behaviour change is edge-to-edge and inset related |
 | `TooDeepLayout` | 1 | same screen family as `TooManyViews` |
 
-### Suppressed at the call site: 8
+### Suppressed at the call site: 9
 
 | Issue | Count | Reason |
 | --- | --- | --- |
@@ -496,9 +496,10 @@ with Maven-metadata reachability - 294 and 310 warnings for identical code in
 | `DiscouragedApi` | 1 | the cast controller keeps its `fullSensor` lock for the same reason |
 | `SetJavaScriptEnabled` | 1 | the plugin WebView runs Cloudflare and login pages; file and content access are disabled |
 | `InsecureBaseConfiguration` | 1 | cleartext is allowed only in the base config - extensions and IPTV playlists are routinely plain HTTP, while the 13 auth and metadata domains are pinned to TLS |
-| `PictureInPictureIssue` | 2 | `setAutoEnterEnabled` / `setSourceRectHint` needs a device to validate the transition; both PiP activities carry the ignore until then |
+| `PictureInPictureIssue` | 2 | `setAutoEnterEnabled` / `setSourceRectHint` needs a device to validate the transition; both PiP activities carry the ignore until then |
+| `NestedScrolling` | 1 | `result_sync_check` is the checked status list the sync code drives with `setItemChecked`; it sits in the sync dialog's `ScrollView` because the dialog scrolls as one page |
 
-### Fixed in this pass: 13
+### Fixed in this pass: 12
 
 `UseKtx` 3 (`SharedPreferences.edit { }`, with `edit(commit = true) { }` where the
 journal write must stay durable), `UseTomlInstead` 2 (`gson` and `fuzzywuzzy`
@@ -508,8 +509,7 @@ because the APK ships every translation), `UselessLeaf` 1 (a `LinearLayout`
 whose only child was a commented-out button), `SmallSp` 1, `RtlSymmetry` 1,
 `RelativeOverlap` 1 (the account dialog footer is a horizontal `LinearLayout`
 now, so long localised labels push instead of overlapping),
-`NestedScrolling` 1 (`result_sync_check` was a `ListView` inside a `ScrollView`
-and referenced from nowhere), `ClickableViewAccessibility` 1
+`ClickableViewAccessibility` 1
 (`LiquidGlassNavBar` now calls `performClick()`), and `LeanbackUsesWifi` 1
 (resolved in the manifest: `android.hardware.wifi` is declared
 `required="false"`, so Ethernet-only TVs can install).
