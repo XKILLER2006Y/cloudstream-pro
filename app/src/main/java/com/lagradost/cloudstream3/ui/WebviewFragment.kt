@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.View
 import android.webkit.WebResourceRequest
@@ -21,6 +22,9 @@ class WebviewFragment : BaseFragment<FragmentWebviewBinding>(
         fixSystemBarsPadding(view)
     }
 
+    // Cloudflare and extension login pages need script; the WebView has file and content access
+    // disabled and only loads URLs handed to it by the plugin resolver.
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onBindingCreated(binding: FragmentWebviewBinding) {
         val url = arguments?.getString(WEBVIEW_URL) ?: run {
             findNavController().popBackStack()

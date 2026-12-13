@@ -81,6 +81,10 @@
     <uses-feature
         android:name="android.software.leanback"
         android:required="false" />
+    <!-- The wifi permissions are for LAN discovery and casting; Ethernet-only TVs still work. -->
+    <uses-feature
+        android:name="android.hardware.wifi"
+        android:required="false" />
 
     <!-- Without the large heap Exoplayer buffering gets reset due to OOM. -->
     <!--TODO https://stackoverflow.com/questions/41799732/chromecast-button-not-visible-in-android-->
@@ -116,7 +120,7 @@
             android:supportsPictureInPicture="true"
             android:taskAffinity="com.lagradost.cloudstream3.downloadedplayer"
             android:launchMode="singleTask"
-            tools:ignore="DiscouragedApi">
+            tools:ignore="DiscouragedApi,PictureInPictureIssue">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
@@ -186,7 +190,8 @@
             android:launchMode="singleTask"
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustResize"
+            tools:ignore="PictureInPictureIssue" />
 
         <activity
             android:name=".ui.account.AccountSelectActivity2"

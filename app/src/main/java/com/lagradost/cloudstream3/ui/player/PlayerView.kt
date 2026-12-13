@@ -511,6 +511,9 @@ class PlayerView @JvmOverloads constructor(
         updateOrientation()
     }
 
+    // Restoring the requested orientation after fullscreen is the player's own behaviour, not an
+    // activity launched into a fixed orientation. Android 16 ignores the lock on large screens.
+    @Suppress("SourceLockedOrientationActivity")
     fun exitFullscreen() {
         val activity = context as? Activity
         gestureHelper.resetZoomToDefault()

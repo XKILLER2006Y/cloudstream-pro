@@ -509,6 +509,7 @@ class LiquidGlassNavBar @JvmOverloads constructor(
                 LiquidGlassHaptics.play(this, LiquidGlassHaptics.PRESS, config.hapticEnabled)
                 queuePhysicsFrame()
                 if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    performClick()
                     onTabScrubSelected?.invoke(finalIndex)
                 }
                 return true

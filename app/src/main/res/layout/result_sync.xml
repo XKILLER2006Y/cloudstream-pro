@@ -156,13 +156,6 @@
                     app:tint="?attr/textColor" />
             </FrameLayout>
 
-            <ListView
-                android:id="@+id/result_sync_check"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_rowWeight="1"
-                tools:listitem="@layout/sort_bottom_single_choice" />
-
             <com.google.android.material.button.MaterialButton
                 style="@style/WhiteButton"
                 android:layout_width="match_parent"

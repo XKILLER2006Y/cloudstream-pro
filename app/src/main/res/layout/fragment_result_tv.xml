@@ -248,6 +248,7 @@ https://developer.android.com/design/ui/tv/samples/jet-fit
                         tools:text="S1E1 Episode 1"
                         android:visibility="visible"
                         tools:visibility="visible"
+                        android:paddingStart="0dp"
                         android:paddingEnd="10dp"/>
                     <!--https://github.com/material-components/material-components-android/blob/master/docs/components/ProgressIndicator.md-->
 <!--                    <com.google.android.material.progressindicator.LinearProgressIndicator-->
