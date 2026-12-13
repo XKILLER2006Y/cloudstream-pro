@@ -1,8 +1,8 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `11a805625`, push run 49131161533; device lane run
-49131161516; nightly lane run 49105612816. This file is documentation only; its
+Last verified: commit `bfd407185`, push run 49142717893; device lane run
+49142717912; nightly lane run 49140858465. This file is documentation only; its
 own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
