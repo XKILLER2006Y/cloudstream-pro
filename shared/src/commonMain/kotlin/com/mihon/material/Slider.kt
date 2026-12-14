@@ -42,13 +42,23 @@ fun Slider(
         )
     },
 ) {
+    // Material3 1.5 removed thumb/track from the value-based Slider overload and
+    // kept them only on the SliderState one, so the state is built here and kept
+    // in sync with `value` on every recomposition.
+    val state = remember(valueRange.first, valueRange.last, steps) {
+        SliderState(
+            value = value.toFloat(),
+            steps = steps,
+            trackRange = with(valueRange) { first.toFloat()..last.toFloat() },
+        )
+    }
+    state.value = value.toFloat()
+
     MaterialSlider(
-        value = value.toFloat(),
+        state = state,
         onValueChange = { onValueChange(it.roundToInt()) },
         modifier = modifier,
         enabled = enabled,
-        valueRange = with(valueRange) { first.toFloat()..last.toFloat() },
-        steps = steps,
         onValueChangeFinished = onValueChangeFinished,
         colors = colors,
         interactionSource = interactionSource,
