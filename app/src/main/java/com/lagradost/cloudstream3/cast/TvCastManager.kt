@@ -351,7 +351,16 @@ object TvCastManager {
             (pendingCastAction != null).also { pendingCastAction = null }
         }
         if (hadPending) {
-            fallbackChromecastToDlna()
+            _state.update {
+                it.copy(
+                    isBuffering = false,
+                    errorMessage = "Could not start the Cast session.",
+                )
+            }
+            showToast(
+                "Could not start the Cast session. Connect to the TV again and retry.",
+                Toast.LENGTH_LONG,
+            )
         }
     }
 
@@ -532,25 +541,11 @@ object TvCastManager {
 
     private fun performScan(appCtx: Context) {
         startCastRouteScan(appCtx)
-        // Surface the last successful TV immediately; a full scan can take several seconds.
-        val remembered = CastDeviceMemory.lastDlna(appCtx)
-        if (remembered != null) {
-            val recent = TvDevice.Dlna(remembered.toDevice(), isRecent = true)
-            _state.update { current ->
-                current.copy(
-                    discoveredDevices = listOf(recent) +
-                        current.discoveredDevices.filterNot { it.id == recent.id },
-                )
-            }
-        }
         scanJob?.cancel()
         val myGeneration = scanGeneration.incrementAndGet()
         scanJob = scope.launch {
             _state.update { it.copy(isScanning = true, errorMessage = null) }
             try {
-                val discovered = DlnaCastEngine.discoverDevices(appCtx).map { TvDevice.Dlna(it) }
-                val dlnaDevices = withRecentDlna(appCtx, discovered)
-                lastDlnaDevices = dlnaDevices
                 val castRoutes = readChromecastRoutes(appCtx)
                 val lastCastName = CastDeviceMemory.lastChromecastName(appCtx)
                 val orderedRoutes = if (lastCastName.isNullOrBlank()) {
@@ -566,13 +561,12 @@ object TvCastManager {
                         }
                         .sortedByDescending { it.isRecent }
                 }
-                // The live router callback may have found a Cast route before this scan finished.
-                // Keep those so a slow/empty DLNA pass cannot hide the TV from the picker.
+                // The live router callback may have found a Cast route before this pass finished.
+                // Keep those so a slow read cannot hide a TV the router already reported.
                 val callbackRoutes = _state.value.discoveredDevices
                     .filterIsInstance<TvDevice.Chromecast>()
-                val allRoutes = (orderedRoutes + callbackRoutes)
+                val merged = (orderedRoutes + callbackRoutes)
                     .distinctBy { it.routeId }
-                val merged = dlnaDevices + allRoutes
 
                 if (scanGeneration.get() == myGeneration) {
                     _state.update { it.copy(discoveredDevices = merged) }
@@ -656,11 +650,10 @@ object TvCastManager {
         }
     }
 
-    /** Publishes the router's current Cast routes while preserving already-discovered DLNA ones. */
+    /** Publishes the router's current Cast routes. */
     private fun publishCastRoutes(router: MediaRouter, selector: MediaRouteSelector) {
         val routes = extractRoutes(router, selector)
-        val dlna = _state.value.discoveredDevices.filterIsInstance<TvDevice.Dlna>()
-        _state.update { it.copy(discoveredDevices = dlna + routes) }
+        _state.update { it.copy(discoveredDevices = routes) }
     }
 
     private fun extractRoutes(router: MediaRouter, selector: MediaRouteSelector): List<TvDevice.Chromecast> {        return router.routes
@@ -700,64 +693,12 @@ object TvCastManager {
         val appCtx = context.applicationContext
         appContext = appCtx
         when (device) {
-            is TvDevice.Dlna -> {
-                pendingCastWatchdogJob?.cancel()
-                pendingCastWatchdogJob = null
-                pendingCastAction = null
-                pendingChromecastConnectUntilMs = 0L
-                pendingChromecastRouteName = null
-                if (getCurrentCastSession(appCtx) != null) {
-                    lastChromecastDisconnectAtMs = System.currentTimeMillis()
-                }
-                disconnectChromecastOnly(appCtx)
-
-                val previous = (_state.value.activeDevice as? TvDevice.Dlna)?.device
-                val deviceChanged = previous == null || previous.udn != device.device.udn
-                if (deviceChanged) {
-                    // A load started for the old renderer must not keep writing state or SOAP
-                    // commands for the TV the user just switched away from.
-                    loadGeneration.incrementAndGet()
-                    loadJob?.cancel()
-                    loadJob = null
-                    pollJob?.cancel()
-                    pollJob = null
-                    isLoadingMedia = false
-                    isInitialSeekPending = false
-                    autoAdvanceHandled = false
-                    autoAdvanceInFlight = false
-                    hasPlayedSinceLoad = false
-                    lastPollPositionMs = 0L
-                    nearEndPlayingPolls = 0
-                    frozenRecoveryUsed = false
-                    frozenZeroSinceMs = 0L
-                    frozenRecoveryInFlight = false
-                    suppressPositionPollUntilMs = 0L
-                    lastSavedPosMs = 0L
-                    lastSavedAtMs = 0L
-                    resetPrefetchState()
-                    if (previous != null) {
-                        stopJob?.cancel()
-                        stopJob = scope.launch { DlnaCastEngine.stop(previous) }
-                    }
-                }
-
-                _state.update {
-                    it.copy(
-                        activeDevice = device,
-                        isMediaLoaded = if (deviceChanged) false else it.isMediaLoaded,
-                        isPlaying = if (deviceChanged) false else it.isPlaying,
-                        isBuffering = false,
-                        positionMs = if (deviceChanged) 0L else it.positionMs,
-                        durationMs = if (deviceChanged) 0L else it.durationMs,
-                        episodeId = if (deviceChanged) null else it.episodeId,
-                        hasNext = if (deviceChanged) false else it.hasNext,
-                        volume = null,
-                        errorMessage = null,
-                    )
-                }
-                startDlnaPolling()
-                showToast("Connected to ${device.name} (DLNA)", Toast.LENGTH_SHORT)
-            }
+            // DLNA renderers are no longer listed, so this branch is unreachable from the UI.
+            // It stays only while the engine type still exists; it goes with the engine.
+            is TvDevice.Dlna -> showToast(
+                "That TV has no Google Cast. Casting needs Chromecast built-in.",
+                Toast.LENGTH_LONG,
+            )
 
             is TvDevice.Chromecast -> {
                 stopDlnaOnly(appCtx)
@@ -839,11 +780,11 @@ object TvCastManager {
             !LocalNetworkPermission.isGranted(ctx)
         ) {
             LocalNetworkPermission.ensure(host) {
-                dispatchOrQueue(ctx, activity ?: ctx, request)
+                dispatchOrQueue(ctx, request)
             }
             return true
         }
-        return dispatchOrQueue(ctx, activity ?: ctx, request)
+        return dispatchOrQueue(ctx, request)
     }
 
     /**
@@ -891,11 +832,11 @@ object TvCastManager {
             !LocalNetworkPermission.isGranted(ctx)
         ) {
             LocalNetworkPermission.ensure(host) {
-                dispatchOrQueue(ctx, activity ?: ctx, request)
+                dispatchOrQueue(ctx, request)
             }
             return true
         }
-        return dispatchOrQueue(ctx, activity ?: ctx, request)
+        return dispatchOrQueue(ctx, request)
     }
 
     private fun resetPrefetchState() {
@@ -908,14 +849,8 @@ object TvCastManager {
 
     private fun dispatchOrQueue(
         ctx: Context,
-        launchContext: Context,
         request: PendingCastRequest,
     ): Boolean {
-        val dlnaDevice = (_state.value.activeDevice as? TvDevice.Dlna)?.device
-        if (dlnaDevice != null) {
-            return startDlnaRequest(ctx, launchContext, dlnaDevice, request)
-        }
-
         // Google Cast path: connected right now OR connecting asynchronously after picker tap
         val currentSession = getCurrentCastSession(ctx)
         if (currentSession != null) {
@@ -933,20 +868,26 @@ object TvCastManager {
                     if (liveSession != null) {
                         dispatchChromecastRequest(ctx, liveSession, request)
                     } else {
-                        fallbackChromecastToDlna()
+                        showToast(
+                            "Could not open a Cast session. Reconnect to the TV and try again.",
+                            Toast.LENGTH_LONG,
+                        )
                     }
                 }
             }
             pendingCastWatchdogJob?.cancel()
             pendingCastWatchdogJob = scope.launch {
                 delay(7_000L)
-                val shouldFallback = synchronized(pendingActionLock) {
+                val neverConnected = synchronized(pendingActionLock) {
                     (pendingCastAction != null).also { pendingCastAction = null }
                 }
-                if (shouldFallback) {
+                if (neverConnected) {
                     pendingChromecastConnectUntilMs = 0L
-                    Log.w(TAG, "Chromecast session timed out; attempting DLNA handoff")
-                    fallbackChromecastToDlna()
+                    Log.w(TAG, "Cast session did not come up within 7s")
+                    showToast(
+                        "The TV did not accept the connection. Check it is on and on the same Wi-Fi.",
+                        Toast.LENGTH_LONG,
+                    )
                 }
             }
             return true
@@ -1127,18 +1068,9 @@ object TvCastManager {
                 return false
             }
 
-            // The Default Media Receiver has no Matroska/AVI/MPEG-PS decoders. Hand those files
-            // to a DLNA renderer before the TV spends seconds failing, or fail with a clear reason.
+            // The Default Media Receiver has no Matroska/AVI/MPEG-PS decoders. Fail here with a
+            // clear reason instead of letting the TV time out on it.
             if (CastCodecs.chromecastSupport(localMedia.extension, localMedia.mimeType) == false) {
-                val switched = switchLocalCastToDlna(
-                    ctx,
-                    req,
-                    reason = ctx.getString(
-                        R.string.cast_switch_local_dlna,
-                        localMedia.extension.uppercase(),
-                    ),
-                )
-                if (switched) return true
                 val msg = ctx.getString(R.string.cast_error_local_unsupported)
                 _state.update { it.copy(isBuffering = false, errorMessage = msg) }
                 main { showToast(msg, Toast.LENGTH_LONG) }
@@ -1167,7 +1099,7 @@ object TvCastManager {
                     startTime = req.startTimeMs,
                     selectedSubtitleIndex = req.selectedSubtitleIndex,
                     durationMs = req.knownDurationMs,
-                    onFailure = { fallbackChromecastToDlna() },
+                    onFailure = { reportUnplayable(ctx, R.string.cast_error_no_format) },
                 )
             }
             main {
@@ -1179,7 +1111,7 @@ object TvCastManager {
                     startTime = req.startTimeMs,
                     selectedSubtitleIndex = req.selectedSubtitleIndex,
                     durationMs = req.knownDurationMs,
-                    onFailure = { fallbackChromecastToDlna() },
+                    onFailure = { reportUnplayable(ctx, R.string.cast_error_no_format) },
                 )
             }
             return true
@@ -1200,10 +1132,9 @@ object TvCastManager {
                 selectedSubtitleIndex = req.selectedSubtitleIndex,
                 isLive = req.isLive,
                 knownDurationMs = req.knownDurationMs,
-                hasDlnaFallback = lastDlnaDevices.isNotEmpty() ||
-                    CastDeviceMemory.lastDlna(ctx) != null,
+                hasDlnaFallback = false,
                 isCurrentAttempt = { castAttemptToken.get() == req.attemptToken },
-                onAllLinksFailed = { fallbackChromecastToDlna() },
+                onAllLinksFailed = { reportUnplayable(ctx, R.string.cast_error_no_more_sources) },
             )
         }
         main {
@@ -1221,105 +1152,24 @@ object TvCastManager {
                 selectedSubtitleIndex = req.selectedSubtitleIndex,
                 isLive = req.isLive,
                 knownDurationMs = req.knownDurationMs,
-                hasDlnaFallback = lastDlnaDevices.isNotEmpty() ||
-                    CastDeviceMemory.lastDlna(ctx) != null,
+                hasDlnaFallback = false,
                 isCurrentAttempt = { castAttemptToken.get() == req.attemptToken },
-                onAllLinksFailed = { fallbackChromecastToDlna() },
+                onAllLinksFailed = { reportUnplayable(ctx, R.string.cast_error_no_more_sources) },
             )
-            if (!ok) fallbackChromecastToDlna()
-        }
-        return true
-    }
-
-    private fun findMatchingDlnaDevice(
-        candidates: List<TvDevice.Dlna>,
-        targetName: String?,
-    ): TvDevice.Dlna? {
-        if (candidates.isEmpty()) return null
-        if (!targetName.isNullOrBlank()) {
-            val norm = targetName.trim().lowercase()
-            candidates.firstOrNull {
-                val n = it.name.trim().lowercase()
-                n == norm || n.contains(norm) || norm.contains(n)
-            }?.let { return it }
-        }
-        return candidates.singleOrNull()
-    }
-
-    private fun fallbackChromecastToDlna(): Boolean {
-        val ctx = appContext ?: return false
-        val req = lastCastRequest ?: return false
-        val castName = getConnectedDeviceName(ctx) ?: pendingChromecastRouteName
-
-        val immediateMatch = findMatchingDlnaDevice(lastDlnaDevices, castName)
-        if (immediateMatch != null) {
-            switchChromecastToDlnaAndPlay(ctx, immediateMatch, req)
-            return true
-        }
-
-        scope.launch {
-            val discovered = DlnaCastEngine.discoverDevices(ctx, timeoutMs = 1600).map { TvDevice.Dlna(it) }
-            if (discovered.isNotEmpty()) {
-                lastDlnaDevices = discovered
-            }
-            val match = findMatchingDlnaDevice(discovered, castName)
-            if (match != null) {
-                switchChromecastToDlnaAndPlay(ctx, match, req)
-            } else {
-                main {
-                    showToast(
-                        "Chromecast could not play this format. Enable DLNA / Media Renderer on your TV.",
-                        Toast.LENGTH_LONG
-                    )
-                }
-            }
+            if (!ok) reportUnplayable(ctx, R.string.cast_error_no_more_sources)
         }
         return true
     }
 
     /**
-     * Picks the best DLNA target for a local file the Chromecast cannot decode: the active DLNA
-     * device, a scanned device matching the Chromecast's room/name, or the last renderer that
-     * actually played. Returns false when no renderer is known, so the caller can explain why.
+     * Ends a failed load with one message instead of leaving the picker spinning. Returns true so
+     * [CastHelper] does not stack a second toast on top of it.
      */
-    private fun switchLocalCastToDlna(
-        ctx: Context,
-        req: PendingCastRequest,
-        reason: String?,
-    ): Boolean {
-        val active = _state.value.activeDevice as? TvDevice.Dlna
-        val castName = getConnectedDeviceName(ctx) ?: pendingChromecastRouteName
-        val scanned = findMatchingDlnaDevice(lastDlnaDevices, castName)
-        val remembered = CastDeviceMemory.lastDlna(ctx)?.toDevice()?.let {
-            TvDevice.Dlna(it, isRecent = true)
-        }
-        val target = active ?: scanned ?: remembered ?: return false
-        switchChromecastToDlnaAndPlay(ctx, target, req, reason)
+    private fun reportUnplayable(ctx: Context, messageRes: Int): Boolean {
+        val msg = ctx.getString(messageRes)
+        _state.update { it.copy(isBuffering = false, errorMessage = msg) }
+        main { showToast(msg, Toast.LENGTH_LONG) }
         return true
-    }
-
-    private fun switchChromecastToDlnaAndPlay(
-        ctx: Context,
-        dlna: TvDevice.Dlna,
-        req: PendingCastRequest,
-        reason: String? = null,
-    ) {
-        lastChromecastDisconnectAtMs = System.currentTimeMillis()
-        disconnectChromecastOnly(ctx)
-        _state.update {
-            it.copy(
-                activeDevice = dlna,
-                errorMessage = null,
-            )
-        }
-        startDlnaPolling()
-        main {
-            showToast(
-                reason ?: "Switched to Native TV Player (DLNA) on ${dlna.name}",
-                if (reason != null) Toast.LENGTH_LONG else Toast.LENGTH_SHORT,
-            )
-        }
-        startDlnaRequest(ctx, ctx, dlna.device, req.copy(openRemoteUi = true))
     }
 
     private suspend fun loadCapabilities(device: DlnaCastEngine.DlnaDevice): DlnaCapabilities.Profile? {
@@ -2097,7 +1947,7 @@ object TvCastManager {
                 if (dlna != null) {
                     startDlnaRequest(ctx, ctx, dlna, nextRequest)
                 } else {
-                    dispatchOrQueue(ctx, ctx, nextRequest)
+                    dispatchOrQueue(ctx, nextRequest)
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Next-episode auto-advance failed: ${e.message}")

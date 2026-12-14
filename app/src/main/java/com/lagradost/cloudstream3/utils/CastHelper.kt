@@ -258,7 +258,7 @@ object CastHelper {
                 val handledByFallback = onFailure?.invoke() == true
                 if (!handledByFallback) {
                     showToast(
-                        "Chromecast could not play this file. Try DLNA mode.",
+                        "Chromecast could not play this file. Try another source.",
                         Toast.LENGTH_LONG
                     )
                 }
@@ -344,7 +344,7 @@ object CastHelper {
                 val handledByFallback = onAllLinksFailed?.invoke() == true
                 if (!handledByFallback) {
                     showToast(
-                        "Chromecast could not play this format. Try DLNA mode or another source.",
+                        "Chromecast could not play this format. Try another source.",
                         Toast.LENGTH_LONG
                     )
                 }
@@ -430,7 +430,7 @@ object CastHelper {
                         val handledByFallback = onAllLinksFailed?.invoke() == true
                         if (!handledByFallback) {
                             showToast(
-                                "Chromecast could not play this format. Try DLNA mode or another source.",
+                                "Chromecast could not play this format. Try another source.",
                                 Toast.LENGTH_LONG
                             )
                         }
