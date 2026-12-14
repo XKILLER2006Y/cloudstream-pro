@@ -115,7 +115,7 @@ object TvCastPickerSheet {
                 if (connectedNameStr != null) {
                     connectedCard.isVisible = true
                     connectedName.text = activity.getString(R.string.cast_connected_to, connectedNameStr)
-                    connectedMode.text = "Google Cast • Built-in"
+                    connectedMode.text = activity.getString(R.string.cast_mode_built_in)
                     openRemoteBtn.isVisible = true
                 } else {
                     connectedCard.isVisible = false
