@@ -10,29 +10,22 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
-    # minSdk is 24 as of the feat/minsdk-24 change, so the AndroidX x/minSdk-24
-    # walls that used to be pinned here are gone: biometric, navigation, work and
-    # palette all moved to their API-24 releases in the same change. What remains
-    # is the pair that needs the *platform* wall cleared, not just the floor.
+    # Two walls were here and both are now cleared, so nothing is ignored for
+    # version reasons any more:
+    #
+    # - The x/minSdk-24 wall (biometric, navigation, work, palette) came down
+    #   when minSdk moved to 24.
+    # - The compileSdk 37.1 wall (coil 3.7, compose 1.13) came down the same way
+    #   any AGP 8.13+ project clears it: compileSdk { version = release(37) {
+    #   minorApiLevel = 1 } }. The earlier note here claimed the `shared` KMP
+    #   android target "cannot express 37.1" - that was wrong, and it was wrong
+    #   because only the `compileSdkMinor` shortcut was checked. The KMP target
+    #   exposes compileSdk as a CompileSdkSpec action, which takes minorApiLevel.
+    #   Coil 3.7.0 and Compose 1.13.0 both landed on feat/compose-113.
+    #
+    # What is left is genuinely not a version pin: instancio 4+ and Kotlin 2.5+
+    # fail for API/runtime reasons that a newer release does not fix.
     ignore:
-      # coil-compose 3.7.0 drags Compose foundation 1.13.0 in, so it needs the
-      # compileSdk 37.1 platform in addition to the 24 floor. `shared` is a KMP
-      # android target and cannot express 37.1 at all (compileSdkMinor exists
-      # only on CommonExtension), and `shared` pulls coil-compose through the
-      # compose bundle - so this cannot land on `app` alone. Blocked from 3.7
-      # up, so 3.6.x patches still arrive.
-      - dependency-name: "io.coil-kt.coil3*"
-        versions: [">=3.7.0"]
-      # Compose Multiplatform 1.13.0 needs compileSdk 37.1, which the `shared`
-      # KMP android target cannot express. Its minSdk 24 demand is no longer a
-      # blocker - that wall came down with minSdk 24 - but the platform wall
-      # stands, and #83 already proved the platform bump alone is not enough for
-      # the KMP target. Bound is 1.13.0-0, not 1.13.0: semver orders
-      # 1.13.0-rc01 *below* 1.13.0, so a ">=1.13.0" bound still lets every
-      # release candidate through and #21 was proposed against a known-broken SDK
-      # floor. Remove when `shared` can compile against 37.1.
-      - dependency-name: "org.jetbrains.compose*"
-        versions: [">=1.13.0-0"]
       # Instancio 4 is built for Java 17 and calls ServiceLoader.stream(),
       # which Android's ServiceLoader does not have: the serialization parity
       # test dies in provider loading before producing a single result.
@@ -52,8 +45,11 @@ updates:
           - "patch"
         # The toolchain does not move as a side effect of a patch sweep.
         # Bundled with 39 unrelated bumps it produced #8, which failed on AAR
-        # metadata - Compose 1.13.0 requires compileSdk 37.1 while the project
-        # compiles against 37.0 - and took every other safe bump down with it.
+        # metadata - Compose 1.13.0 required compileSdk 37.1 while the project
+        # compiled against 37.0 at the time - and took every other safe bump
+        # down with it. The platform is 37.1 now, but the rule stands: a bundler
+        # that can carry the toolchain drags a whole sweep down with one bad
+        # member.
         # These now arrive as their own PRs, behind a compile and a test run.
         # Semver "minor" is not safe for anything that moves the build platform
         # or the media3 runtime - Dependabot grouped AGP 9.1->9.5, BuildKonfig
