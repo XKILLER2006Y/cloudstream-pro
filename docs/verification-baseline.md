@@ -372,49 +372,52 @@ plugin minutes earlier on the same runner image. The marker POM is published
 a bare not-found with no cause chain as transient and rerun; do not unpin
 versions over it.
 
-## The minSdk 23 ceiling
+## The minSdk ceiling
 
-Six independent dependencies declare `minSdk 24` and are rejected by the
-manifest merger against this project's API 23:
+minSdk is **24** (Android 7.0), raised from 23 on `feat/minsdk-24`. The section
+below is kept because it is the record of *why* the raise happened and what is
+still gated on the platform rather than the floor.
 
-| Library | Version that declares 24 | Build |
+Four AndroidX artifacts had declared `minSdk 24` and were rejected by the
+manifest merger against API 23. All four moved to their API-24 releases in the
+same change, so none of them is pinned below the cutoff any more:
+
+| Library | Was | Now |
 | --- | --- | --- |
-| `androidx.biometric:biometric` | 1.4.0-rc01 | `uses-sdk:minSdkVersion 23 cannot be smaller than version 24` |
-| `androidx.navigation:navigation-runtime-android` | 2.10.2 | same |
-| `androidx.work:work-runtime-ktx` | 2.12.0 | same |
-| `androidx.palette:palette-ktx` | 1.1.0 | same |
-| `io.coil-kt.coil3:coil-compose-android` | 3.7.0 | same |
-| `org.jetbrains.compose.animation:animation-core-android` | 1.13.0 | same |
+| `androidx.biometric:biometric` | `1.4.0-alpha07` | `1.4.0` (stable) |
+| `androidx.navigation:navigation-runtime-android` | `2.9.8` | `2.10.2` |
+| `androidx.work:work-runtime-ktx` | `2.11.2` | `2.12.0` |
+| `androidx.palette:palette-ktx` | `1.0.0` | `1.1.0` |
 
-All six were found by the gate, one build at a time, not by guessing. Each is
-pinned below the cutoff and ignored from its first API-24 release up in
-`dependabot.yml`. The current biometric pin is `1.4.0-alpha07` - an alpha, by
-necessity. It is genuinely used (`BiometricAuthenticator`, app and account
-lock), so it cannot be dropped to escape the constraint.
+The biometric pin deserves a note: it was an alpha *by necessity*, because
+`1.4.0` stable declared minSdk 24 and this app shipped 23. It is genuinely used
+(`BiometricAuthenticator`, app and account lock), so it could not be dropped to
+escape the constraint. It is now on a stable release.
 
-The last two rows arrived together on #83 and are worth separating from the
-AndroidX four, because they carry a second, sharper constraint each:
+Two dependencies remain held, and the reason is no longer the floor:
 
-- Coil 3.7.0 also pulls Compose foundation 1.13.x, so it inherits the
-  `compileSdk 37.1` demand below. `3.6.3` is the pin, and `>=3.7.0` is ignored
-  so 3.6.x patches still arrive.
-- Compose Multiplatform 1.13.0 was tested rather than assumed. Setting
-  `compileSdkMinor = 1` cleared the AAR metadata check - the platform has no
-  wall - and 1.13.0 then failed the *manifest merger* on `minSdk 24`. Bumping
-  the platform alone therefore does not unblock it. That property exists only on
-  `CommonExtension` (`app`, `library`); the KMP android target (`shared`) cannot
-  express `37.1` at all, which is the second reason the platform bump was
-  reverted rather than landed. The ignore bound is `>=1.13.0-0`, not `>=1.13.0`,
-  because semver orders `1.13.0-rc01` *below* `1.13.0` and a non-prerelease
-  bound lets every release candidate through - which is exactly how a
-  known-broken SDK floor got proposed once already.
+| Library | Held at | Wall |
+| --- | --- | --- |
+| `io.coil-kt.coil3*` | `3.6.3` | pulls Compose foundation 1.13.x, which needs `compileSdk 37.1` |
+| `org.jetbrains.compose*` | `1.12.2` | 1.13.0 needs `compileSdk 37.1` |
 
-This is not a temporary pin. AndroidX is raising its floor library by library,
-and each new release of any AndroidX artifact may follow. Raising `minSdk` to
-24 would unblock all of it and drop Android 6.0. That is a product decision -
-this app is built for old phones and cheap TV boxes - so it has not been made
-here. When it is, remove the six `ignore` entries, raise the platform to 37.1
-for the KMP target's sake, and re-propose the pins.
+Both hinge on one fact: `shared` is a KMP android target, and `compileSdkMinor`
+exists only on `CommonExtension` (`app`, `library`) - a KMP android target
+cannot express `37.1` at all. `shared` pulls `coil-compose` through the compose
+bundle, so coil 3.7 cannot land on `app` alone. That is why #83's platform
+experiment cleared the AAR metadata check on `app` and still could not be
+landed: the KMP module has no way to make the same statement.
+
+Compose 1.13.0's minSdk 24 demand was the *other* wall, and it came down with
+this change - but the platform wall stands, so the ignore stays. The bound is
+`>=1.13.0-0`, not `>=1.13.0`, because semver orders `1.13.0-rc01` *below*
+`1.13.0` and a non-prerelease bound admits every release candidate.
+
+What this costs: Android 6.0 (API 23) devices. That was the trade - the
+project's own floor had been blocking four AndroidX majors and an alpha pin,
+and AndroidX is not going to stop raising the floor. When the KMP android target
+can express `compileSdkMinor`, or `shared` stops consuming the compose bundle,
+both remaining ignores come off and the platform moves to 37.1 in one step.
 
 ## Plugin ABI contract
 
