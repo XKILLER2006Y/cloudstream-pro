@@ -21,7 +21,11 @@ val javaTarget = JvmTarget.fromTarget(libs.versions.jvmTarget.get())
 
 android {
     namespace = "com.lagradost.cloudstream3.plugins.fixture"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()

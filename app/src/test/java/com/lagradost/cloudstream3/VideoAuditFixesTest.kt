@@ -25,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -469,7 +470,21 @@ class VideoAuditFixesTest {
     fun versionCatalog_upgradesCoil_forJvmSkikoCompatibility() {
         val libsToml = resolveProjectFile("gradle/libs.versions.toml").readText()
         assertFalse("libs.versions.toml must not pin coil strictly to 3.3.0", libsToml.contains("strictly = \"3.3.0\""))
-        assertTrue("libs.versions.toml must target coil 3.6.3 for Compose/Skiko 0.150.x alignment", libsToml.contains("coil = \"3.6.3\""))
+
+        // The intent is a floor, not one exact version: Coil 3.3.0 predates the
+        // Compose/Skiko alignment this project needs, and later 3.x releases are
+        // what carry it. Pinning the literal here broke the moment coil moved to
+        // 3.7.0 for Compose 1.13.0, which is the opposite of what the test is for.
+        val coil = Regex("""(?m)^coil\s*=\s*"([0-9]+)\.([0-9]+)\.([0-9]+)"""")
+            .find(libsToml)
+        assertNotNull("gradle/libs.versions.toml must declare a plain coil version", coil)
+        val (major, minor, patch) = coil!!.destructured
+        val atLeast636 = major.toInt() > 3 ||
+            (major.toInt() == 3 && (minor.toInt() > 6 || (minor.toInt() == 6 && patch.toInt() >= 3)))
+        assertTrue(
+            "coil must be at least 3.6.3 for Compose/Skiko alignment, found ${coil.value}",
+            atLeast636,
+        )
     }
 
     @Test

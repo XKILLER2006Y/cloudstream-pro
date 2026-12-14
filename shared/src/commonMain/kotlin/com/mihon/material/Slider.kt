@@ -3,7 +3,7 @@ package com.mihon.material
 import androidx.annotation.IntRange
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Slider
+import androidx.compose.material3.Slider as MaterialSlider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
@@ -42,13 +42,23 @@ fun Slider(
         )
     },
 ) {
-    Slider(
-        value = value.toFloat(),
+    // Material3 1.5 removed thumb/track from the value-based Slider overload and
+    // kept them only on the SliderState one, so the state is built here and kept
+    // in sync with `value` on every recomposition.
+    val state = remember(valueRange.first, valueRange.last, steps) {
+        SliderState(
+            value = value.toFloat(),
+            steps = steps,
+            trackRange = with(valueRange) { first.toFloat()..last.toFloat() },
+        )
+    }
+    state.value = value.toFloat()
+
+    MaterialSlider(
+        state = state,
         onValueChange = { onValueChange(it.roundToInt()) },
         modifier = modifier,
         enabled = enabled,
-        valueRange = with(valueRange) { first.toFloat()..last.toFloat() },
-        steps = steps,
         onValueChangeFinished = onValueChangeFinished,
         colors = colors,
         interactionSource = interactionSource,

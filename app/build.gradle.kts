@@ -123,7 +123,11 @@ android {
         }
     }
 
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+        }
+    }
 
     val gitCommitTimestamp = providers.exec {
         commandLine("git", "log", "-1", "--format=%ct")
