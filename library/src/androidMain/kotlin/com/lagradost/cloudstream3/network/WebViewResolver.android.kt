@@ -318,7 +318,7 @@ actual class WebViewResolver actual constructor(
                         request: WebResourceRequest?,
                         error: WebResourceError?
                     ) {
-                        if (request?.isForMainFrame == true && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                        if (request?.isForMainFrame == true) {
                             when (error?.errorCode) {
                                 ERROR_HOST_LOOKUP,
                                 ERROR_CONNECT,

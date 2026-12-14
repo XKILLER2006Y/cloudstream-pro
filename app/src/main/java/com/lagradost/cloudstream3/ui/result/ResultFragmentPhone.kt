@@ -7,7 +7,6 @@ import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
@@ -1360,11 +1359,7 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                             setSyncMaxEpisodes(it)
                         }
 
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                            resultSyncEpisodes.setProgress(watchedEpisodes * 1000, true)
-                        } else {
-                            resultSyncEpisodes.progress = watchedEpisodes * 1000
-                        }
+                        resultSyncEpisodes.setProgress(watchedEpisodes * 1000, true)
                         if (resultSyncCurrentEpisodes.text?.toString() != watchedEpisodes.toString()) {
                             isProgrammaticEpisodeUpdate = true
                             try {
