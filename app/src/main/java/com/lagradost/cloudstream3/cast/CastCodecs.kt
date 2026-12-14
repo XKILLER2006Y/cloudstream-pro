@@ -8,7 +8,7 @@ import com.lagradost.cloudstream3.utils.ExtractorLinkType
  *
  * The receiver documents MP4, WebM, MP3, AAC, FLAC, WAV, HLS and DASH. It does not play
  * Matroska, AVI, WMV, FLV or MPEG-PS. Rather than fail on the TV after a timeout, callers can
- * route those files to a DLNA renderer (whose decoder is the TV's own) or show a clear error.
+ * skip those files with a clear error instead of letting the receiver time out on them.
  *
  * Matching is tri-state so uncertainty never blocks a legitimate cast:
  *  - `true`  known to be in the receiver's container set
@@ -81,11 +81,4 @@ object CastCodecs {
         "mkv", "avi", "wmv", "flv", "mpg", "mpeg", "vob", "rmvb", "divx",
         "mp4", "m4v", "mov", "webm", "ts", "m3u8", "mpd",
     )
-
-    /**
-     * True only when the renderer explicitly published a video profile that excludes this MIME.
-     * A missing profile, or one with no video types, returns false so the cast is still tried.
-     */
-    fun dlnaRejects(profile: DlnaCapabilities.Profile?, mimeType: String?): Boolean =
-        DlnaCapabilities.supportFor(profile, mimeType) == false
 }

@@ -16,8 +16,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * Binds [R.layout.view_tv_cast_mini_controller] to [TvCastManager.state] so DLNA cast sessions
- * have the same mini-player bar & -10s/Play/+10s controls across MainActivity and Result pages.
+ * Binds [R.layout.view_tv_cast_mini_controller] to [TvCastManager.state] so a Cast session has the
+ * same mini-player bar & -10s/Play/+10s controls across MainActivity and the result pages.
  */
 object TvCastMiniControllerHelper {
     fun bind(
@@ -47,7 +47,7 @@ object TvCastMiniControllerHelper {
 
         return lifecycleOwner.lifecycleScope.launch {
             TvCastManager.state.collectLatest { ui ->
-                val show = ui.isDlnaConnected && ui.isMediaLoaded
+                val show = ui.activeDevice != null && ui.isMediaLoaded
                 rootView.isVisible = show
                 if (!show) return@collectLatest
 
@@ -56,7 +56,7 @@ object TvCastMiniControllerHelper {
                 subtitle.text = when {
                     !ui.errorMessage.isNullOrBlank() -> "Source error • Tap for options"
                     ui.isBuffering -> "Connecting • $devName"
-                    ui.durationMs > 0L -> "$devName • ${DlnaCastEngine.formatDlnaTime(ui.positionMs)} / ${DlnaCastEngine.formatDlnaTime(ui.durationMs)}"
+                    ui.durationMs > 0L -> "$devName • ${CastTimeFormat.format(ui.positionMs)} / ${CastTimeFormat.format(ui.durationMs)}"
                     !ui.isPlaying -> "Paused • $devName"
                     else -> activity.getString(R.string.cast_casting_to, devName)
                 }

@@ -6,6 +6,17 @@
 **Scope:** Google Cast sender (Default Media Receiver). DLNA stays as an automatic fallback, hidden behind Cast in the picker.
 **Reference device:** OnePlus 11R (Evolution Android 17) → Sony KD-65X80K (Google TV, Chromecast built-in).
 
+> **Amendment 2026-12-14 - DLNA is gone.** Two later changes remove the fallback this
+> document was written around. `feat(cast): make Google Cast the only casting route`
+> (#92) made the picker, the scan and the dispatch Cast-only and deleted the DLNA
+> fallback functions. `feat(cast): delete the DLNA engine` (#93) deleted
+> `DlnaCastEngine`, `DlnaCapabilities`, `CastAutoAdvance`, `TvDevice.Dlna`,
+> `isDlnaConnected`, the renderer capability probe and the transport polling. Read
+> every "DLNA" cell below as superseded history: the picker offers one device type, a
+> link that fails to load is followed by the next mirror up to
+> `CastMediaPolicy.MAX_ATTEMPTS` (6) and then a visible error, and the remote, the mini
+> controller and the notification drive `RemoteMediaClient` only.
+
 ---
 
 ## 1. Why

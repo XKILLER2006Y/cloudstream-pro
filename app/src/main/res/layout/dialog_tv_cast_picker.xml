@@ -107,7 +107,7 @@
                 android:maxLines="1"
                 android:textColor="#B3FFFFFF"
                 android:textSize="12sp"
-                tools:text="DLNA • Native TV Player" />
+                tools:text="Google Cast" />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton

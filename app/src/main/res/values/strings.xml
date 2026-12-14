@@ -1126,17 +1126,12 @@
     <string name="cast_disconnect">Disconnect</string>
     <string name="cast_no_devices_found">No TVs found on Wi-Fi yet.\nEnsure phone &amp; TV are on the same Wi-Fi, then tap refresh.</string>
     <string name="cast_start_failed">Could not start casting. Pick a TV and try again.</string>
-    <string name="cast_error_network">Phone and TV aren\'t reachable on this Wi-Fi. Put both on the same network and turn off VPN.</string>
-    <string name="cast_error_tv_rejected">The TV rejected the stream. Try another source.</string>
     <string name="cast_error_no_format">TV could not decode this mirror. Open Sources &amp; Subs and pick another.</string>
-    <string name="cast_error_timeout">TV took too long to start this mirror. Try another source.</string>
-    <string name="cast_error_frozen">TV says playing but shows no video. Switching to another mirror…</string>
     <string name="cast_error_no_more_sources">No more mirrors to try. Open Sources &amp; Subs and pick one manually.</string>
     <string name="cast_error_local_unreadable">Couldn\'t read this downloaded file. Check that it still exists in Downloads.</string>
     <string name="cast_error_local_playlist">This is an HLS/DASH playlist. Casting playlists from local storage isn\'t supported - download the video file itself or cast the online source.</string>
     <string name="cast_error_next_no_sources">Next episode has no playable source. Open the show and pick a source.</string>
     <string name="cast_error_local_unsupported">Chromecast can\'t play this format. Use an MP4 version or another source.</string>
-    <string name="cast_error_local_unsupported_tv">The TV reports it can\'t decode this file format. Try casting to a Chromecast or use an MP4 version.</string>
     <string name="cast_rewind_10">Rewind 10 seconds</string>
     <string name="cast_forward_10">Forward 10 seconds</string>
     <string name="cast_tv_remote_hint">You can also pause/play and seek directly using your TV remote.</string>

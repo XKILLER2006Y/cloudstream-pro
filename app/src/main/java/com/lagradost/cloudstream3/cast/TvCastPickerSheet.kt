@@ -97,7 +97,7 @@ object TvCastPickerSheet {
             dialog.dismissSafe(activity)
         }
 
-        // A TV with no DLNA/Chromecast can still open the LAN page in its own browser, so the
+        // A TV with no Cast support can still open the LAN page in its own browser, so the
         // caller supplies the stream registration; without one the row stays hidden.
         browserBtn.isVisible = onBrowserPlay != null
         browserBtn.setOnClickListener {

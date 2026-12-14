@@ -52,7 +52,7 @@ import java.util.concurrent.ThreadPoolExecutor
  * Bridges CloudStream [ExtractorLink] streams (which often require custom Referer, User-Agent,
  * cookies, or redirect resolution and lack CORS / DLNA headers) to smart TVs on the same Wi-Fi:
  * - Full HTTP `Range` (`206 Partial Content`, `Accept-Ranges: bytes`) for `-10s/+10s` seeking & resume
- * - `HEAD` and `OPTIONS` support for DLNA renderers & media probes
+ * - `HEAD` and `OPTIONS` support for TV players & media probes
  * - `Access-Control-Allow-Origin: *` + `Access-Control-Allow-Private-Network: true`
  * - `transferMode.dlna.org: Streaming` + `contentFeatures.dlna.org` for Sony/Samsung/LG TVs
  * - On-the-fly HLS (`.m3u8`) playlist & key URI rewriting
@@ -1174,7 +1174,7 @@ object CastProxyServer {
             }
         }
 
-        // DLNA renderers probe with HEAD before playback. Many CDNs reject HEAD (403/405/501)
+        // TVs probe with HEAD before playback. Many CDNs reject HEAD (403/405/501)
         // or answer it without Content-Length, which makes TVs abort immediately.
         // Synthesize a stable 200 response with the exact total length via GET Range: bytes=0-0.
         var headTotalLength = -1L

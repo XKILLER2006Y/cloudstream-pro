@@ -15,7 +15,7 @@ internal object CastLoadStatus {
     /**
      * CANCELED, INTERRUPTED and REPLACED mean a newer request already owns the session; retrying
      * them would fight that request. Every other non-success code is a real load failure that
-     * must trigger mirror fallback or DLNA handoff.
+     * must trigger the mirror fallback.
      */
     fun isFailure(statusCode: Int): Boolean = when (statusCode) {
         SUCCESS,

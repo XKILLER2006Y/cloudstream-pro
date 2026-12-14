@@ -12,8 +12,12 @@ data class CastLoadPlan(
  */
 object CastMediaPolicy {
     const val LOAD_TIMEOUT_MS = 12_000L
-    private const val ATTEMPTS_WITH_DLNA = 4
-    private const val ATTEMPTS_WITHOUT_DLNA = 6
+
+    /**
+     * Every mirror in the list is worth one attempt: there is no second protocol to hand off to,
+     * so stopping early only loses sources that would have played.
+     */
+    const val MAX_ATTEMPTS = 6
 
     /**
      * The Default Media Receiver requires CORS on the media stream as well as every track, so the
@@ -31,12 +35,8 @@ object CastMediaPolicy {
         if (isLive) CastStreamType.LIVE else CastStreamType.BUFFERED
 
     /**
-     * With a DLNA renderer waiting, Cast gets four mirrors before the handoff. Without one, every
-     * mirror is worth a try instead of stopping at the old two-link limit.
+     * One load plan for a Cast load: the stream type plus the track ids to activate.
      */
-    fun maxAttempts(hasDlnaFallback: Boolean): Int =
-        if (hasDlnaFallback) ATTEMPTS_WITH_DLNA else ATTEMPTS_WITHOUT_DLNA
-
     fun loadPlan(trackPlan: CastTrackPlan, isLive: Boolean): CastLoadPlan =
         CastLoadPlan(
             streamType = streamType(isLive),

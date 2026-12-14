@@ -12,34 +12,29 @@ import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
-import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
-import org.w3c.dom.Element
 import java.io.ByteArrayOutputStream
 import java.net.InetSocketAddress
-import java.util.Collections
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * End-to-end protocol simulations for the cast stack.
  *
- * These tests run the production [CastProxyServer] and [DlnaCastEngine] code against a fake
- * HTTP CDN and a fake DLNA MediaRenderer on loopback, so the exact wire behavior a real TV
+ * These tests run the production [CastProxyServer] code against a fake
+ * HTTP CDN on loopback, so the exact wire behavior a real receiver
  * sees (HTTP range handling, HEAD probing, HLS rewriting, SOAP AVTransport) is verified
  * without needing a phone or a TV.
  */
@@ -419,26 +414,6 @@ class CastProtocolSimulationTest {
         assertEquals("${upstream.baseUrl}/fresh.mp4", entry.resolvedUrl)
     }
 
-    @Test
-    fun `SSDP LOCATION parsing is case insensitive and ignores missing headers`() {
-        val response = "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\nlocation: http://192.168.1.5:52323/dmr.xml\r\nST: upnp:rootdevice\r\n\r\n"
-        assertEquals(
-            "http://192.168.1.5:52323/dmr.xml",
-            DlnaCastEngine.extractHeader(response, "LOCATION")
-        )
-        assertNull(DlnaCastEngine.extractHeader("HTTP/1.1 200 OK\r\nST: upnp:rootdevice\r\n\r\n", "LOCATION"))
-        assertEquals(
-            "http://192.168.1.6/desc.xml",
-            DlnaCastEngine.extractHeader(
-                "HTTP/1.1 200 OK\nLOCATION: http://192.168.1.6/desc.xml\n\n",
-                "LOCATION"
-            )
-        )
-    }
-
-    // ---------------------------------------------------------------------------------------
-    // Proxy: HLS and subtitles
-    // ---------------------------------------------------------------------------------------
 
     @Test
     fun `HLS master is rewritten and every rewritten route resolves back through the proxy`() {
@@ -718,7 +693,7 @@ class CastProtocolSimulationTest {
     }
 
     @Test
-    fun `WebVTT subtitle is converted to numbered SRT for DLNA TVs`() {
+    fun `WebVTT subtitle is converted to numbered SRT where SRT is required`() {
         val upstream = FakeServer { exchange ->
             exchange.respondText(
                 200,
@@ -756,263 +731,8 @@ class CastProtocolSimulationTest {
         assertEquals("true", response.header("Access-Control-Allow-Private-Network"))
     }
 
-    // ---------------------------------------------------------------------------------------
-    // DLNA engine: SOAP AVTransport against a fake renderer
-    // ---------------------------------------------------------------------------------------
 
-    @Test
-    fun `SetAVTransportURI escapes URLs and metadata into valid SOAP XML`() {
-        val captured = Collections.synchronizedList(mutableListOf<CapturedRequest>())
-        val renderer = soapRenderer(captured)
-        closeables += renderer
-        val device = testDevice(renderer)
 
-        val mediaUrl = "http://192.168.1.20:8123/stream/abc123/video.mkv?x=1&y=2"
-        val result = runBlocking {
-            DlnaCastEngine.setAvTransportUri(
-                device = device,
-                mediaUrl = mediaUrl,
-                title = "Tom & Jerry <4K> \"cut\"",
-                mimeType = "video/x-matroska",
-                subtitleUrl = "http://192.168.1.20:8123/sub/abc123/0.srt",
-                supportsRange = true,
-            )
-        }
-        assertTrue(result.isSuccess)
-        assertEquals(1, captured.size)
-        val request = captured.first()
-        assertEquals(
-            "\"urn:schemas-upnp-org:service:AVTransport:1#SetAVTransportURI\"",
-            request.soapAction
-        )
-        assertTrue(request.body.contains("SetAVTransportURI"))
-
-        val soapDoc = parseXml(request.body)
-        val currentUri = textOf(soapDoc, "CurrentURI")
-        assertEquals(mediaUrl, currentUri)
-
-        val metadataText = textOf(soapDoc, "CurrentURIMetaData")
-        assertTrue(metadataText.startsWith("<DIDL-Lite"))
-        val didlDoc = parseXml(metadataText)
-        assertEquals("Tom & Jerry <4K> \"cut\"", textOf(didlDoc, "dc:title"))
-        val resNode = didlDoc.getElementsByTagName("res").item(0) as Element
-        assertEquals(mediaUrl, resNode.textContent)
-        assertTrue(resNode.getAttribute("protocolInfo").contains("DLNA.ORG_OP=01"))
-        assertEquals(2, didlDoc.getElementsByTagName("res").length)
-    }
-
-    @Test
-    fun `SetAVTransportURI retries with bare metadata when the renderer rejects DIDL`() {
-        val captured = Collections.synchronizedList(mutableListOf<CapturedRequest>())
-        var rejectFirst = true
-        val renderer = FakeServer { exchange ->
-            val body = exchange.readBodyText()
-            captured += CapturedRequest(
-                exchange.requestHeaders.getFirst("SOAPACTION").orEmpty(),
-                body
-            )
-            if (rejectFirst) {
-                rejectFirst = false
-                exchange.respondText(500, "UPnP error 714")
-            } else {
-                exchange.respondText(200, soapEnvelope("SetAVTransportURI"))
-            }
-        }
-        closeables += renderer
-
-        val result = runBlocking {
-            DlnaCastEngine.setAvTransportUri(
-                device = testDevice(renderer),
-                mediaUrl = "http://192.168.1.20:8123/stream/abc/video.mp4",
-                title = "Movie",
-                mimeType = "video/mp4",
-            )
-        }
-        assertTrue(result.isSuccess)
-        assertEquals(2, captured.size)
-        val fallbackDoc = parseXml(captured[1].body)
-        assertEquals("", textOf(fallbackDoc, "CurrentURIMetaData"))
-    }
-
-    @Test
-    fun `Play Seek volume and transport info speak correct SOAP actions`() {
-        val captured = Collections.synchronizedList(mutableListOf<CapturedRequest>())
-        val renderer = FakeServer { exchange ->
-            val body = exchange.readBodyText()
-            val action = exchange.requestHeaders.getFirst("SOAPACTION").orEmpty()
-            captured += CapturedRequest(action, body)
-            val response = when {
-                action.contains("#GetTransportInfo") -> soapEnvelope(
-                    "GetTransportInfoResponse",
-                    "<CurrentTransportState>PLAYING</CurrentTransportState>" +
-                        "<CurrentTransportStatus>OK</CurrentTransportStatus>"
-                )
-                action.contains("#GetPositionInfo") -> soapEnvelope(
-                    "GetPositionInfoResponse",
-                    "<RelTime>00:01:23</RelTime>" +
-                        "<TrackDuration>01:52:09</TrackDuration>" +
-                        "<TrackURI>http://192.168.1.20:8123/stream/x/video.mkv</TrackURI>"
-                )
-                action.contains("#GetVolume") -> soapEnvelope(
-                    "GetVolumeResponse",
-                    "<CurrentVolume>42</CurrentVolume>"
-                )
-                else -> soapEnvelope(action.substringAfter('#').substringBefore('"'), "<Result>OK</Result>")
-            }
-            exchange.respondText(200, response)
-        }
-        closeables += renderer
-        val device = testDevice(renderer)
-
-        runBlocking {
-            assertTrue(DlnaCastEngine.play(device).isSuccess)
-            assertTrue(DlnaCastEngine.seek(device, 10_000L).isSuccess)
-            val info = DlnaCastEngine.getTransportInfo(device)
-            assertEquals("PLAYING", info?.state)
-            assertEquals("OK", info?.status)
-            val pos = DlnaCastEngine.getPositionInfo(device)
-            assertEquals(83_000L, pos?.positionMs)
-            assertEquals(6_729_000L, pos?.durationMs)
-            assertEquals(42, DlnaCastEngine.getVolume(device))
-            assertTrue(DlnaCastEngine.setVolume(device, 150).isSuccess)
-        }
-
-        assertTrue(captured.any { it.body.contains("<Speed>1</Speed>") })
-        assertTrue(captured.any { it.body.contains("<Target>00:00:10</Target>") })
-        assertTrue(captured.any { it.body.contains("<DesiredVolume>100</DesiredVolume>") })
-    }
-
-    @Test
-    fun `renderer without RenderingControl fails volume gracefully`() {
-        val renderer = FakeServer { exchange -> exchange.respondText(200, soapEnvelope("GetVolume")) }
-        closeables += renderer
-        val device = testDevice(renderer).copy(renderingControlUrl = null)
-
-        val info = runBlocking { DlnaCastEngine.getVolume(device) }
-        assertNull(info)
-        val set = runBlocking { DlnaCastEngine.setVolume(device, 30) }
-        assertFalse(set.isSuccess)
-    }
-
-    // ---------------------------------------------------------------------------------------
-    // Pure parsers and edge cases
-    // ---------------------------------------------------------------------------------------
-
-    @Test
-    fun `parseDeviceXml handles URLBase absolute and relative control paths`() {
-        val withBase = DlnaCastEngine.parseDeviceXml(
-            "http://192.168.1.50:4000/desc.xml",
-            """
-                <root>
-                  <URLBase>http://192.168.1.50:9999/upnp</URLBase>
-                  <device>
-                    <friendlyName>Base TV</friendlyName>
-                    <UDN>uuid:base</UDN>
-                    <serviceList>
-                      <service>
-                        <serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
-                        <controlURL>control/AVT</controlURL>
-                      </service>
-                    </serviceList>
-                  </device>
-                </root>
-            """.trimIndent()
-        )
-        assertNotNull(withBase)
-        assertEquals("http://192.168.1.50:9999/upnp/control/AVT", withBase!!.avTransportControlUrl)
-        assertEquals("Base TV", withBase.friendlyName)
-
-        val absolute = DlnaCastEngine.parseDeviceXml(
-            "http://192.168.1.50:4000/desc.xml",
-            """
-                <root><device>
-                  <friendlyName>Absolute</friendlyName>
-                  <UDN>uuid:abs</UDN>
-                  <serviceList><service>
-                    <serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
-                    <controlURL>http://10.0.0.9:5555/avt</controlURL>
-                  </service></serviceList>
-                </device></root>
-            """.trimIndent()
-        )
-        assertEquals("http://10.0.0.9:5555/avt", absolute!!.avTransportControlUrl)
-    }
-
-    @Test
-    fun `parseDeviceXml falls back to model then host and rejects malformed documents`() {
-        val modelFallback = DlnaCastEngine.parseDeviceXml(
-            "http://192.168.1.77:1234/desc.xml",
-            """
-                <root><device>
-                  <modelName>X90J</modelName>
-                  <UDN>uuid:model</UDN>
-                  <serviceList><service>
-                    <serviceType>AVTransport</serviceType>
-                    <controlURL>/ctl</controlURL>
-                  </service></serviceList>
-                </device></root>
-            """.trimIndent()
-        )
-        assertEquals("X90J", modelFallback!!.friendlyName)
-        assertEquals("http://192.168.1.77:1234/ctl", modelFallback.avTransportControlUrl)
-
-        val hostFallback = DlnaCastEngine.parseDeviceXml(
-            "http://192.168.1.88:1234/desc.xml",
-            """
-                <root><device>
-                  <UDN>uuid:host</UDN>
-                  <serviceList><service>
-                    <serviceType>AVTransport</serviceType>
-                    <controlURL>/ctl</controlURL>
-                  </service></serviceList>
-                </device></root>
-            """.trimIndent()
-        )
-        assertEquals("192.168.1.88", hostFallback!!.friendlyName)
-
-        assertNull(
-            DlnaCastEngine.parseDeviceXml(
-                "http://192.168.1.1/desc.xml",
-                "<root><device><friendlyName>broken"
-            )
-        )
-        assertNull(
-            DlnaCastEngine.parseDeviceXml(
-                "http://192.168.1.1/desc.xml",
-                "<root/>"
-            )
-        )
-    }
-
-    @Test
-    fun `resolveUrl handles ports paths queries and missing trailing slashes`() {
-        assertEquals(
-            "http://10.0.0.2:1234/a/b",
-            DlnaCastEngine.resolveUrl("http://10.0.0.2:1234/a/", "b")
-        )
-        assertEquals(
-            "http://10.0.0.2:1234/ctl?x=1",
-            DlnaCastEngine.resolveUrl("http://10.0.0.2:1234", "/ctl?x=1")
-        )
-        assertEquals(
-            "http://10.0.0.2:1234/upnp/control",
-            DlnaCastEngine.resolveUrl("http://10.0.0.2:1234/desc.xml", "upnp/control")
-        )
-    }
-
-    @Test
-    fun `DLNA time parsing tolerates renderer quirks`() {
-        assertEquals(0L, DlnaCastEngine.parseDlnaTimeMs(null))
-        assertEquals(0L, DlnaCastEngine.parseDlnaTimeMs(""))
-        assertEquals(0L, DlnaCastEngine.parseDlnaTimeMs("NOT_IMPLEMENTED"))
-        assertEquals(0L, DlnaCastEngine.parseDlnaTimeMs("00:00:00"))
-        assertEquals(3_723_000L, DlnaCastEngine.parseDlnaTimeMs("01:02:03"))
-        assertEquals(3_723_000L, DlnaCastEngine.parseDlnaTimeMs("1:2:3"))
-        assertEquals(3_723_000L, DlnaCastEngine.parseDlnaTimeMs("01:02:03.999"))
-        assertEquals(360_000_000L, DlnaCastEngine.parseDlnaTimeMs("100:00:00"))
-        assertEquals("01:02:03", DlnaCastEngine.formatDlnaTime(3_723_999L))
-        assertEquals("00:00:00", DlnaCastEngine.formatDlnaTime(-50L))
-    }
 
     @Test
     fun `container sniffing rejects short or unrelated byte sequences`() {
@@ -1045,209 +765,13 @@ class CastProtocolSimulationTest {
     // Capability awareness and remembered devices
     // ---------------------------------------------------------------------------------------
 
-    @Test
-    fun `sink protocol info becomes a capability profile`() {
-        val profile = DlnaCapabilities.parseSinkProtocolInfo(
-            "http-get:*:video/mp4:DLNA.ORG_PN=AVC_MP4_HP_HD_AAC," +
-                "http-get:*:video/x-matroska:*," +
-                "http-get:*:audio/mpeg:*," +
-                "http-get:*:video/mp2t:*"
-        )
-        assertNotNull(profile)
-        assertEquals(true, DlnaCapabilities.supportFor(profile, "video/mp4"))
-        assertEquals(true, DlnaCapabilities.supportFor(profile, "video/x-matroska; codecs=hvc1"))
-        assertEquals(true, DlnaCapabilities.supportFor(profile, "video/mp2t"))
-        assertEquals(false, DlnaCapabilities.supportFor(profile, "video/quicktime"))
-        assertEquals(2, DlnaCapabilities.supportRank(profile, "video/mp4"))
-        assertEquals(0, DlnaCapabilities.supportRank(profile, "video/quicktime"))
-    }
 
-    @Test
-    fun `capability matching handles wildcards unknown and empty lists`() {
-        val wildcard = DlnaCapabilities.parseSinkProtocolInfo("http-get:*:*:*")
-        assertEquals(true, DlnaCapabilities.supportFor(wildcard, "video/hevc"))
 
-        val audioOnly = DlnaCapabilities.parseSinkProtocolInfo("http-get:*:audio/mpeg:*")
-        assertNotNull(audioOnly)
-        assertEquals(null, DlnaCapabilities.supportFor(audioOnly, "video/mp4"))
-        assertEquals(false, DlnaCapabilities.supportFor(audioOnly, "audio/flac"))
 
-        assertNull(DlnaCapabilities.parseSinkProtocolInfo(null))
-        assertNull(DlnaCapabilities.parseSinkProtocolInfo(""))
-        assertNull(DlnaCapabilities.parseSinkProtocolInfo("not,a,valid,list"))
-        assertNull(DlnaCapabilities.supportFor(null, "video/mp4"))
-        assertNull(DlnaCapabilities.supportFor(wildcard, null))
-    }
 
-    @Test
-    fun `renderer protocol info is fetched over ConnectionManager SOAP`() {
-        val renderer = FakeServer { exchange ->
-            val action = exchange.requestHeaders.getFirst("SOAPACTION").orEmpty()
-            if (action.contains("GetProtocolInfo")) {
-                exchange.respondText(
-                    200,
-                    soapEnvelope(
-                        "GetProtocolInfo",
-                        "<SourceProtocolInfo></SourceProtocolInfo>" +
-                            "<SinkProtocolInfo>http-get:*:video/mp4:*,http-get:*:video/mp2t:*</SinkProtocolInfo>"
-                    )
-                )
-            } else {
-                exchange.respondText(200, soapEnvelope(action.substringAfterLast('#')))
-            }
-        }
-        closeables += renderer
-        val device = testDevice(renderer)
 
-        val csv = runBlocking { DlnaCastEngine.getSinkProtocolInfo(device) }
-        assertNotNull(csv)
-        val profile = DlnaCapabilities.parseSinkProtocolInfo(csv)
-        assertEquals(true, DlnaCapabilities.supportFor(profile, "video/mp4"))
-        assertEquals(false, DlnaCapabilities.supportFor(profile, "video/x-matroska"))
-    }
 
-    @Test
-    fun `remembered device round trips through the storage codec`() {
-        val remembered = CastDeviceMemory.RememberedDlna(
-            udn = "uuid:living-room",
-            name = "Living Room TV",
-            manufacturer = "Sony",
-            modelName = "KD-55X90J",
-            locationUrl = "http://192.168.1.40:52323/dmr.xml",
-            host = "192.168.1.40",
-            avTransportUrl = "http://192.168.1.40:52323/AVTransport",
-            renderingControlUrl = "http://192.168.1.40:52323/RenderingControl",
-            connectionManagerUrl = "http://192.168.1.40:52323/ConnectionManager",
-            lastUsedAtMs = 1234L,
-        )
-        val decoded = CastDeviceMemory.decode(CastDeviceMemory.encode(remembered))
-        assertEquals(remembered, decoded)
 
-        val device = decoded!!.toDevice()
-        assertEquals("Living Room TV", device.friendlyName)
-        assertEquals("http://192.168.1.40:52323/AVTransport", device.avTransportControlUrl)
-        assertEquals("http://192.168.1.40:52323/ConnectionManager", device.connectionManagerControlUrl)
-
-        assertNull(CastDeviceMemory.decode(null))
-        assertNull(CastDeviceMemory.decode("not json"))
-        assertNull(CastDeviceMemory.decode(""))
-    }
-
-    @Test
-    fun `parseDeviceXml resolves the ConnectionManager control url`() {
-        val device = DlnaCastEngine.parseDeviceXml(
-            "http://192.168.1.60:8080/desc.xml",
-            """
-                <root><device>
-                  <friendlyName>CM TV</friendlyName>
-                  <UDN>uuid:cm</UDN>
-                  <serviceList>
-                    <service>
-                      <serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
-                      <controlURL>/avt</controlURL>
-                    </service>
-                    <service>
-                      <serviceType>urn:schemas-upnp-org:service:ConnectionManager:1</serviceType>
-                      <controlURL>/cm</controlURL>
-                    </service>
-                  </serviceList>
-                </device></root>
-            """.trimIndent()
-        )
-        assertNotNull(device)
-        assertEquals("http://192.168.1.60:8080/cm", device!!.connectionManagerControlUrl)
-    }
-
-    @Test
-    fun `auto advance only fires on a real end of playback`() {
-        val duration = 24 * 60_000L
-        // The initial STOPPED while the TV is still probing must not advance.
-        assertFalse(
-            CastAutoAdvance.shouldAdvance(
-                "STOPPED", 0L, duration, 0L, hasPlayed = false, alreadyAdvanced = false
-            )
-        )
-        // Mid-episode stop (user pressed stop) must not advance.
-        assertFalse(
-            CastAutoAdvance.shouldAdvance(
-                "STOPPED", 12 * 60_000L, duration, 12 * 60_000L, hasPlayed = true, alreadyAdvanced = false
-            )
-        )
-        // Paused near the end is still a user action.
-        assertFalse(
-            CastAutoAdvance.shouldAdvance(
-                "PAUSED_PLAYBACK", duration - 1_000L, duration, duration - 2_000L, true, false
-            )
-        )
-        // Renderer reports STOPPED at the final position.
-        assertTrue(
-            CastAutoAdvance.shouldAdvance(
-                "STOPPED", duration - 1_000L, duration, duration - 3_000L, true, false
-            )
-        )
-        // Some renderers reset position to zero when stopping; the previous poll covers it.
-        assertTrue(
-            CastAutoAdvance.shouldAdvance(
-                "STOPPED", 0L, duration, duration - 2_000L, true, false
-            )
-        )
-        assertTrue(
-            CastAutoAdvance.shouldAdvance(
-                "NO_MEDIA_PRESENT", 0L, duration, duration - 2_000L, true, false
-            )
-        )
-        // Only once per load.
-        assertFalse(
-            CastAutoAdvance.shouldAdvance(
-                "STOPPED", duration, duration, duration, true, alreadyAdvanced = true
-            )
-        )
-        // Unknown duration cannot be classified as the end.
-        assertFalse(
-            CastAutoAdvance.shouldAdvance(
-                "STOPPED", 0L, 0L, 0L, true, false
-            )
-        )
-    }
-
-    @Test
-    fun `renderer that never stops is advanced once pinned at the end`() {
-        val duration = 24 * 60_000L
-        val end = duration - 500L
-        // A single pinned poll could be a buffer hiccup in the final seconds.
-        assertFalse(
-            CastAutoAdvance.shouldAdvance(
-                "PLAYING", end, duration, end, true, false, nearEndPlayingPolls = 1
-            )
-        )
-        assertTrue(
-            CastAutoAdvance.shouldAdvance(
-                "PLAYING", end, duration, end, true, false, nearEndPlayingPolls = 2
-            )
-        )
-        // Position still moving at the reported end (bad duration metadata) must not advance.
-        assertFalse(
-            CastAutoAdvance.shouldAdvance(
-                "PLAYING", end, duration, duration - 20_000L, true, false, nearEndPlayingPolls = 0
-            )
-        )
-        // A pause at the end is a user action.
-        assertFalse(
-            CastAutoAdvance.shouldAdvance(
-                "PAUSED_PLAYBACK", end, duration, end, true, false, nearEndPlayingPolls = 5
-            )
-        )
-    }
-
-    @Test
-    fun `next episode prefetch starts in the final stretch and only once`() {
-        val duration = 100_000L
-        assertFalse(CastAutoAdvance.shouldPrefetchNext(84_999L, duration, hasNext = true, alreadyAttempted = false))
-        assertTrue(CastAutoAdvance.shouldPrefetchNext(85_000L, duration, hasNext = true, alreadyAttempted = false))
-        assertFalse(CastAutoAdvance.shouldPrefetchNext(85_000L, duration, hasNext = false, alreadyAttempted = false))
-        assertFalse(CastAutoAdvance.shouldPrefetchNext(85_000L, duration, hasNext = true, alreadyAttempted = true))
-        assertFalse(CastAutoAdvance.shouldPrefetchNext(10_000L, 0L, hasNext = true, alreadyAttempted = false))
-    }
 
     @Test
     fun `chromecast codec preflight blocks known unsupported containers only`() {
@@ -1262,21 +786,6 @@ class CastProtocolSimulationTest {
         assertNull(CastCodecs.chromecastSupport("weird", null))
     }
 
-    @Test
-    fun `dlna local preflight rejects only an explicit mismatch`() {
-        val mp4Only = DlnaCapabilities.parseSinkProtocolInfo(
-            "http-get:*:video/mp4:*,http-get:*:audio/mpeg:*"
-        )
-        assertTrue(CastCodecs.dlnaRejects(mp4Only, "video/x-matroska"))
-        assertFalse(CastCodecs.dlnaRejects(mp4Only, "video/mp4"))
-        assertFalse(CastCodecs.dlnaRejects(null, "video/x-matroska"))
-        val wildcard = DlnaCapabilities.parseSinkProtocolInfo("http-get:*:*:*")
-        assertFalse(CastCodecs.dlnaRejects(wildcard, "video/x-matroska"))
-    }
-
-    // ---------------------------------------------------------------------------------------
-    // Fake world helpers
-    // ---------------------------------------------------------------------------------------
 
     private fun videoLink(url: String) = ExtractorLink(
         source = "test",
@@ -1321,56 +830,6 @@ class CastProtocolSimulationTest {
         parentId = 1,
         videoWatchState = VideoWatchState.None,
     )
-
-    private fun testDevice(renderer: FakeServer): DlnaCastEngine.DlnaDevice {
-        return DlnaCastEngine.DlnaDevice(
-            udn = "uuid:fake-renderer",
-            friendlyName = "Fake BRAVIA",
-            manufacturer = "Test",
-            modelName = "KD-TEST",
-            locationUrl = "${renderer.baseUrl}/description.xml",
-            host = "127.0.0.1",
-            avTransportControlUrl = "${renderer.baseUrl}/avt",
-            renderingControlUrl = "${renderer.baseUrl}/rc",
-            connectionManagerControlUrl = "${renderer.baseUrl}/cm",
-        )
-    }
-
-    private fun soapRenderer(captured: MutableList<CapturedRequest>): FakeServer {
-        return FakeServer { exchange ->
-            val body = exchange.readBodyText()
-            val action = exchange.requestHeaders.getFirst("SOAPACTION").orEmpty()
-            captured += CapturedRequest(action, body)
-            exchange.respondText(200, soapEnvelope("SetAVTransportURI"))
-        }
-    }
-
-    private fun soapEnvelope(action: String, inner: String = "<Result>OK</Result>"): String {
-        val cleanAction = action.substringAfterLast('#')
-        return """<?xml version="1.0" encoding="utf-8"?>
-            <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
-              <s:Body>
-                <u:${cleanAction}Response xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
-                  $inner
-                </u:${cleanAction}Response>
-              </s:Body>
-            </s:Envelope>""".trimIndent()
-    }
-
-    private data class CapturedRequest(val soapAction: String, val body: String)
-
-    private fun parseXml(xml: String): org.w3c.dom.Document {
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = false
-            isExpandEntityReferences = false
-        }
-        return factory.newDocumentBuilder().parse(xml.byteInputStream())
-    }
-
-    private fun textOf(doc: org.w3c.dom.Document, tag: String): String {
-        val nodes = doc.getElementsByTagName(tag)
-        return if (nodes.length > 0) nodes.item(0).textContent else ""
-    }
 
     private fun get(path: String, headers: Map<String, String> = emptyMap()) = request("GET", path, headers)
 
