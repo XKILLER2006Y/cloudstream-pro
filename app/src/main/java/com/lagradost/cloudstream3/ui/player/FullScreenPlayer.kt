@@ -214,8 +214,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         metadataShowRunnable?.let { metadataScrim.removeCallbacks(it) }
         metadataShowRunnable = null
 
-        val inPip = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N &&
-            activity?.isInPictureInPictureMode == true
+        val inPip = activity?.isInPictureInPictureMode == true
         if (inPip || !ctx.shouldShowPlayerMetadata()) {
             metadataScrim.isVisible = false
             metadataVisibilityToken++
@@ -241,8 +240,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 if (currentPlayerStatus != CSPlayerLoading.IsPaused) return@Runnable
                 /** We do not want to show the logo in the background when the user is within another screen */
                 if (isDialogOpen()) return@Runnable
-                val pipNow = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N &&
-                    activity?.isInPictureInPictureMode == true
+                val pipNow = activity?.isInPictureInPictureMode == true
                 if (pipNow) return@Runnable
 
                 metadataScrim.alpha = 0f

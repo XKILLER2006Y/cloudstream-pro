@@ -548,16 +548,17 @@ tagged unstable can move without tripping the gate.
 
 ## Lint: 0 errors, 0 warnings
 
-`NewApi = 0` was always the number that mattered: `minSdk 23` is clean and
-there are no hidden crash-on-old-Android call sites. The 309-warning backlog is
+`NewApi = 0` was always the number that mattered: the floor was clean at 23 and
+stayed clean when #89 raised it to 24, with no hidden crash-on-old-Android call
+sites. The 309-warning backlog is
 now closed, and closed in the only way that stays closed: every issue is either
 fixed or accepted with the reason written next to the setting that silences it.
 #77 took it 309 → 172, #78 172 → 110, and #79 closes it.
 
 | Disposition | Count | Recorded in |
 | --- | --- | --- |
-| Fixed in code or resources | 13 | listed below |
-| Informational | 45 | `app/build.gradle.kts`, `lint { informational += }` |
+| Fixed in code or resources | 24 | listed below; the last 11 in #94 |
+| Informational | 27 | `app/build.gradle.kts`, `lint { informational += }` |
 | Disabled | 44 | `app/build.gradle.kts`, `lint { disable += }` |
 | Suppressed at the call site | 8 | inline `@Suppress` / `tools:ignore`, with the reason |
 
@@ -567,27 +568,33 @@ part of the number the summary prints.
 
 ### Where it stands now
 
-The summary prints **0 errors, 11 warnings**, and none of them comes from the
-#77-#79 pass:
+The summary prints **0 errors, 0 warnings** on the #94 run, so the heading above
+is current rather than historical. The last 11 came from #89 raising `minSdk`
+23 -> 24 without deleting the guards that only existed to support 23:
 
-| Issue | Count | Cause |
+| Site | Kind | What was removed |
 | --- | --- | --- |
-| `ObsoleteSdkInt` | 11 | #89 moved `minSdk` 23 -> 24, so the `SDK_INT >= N` guards are dead |
+| `CommonActivity` (2), `DownloadQueueService`, `FullScreenPlayer` (2), `PlayerPipHelper`, `ResultFragmentPhone` | `ObsoleteSdkInt` x7 | `SDK_INT >= N` and `SDK_INT >= 24` comparisons whose taken branch is now the only branch |
+| `layout/settings_title_top.xml` | `ObsoleteSdkInt` x1 | `tools:targetApi="n"`, which only silenced lint on `@android:id/list_container` |
+| `drawable-v24` in `main`, `debug`, `prerelease` | `ObsoleteSdkInt` x3 | the qualifier can never be excluded at minSdk 24, so its content moved to `drawable/` and the flat pre-N `ic_launcher_foreground` it shadowed was deleted |
 
-The sites: `CommonActivity` (2), `DownloadQueueService`, `FullScreenPlayer` (2),
-`PlayerPipHelper`, `ResultFragmentPhone`, `layout/settings_title_top.xml` and the
-three `drawable-v24` folders. Removing them is dead-branch cleanup with no
-behavior change, so it is queued as its own pass instead of riding along with an
-engine deletion. #93 also cleared the one `SetTextI18n` the picker rewrite left
-behind by pointing it at `cast_mode_built_in`.
+A matching `SDK_INT >= M` guard in `library/WebViewResolver` was removed in the
+same pass. CI never lints `:library`, so it never appeared in the count, but
+`:library:compileAndroidMain` compiles it. `SetTextI18n` went in #93: the
+picker's `"Google Cast • Built-in"` literal is now `cast_mode_built_in`.
 
-### Informational: 45
+Nothing was silenced to get there. Every removal deleted a branch that could not
+be taken on API 24+, so no test asserted on one and the count stays at 564.
 
-`NewerVersionAvailable` (24), `GradleDependency` (20),
-`AndroidGradlePluginVersion` (1). Dependabot files these upgrades; the pins that
-must not move live in `.github/dependabot.yml`. The counts also vary run to run
-with Maven-metadata reachability - 294 and 310 warnings for identical code in
-#54 - so they are noise in a per-PR number.
+### Informational: 27
+
+The report still carries `GradleDependency` (15) and `NewerVersionAvailable`
+(12) at hint severity. Dependabot files those upgrades; the pins that must not
+move live in `.github/dependabot.yml`. At #79 the same split read
+`NewerVersionAvailable` 24 / `GradleDependency` 20 / `AndroidGradlePluginVersion`
+1, and the counts vary run to run with Maven-metadata reachability - 294 and 310
+warnings for identical code in #54 - which is why they were moved out of the
+warning count in the first place.
 
 ### Disabled: 44
 

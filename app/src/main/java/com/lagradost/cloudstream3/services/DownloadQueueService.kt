@@ -9,7 +9,6 @@ import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.os.Build.VERSION.SDK_INT
 import android.os.IBinder
 import android.util.Log
@@ -362,14 +361,7 @@ class DownloadQueueService : Service() {
                 }
                 networkCallback = callback
 
-                if (SDK_INT >= 24) {
-                    cm.registerDefaultNetworkCallback(callback)
-                } else {
-                    val request = NetworkRequest.Builder()
-                        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                        .build()
-                    cm.registerNetworkCallback(request, callback)
-                }
+                cm.registerDefaultNetworkCallback(callback)
             }
         } catch (e: Exception) {
             logError(e)

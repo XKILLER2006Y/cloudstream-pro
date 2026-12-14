@@ -225,9 +225,6 @@ object CommonActivity {
         Locale.setDefault(locale)
         config.setLocale(locale)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
-            context.createConfigurationContext(config)
-
         @Suppress("DEPRECATION")
         resources.updateConfiguration(
             config,
@@ -321,10 +318,8 @@ object CommonActivity {
                     enterPictureInPictureMode()
                 }
             } else {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    @Suppress("DEPRECATION")
-                    enterPictureInPictureMode()
-                }
+                @Suppress("DEPRECATION")
+                enterPictureInPictureMode()
             }
         } catch (e: Exception) {
             logError(e)

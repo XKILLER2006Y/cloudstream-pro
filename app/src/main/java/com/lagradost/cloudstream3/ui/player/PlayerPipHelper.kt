@@ -57,10 +57,8 @@ object PlayerPipHelper {
      * https://developer.android.com/guide/topics/ui/picture-in-picture
      * */
     private fun Context.hasPIPFeature(): Boolean =
-        // OS Support
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
-                // Might have the feature, but OS blocked due to power drain
-                this.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
+        // Might have the feature, but OS blocked due to power drain
+        this.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
                 // Might have been disabled by the user
                 this.hasPIPPermission()
 
