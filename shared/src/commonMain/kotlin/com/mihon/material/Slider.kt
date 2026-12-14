@@ -3,7 +3,7 @@ package com.mihon.material
 import androidx.annotation.IntRange
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Slider
+import androidx.compose.material3.Slider as MaterialSlider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
@@ -42,7 +42,7 @@ fun Slider(
         )
     },
 ) {
-    Slider(
+    MaterialSlider(
         value = value.toFloat(),
         onValueChange = { onValueChange(it.roundToInt()) },
         modifier = modifier,
