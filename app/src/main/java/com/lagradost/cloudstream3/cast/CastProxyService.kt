@@ -222,9 +222,9 @@ class CastProxyService : Service() {
             append(deviceLabel)
             if (ui.durationMs > 0L) {
                 append(" • ")
-                append(DlnaCastEngine.formatDlnaTime(ui.positionMs))
+                append(CastTimeFormat.format(ui.positionMs))
                 append(" / ")
-                append(DlnaCastEngine.formatDlnaTime(ui.durationMs))
+                append(CastTimeFormat.format(ui.durationMs))
             }
         }
 

@@ -166,7 +166,7 @@ object CastHelper {
                     false
                 }
             } catch (e: Exception) {
-                // A dropped Cast connection must still trigger mirror fallback / DLNA handoff.
+                // A dropped Cast connection must still trigger the mirror fallback.
                 Log.w("CastHelper", "Cast load threw: ${e.message}")
                 true
             }
@@ -288,7 +288,6 @@ object CastHelper {
         knownDurationMs: Long? = null,
         isCurrentAttempt: () -> Boolean = { true },
         onAllLinksFailed: (() -> Boolean)? = null,
-        hasDlnaFallback: Boolean = onAllLinksFailed != null,
     ): Boolean {
         try {
             if (this == null) return false
@@ -315,8 +314,8 @@ object CastHelper {
             if (index !in currentLinks.indices) return false
 
             // Matroska/AVI and friends have no decoder in the Default Media Receiver. Skip them
-            // before a load attempt, so a DLNA fallback happens in milliseconds, not after a
-            // receiver timeout.
+            // before a load attempt so the next mirror is tried in milliseconds, instead of after
+            // a receiver timeout.
             if (CastCodecs.linkSupport(currentLinks[index]) == false) {
                 val nextIndex = index + 1
                 if (nextIndex < currentLinks.size) {
@@ -336,7 +335,6 @@ object CastHelper {
                         selectedSubtitleIndex = selectedSubtitleIndex,
                         isLive = isLive,
                         knownDurationMs = knownDurationMs,
-                        hasDlnaFallback = hasDlnaFallback,
                         isCurrentAttempt = isCurrentAttempt,
                         onAllLinksFailed = onAllLinksFailed,
                     )
@@ -366,10 +364,9 @@ object CastHelper {
             )
 
             val nextAttempt = attemptCount + 1
-            // With DLNA ready, hand off after a few mirrors instead of stalling on every link.
-            // Without it, every mirror is worth a try.
+            // No second protocol to hand off to, so every mirror gets one try.
             val attemptCapReached =
-                nextAttempt >= CastMediaPolicy.maxAttempts(hasDlnaFallback = hasDlnaFallback)
+                nextAttempt >= CastMediaPolicy.MAX_ATTEMPTS
 
             val request = MediaLoadRequestData.Builder()
                 .setMediaInfo(payload.mediaInfo)
@@ -400,7 +397,6 @@ object CastHelper {
                         selectedSubtitleIndex = selectedSubtitleIndex,
                         isLive = isLive,
                         knownDurationMs = knownDurationMs,
-                        hasDlnaFallback = hasDlnaFallback,
                         isCurrentAttempt = isCurrentAttempt,
                         onAllLinksFailed = onAllLinksFailed,
                     )
@@ -421,7 +417,6 @@ object CastHelper {
                         selectedSubtitleIndex = selectedSubtitleIndex,
                         isLive = isLive,
                         knownDurationMs = knownDurationMs,
-                        hasDlnaFallback = hasDlnaFallback,
                         isCurrentAttempt = isCurrentAttempt,
                         onAllLinksFailed = onAllLinksFailed,
                     )

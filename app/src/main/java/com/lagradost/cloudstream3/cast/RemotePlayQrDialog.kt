@@ -27,7 +27,7 @@ import com.lagradost.cloudstream3.utils.UIHelper.toPx
 import qrcode.QRCode
 
 /**
- * QR hand-off for TVs without DLNA or Chromecast: the code opens the LAN proxy's `/play/<token>`
+ * QR hand-off for TVs without Chromecast built-in: the code opens the LAN proxy's `/play/<token>`
  * page in the TV's own browser, and that page plays the same stream the cast proxy serves.
  *
  * The QR is always dark-on-white regardless of theme. Inverted codes still scan on some phones,

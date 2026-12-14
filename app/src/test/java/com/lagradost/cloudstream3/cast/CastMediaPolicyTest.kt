@@ -23,9 +23,8 @@ class CastMediaPolicyTest {
     }
 
     @Test
-    fun `dlna fallback allows four attempts and no dlna allows six`() {
-        assertEquals(4, CastMediaPolicy.maxAttempts(hasDlnaFallback = true))
-        assertEquals(6, CastMediaPolicy.maxAttempts(hasDlnaFallback = false))
+    fun `every mirror gets one attempt because there is no handoff`() {
+        assertEquals(6, CastMediaPolicy.MAX_ATTEMPTS)
     }
 
     @Test

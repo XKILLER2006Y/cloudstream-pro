@@ -14,9 +14,8 @@ class CastOptionsProvider : OptionsProvider {
         val name = ControllerActivity::class.qualifiedName!!
 
         val mediaOptions = CastMediaOptions.Builder()
-            // The app runs its own foreground "TV Casting" notification with the same controls
-            // for both Cast and DLNA. Leaving the SDK notification enabled would show two
-            // notifications for one cast session.
+            // The app runs its own foreground "TV Casting" notification with the same controls.
+            // Leaving the SDK notification enabled would show two notifications for one session.
             .setNotificationOptions(null)
             .setExpandedControllerActivityClassName(name)
             .build()

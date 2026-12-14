@@ -11,7 +11,7 @@ import androidx.core.content.ContextCompat
 
 /**
  * Android 17 (API 37) gates local-network access behind a runtime permission once the app targets
- * 37. The cast proxy and DLNA discovery both need it, so it is requested from the user action that
+ * 37. The cast proxy needs it, so it is requested from the user action that
  * starts casting — before the first socket is opened.
  *
  * The permission string is used verbatim instead of `Manifest.permission.ACCESS_LOCAL_NETWORK`

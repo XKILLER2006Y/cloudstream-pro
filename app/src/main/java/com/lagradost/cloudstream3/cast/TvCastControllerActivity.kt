@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * Full-screen Remote Controller for DLNA Wi-Fi TV casting.
+ * Full-screen remote for the active Google Cast session.
  * Provides Play/Pause, -10s/+10s seek, live SeekBar synced with TV remote,
  * Source/Mirror switching, Subtitle switching, and TV Volume control.
  */
@@ -92,7 +92,7 @@ class TvCastControllerActivity : AppCompatActivity() {
         seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) {
-                    posView.text = DlnaCastEngine.formatDlnaTime(progress.toLong())
+                    posView.text = CastTimeFormat.format(progress.toLong())
                 }
             }
 
@@ -144,7 +144,7 @@ class TvCastControllerActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             TvCastManager.state.collectLatest { ui ->
-                if (!ui.isDlnaConnected && !ui.isMediaLoaded) {
+                if (!ui.isMediaLoaded) {
                     finish()
                     return@collectLatest
                 }
@@ -153,7 +153,7 @@ class TvCastControllerActivity : AppCompatActivity() {
                     R.string.cast_casting_to,
                     ui.activeDevice?.name ?: "TV"
                 )
-                protocolBadgeView.text = ui.activeDevice?.subtitle ?: "DLNA • Native TV Player"
+                protocolBadgeView.text = ui.activeDevice?.subtitle ?: "Google Cast"
                 titleView.text = ui.title
                 sourceLabelView.text = ui.subtitle
 
@@ -197,21 +197,18 @@ class TvCastControllerActivity : AppCompatActivity() {
                         seekBar.max = 100
                         seekBar.progress = 0
                     }
-                    posView.text = DlnaCastEngine.formatDlnaTime(pos)
+                    posView.text = CastTimeFormat.format(pos)
                 }
-                durView.text = if (dur > 0L) DlnaCastEngine.formatDlnaTime(dur) else "--:--:--"
+                durView.text = if (dur > 0L) CastTimeFormat.format(dur) else "--:--:--"
 
                 sourcesBtn.isVisible = ui.links.size > 1
                 subsBtn.isVisible = ui.subtitles.isNotEmpty()
                 nextBtn.isVisible = ui.hasNext
                 nextBtn.isEnabled = controlsReady
                 nextBtn.alpha = if (controlsReady) 1f else 0.45f
-                val dlnaVolume = (ui.activeDevice as? TvCastManager.TvDevice.Dlna)
-                    ?.device?.renderingControlUrl != null
-                // Matrix point 6 needs volume from the phone on the Chromecast path too; the
-                // manager already routes adjustVolume to setStreamVolume for Cast sessions.
-                val hasVolumeControl = dlnaVolume ||
-                    ui.activeDevice is TvCastManager.TvDevice.Chromecast
+                // adjustVolume routes to RemoteMediaClient.setStreamVolume, so the phone can
+                // change the receiver volume for as long as a Cast session is attached.
+                val hasVolumeControl = ui.activeDevice is TvCastManager.TvDevice.Chromecast
                 volDownBtn.isVisible = hasVolumeControl
                 volUpBtn.isVisible = hasVolumeControl
             }

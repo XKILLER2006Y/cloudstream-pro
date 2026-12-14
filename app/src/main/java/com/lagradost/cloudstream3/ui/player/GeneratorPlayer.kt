@@ -515,7 +515,6 @@ class GeneratorPlayer : FullScreenPlayer() {
     }
 
     private var cachedPlayerNotificationManager: PlayerNotificationManager? = null
-    private var mediaNotificationSuppressed = false
 
     /**
      * The underlying ExoPlayer handed over by [PlayerView] through [playerUpdated]. The fragment's
@@ -549,9 +548,6 @@ class GeneratorPlayer : FullScreenPlayer() {
 
         // setup the notification when starting the player
         if (player is ExoPlayer) {
-            // A DLNA cast is driving playback; the local media card would offer a Play button
-            // that starts phone audio competing with the TV.
-            if (mediaNotificationSuppressed) return
             val ctx = context ?: return
             getMediaNotification(ctx).apply {
                 setPlayer(player)
@@ -3542,14 +3538,9 @@ class GeneratorPlayer : FullScreenPlayer() {
             val localTitle = (currentMeta as? ExtractorUri)?.let { it.headerName ?: it.name }
                 ?: getString(R.string.downloaded_file)
 
-            // The DLNA remote controller is launched on top of this player in the same task.
-            // Finishing the player here removes the whole task (controller included) and drops
-            // the user on the launcher; keep the paused player underneath instead. Chromecast
-            // has no in-app controller, so closing the player is still correct there.
+            // The cast runs on the TV, so the phone player has nothing left to show.
             val afterCastStarted: () -> Unit = {
-                if (!com.lagradost.cloudstream3.cast.TvCastManager.isDlnaConnected()) {
-                    exitPlayer()
-                }
+                exitPlayer()
             }
 
             val triggerCast: () -> Unit = {
@@ -3608,7 +3599,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                 }
             }
 
-            // A TV with no DLNA/Chromecast can still play through its own browser via the LAN
+            // A TV with no Cast support can still play through its own browser via the LAN
             // page. Register the same stream the cast flow would use and hand off a QR code.
             val browserLocalUri = localUri?.takeIf { sortedLinks.isEmpty() }
             val browserLink = currentLink ?: sortedLinks.getOrNull(startIdx) ?: sortedLinks.firstOrNull()
@@ -3669,36 +3660,10 @@ class GeneratorPlayer : FullScreenPlayer() {
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
-            com.lagradost.cloudstream3.cast.TvCastManager.state.collectLatest { castState ->
+            com.lagradost.cloudstream3.cast.TvCastManager.state.collectLatest { _ ->
                 val connected = com.lagradost.cloudstream3.cast.TvCastManager.isAnyCastConnected(activity)
                 val icon = if (connected) R.drawable.ic_cast_connected_24 else R.drawable.ic_cast_24
                 playerBinding?.playerCastButton?.setImageResource(icon)
-
-                // A live DLNA cast owns playback. The player stays alive underneath so that
-                // Disconnect can hand control back, but its media notification would still offer
-                // a Play button that starts phone audio competing with the TV. Detach it while
-                // casting and rebuild it on disconnect.
-                val dlnaActive = castState.activeDevice is com.lagradost.cloudstream3.cast.TvCastManager.TvDevice.Dlna
-                if (dlnaActive != mediaNotificationSuppressed) {
-                    if (dlnaActive) {
-                        mediaNotificationSuppressed = true
-                        cachedPlayerNotificationManager?.setPlayer(null)
-                    } else {
-                        val ctx = context
-                        val underlying = attachedPlayer
-                        if (ctx != null && underlying is ExoPlayer) {
-                            mediaNotificationSuppressed = false
-                            // A detached PlayerNotificationManager does not reliably re-post, so
-                            // a fresh manager is built when the cast ends.
-                            cachedPlayerNotificationManager?.setPlayer(null)
-                            cachedPlayerNotificationManager = null
-                            getMediaNotification(ctx).apply {
-                                setPlayer(underlying)
-                                mMediaSession?.platformToken?.let { setMediaSessionToken(it) }
-                            }
-                        }
-                    }
-                }
             }
         }
 

@@ -42,7 +42,7 @@ push. Leave it alone.
 | --- | --- |
 | Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
 | Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compilePrereleaseDebugAndroidTestKotlin`, `:app:compileStableReleaseKotlin` |
-| Unit tests | `:app:testPrereleaseDebugUnitTest` (586) + `:library:jvmTest` (581) |
+| Unit tests | `:app:testPrereleaseDebugUnitTest` (564) + `:library:jvmTest` (581) |
 | Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
 | Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
 
@@ -261,6 +261,18 @@ subtitles `/sub` as WebVTT. DASH sources render a notice instead of a broken
 `<video>`. CI proves the markup and route builders only: no test opens a socket,
 no TV has scanned the code, and native HLS on Tizen/webOS plus D-pad focus in
 the picker remain device-only.
+
+Cast adds no renderer tests after #93: `DlnaCastEngine`, `DlnaCapabilities`,
+`CastAutoAdvance` and the renderer SOAP/polling tests are gone, so
+`CastProtocolSimulationTest` (29) covers the HTTP wire only - range handling,
+HEAD synthesis, HLS rewriting, subtitle conversion, DNS-rebinding guards and
+CORS - and `CastProxyUnitTest` (12) covers mime and container sniffing, session
+eviction and the proxy header budget; `CastMediaPolicyTest` (4) pins the
+six-mirror budget. That is 22 fewer app tests than #92. What the JVM cannot
+reach is the Cast session itself: MediaRouter discovery, `RemoteMediaClient`
+load and pre-queue need a receiver, so the device lane and the manual Sony
+checklist below are the only proof for them. The proxy is the part of the cast
+path with real wire coverage, which is why it stayed.
 
 Per-profile extension visibility adds 10 app tests:
 `ProfilePluginVisibilityTest` pins the path-to-file-name normalization (forward
@@ -552,6 +564,22 @@ fixed or accepted with the reason written next to the setting that silences it.
 The CI table counts `severity="Warning"` only, so informational issues are still
 in `lint-results-prereleaseDebug.xml` and in the HTML report - they are just not
 part of the number the summary prints.
+
+### Where it stands now
+
+The summary prints **0 errors, 11 warnings**, and none of them comes from the
+#77-#79 pass:
+
+| Issue | Count | Cause |
+| --- | --- | --- |
+| `ObsoleteSdkInt` | 11 | #89 moved `minSdk` 23 -> 24, so the `SDK_INT >= N` guards are dead |
+
+The sites: `CommonActivity` (2), `DownloadQueueService`, `FullScreenPlayer` (2),
+`PlayerPipHelper`, `ResultFragmentPhone`, `layout/settings_title_top.xml` and the
+three `drawable-v24` folders. Removing them is dead-branch cleanup with no
+behavior change, so it is queued as its own pass instead of riding along with an
+engine deletion. #93 also cleared the one `SetTextI18n` the picker rewrite left
+behind by pointing it at `cast_mode_built_in`.
 
 ### Informational: 45
 

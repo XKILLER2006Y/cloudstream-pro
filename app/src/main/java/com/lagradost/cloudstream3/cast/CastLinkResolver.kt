@@ -13,7 +13,7 @@ import com.lagradost.cloudstream3.utils.ExtractorLink
 /**
  * Resolves the mirrors for one episode the way the cast path needs them.
  *
- * Shared by the DLNA prefetch/auto-advance path and the Cast session monitor, so both protocols
+ * Shared by the next-episode path and the Cast session monitor, so both
  * pick the same sources for the same episode.
  */
 object CastLinkResolver {
