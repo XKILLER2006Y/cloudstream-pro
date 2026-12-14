@@ -372,6 +372,21 @@ plugin minutes earlier on the same runner image. The marker POM is published
 a bare not-found with no cause chain as transient and rerun; do not unpin
 versions over it.
 
+The same flake hit **dependency** resolution on `feat/compose-113`, and there the
+rerun was not enough: Central's CDN answered 404 for `compose 1.13.0` and
+`coil 3.7.0` twice while both `.module` and `.pom` returned 200 from a normal
+client. `settings.gradle.kts` now declares `https://plugins.gradle.org/m2` as a
+last dependency repository - it mirrors Maven Central, so a warm edge on either
+one is enough and nothing about what gets resolved changes. That is cheaper than
+retrying a build until a CDN warms up, and it does not weaken any check: there is
+no dependency verification metadata in this repo, and the same coordinates have
+to pass the same compile and test lanes either way.
+
+A bisect commit is the cheap way to tell a CDN problem from a code problem: with
+the compose bump reverted and the platform change kept, resolution passed and
+only a real compile error (`ExposedDropdownMenu`) remained. That one run said the
+mirror was needed and that the platform change was innocent.
+
 ## The minSdk ceiling
 
 minSdk is **24** (Android 7.0), raised from 23 on `feat/minsdk-24`. The section
@@ -394,30 +409,49 @@ The biometric pin deserves a note: it was an alpha *by necessity*, because
 (`BiometricAuthenticator`, app and account lock), so it could not be dropped to
 escape the constraint. It is now on a stable release.
 
-Two dependencies remain held, and the reason is no longer the floor:
+Two dependencies were held on a second wall, and that wall was **not real**:
 
-| Library | Held at | Wall |
+| Library | Was | Now |
 | --- | --- | --- |
-| `io.coil-kt.coil3*` | `3.6.3` | pulls Compose foundation 1.13.x, which needs `compileSdk 37.1` |
-| `org.jetbrains.compose*` | `1.12.2` | 1.13.0 needs `compileSdk 37.1` |
+| `io.coil-kt.coil3*` | `3.6.3` | `3.7.0` |
+| `org.jetbrains.compose*` | `1.12.2` | `1.13.0` |
+| `org.jetbrains.compose.material3:material3` | `1.12.0-alpha03` | `1.13.0` (stable) |
 
-Both hinge on one fact: `shared` is a KMP android target, and `compileSdkMinor`
-exists only on `CommonExtension` (`app`, `library`) - a KMP android target
-cannot express `37.1` at all. `shared` pulls `coil-compose` through the compose
-bundle, so coil 3.7 cannot land on `app` alone. That is why #83's platform
-experiment cleared the AAR metadata check on `app` and still could not be
-landed: the KMP module has no way to make the same statement.
+The record is worth keeping because the mistake was instructive. #83 concluded
+that the `shared` KMP android target could not express `compileSdk 37.1`,
+because `compileSdkMinor` exists only on `CommonExtension`. That was true and
+useless: it checked the wrong API. The KMP target exposes `compileSdk` as a
+**`CompileSdkSpec` action**, and `CompileSdkSpec.release(version) { }` takes a
+`CompileSdkReleaseSpec` carrying `minorApiLevel`. Both have existed since AGP
+8.13.0. So every module, KMP included, says:
 
-Compose 1.13.0's minSdk 24 demand was the *other* wall, and it came down with
-this change - but the platform wall stands, so the ignore stays. The bound is
-`>=1.13.0-0`, not `>=1.13.0`, because semver orders `1.13.0-rc01` *below*
-`1.13.0` and a non-prerelease bound admits every release candidate.
+```kotlin
+compileSdk {
+    version = release(libs.versions.compileSdk.get().toInt()) {
+        minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+    }
+}
+```
 
-What this costs: Android 6.0 (API 23) devices. That was the trade - the
-project's own floor had been blocking four AndroidX majors and an alpha pin,
-and AndroidX is not going to stop raising the floor. When the KMP android target
-can express `compileSdkMinor`, or `shared` stops consuming the compose bundle,
-both remaining ignores come off and the platform moves to 37.1 in one step.
+The platform is `37.1` via `compileSdkMinor = "1"` in the catalog. Nothing is
+ignored for version reasons any more - `dependabot.yml` keeps exactly two
+entries, instancio 4+ and Kotlin 2.5+, and both fail for API reasons a newer
+release does not fix.
+
+Two migrations rode along with Compose 1.13.0, both found by CI:
+
+- `ExposedDropdownMenu` stopped being a member of
+  `ExposedDropdownMenuBoxScope` and became a top-level extension, so it needs an
+  explicit import (`SettingsItems.kt`).
+- Material3 1.5 removed `thumb`/`track` from the **value-based** `Slider`
+  overload and kept them only on the `SliderState` one. `com.mihon.material.Slider`
+  now builds a `SliderState` (`value`, `steps`, `trackRange`) and calls that
+  overload, aliasing the import as `MaterialSlider` so the wrapper cannot
+  resolve to itself.
+
+What this cost: Android 6.0 (API 23) devices. That was the trade - the floor had
+been blocking four AndroidX majors and an alpha pin, and AndroidX is not going to
+stop raising it.
 
 ## Plugin ABI contract
 
