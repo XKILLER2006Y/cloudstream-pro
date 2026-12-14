@@ -10,43 +10,27 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
-    # 1.4.0-rc01 and later declare minSdk 24; this project ships API 23.
-    # Declined rather than merged: raising minSdk for a biometric prompt would
-    # drop Android 6.0 for the whole app.
+    # minSdk is 24 as of the feat/minsdk-24 change, so the AndroidX x/minSdk-24
+    # walls that used to be pinned here are gone: biometric, navigation, work and
+    # palette all moved to their API-24 releases in the same change. What remains
+    # is the pair that needs the *platform* wall cleared, not just the floor.
     ignore:
-      - dependency-name: "androidx.biometric:biometric"
-      # navigation 2.10.0+ ships navigation-runtime-android with minSdk 24,
-      # which the manifest merger rejects against API 23 - the same wall as
-      # biometric. Blocked from 2.10 up rather than entirely, so 2.9.x
-      # patches still arrive.
-      - dependency-name: "androidx.navigation*"
-        versions: [">=2.10.0"]
-      # work-runtime 2.12.0 declares minSdk 24, rejected by the manifest merger
-      # against API 23. Same wall as navigation and biometric.
-      - dependency-name: "androidx.work*"
-        versions: [">=2.12.0"]
-      # palette 1.1.0 declares minSdk 24. Same wall as navigation, work and
-      # biometric - AndroidX has moved its floor to API 24.
-      - dependency-name: "androidx.palette*"
-        versions: [">=1.1.0"]
-      # coil-compose 3.7.0 declares minSdk 24, rejected by the manifest merger
-      # against API 23 - the same wall as navigation, work, biometric and
-      # palette. It also drags Compose foundation 1.13.0 in, so it needs the
-      # 37.1 platform as well. Blocked from 3.7 up, so 3.6.x patches still
-      # arrive.
+      # coil-compose 3.7.0 drags Compose foundation 1.13.0 in, so it needs the
+      # compileSdk 37.1 platform in addition to the 24 floor. `shared` is a KMP
+      # android target and cannot express 37.1 at all (compileSdkMinor exists
+      # only on CommonExtension), and `shared` pulls coil-compose through the
+      # compose bundle - so this cannot land on `app` alone. Blocked from 3.7
+      # up, so 3.6.x patches still arrive.
       - dependency-name: "io.coil-kt.coil3*"
         versions: [">=3.7.0"]
-      # Compose Multiplatform 1.13.0 declares minSdk 24 in
-      # org.jetbrains.compose.animation:animation-core-android, rejected by the
-      # manifest merger against API 23 - the same wall as navigation, work,
-      # biometric, palette and coil 3.7. Its artifacts also demand compileSdk
-      # 37.1, which is the second wall. Bumping the platform alone does not
-      # unblock it: verified on #83, where compileSdkMinor = 1 cleared the AAR
-      # metadata check and 1.13.0 then failed the merger on minSdk instead.
-      # Bound is 1.13.0-0, not 1.13.0: semver orders 1.13.0-rc01 *below*
-      # 1.13.0, so a ">=1.13.0" bound still lets every release candidate
-      # through and #21 was proposed against a known-broken SDK floor.
-      # Remove when minSdk moves to 24 deliberately.
+      # Compose Multiplatform 1.13.0 needs compileSdk 37.1, which the `shared`
+      # KMP android target cannot express. Its minSdk 24 demand is no longer a
+      # blocker - that wall came down with minSdk 24 - but the platform wall
+      # stands, and #83 already proved the platform bump alone is not enough for
+      # the KMP target. Bound is 1.13.0-0, not 1.13.0: semver orders
+      # 1.13.0-rc01 *below* 1.13.0, so a ">=1.13.0" bound still lets every
+      # release candidate through and #21 was proposed against a known-broken SDK
+      # floor. Remove when `shared` can compile against 37.1.
       - dependency-name: "org.jetbrains.compose*"
         versions: [">=1.13.0-0"]
       # Instancio 4 is built for Java 17 and calls ServiceLoader.stream(),
