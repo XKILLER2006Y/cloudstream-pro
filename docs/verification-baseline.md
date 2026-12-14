@@ -323,9 +323,13 @@ both `node20` and run fine. The trigger was the only unique factor.
 
 ### Deliberately declined updates
 
-Four AndroidX libraries now declare `minSdk 24` and are rejected by the
-manifest merger against this project's API 23 - see "The minSdk 23 ceiling"
-below. All are pinned below the cutoff and blocked in `dependabot.yml`.
+Nothing is held back for a platform-version reason any more. The four AndroidX
+artifacts that used to be pinned below their `minSdk 24` releases, and the alpha
+biometric pin that only existed because the floor was 23, all moved when the
+floor did; the record is in "The minSdk ceiling" below. `dependabot.yml` keeps
+exactly two `ignore` entries, and both fail for an API reason a newer release
+does not fix: `org.instancio:instancio-core` 4+ and `org.jetbrains.kotlin*`
+2.5+.
 
 `org.jetbrains.kotlin` 2.5.0 is blocked because it changes what the ABI gate
 requires. Under 2.5 the plugin also expects an Android dump:
@@ -344,15 +348,23 @@ be compared against a dump produced by 2.4's, which nobody has run, and 2.5
 moves the language, the serialization plugin and the Compose compiler plugin
 together. Hold until that run is deliberate.
 
-`org.jetbrains.compose` 1.13.0 requires `compileSdk 37.1`; this project compiles
-against 37.0, and the Compose UI cannot be validated without a device. The
-ignore bound is `1.13.0-0`, not `1.13.0`: semver orders `1.13.0-rc01` below
-`1.13.0`, so the release-level bound still let #21 through.
+`org.jetbrains.compose` 1.13.0 used to be declined here on the belief that it
+required a platform this project could not express. That was wrong, and the
+correction is recorded under "The minSdk ceiling": 1.13.0 landed in #89 on
+`compileSdk 37.1`. The two lessons survive the change:
 
-The Kotlin/Gradle/AGP/Compose toolchain is excluded from the minor-and-patch
+- The old ignore bound was `1.13.0-0`, not `1.13.0`, because semver orders
+  `1.13.0-rc01` below `1.13.0`, so a release-level bound still let #21 through.
+  Any future pre-release bound needs the same treatment.
+- The "only a device can prove the UI" rule did not block the bump. The PR
+  proved compile, the ABI dump and the full suite, which is what automated
+  evidence can prove; rendering and playback remain device-only and are listed
+  as such, not waved away.
+
+The Kotlin/Gradle/AGP/Compose toolchain stays excluded from the minor-and-patch
 group. Bundled with 39 unrelated bumps it produced #8, which failed on AAR
-metadata - Compose 1.13.0 requires `compileSdk 37.1` while the project
-compiles against 37.0 - and became unmergeable as a whole. Toolchain moves
+metadata (at the time Compose 1.13.0 required `compileSdk 37.1` and the project
+compiled against 37.0) and became unmergeable as a whole. Toolchain moves
 arrive as their own PRs, behind a compile and a test run.
 
 Exclusions match **plugin ids**, not artifact names, which is why the Android
@@ -550,12 +562,13 @@ tagged unstable can move without tripping the gate.
 
 ## Lint: 0 errors, 0 warnings
 
-`NewApi = 0` was always the number that mattered: the floor was clean at 23 and
-stayed clean when #89 raised it to 24, with no hidden crash-on-old-Android call
-sites. The 309-warning backlog is
-now closed, and closed in the only way that stays closed: every issue is either
-fixed or accepted with the reason written next to the setting that silences it.
-#77 took it 309 → 172, #78 172 → 110, and #79 closes it.
+`NewApi = 0` was always the number that mattered: the floor is clean and there
+are no hidden crash-on-old-Android call sites. The floor was API 23 when this
+section was written and is 24 now (`#88`); the number did not move in either
+direction when the platform did. The 309-warning backlog is now closed, and
+closed in the only way that stays closed: every issue is either fixed or
+accepted with the reason written next to the setting that silences it. #77 took
+it 309 → 172, #78 172 → 110, and #79 closes it.
 
 | Disposition | Count | Recorded in |
 | --- | --- | --- |
@@ -734,35 +747,39 @@ instantiation of the interceptor wipes every WebView cookie in the app. It is
 intentional (fresh cookies per session) and currently constructed once, but it
 is a sharp edge if the client is ever rebuilt.
 
-**Gradle 10 migration: one fixable item, one blocker.** `--warning-mode all`
-is now on the ABI and compile steps, so the previously anonymous banner names
-its causes. The log holds three:
+**Gradle 10 migration: no blocker left, and no release to migrate to.**
+`--warning-mode all` is on the ABI and compile steps, so the banner names its
+causes instead of staying anonymous. Three warnings were on the list; their
+state on `c3e10a9be`:
 
 - `The 'val name by creating { }' property delegate syntax` - removed in Gradle
-  10, and ours: `library/build.gradle.kts:76` was the only occurrence. Replaced
-  with `val element = create(name) { }`.
-- `Configuration.setVisible(boolean)` - removed in **Gradle 11**, not 10.
-  Plugin-owned.
+  10, and ours: `library/build.gradle.kts` was the only occurrence. Replaced
+  with the documented `create(name) { }` form (`library/build.gradle.kts:84`),
+  which behaves identically here because the set is created eagerly and read two
+  lines later either way.
+- `Configuration.setVisible(boolean)` - removed in **Gradle 11**, not 10, and
+  plugin-owned. There is no `setVisible` call site in this repo to fix.
 - `org.jetbrains.compose.reload.gradle.HotReloadUsageType` used as an attribute
-  value type - **fails hard in Gradle 10**, and plugin-owned: it ships inside
-  Compose Multiplatform 1.12.2, applied to `app`, `shared` and `desktopApp`.
+  value type - this was the hard-fail blocker, and it is gone. It shipped inside
+  Compose Multiplatform 1.12.2, and Compose moved to 1.13.0 in #89. Checked
+  against the published artifact rather than assumed: `compose-gradle-plugin`
+  1.13.0 (3,947,325 B) contains **zero** occurrences of `HotReloadUsageType`,
+  `compose.reload` or `org.jetbrains.compose.reload`; the only reload-named class
+  left is
+  `org/jetbrains/compose/desktop/application/internal/ConfigureHotReloadKt`.
 
-So Gradle 10 is blocked on `org.jetbrains.compose`, not on this repo. The pin
-is `1.12.2` (`gradle/libs.versions.toml:59`), and 1.12.2 is the last release of
-that line - Maven Central goes 1.12.0, 1.12.1, 1.12.2, 1.13.0. There is no
-1.12.3 patch path, so 1.13.0 is the only escape from that deprecation.
+So the compose-side blocker that made Gradle 10 unreachable is resolved, and the
+one deprecation still standing is plugin-owned and belongs to Gradle 11. What
+holds the bump now is the release channel, not this repo: `9.9.4` is current
+stable (`services.gradle.org/versions/current`, built 2026-12-10), the next line
+`9.10.0` exists only as `9.10.0-milestone-1`, and Gradle 10 exists only as the
+nightly `10.0.0-20261213002105`. No milestone, no RC, no stable - so the wrapper
+stays at 9.9.4 until one exists.
 
-The wrapper sits at 9.9.4, a patch inside the 9.9 line. Patch releases do not
-touch the Gradle 10 removals above, so the blocker and the escape route are
-unchanged by it; only the distribution checksum and archive name move.
-
-1.13.0 requires `compileSdk 37.1`; this project compiles against 37.0. Platform
-37.1 *is* published in Google's SDK repository (37.0, 37.1 and 37.2 are all
-listed in `repository2-3.xml`), so SDK availability is not the obstacle. The
-obstacle is the one that cannot be automated away: moving to Compose 1.13 ships
-a UI runtime change, CI can prove it compiles and the ABI holds, but only a
-device can prove it renders and plays. Per the no-blind-UI rule it stays put
-until hardware is available - and the Gradle 10 bump waits behind it.
+When Gradle 10 does ship, the first evidence to read is the
+`--warning-mode all` banner on the ABI and compile steps. It is what named all
+three warnings here, and one clean banner is the cheapest proof that nothing on
+the removals list still lands.
 
 **`UpdatedMatroskaExtractor` is 3,094 lines of hand-ported Media3.** It is
 justified, not redundant: it carries recursive SeekHead traversal and embedded
