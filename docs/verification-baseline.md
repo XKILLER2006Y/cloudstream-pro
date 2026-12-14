@@ -1,13 +1,15 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `c3e10a9be`, push run 49243552178; device lane run
-49243552187; nightly lane run 49243590006; CodeQL run 49243552134; dependency
-review run 49243558537/49243558570. That commit is Compose 1.13.0 / Coil 3.7.0
-on `compileSdk 37.1`, which is the largest dependency move in this file's
-history and the reason the minSdk section below is now a record rather than a
-constraint. This file is documentation only; its own commits do not change the
-verified tree.
+Last verified: commit `9b1b02244`, push run 49262633713; device lane run
+49262633740; CodeQL run 49262633742; dependency review run 49261152972 (PR #94).
+Nightly lane: last green run 49243590006 at `c3e10a9be`; it runs at 03:00 UTC, so
+the next scheduled run is the first to cover this tree. That commit carries
+#92-#94 - Cast-only casting, the DLNA engine deletion, and the minSdk-24 lint
+cleanup - on top of Compose 1.13.0 / Coil 3.7.0 and `compileSdk 37.1`, which is
+the largest dependency move in this file's history and the reason the minSdk
+section below is now a record rather than a constraint. This file is
+documentation only; its own commits do not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
 Kotlin and NDK work is CPU/thermal/SSD-expensive and is treated as hardware
