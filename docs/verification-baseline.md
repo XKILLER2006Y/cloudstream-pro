@@ -1,9 +1,11 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `bfd407185`, push run 49142717893; device lane run
-49142717912; nightly lane run 49140858465. This file is documentation only; its
-own commits do not change the verified tree.
+Last verified: commit `f63a45a39`, push run 49228503487; device lane run
+49228503570; nightly lane run 49228569486; CodeQL run 49228503442. That commit
+moved the Gradle wrapper from 9.9.3 to 9.9.4, so every lane above ran cold on
+an uncached distribution. This file is documentation only; its own commits do
+not change the verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
 Kotlin and NDK work is CPU/thermal/SSD-expensive and is treated as hardware
@@ -94,9 +96,10 @@ The run is `SerializationClassTester`, the 18 deterministic tests above and the
 Instancio and compares Jackson against kotlinx, in both directions. Two
 constraints keep it working:
 
-- Instancio is pinned to **3.7.0**. 6.x calls `ServiceLoader.stream()`, which
-  Android's `ServiceLoader` does not have; the test died in provider loading on
-  438 classes before comparing anything. Dependabot ignores 4.0.0 and up.
+- Instancio is pinned to **3.7.1** (raised from 3.7.0 on #83; same major, same
+  Java 8 bytecode). 4.x and up calls `ServiceLoader.stream()`, which Android's
+  `ServiceLoader` does not have; the test died in provider loading on 438
+  classes before comparing anything. Dependabot ignores `>=4.0.0`.
 - The first successful run found **14 annotation drifts**, all fixed: fields
   with only `@SerialName` that Jackson wrote camelCase (TMDB discover, weekly
   schedule and cache payloads, AniList `Page`), `@Serializable` enum constants
@@ -371,7 +374,7 @@ versions over it.
 
 ## The minSdk 23 ceiling
 
-Four independent AndroidX libraries declare `minSdk 24` and are rejected by the
+Six independent dependencies declare `minSdk 24` and are rejected by the
 manifest merger against this project's API 23:
 
 | Library | Version that declares 24 | Build |
@@ -380,18 +383,38 @@ manifest merger against this project's API 23:
 | `androidx.navigation:navigation-runtime-android` | 2.10.2 | same |
 | `androidx.work:work-runtime-ktx` | 2.12.0 | same |
 | `androidx.palette:palette-ktx` | 1.1.0 | same |
+| `io.coil-kt.coil3:coil-compose-android` | 3.7.0 | same |
+| `org.jetbrains.compose.animation:animation-core-android` | 1.13.0 | same |
 
-All four were found by the gate, one build at a time, not by guessing. Each is
+All six were found by the gate, one build at a time, not by guessing. Each is
 pinned below the cutoff and ignored from its first API-24 release up in
 `dependabot.yml`. The current biometric pin is `1.4.0-alpha07` - an alpha, by
 necessity. It is genuinely used (`BiometricAuthenticator`, app and account
 lock), so it cannot be dropped to escape the constraint.
 
+The last two rows arrived together on #83 and are worth separating from the
+AndroidX four, because they carry a second, sharper constraint each:
+
+- Coil 3.7.0 also pulls Compose foundation 1.13.x, so it inherits the
+  `compileSdk 37.1` demand below. `3.6.3` is the pin, and `>=3.7.0` is ignored
+  so 3.6.x patches still arrive.
+- Compose Multiplatform 1.13.0 was tested rather than assumed. Setting
+  `compileSdkMinor = 1` cleared the AAR metadata check - the platform has no
+  wall - and 1.13.0 then failed the *manifest merger* on `minSdk 24`. Bumping
+  the platform alone therefore does not unblock it. That property exists only on
+  `CommonExtension` (`app`, `library`); the KMP android target (`shared`) cannot
+  express `37.1` at all, which is the second reason the platform bump was
+  reverted rather than landed. The ignore bound is `>=1.13.0-0`, not `>=1.13.0`,
+  because semver orders `1.13.0-rc01` *below* `1.13.0` and a non-prerelease
+  bound lets every release candidate through - which is exactly how a
+  known-broken SDK floor got proposed once already.
+
 This is not a temporary pin. AndroidX is raising its floor library by library,
 and each new release of any AndroidX artifact may follow. Raising `minSdk` to
 24 would unblock all of it and drop Android 6.0. That is a product decision -
 this app is built for old phones and cheap TV boxes - so it has not been made
-here. When it is, remove the four `ignore` entries and re-propose the pins.
+here. When it is, remove the six `ignore` entries, raise the platform to 37.1
+for the KMP target's sake, and re-propose the pins.
 
 ## Plugin ABI contract
 
@@ -652,6 +675,10 @@ So Gradle 10 is blocked on `org.jetbrains.compose`, not on this repo. The pin
 is `1.12.2` (`gradle/libs.versions.toml:59`), and 1.12.2 is the last release of
 that line - Maven Central goes 1.12.0, 1.12.1, 1.12.2, 1.13.0. There is no
 1.12.3 patch path, so 1.13.0 is the only escape from that deprecation.
+
+The wrapper sits at 9.9.4, a patch inside the 9.9 line. Patch releases do not
+touch the Gradle 10 removals above, so the blocker and the escape route are
+unchanged by it; only the distribution checksum and archive name move.
 
 1.13.0 requires `compileSdk 37.1`; this project compiles against 37.0. Platform
 37.1 *is* published in Google's SDK repository (37.0, 37.1 and 37.2 are all
