@@ -29,9 +29,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * Unified "Cast to TV" picker dialog listing both:
- * - DLNA / UPnP Smart TVs (native TV video player, MKV/HEVC, native TV remote)
- * - Google Cast / Chromecast built-in devices
+ * "Cast to TV" picker sheet listing Google Cast / Chromecast built-in devices.
  */
 object TvCastPickerSheet {
     fun show(
@@ -75,7 +73,6 @@ object TvCastPickerSheet {
         val browserBtn = view.findViewById<MaterialButton>(R.id.cast_picker_browser)
         val recycler = view.findViewById<RecyclerView>(R.id.cast_picker_list)
         val emptyText = view.findViewById<TextView>(R.id.cast_picker_empty)
-        val tipText = view.findViewById<TextView>(R.id.cast_picker_tip)
 
         val adapter = DeviceAdapter { device ->
             TvCastManager.connectDevice(activity, device)
@@ -92,13 +89,7 @@ object TvCastPickerSheet {
 
         openRemoteBtn.setOnClickListener {
             dialog.dismissSafe(activity)
-            if (TvCastManager.isDlnaConnected()) {
-                TvCastManager.launchControllerActivity(activity)
-            } else {
-                activity.startActivity(
-                    android.content.Intent(activity, com.lagradost.cloudstream3.ui.ControllerActivity::class.java)
-                )
-            }
+            TvCastManager.launchControllerActivity(activity)
         }
 
         disconnectBtn.setOnClickListener {
@@ -124,24 +115,17 @@ object TvCastPickerSheet {
                 if (connectedNameStr != null) {
                     connectedCard.isVisible = true
                     connectedName.text = activity.getString(R.string.cast_connected_to, connectedNameStr)
-                    connectedMode.text = if (ui.isDlnaConnected) {
-                        "DLNA • Native TV Player"
-                    } else {
-                        "Google Cast • Built-in"
-                    }
-                    openRemoteBtn.isVisible = ui.isMediaLoaded || !ui.isDlnaConnected
+                    connectedMode.text = "Google Cast • Built-in"
+                    openRemoteBtn.isVisible = true
                 } else {
                     connectedCard.isVisible = false
                 }
 
                 adapter.submit(
-                    ui.discoveredDevices.sortedBy { it is TvCastManager.TvDevice.Dlna },
+                    ui.discoveredDevices,
                     TvCastManager.getActiveDeviceId(activity)
                 )
                 emptyText.isVisible = !ui.isScanning && ui.discoveredDevices.isEmpty()
-
-                val hasDlna = ui.discoveredDevices.any { it is TvCastManager.TvDevice.Dlna }
-                tipText.isVisible = !hasDlna
             }
         }
 
@@ -218,10 +202,7 @@ object TvCastPickerSheet {
                     card?.setCardBackgroundColor(ColorUtils.setAlphaComponent(Color.WHITE, 18))
                     icon.setColorFilter(defaultIconTint)
                 }
-                icon.setImageResource(
-                    if (item is TvCastManager.TvDevice.Dlna) R.drawable.ic_baseline_tv_24
-                    else R.drawable.ic_cast_24
-                )
+                icon.setImageResource(R.drawable.ic_cast_24)
                 itemView.setOnClickListener { onClick(item) }
             }
         }
