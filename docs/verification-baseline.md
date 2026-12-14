@@ -1,11 +1,13 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `f63a45a39`, push run 49228503487; device lane run
-49228503570; nightly lane run 49228569486; CodeQL run 49228503442. That commit
-moved the Gradle wrapper from 9.9.3 to 9.9.4, so every lane above ran cold on
-an uncached distribution. This file is documentation only; its own commits do
-not change the verified tree.
+Last verified: commit `c3e10a9be`, push run 49243552178; device lane run
+49243552187; nightly lane run 49243590006; CodeQL run 49243552134; dependency
+review run 49243558537/49243558570. That commit is Compose 1.13.0 / Coil 3.7.0
+on `compileSdk 37.1`, which is the largest dependency move in this file's
+history and the reason the minSdk section below is now a record rather than a
+constraint. This file is documentation only; its own commits do not change the
+verified tree.
 
 No local compile is expected or permitted on the operator machine. Gradle,
 Kotlin and NDK work is CPU/thermal/SSD-expensive and is treated as hardware
