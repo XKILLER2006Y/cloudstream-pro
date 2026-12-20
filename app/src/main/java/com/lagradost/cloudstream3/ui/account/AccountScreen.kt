@@ -203,6 +203,7 @@ object AccountScreen {
         RemoveLock,
         NewPassword,
         DeleteAccount,
+        DeleteAccountPin,
         NewProfileUrl,
         NewProfilePicture,
         Login,
@@ -212,6 +213,7 @@ object AccountScreen {
     fun WaitForDialog(
         type: WaitForDialogType,
         onDismissRequest: () -> Unit,
+        onSetDialog: (WaitForDialogType) -> Unit = {},
         account: Account,
         onAction: (AccountAction) -> Unit
     ) {
@@ -254,14 +256,31 @@ object AccountScreen {
                     title = stringResource(R.string.delete),
                     text = stringResource(R.string.delete_message, account.name),
                     confirm = {
-                        onAction(AccountAction.DeleteAccount(account.keyIndex))
-                        onAction(AccountAction.EditAccount(null))
-                        onDismissRequest()
+                        if (account.lockPin == null) {
+                            onAction(AccountAction.DeleteAccount(account.keyIndex))
+                            onAction(AccountAction.EditAccount(null))
+                            onDismissRequest()
+                        } else {
+                            onSetDialog(WaitForDialogType.DeleteAccountPin)
+                        }
                     },
                     dismiss = onDismissRequest,
                     confirmText = stringResource(R.string.delete),
                     dismissText = stringResource(R.string.cancel)
                 )
+            }
+
+            WaitForDialogType.DeleteAccountPin -> {
+                if (account.lockPin != null) {
+                    EnterPinDialog(
+                        expected = account.lockPin,
+                        onDismissRequest = onDismissRequest,
+                        onCorrect = {
+                            onAction(AccountAction.DeleteAccount(account.keyIndex))
+                            onAction(AccountAction.EditAccount(null))
+                        }
+                    )
+                }
             }
 
             WaitForDialogType.NewProfilePicture -> {
@@ -319,6 +338,7 @@ object AccountScreen {
             WaitForDialog(
                 type = activePending,
                 onDismissRequest = { pendingDialog = null },
+                onSetDialog = { pendingDialog = it },
                 account = account,
                 onAction = onAction
             )
@@ -848,6 +868,11 @@ object AccountScreen {
         }
     }
 
+    private enum class PendingPinAction {
+        Login,
+        Edit,
+    }
+
     @Composable
     fun Account(
         edit: Boolean,
@@ -855,28 +880,42 @@ object AccountScreen {
         account: Account,
         onAction: (AccountAction) -> Unit
     ) {
-        var waitForLock by remember { mutableStateOf(false) }
-        if (waitForLock && account.lockPin != null) {
+        var pendingPinAction by remember { mutableStateOf<PendingPinAction?>(null) }
+        val activePendingPinAction = pendingPinAction
+        if (activePendingPinAction != null && account.lockPin != null) {
             EnterPinDialog(
                 expected = account.lockPin,
                 onDismissRequest = {
-                    waitForLock = false
+                    pendingPinAction = null
                 }, onCorrect = {
-                    onAction(AccountAction.LoginWithAccount(account.keyIndex))
+                    when (activePendingPinAction) {
+                        PendingPinAction.Login ->
+                            onAction(AccountAction.LoginWithAccount(account.keyIndex))
+                        PendingPinAction.Edit ->
+                            onAction(AccountAction.EditAccount(account))
+                    }
                 })
         }
 
         AccountImage(selected = selected, edit = edit, account = account, onClick = {
             if (edit) {
-                onAction(AccountAction.EditAccount(account))
+                if (account.lockPin != null) {
+                    pendingPinAction = PendingPinAction.Edit
+                } else {
+                    onAction(AccountAction.EditAccount(account))
+                }
             } else if (account.lockPin != null) {
-                waitForLock = true
+                pendingPinAction = PendingPinAction.Login
             } else {
                 onAction(AccountAction.LoginWithAccount(account.keyIndex))
             }
         }, onLongClick = {
             /** Long click -> edit without having to press the edit button for better UX */
-            onAction(AccountAction.EditAccount(account))
+            if (account.lockPin != null) {
+                pendingPinAction = PendingPinAction.Edit
+            } else {
+                onAction(AccountAction.EditAccount(account))
+            }
         })
     }
 }

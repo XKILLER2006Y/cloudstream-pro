@@ -76,6 +76,18 @@ class M3u8HelperTest {
         subsamples = listOf(null),
     )
 
+    // 1:1 pattern over a 64-byte protected range gives two separate crypt runs
+    // inside one subsample, which must share one CBC chain.
+    private val cbcsPatternPlain = ByteArray(80) { (it * 11 + 5).toByte() }
+    private val cbcsPatternInit = cbcsInit(crypt = 1, skip = 1, ivSize = 16)
+    private val cbcsPatternSegment = cbcsFragment(
+        plainSamples = listOf(cbcsPatternPlain),
+        ivs = listOf(cbcsSampleIv0),
+        subsamples = listOf(listOf(0 to 64, 4 to 12)),
+        crypt = 1,
+        skip = 1,
+    )
+
     @BeforeTest
     fun setUp() {
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -167,6 +179,10 @@ class M3u8HelperTest {
                     sampleAesPlaylist("init.mp4", "seg0.m4s").encodeToByteArray()
                 "/cbcs-cenc/init.mp4" -> cbcsCencInit
                 "/cbcs-cenc/seg0.m4s" -> cbcsCencSegment
+                "/cbcs-pattern/index.m3u8" ->
+                    sampleAesPlaylist("init.mp4", "seg0.m4s").encodeToByteArray()
+                "/cbcs-pattern/init.mp4" -> cbcsPatternInit
+                "/cbcs-pattern/seg0.m4s" -> cbcsPatternSegment
                 else -> null
             }
             val bytes = body ?: "404 not found".encodeToByteArray()
@@ -501,7 +517,8 @@ class M3u8HelperTest {
 
     private fun tenc(crypt: Int, skip: Int, ivSize: Int, constantIv: ByteArray?): ByteArray {
         val pattern = ((crypt shl 4) or skip).toByte()
-        val body = byteArrayOf(pattern, 1, ivSize.toByte()) + ByteArray(16) +
+        // FullBox header, reserved byte, pattern byte, isProtected, ivSize, KID.
+        val body = byteArrayOf(0, pattern, 1, ivSize.toByte()) + ByteArray(16) +
             if (ivSize == 0) {
                 byteArrayOf((constantIv?.size ?: 0).toByte()) + (constantIv ?: ByteArray(0))
             } else {
@@ -598,10 +615,29 @@ class M3u8HelperTest {
                 return
             }
             if (crypt <= 0) return
+            // The CBC chain continues across skipped blocks within a subsample.
+            var encryptedBlocks = 0
             var block = 0
             while (block < blocks) {
+                encryptedBlocks += minOf(crypt, blocks - block)
+                block += crypt + skip
+            }
+            val plaintext = ByteArray(encryptedBlocks * 16)
+            var source = 0
+            block = 0
+            while (block < blocks) {
                 val run = minOf(crypt, blocks - block)
-                encryptInto(out, offset + block * 16, run * 16, iv, key)
+                out.copyInto(plaintext, source, offset + block * 16, offset + (block + run) * 16)
+                source += run * 16
+                block += crypt + skip
+            }
+            val encrypted = encryptBytes(plaintext, iv, key)
+            var destination = 0
+            block = 0
+            while (block < blocks) {
+                val run = minOf(crypt, blocks - block)
+                encrypted.copyInto(out, offset + block * 16, destination, destination + run * 16)
+                destination += run * 16
                 block += crypt + skip
             }
         }
@@ -619,14 +655,18 @@ class M3u8HelperTest {
     }
 
     private fun encryptInto(target: ByteArray, offset: Int, length: Int, iv: ByteArray, key: ByteArray) {
+        val block = encryptBytes(target.copyOfRange(offset, offset + length), iv, key)
+        block.copyInto(target, offset)
+    }
+
+    private fun encryptBytes(plain: ByteArray, iv: ByteArray, key: ByteArray): ByteArray {
         val cipher = Cipher.getInstance("AES/CBC/NoPadding")
         cipher.init(
             Cipher.ENCRYPT_MODE,
             SecretKeySpec(key, "AES"),
             IvParameterSpec(iv.copyOf(16)),
         )
-        val block = cipher.doFinal(target.copyOfRange(offset, offset + length))
-        block.copyInto(target, offset)
+        return cipher.doFinal(plain)
     }
 
     private fun ByteArray.toHex(): String = joinToString("") {
@@ -1139,6 +1179,17 @@ class M3u8HelperTest {
         assertContentEquals(
             cbcsConstantPlain,
             decrypted.copyOfRange(decrypted.size - cbcsConstantPlain.size, decrypted.size),
+        )
+    }
+
+    @Test
+    fun hslLazyDecryptsCbcsWithCbcChainingAcrossPatternRuns() = runBlocking {
+        val data = hsl("/cbcs-pattern/index.m3u8")
+
+        val decrypted = data.resolveLink(0)
+        assertContentEquals(
+            cbcsPatternPlain,
+            decrypted.copyOfRange(decrypted.size - cbcsPatternPlain.size, decrypted.size),
         )
     }
 

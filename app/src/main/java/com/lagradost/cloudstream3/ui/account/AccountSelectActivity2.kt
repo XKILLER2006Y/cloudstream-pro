@@ -29,6 +29,8 @@ import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream4.compose.CloudStreamThemeAppSettings
 import com.lagradost.cloudstream4.state.SearchableData
 import com.lagradost.cloudstream4.state.sortByInt
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.collections.immutable.persistentMapOf
 
 class AccountSelectActivity2 : FragmentActivity(), BiometricCallback {
@@ -36,16 +38,41 @@ class AccountSelectActivity2 : FragmentActivity(), BiometricCallback {
         var hasLoggedIn: Boolean = false
         const val IS_FROM_MAIN_ACTIVITY = "isFromMainActivity"
         const val IS_EDITING_FROM_MAIN_ACTIVITY = "isEditingFromMainActivity"
+        private const val INTERNAL_LAUNCH_TOKEN = "accountSelectInternalToken"
+        private val pendingInternalTokens = ConcurrentHashMap.newKeySet<String>()
+
+        /** Builds args for an in-process navigation launch that may skip the lock screen. */
+        fun internalLaunchArgs(editingFromMain: Boolean = false): Bundle {
+            val token = UUID.randomUUID().toString()
+            synchronized(pendingInternalTokens) {
+                if (pendingInternalTokens.size >= 16) pendingInternalTokens.clear()
+                pendingInternalTokens.add(token)
+            }
+            return Bundle().apply {
+                putString(INTERNAL_LAUNCH_TOKEN, token)
+                if (editingFromMain) putBoolean(IS_EDITING_FROM_MAIN_ACTIVITY, true)
+            }
+        }
+
+        private fun consumeInternalLaunch(intent: Intent?): Boolean {
+            val token = intent?.getStringExtra(INTERNAL_LAUNCH_TOKEN) ?: return false
+            return synchronized(pendingInternalTokens) { pendingInternalTokens.remove(token) }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Exported activity: extras alone are attacker-controlled, so only trust them when
+        // they carry an unguessable token issued by an in-process navigation launch.
+        val isInternalLaunch = consumeInternalLaunch(intent)
+
         // Are we editing and coming from MainActivity?
-        val isEditingFromMainActivity = intent.getBooleanExtra(IS_EDITING_FROM_MAIN_ACTIVITY, false)
+        val isEditingFromMainActivity = isInternalLaunch &&
+            intent.getBooleanExtra(IS_EDITING_FROM_MAIN_ACTIVITY, false)
 
         // Are we invoked from the main activity to edit it?
-        val isFromMainActivity = intent.getBooleanExtra(IS_FROM_MAIN_ACTIVITY, false)
+        val isFromMainActivity = isInternalLaunch
 
         /**
          * Sometimes we start this activity when we have already logged in
@@ -171,9 +198,6 @@ class AccountSelectActivity2 : FragmentActivity(), BiometricCallback {
         if (sourceIntent != null) {
             target.action = sourceIntent.action
             target.setDataAndType(sourceIntent.data, sourceIntent.type)
-            sourceIntent.extras?.let { extras ->
-                target.putExtras(extras)
-            }
             target.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         return target

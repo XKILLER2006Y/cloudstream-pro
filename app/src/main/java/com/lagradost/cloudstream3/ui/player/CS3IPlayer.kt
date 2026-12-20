@@ -334,6 +334,11 @@ class CS3IPlayer : IPlayer {
         // release the current exoplayer and cache
         releasePlayer()
 
+        // A new load owns the active source. Clear the previous one before either loader sets
+        // its own; otherwise a failed load leaves reloadPlayer() pointing at stale media.
+        currentLink = null
+        currentDownloadedFile = null
+
         if (link != null) {
             // only video support atm
             (imageGenerator as? PreviewGenerator)?.let { gen ->
@@ -756,6 +761,10 @@ class CS3IPlayer : IPlayer {
         AutoFrameRateHelper.resetFrameRate(CommonActivity.activity)
         imageGenerator.release()
         releasePlayer(saveTime = true, clearSubtitleView = false, clearContext = false)
+        // reloadPlayer() intentionally reads these fields after releasePlayer(); a full release
+        // must drop them so a later resume cannot resurrect the last stream.
+        currentLink = null
+        currentDownloadedFile = null
     }
 
     override fun setPlaybackSpeed(speed: Float) {
@@ -1712,7 +1721,7 @@ class CS3IPlayer : IPlayer {
                                     // Filter out non subs, already used subs and subs without languages
                                     if (format.id == null ||
                                         format.language == null ||
-                                        format.language?.startsWith("-") == true
+                                        PlayerSubtitleHelper.isExternalSubtitleLanguage(format.language)
                                     ) return@mapNotNull null
 
                                     return@mapNotNull SubtitleData(
@@ -2052,6 +2061,8 @@ class CS3IPlayer : IPlayer {
         Log.i(TAG, "loadOfflinePlayer")
         currentContext = context
         try {
+            // Downloaded media and an online source are mutually exclusive.
+            currentLink = null
             currentDownloadedFile = data
 
             val mediaItem = PlayerDataSourceFactory.getMediaItem(MimeTypes.VIDEO_MP4, data.uri, currentMediaMetadata)
@@ -2110,6 +2121,12 @@ class CS3IPlayer : IPlayer {
         currentContext = context
         isCurrentStreamLive = false
         try {
+            // An online load always supersedes a downloaded file. Set the active source before
+            // any torrent work: loadTorrent()/the consent dialog verify that the link they are
+            // about to load still owns the player.
+            currentDownloadedFile = null
+            currentLink = link
+
             // Dynamic stream protocol sniffing: if marked as generic VIDEO, inspect the URL and path
             // to promote HLS or DASH manifests properly so ExoPlayer creates the appropriate MediaSource.
             if (link.type == ExtractorLinkType.VIDEO) {
@@ -2224,8 +2241,6 @@ class CS3IPlayer : IPlayer {
                     return
                 }
             }
-
-            currentLink = link
 
             val mediaItems = when (link) {
                 is ExtractorLinkPlayList -> link.playlist.map {

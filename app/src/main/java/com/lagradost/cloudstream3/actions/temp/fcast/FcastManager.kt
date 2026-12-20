@@ -9,9 +9,12 @@ import android.os.ext.SdkExtensions
 import android.util.Log
 import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
+import kotlinx.coroutines.isActive
 
 class FcastManager {
     private var nsdManager: NsdManager? = null
+    private var initJob: kotlinx.coroutines.Job? = null
+    private val lifecycleLock = Any()
 
     // Used for receiver
     private val registrationListenerTcp = DefaultRegistrationListener()
@@ -23,62 +26,73 @@ class FcastManager {
      * Start the fcast service
      * @param registerReceiver If true will register the app as a compatible fcast receiver for discovery in other app
      */
-    fun init(context: Context, registerReceiver: Boolean) = ioSafe {
-        nsdManager = context.getSystemService(Context.NSD_SERVICE) as NsdManager
-        val serviceType = "_fcast._tcp"
+    fun init(context: Context, registerReceiver: Boolean) {
+        initJob?.cancel()
+        initJob = ioSafe {
+            synchronized(lifecycleLock) {
+                if (!isActive) return@ioSafe
+                nsdManager = context.getSystemService(Context.NSD_SERVICE) as NsdManager
+                val serviceType = "_fcast._tcp"
 
-        if (registerReceiver) {
-            val serviceName = "$APP_PREFIX-${getDeviceName()}"
+                if (registerReceiver) {
+                    val serviceName = "$APP_PREFIX-${getDeviceName()}"
 
-            val serviceInfo = NsdServiceInfo().apply {
-                this.serviceName = serviceName
-                this.serviceType = serviceType
-                this.port = TCP_PORT
+                    val serviceInfo = NsdServiceInfo().apply {
+                        this.serviceName = serviceName
+                        this.serviceType = serviceType
+                        this.port = TCP_PORT
+                    }
+
+                    nsdManager?.registerService(
+                        serviceInfo,
+                        NsdManager.PROTOCOL_DNS_SD,
+                        registrationListenerTcp
+                    )
+                }
+
+                val listener = DefaultDiscoveryListener()
+                discoveryListener = listener
+                nsdManager?.discoverServices(
+                    serviceType,
+                    NsdManager.PROTOCOL_DNS_SD,
+                    listener
+                )
             }
-
-            nsdManager?.registerService(
-                serviceInfo,
-                NsdManager.PROTOCOL_DNS_SD,
-                registrationListenerTcp
-            )
         }
-
-        val listener = DefaultDiscoveryListener()
-        discoveryListener = listener
-        nsdManager?.discoverServices(
-            serviceType,
-            NsdManager.PROTOCOL_DNS_SD,
-            listener
-        )
     }
 
     private var discoveryListener: DefaultDiscoveryListener? = null
     private val serviceInfoCallbacks = mutableMapOf<String, Any>()
 
     fun stop() {
-        try {
-            nsdManager?.unregisterService(registrationListenerTcp)
-        } catch (_: Exception) {}
-        try {
-            discoveryListener?.let { nsdManager?.stopServiceDiscovery(it) }
-        } catch (_: Exception) {}
-        discoveryListener = null
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            SdkExtensions.getExtensionVersion(Build.VERSION_CODES.TIRAMISU) >= 7
-        ) {
-            val callbacksToUnregister = synchronized(serviceInfoCallbacks) {
-                serviceInfoCallbacks.values.toList().also { serviceInfoCallbacks.clear() }
+        initJob?.cancel()
+        initJob = null
+        synchronized(lifecycleLock) {
+            try {
+                nsdManager?.unregisterService(registrationListenerTcp)
+            } catch (_: Exception) {}
+            try {
+                discoveryListener?.let { nsdManager?.stopServiceDiscovery(it) }
+            } catch (_: Exception) {}
+            discoveryListener = null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                SdkExtensions.getExtensionVersion(Build.VERSION_CODES.TIRAMISU) >= 7
+            ) {
+                val callbacksToUnregister = synchronized(serviceInfoCallbacks) {
+                    serviceInfoCallbacks.values.toList().also { serviceInfoCallbacks.clear() }
+                }
+                callbacksToUnregister.forEach { cb ->
+                    try {
+                        @Suppress("NewApi")
+                        nsdManager?.unregisterServiceInfoCallback(cb as NsdManager.ServiceInfoCallback)
+                    } catch (_: Exception) {}
+                }
             }
-            callbacksToUnregister.forEach { cb ->
-                try {
-                    @Suppress("NewApi")
-                    nsdManager?.unregisterServiceInfoCallback(cb as NsdManager.ServiceInfoCallback)
-                } catch (_: Exception) {}
+            synchronized(resolveQueue) {
+                resolveQueue.clear()
+                isResolving = false
             }
-        }
-        synchronized(resolveQueue) {
-            resolveQueue.clear()
-            isResolving = false
+            nsdManager = null
         }
     }
 

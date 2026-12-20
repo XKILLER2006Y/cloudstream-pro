@@ -8,6 +8,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.navigation.fragment.findNavController
 import com.lagradost.cloudstream3.MainActivity
+import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.databinding.FragmentWebviewBinding
 import com.lagradost.cloudstream3.network.WebViewResolver
@@ -51,9 +52,15 @@ class WebviewFragment : BaseFragment<FragmentWebviewBinding>(
             ): Boolean {
                 val requestUrl = request?.url?.toString()
                     ?: return super.shouldOverrideUrlLoading(view, request)
-                val performedAction = MainActivity.handleAppIntentUrl(activity, requestUrl, true)
+                val navController = findNavController()
+                val performedAction = MainActivity.handleAppIntentUrl(activity, requestUrl, true) {
+                    // Pop this webview before the action navigates so a new destination is not
+                    // immediately removed by a delayed popBackStack().
+                    if (navController.currentDestination?.id == R.id.navigation_webview) {
+                        navController.popBackStack()
+                    }
+                }
                 if (performedAction) {
-                    findNavController().popBackStack()
                     return true
                 }
 

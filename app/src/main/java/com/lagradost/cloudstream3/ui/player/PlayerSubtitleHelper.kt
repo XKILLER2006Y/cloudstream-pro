@@ -100,6 +100,25 @@ class PlayerSubtitleHelper {
     var subtitleView: SubtitleView? = null
 
     companion object {
+        /**
+         * Sidecar subtitles are added to the player as extra text tracks. Media3 needs a
+         * language value, so sidecar tracks carry a reserved prefix that the embedded-track
+         * filter recognizes instead of reporting them again as in-container subtitles.
+         */
+        internal const val EXTERNAL_SUBTITLE_LANGUAGE_PREFIX = "-"
+
+        /** Legacy sidecar tracks were tagged with a leading underscore. */
+        private const val LEGACY_EXTERNAL_SUBTITLE_LANGUAGE_PREFIX = "_"
+
+        fun externalSubtitleLanguage(name: String): String =
+            "$EXTERNAL_SUBTITLE_LANGUAGE_PREFIX$name"
+
+        fun isExternalSubtitleLanguage(language: String?): Boolean =
+            language != null && (
+                language.startsWith(EXTERNAL_SUBTITLE_LANGUAGE_PREFIX) ||
+                    language.startsWith(LEGACY_EXTERNAL_SUBTITLE_LANGUAGE_PREFIX)
+                )
+
         fun String.toSubtitleMimeType(): String {
             val clean = this.substringBefore('?').substringBefore('#').trim()
             return when {

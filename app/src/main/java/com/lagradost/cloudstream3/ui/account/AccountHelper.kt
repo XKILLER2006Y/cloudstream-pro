@@ -372,7 +372,7 @@ object AccountHelper {
         val activity = this as? MainActivity ?: return
         activity.navigate(
             R.id.accountSelectActivity,
-            Bundle().apply { putBoolean(AccountSelectActivity2.IS_FROM_MAIN_ACTIVITY, true) }
+            AccountSelectActivity2.internalLaunchArgs()
         )
     }
 }

@@ -203,6 +203,7 @@ import kotlin.system.exitProcess
 
 class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCallback {
     private var hasActiveFooterAccount: Boolean = false
+    private var fcastManager: FcastManager? = null
 
     companion object {
         var activityResultLauncher: ActivityResultLauncher<Intent>? = null
@@ -291,7 +292,8 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             activity: FragmentActivity?,
             str: String?,
             isWebview: Boolean,
-            extraArgs: Bundle? = null
+            extraArgs: Bundle? = null,
+            onBeforeHandle: (() -> Unit)? = null,
         ): Boolean =
             with(activity) {
                 // TODO MUCH BETTER HANDLING
@@ -305,11 +307,13 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         if (query.isBlank()) return false
                         val realUrl = if (query.startsWith("http://") || query.startsWith("https://")) query else "https://$query"
                         Log.d(TAG, "Repository url: $realUrl")
+                        onBeforeHandle?.invoke()
                         loadRepository(realUrl)
                         return true
                     } else if (str.contains(APP_STRING)) {
                         for (api in AccountManager.allApis) {
                             if (api.isValidRedirectUrl(str)) {
+                                onBeforeHandle?.invoke()
                                 ioSafe {
                                     Log.i(TAG, "handleAppIntent $str")
                                     try {
@@ -339,6 +343,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         // This specific intent is used for the gradle deployWithAdb
                         // https://github.com/recloudstream/gradle/blob/master/src/main/kotlin/com/lagradost/cloudstream3/gradle/tasks/DeployWithAdbTask.kt#L46
                         if (str == "$APP_STRING:") {
+                            onBeforeHandle?.invoke()
                             ioSafe {
                                 PluginManager.___DO_NOT_CALL_FROM_A_PLUGIN_hotReloadAllLocalPlugins(
                                     activity
@@ -348,10 +353,12 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         }
                     } else if (safeURI(str)?.scheme == APP_STRING_REPO) {
                         val url = str.replaceFirst(APP_STRING_REPO, "https")
+                        onBeforeHandle?.invoke()
                         loadRepository(url)
                         return true
                     } else if (safeURI(str)?.scheme == APP_STRING_SEARCH) {
                         val query = str.substringAfter("$APP_STRING_SEARCH://")
+                        onBeforeHandle?.invoke()
                         nextSearchQuery =
                             try {
                                 URLDecoder.decode(query, "UTF-8")
@@ -370,6 +377,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         // Malformed links like "cloudstreamplayer:x" have no authority and
                         // used to throw inside getQueryParameter; the parser rejects them.
                         val link = parsePlayerDeepLink(str) ?: return false
+                        onBeforeHandle?.invoke()
 
                         navigate(
                             R.id.global_to_navigation_player,
@@ -386,6 +394,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         val id =
                             str.substringAfter("$APP_STRING_RESUME_WATCHING://").toIntOrNull()
                                 ?: return false
+                        onBeforeHandle?.invoke()
                         ioSafe {
                             val resumeWatchingCard =
                                 HomeViewModel.getResumeWatching()?.firstOrNull { it.id == id }
@@ -401,9 +410,12 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             val data = str.substringAfter("$APP_STRING_SHARE:")
                             val parts = data.split("?", limit = 2)
                             if (parts.size >= 2) {
+                                val sharedTitle = String(base64DecodeArray(parts[1]), Charsets.UTF_8)
+                                val sharedUrl = String(base64DecodeArray(parts[0]), Charsets.UTF_8)
+                                onBeforeHandle?.invoke()
                                 loadResult(
-                                    String(base64DecodeArray(parts[1]), Charsets.UTF_8),
-                                    String(base64DecodeArray(parts[0]), Charsets.UTF_8),
+                                    sharedTitle,
+                                    sharedUrl,
                                     ""
                                 )
                                 return true
@@ -415,6 +427,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         }
                     } else if (!isWebview) {
                         if (str.startsWith(DOWNLOAD_NAVIGATE_TO)) {
+                            onBeforeHandle?.invoke()
                             this.navigate(R.id.navigation_downloads)
                             return true
                         } else {
@@ -424,12 +437,14 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             // this is in order to also support providers that use JSON dataUrls
                             // for example
                             if (apiName != null) {
+                                onBeforeHandle?.invoke()
                                 loadResult(str, apiName, "")
                                 return true
                             }
 
                             val matchedApi = apis.firstOrNull { str.startsWith(it.mainUrl) }
                             if (matchedApi != null) {
+                                onBeforeHandle?.invoke()
                                 loadResult(str, matchedApi.name, "")
                                 return true
                             }
@@ -779,14 +794,17 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         detachBackPressedCallback("MainActivityDefault")
         hidePreviewPopupDialog()
         TvFocus.destroy()
+        fcastManager?.stop()
+        fcastManager = null
         binding = null
         BiometricAuthenticator.clear(this)
         super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
-        handleAppIntent(intent)
         super.onNewIntent(intent)
+        setIntent(intent)
+        handleAppIntent(intent)
     }
 
     private fun handleAppIntent(intent: Intent?) {
@@ -2130,9 +2148,12 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             }
         }
 
-        handleAppIntent(intent)
+        if (savedInstanceState == null) {
+            handleAppIntent(intent)
+        }
 
-        FcastManager().init(this, false)
+        fcastManager?.stop()
+        fcastManager = FcastManager().also { it.init(this, false) }
 
         APIRepository.dubStatusActive = getApiDubstatusSettings()
 

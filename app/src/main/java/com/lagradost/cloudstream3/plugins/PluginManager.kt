@@ -679,9 +679,6 @@ object PluginManager {
             val pluginInstance: BasePlugin =
                 pluginClass.getDeclaredConstructor().newInstance() as BasePlugin
 
-            // Sets with the proper version
-            setPluginData(data.copy(version = version))
-
             if (plugins.containsKey(filePath)) {
                 Log.i(TAG, "Plugin with name $name already exists")
                 return true
@@ -729,12 +726,12 @@ object PluginManager {
             } else {
                 pluginInstance.load()
             }
+            // Persist metadata only after the plugin has loaded successfully.
+            setPluginData(data.copy(version = version))
             Log.i(TAG, "Loaded plugin ${data.internalName} successfully")
-            currentlyLoading = null
             true
         } catch (e: kotlinx.coroutines.CancellationException) {
             if (registeredPlugin) safe { unloadPlugin(filePath) }
-            currentlyLoading = null
             throw e
         } catch (e: Throwable) {
             if (registeredPlugin) safe { unloadPlugin(filePath) }
@@ -744,8 +741,9 @@ object PluginManager {
                 context.getString(R.string.plugin_load_fail).format(fileName),
                 Toast.LENGTH_LONG
             )
-            currentlyLoading = null
             false
+        } finally {
+            currentlyLoading = null
         }
     }
 
@@ -852,11 +850,10 @@ object PluginManager {
     ): Boolean {
         try {
             Log.d(TAG, "Downloading plugin: $pluginUrl to ${file.absolutePath}")
+            val newFile = downloadPluginToFile(context, pluginUrl, file, pluginHash) ?: return false
             if (loadPlugin) {
                 unloadPlugin(file.absolutePath)
             }
-            // The plugin file needs to be salted with the repository url hash as to allow multiple repositories with the same internal plugin names
-            val newFile = downloadPluginToFile(context, pluginUrl, file, pluginHash) ?: return false
 
             val data = PluginData(
                 internalName,

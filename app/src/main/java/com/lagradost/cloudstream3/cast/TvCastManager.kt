@@ -269,6 +269,11 @@ object TvCastManager {
         pendingCastWatchdogJob = null
         pendingChromecastConnectUntilMs = 0L
         synchronized(pendingActionLock) { pendingCastAction = null }
+        // The session is gone, so the per-session request must not survive into a later
+        // connection (manual next/source/subtitle actions would otherwise target old media).
+        lastCastRequest = null
+        lastSavedPosMs = 0L
+        lastSavedAtMs = 0L
         CastSessionMonitor.stop()
         notifyChromecastStateChanged()
         if (_state.value.activeDevice is TvDevice.Chromecast) {
@@ -761,8 +766,41 @@ object TvCastManager {
         session: CastSession,
         req: PendingCastRequest,
     ): Boolean {
+        val localUri = req.localUri
+        val isLocalRequest = localUri != null
+        // Whether the receiver already has media. A failed replacement must not tear down the
+        // proxy/service that is still feeding the previous stream.
+        val hadMedia = session.remoteMediaClient?.mediaInfo != null
+
+        // Validate and register local media before any side effect. A rejected file must not
+        // reset the queue, start a foreground service or blank the current cast UI.
+        val localMedia = localUri?.let { CastProxyServer.describeLocalMedia(ctx, it) }
+        if (localUri != null && localMedia == null) {
+            reportUnplayable(ctx, R.string.cast_error_local_unreadable)
+            return false
+        }
+        // The Default Media Receiver has no Matroska/AVI/MPEG-PS decoders. Fail here with a
+        // clear reason instead of letting the TV time out on it.
+        if (localMedia != null &&
+            CastCodecs.chromecastSupport(localMedia.extension, localMedia.mimeType) == false
+        ) {
+            reportUnplayable(ctx, R.string.cast_error_local_unsupported)
+            return false
+        }
+        val localEntry = localUri?.let {
+            CastProxyServer.registerLocalStream(ctx, it, req.subtitles)
+        }
+        if (localUri != null && localEntry == null) {
+            val message = if (localMedia != null && CastProxyServer.isLocalPlaylist(localMedia.extension)) {
+                R.string.cast_error_local_playlist
+            } else {
+                R.string.cast_error_local_unreadable
+            }
+            reportUnplayable(ctx, message)
+            return false
+        }
+
         CastSessionMonitor.onNewCastLoad()
-        val isLocalRequest = req.localUri != null
         // One foreground notification for every Cast session: the SDK's own notification is
         // disabled in CastOptionsProvider, and this service also holds the Wi-Fi/wake locks the
         // LAN proxy needs while the screen is off.
@@ -785,53 +823,12 @@ object TvCastManager {
                     req.episodes.getOrNull(req.currentEpisodeIndex + 1) != null,
             )
         }
-        if (req.localUri != null) {
-            val localMedia = CastProxyServer.describeLocalMedia(ctx, req.localUri)
-            if (localMedia == null) {
-                val msg = ctx.getString(R.string.cast_error_local_unreadable)
-                _state.update { it.copy(isBuffering = false, errorMessage = msg) }
-                main { showToast(msg, Toast.LENGTH_LONG) }
-                return false
-            }
-
-            // The Default Media Receiver has no Matroska/AVI/MPEG-PS decoders. Fail here with a
-            // clear reason instead of letting the TV time out on it.
-            if (CastCodecs.chromecastSupport(localMedia.extension, localMedia.mimeType) == false) {
-                val msg = ctx.getString(R.string.cast_error_local_unsupported)
-                _state.update { it.copy(isBuffering = false, errorMessage = msg) }
-                main { showToast(msg, Toast.LENGTH_LONG) }
-                return false
-            }
-
-            val localEntry = CastProxyServer.registerLocalStream(ctx, req.localUri, req.subtitles)
-            if (localEntry == null) {
-                val msg = ctx.getString(
-                    if (CastProxyServer.isLocalPlaylist(localMedia.extension)) {
-                        R.string.cast_error_local_playlist
-                    } else {
-                        R.string.cast_error_local_unreadable
-                    }
-                )
-                _state.update { it.copy(isBuffering = false, errorMessage = msg) }
-                main { showToast(msg, Toast.LENGTH_LONG) }
-                return false
-            }
-            if (Looper.myLooper() == Looper.getMainLooper()) {
-                return session.startLocalCast(
-                    context = ctx,
-                    entry = localEntry,
-                    title = req.localName ?: req.title,
-                    poster = req.poster,
-                    startTime = req.startTimeMs,
-                    selectedSubtitleIndex = req.selectedSubtitleIndex,
-                    durationMs = req.knownDurationMs,
-                    onFailure = { reportUnplayable(ctx, R.string.cast_error_no_format) },
-                )
-            }
-            main {
+        if (localUri != null) {
+            val entry = localEntry ?: return false
+            val start = {
                 session.startLocalCast(
                     context = ctx,
-                    entry = localEntry,
+                    entry = entry,
                     title = req.localName ?: req.title,
                     poster = req.poster,
                     startTime = req.startTimeMs,
@@ -839,12 +836,29 @@ object TvCastManager {
                     durationMs = req.knownDurationMs,
                     onFailure = { reportUnplayable(ctx, R.string.cast_error_no_format) },
                 )
+            }
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                if (!start()) {
+                    if (castAttemptToken.get() == req.attemptToken) {
+                        cleanupFailedCast(ctx, entry, hadMedia)
+                        reportUnplayable(ctx, R.string.cast_error_no_format)
+                    }
+                    return false
+                }
+                return true
+            }
+            main {
+                if (!start() && castAttemptToken.get() == req.attemptToken) {
+                    cleanupFailedCast(ctx, entry, hadMedia)
+                    reportUnplayable(ctx, R.string.cast_error_no_format)
+                }
             }
             return true
         }
 
+        val isCurrentAttempt = { castAttemptToken.get() == req.attemptToken }
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            return session.startCast(
+            val ok = session.startCast(
                 apiName = req.apiName,
                 isMovie = req.isMovie,
                 title = req.title,
@@ -858,9 +872,14 @@ object TvCastManager {
                 selectedSubtitleIndex = req.selectedSubtitleIndex,
                 isLive = req.isLive,
                 knownDurationMs = req.knownDurationMs,
-                isCurrentAttempt = { castAttemptToken.get() == req.attemptToken },
+                isCurrentAttempt = isCurrentAttempt,
                 onAllLinksFailed = { reportUnplayable(ctx, R.string.cast_error_no_more_sources) },
             )
+            if (!ok && isCurrentAttempt()) {
+                cleanupFailedCast(ctx, null, hadMedia)
+                reportUnplayable(ctx, R.string.cast_error_no_more_sources)
+            }
+            return ok
         }
         main {
             val ok = session.startCast(
@@ -877,12 +896,33 @@ object TvCastManager {
                 selectedSubtitleIndex = req.selectedSubtitleIndex,
                 isLive = req.isLive,
                 knownDurationMs = req.knownDurationMs,
-                isCurrentAttempt = { castAttemptToken.get() == req.attemptToken },
+                isCurrentAttempt = isCurrentAttempt,
                 onAllLinksFailed = { reportUnplayable(ctx, R.string.cast_error_no_more_sources) },
             )
-            if (!ok) reportUnplayable(ctx, R.string.cast_error_no_more_sources)
+            if (!ok && isCurrentAttempt()) {
+                cleanupFailedCast(ctx, null, hadMedia)
+                reportUnplayable(ctx, R.string.cast_error_no_more_sources)
+            }
         }
         return true
+    }
+
+    /**
+     * Removes the failed local registration and, when this was the only cast, the foreground
+     * service and LAN proxy that were started for it.
+     */
+    private fun cleanupFailedCast(
+        ctx: Context,
+        localEntry: CastProxyServer.StreamEntry?,
+        hadMedia: Boolean,
+    ) {
+        localEntry?.let { CastProxyServer.removeSession(it.token) }
+        if (hadMedia) return
+        try {
+            CastProxyService.stop(ctx)
+        } catch (_: Exception) {
+        }
+        CastProxyServer.stop()
     }
 
     /**

@@ -87,7 +87,17 @@ object CastProxyServer {
         val createdAtMs: Long = System.currentTimeMillis(),
         @Volatile var lastClientActivityMs: Long = 0L,
         @Volatile var lastGetActivityMs: Long = 0L,
-    )
+    ) {
+        /**
+         * Hosts the proxy may contact for rewritten playlist/segment routes. Seeded from the
+         * registered source and extended only by URLs parsed out of playlists this session fetched.
+         * The routed `?u=` target is untrusted query input, so an unknown host must be rejected
+         * rather than used as an open request/credential-forwarding endpoint.
+         */
+        internal val allowedHlsHosts: MutableSet<String> = java.util.Collections.newSetFromMap(
+            ConcurrentHashMap<String, Boolean>()
+        )
+    }
 
     data class LocalMedia(
         val uri: Uri,
@@ -377,11 +387,24 @@ object CastProxyServer {
             totalLength = probe?.contentLengthBytes ?: -1L,
             headerBytes = probe?.headerBytes,
         )
+        entry.allowHlsUrl(link.url)
+        entry.allowHlsUrl(probe?.resolvedUrl)
         // Keep up to MAX_SESSIONS recent sessions (oldest by creation time) so rapid source switching doesn't break in-flight requests
         storeSession(entry)
         return entry
     }
 
+    private fun StreamEntry.allowHlsUrl(url: String?) {
+        val host = url?.toHttpUrlOrNull()?.host?.lowercase() ?: return
+        allowedHlsHosts.add(host)
+    }
+
+    private fun StreamEntry.isHlsTargetAllowed(url: String): Boolean {
+        val host = url.toHttpUrlOrNull()?.host?.lowercase() ?: return false
+        return allowedHlsHosts.contains(host)
+    }
+
+    @Synchronized
     private fun storeSession(entry: StreamEntry) {
         while (sessions.size >= MAX_SESSIONS) {
             val victim = sessionEvictionVictim(
@@ -395,6 +418,11 @@ object CastProxyServer {
         sessions[entry.token] = entry
     }
 
+    /** Drops a registration that failed before the receiver could start fetching it. */
+    internal fun removeSession(token: String) {
+        sessions.remove(token)
+    }
+
     /**
      * Keeps a session the TV is still reading even while the user zaps through mirrors. Idle
      * sessions are evicted first; if every session is active, the least recently used one goes.
@@ -404,9 +432,13 @@ object CastProxyServer {
         now: Long,
     ): String? {
         if (sessions.isEmpty()) return null
-        val idle = sessions.filter { now - it.second > SESSION_ACTIVE_GRACE_MS }
+        // A session with no request yet has lastClientActivityMs == 0; use its creation time as
+        // its effective activity so a just-registered session is not classified as idle and
+        // evicted before the TV fetches it.
+        fun effectiveActivity(entry: Triple<String, Long, Long>): Long = maxOf(entry.second, entry.third)
+        val idle = sessions.filter { now - effectiveActivity(it) > SESSION_ACTIVE_GRACE_MS }
         val pool = idle.ifEmpty { sessions }
-        return pool.minByOrNull { maxOf(it.second, it.third) }?.first
+        return pool.minByOrNull { effectiveActivity(it) }?.first
     }
 
     internal fun exceedsHeaderBudget(count: Int, bytes: Int): Boolean =
@@ -666,7 +698,17 @@ object CastProxyServer {
                     val input = BufferedInputStream(client.getInputStream())
                     val output = BufferedOutputStream(client.getOutputStream())
 
-                    val requestLine = readLine(input) ?: return
+                    val requestLine = try {
+                        readLine(input)
+                    } catch (_: LineTooLongException) {
+                        writeSimpleResponse(
+                            output,
+                            431,
+                            "Request Header Fields Too Large",
+                            "Request line too long",
+                        )
+                        return
+                    } ?: return
                     val parts = requestLine.trim().split(Regex("\\s+"))
                     if (parts.size < 2) return
                     val method = parts[0].uppercase()
@@ -676,7 +718,17 @@ object CastProxyServer {
                     var headerCount = 0
                     var headerBytes = 0
                     while (true) {
-                        val line = readLine(input) ?: break
+                        val line = try {
+                            readLine(input)
+                        } catch (_: LineTooLongException) {
+                            writeSimpleResponse(
+                                output,
+                                431,
+                                "Request Header Fields Too Large",
+                                "Header line too long",
+                            )
+                            return
+                        } ?: break
                         if (line.isEmpty()) break
                         headerCount++
                         headerBytes += line.length + 2
@@ -775,6 +827,10 @@ object CastProxyServer {
                                 writeSimpleResponse(output, 400, "Bad Request", "Missing segment URL")
                                 return
                             }
+                            if (!entry.isHlsTargetAllowed(targetUrl)) {
+                                writeSimpleResponse(output, 403, "Forbidden", "HLS target host is not allowed")
+                                return
+                            }
                             proxyUpstreamBytes(
                                 method = method,
                                 targetUrl = targetUrl,
@@ -788,6 +844,10 @@ object CastProxyServer {
                         } else {
                             val targetUrl = parseQueryParam(query, "u")?.let { decodeBase64Url(it) }
                                 ?: entry.link.url
+                            if (!entry.isHlsTargetAllowed(targetUrl)) {
+                                writeSimpleResponse(output, 403, "Forbidden", "HLS target host is not allowed")
+                                return
+                            }
                             proxyHlsPlaylist(method, targetUrl, entry, output)
                         }
                     }
@@ -862,7 +922,7 @@ object CastProxyServer {
             }
             if (parsed != null) {
                 val (reqStart, reqEnd) = parsed
-                val isPartial = rawRange != null
+                val isPartial = !rawRange.isNullOrBlank()
                 val responseCode = if (isPartial) 206 else 200
                 val responseReason = if (isPartial) "Partial Content" else "OK"
                 val expectedLen = reqEnd - reqStart + 1L
@@ -1315,6 +1375,7 @@ object CastProxyServer {
                 return
             }
             val finalUrl = r.request.url.toString()
+            entry.allowHlsUrl(finalUrl)
             // +1 sentinel byte detects a chunked playlist that exceeds the cap even when the
             // server does not send Content-Length.
             val bodyBytes = r.peekBody(MAX_PLAYLIST_BYTES + 1L).bytes()
@@ -1327,7 +1388,9 @@ object CastProxyServer {
             val bytes: ByteArray
             val contentType: String
             if (isPlaylist) {
-                bytes = rewriteM3u8(bodyText, finalUrl, entry.token).toByteArray(Charsets.UTF_8)
+                bytes = rewriteM3u8(bodyText, finalUrl, entry.token) { resolved ->
+                    entry.allowHlsUrl(resolved)
+                }.toByteArray(Charsets.UTF_8)
                 contentType = "application/vnd.apple.mpegurl; charset=utf-8"
             } else {
                 // A successful status can still carry an HTML error, login or consent page from
@@ -1357,7 +1420,12 @@ object CastProxyServer {
     internal fun isHlsPlaylist(body: String): Boolean =
         body.removePrefix("\uFEFF").trimStart().startsWith("#EXTM3U")
 
-    internal fun rewriteM3u8(manifest: String, baseUrl: String, token: String): String {
+    internal fun rewriteM3u8(
+        manifest: String,
+        baseUrl: String,
+        token: String,
+        onResolvedUrl: ((String) -> Unit)? = null,
+    ): String {
         val baseHttpUrl = baseUrl.toHttpUrlOrNull() ?: return manifest
 
         // Do not match URI= inside SERVER-URI= or X-ASSET-URI=; those are handled separately.
@@ -1367,6 +1435,11 @@ object CastProxyServer {
         val lines = manifest.removePrefix("\uFEFF").lines()
         val out = StringBuilder(manifest.length + 512)
         var expectVariantPlaylistLine = false
+
+        fun routed(isPlaylist: Boolean, resolved: String): String {
+            onResolvedUrl?.invoke(resolved)
+            return routeFor(isPlaylist, token, resolved)
+        }
 
         for (rawLine in lines) {
             val line = rawLine.trimEnd('\r')
@@ -1382,14 +1455,14 @@ object CastProxyServer {
                 var replaced = uriAttrRegex.replace(line) { match ->
                     val rawUri = match.groupValues[1]
                     val resolved = baseHttpUrl.resolve(rawUri)?.toString() ?: rawUri
-                    val route = routeFor(isPlaylistUri(tag, resolved), token, resolved)
+                    val route = routed(isPlaylistUri(tag, resolved), resolved)
                     "URI=\"$route\""
                 }
                 if (line.startsWith("#EXT-X-DATERANGE", ignoreCase = true)) {
                     replaced = assetUriRegex.replace(replaced) { match ->
                         val rawUri = match.groupValues[1]
                         val resolved = baseHttpUrl.resolve(rawUri)?.toString() ?: rawUri
-                        "X-ASSET-URI=\"${routeFor(false, token, resolved)}\""
+                        "X-ASSET-URI=\"${routed(false, resolved)}\""
                     }
                 }
                 if (line.startsWith("#EXT-X-CONTENT-STEERING", ignoreCase = true)) {
@@ -1397,7 +1470,7 @@ object CastProxyServer {
                     replaced = serverUriRegex.replace(replaced) { match ->
                         val rawUri = match.groupValues[1]
                         val resolved = baseHttpUrl.resolve(rawUri)?.toString() ?: rawUri
-                        "SERVER-URI=\"${routeFor(false, token, resolved)}\""
+                        "SERVER-URI=\"${routed(false, resolved)}\""
                     }
                 }
                 out.append(replaced).append('\n')
@@ -1405,7 +1478,7 @@ object CastProxyServer {
                 val resolved = baseHttpUrl.resolve(line)?.toString() ?: line
                 val isPlaylist = expectVariantPlaylistLine || isPlaylistPath(resolved)
                 expectVariantPlaylistLine = false
-                out.append(routeFor(isPlaylist, token, resolved)).append('\n')
+                out.append(routed(isPlaylist, resolved)).append('\n')
             }
         }
         return out.toString()
@@ -1444,12 +1517,26 @@ object CastProxyServer {
         output: OutputStream,
     ) {
         if (isLocalMediaUrl(sub.url)) {
-            val raw = readLocalText(sub.url)
-            if (raw == null) {
-                writeSimpleResponse(output, 404, "Not Found", "Local subtitle is no longer readable")
-                return
+            when (val local = readLocalSubtitle(sub.url)) {
+                is BoundedRead.Data -> writeSubtitleText(
+                    method,
+                    SubtitleText.decode(local.bytes),
+                    targetFormat,
+                    output,
+                )
+                BoundedRead.TooLarge -> writeSimpleResponse(
+                    output,
+                    413,
+                    "Payload Too Large",
+                    "Subtitle file too large",
+                )
+                null -> writeSimpleResponse(
+                    output,
+                    404,
+                    "Not Found",
+                    "Local subtitle is no longer readable",
+                )
             }
-            writeSubtitleText(method, raw, targetFormat, output)
             return
         }
 
@@ -1528,17 +1615,41 @@ object CastProxyServer {
         return lower.startsWith("content://") || lower.startsWith("file://")
     }
 
-    private fun readLocalText(url: String): String? = try {
+    private fun readLocalSubtitle(url: String): BoundedRead? = try {
         val uri = url.toUri()
-        val bytes = when (uri.scheme) {
+        when (uri.scheme) {
             "content" -> appContext?.contentResolver?.openInputStream(uri)
-                ?.use { it.readBytes() }
-            else -> uri.path?.let { java.io.File(it).readBytes() }
+                ?.use { readLimitedBytes(it, MAX_SUBTITLE_BYTES) }
+            else -> uri.path?.let { path ->
+                java.io.File(path).inputStream().use { readLimitedBytes(it, MAX_SUBTITLE_BYTES) }
+            }
         }
-        bytes?.let { SubtitleText.decode(it) }
     } catch (e: Exception) {
         Log.w(TAG, "Failed to read local subtitle: ${e.message}")
         null
+    }
+
+    internal sealed interface BoundedRead {
+        class Data(val bytes: ByteArray) : BoundedRead
+        data object TooLarge : BoundedRead
+    }
+
+    /**
+     * Reads at most [maxBytes] from [input]. A local subtitle can be any file the user picked,
+     * so an unbounded read would let a huge or endless stream exhaust the cast service's heap.
+     */
+    internal fun readLimitedBytes(input: InputStream, maxBytes: Long): BoundedRead {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        var total = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read == -1) break
+            total += read
+            if (total > maxBytes) return BoundedRead.TooLarge
+            out.write(buffer, 0, read)
+        }
+        return BoundedRead.Data(out.toByteArray())
     }
 
     private fun ensureWebVtt(raw: String): String {
@@ -1700,6 +1811,8 @@ object CastProxyServer {
         output.flush()
     }
 
+    private class LineTooLongException : Exception()
+
     private fun readLine(input: InputStream): String? {
         val buf = ByteArrayOutputStream(128)
         while (true) {
@@ -1709,7 +1822,7 @@ object CastProxyServer {
             }
             if (b == '\n'.code) break
             if (b != '\r'.code) {
-                if (buf.size() >= MAX_HEADER_LINE) return null
+                if (buf.size() >= MAX_HEADER_LINE) throw LineTooLongException()
                 buf.write(b)
             }
         }

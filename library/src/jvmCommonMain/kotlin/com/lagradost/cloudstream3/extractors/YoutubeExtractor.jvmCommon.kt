@@ -37,24 +37,23 @@ actual open class YoutubeExtractor actual constructor() : ExtractorApi() {
 
         private object DefaultNewPipeDownloader : Downloader() {
             override fun execute(request: Request): Response {
-                val connection = (URL(request.url()).openConnection() as HttpURLConnection).apply {
-                    requestMethod = request.httpMethod()
-                    connectTimeout = 30_000
-                    readTimeout = 30_000
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", USER_AGENT)
+                val connection = URL(request.url()).openConnection() as HttpURLConnection
+                return try {
+                    connection.requestMethod = request.httpMethod()
+                    connection.connectTimeout = 30_000
+                    connection.readTimeout = 30_000
+                    connection.instanceFollowRedirects = true
+                    connection.setRequestProperty("User-Agent", USER_AGENT)
                     for ((headerName, headerValues) in request.headers()) {
                         if (headerValues.isNotEmpty()) {
-                            setRequestProperty(headerName, headerValues.joinToString(", "))
+                            connection.setRequestProperty(headerName, headerValues.joinToString(", "))
                         }
                     }
                     val dataToSend = request.dataToSend()
                     if (dataToSend != null) {
-                        doOutput = true
-                        outputStream.use { it.write(dataToSend) }
+                        connection.doOutput = true
+                        connection.outputStream.use { it.write(dataToSend) }
                     }
-                }
-                return try {
                     val code = connection.responseCode
                     if (code == 429) {
                         throw ReCaptchaException("reCaptcha Challenge requested", request.url())

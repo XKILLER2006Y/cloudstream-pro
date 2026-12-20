@@ -9,7 +9,7 @@ Thank you for helping improve **CloudStream Pro** (`XKILLER2006Y/cloudstream-pro
 ## Development Prerequisites
 
 - **JDK:** 17 (Temurin recommended)
-- **Android SDK:** `compileSdk 37`, `targetSdk 36`, `minSdk 23`
+- **Android SDK:** `compileSdk 37`, `targetSdk 36`, `minSdk 24`
 - **Optional Local Keys (`local.properties`):**
   - `tmdb.key=<your_tmdb_v3_api_key>` — Enables live **Discover (TMDB)** fallback cards inside Genre Search locally.
 
@@ -20,7 +20,7 @@ Thank you for helping improve **CloudStream Pro** (`XKILLER2006Y/cloudstream-pro
 Run the full verification suite locally against the `prereleaseDebug` variant:
 
 ```bash
-./gradlew :library:compileAndroidMain :shared:compileAndroidMain :app:compilePrereleaseDebugKotlin :app:compileStableReleaseKotlin :app:testPrereleaseDebugUnitTest :app:lintPrereleaseDebug
+./gradlew :library:compileAndroidMain :library:compileKotlinJvm :shared:compileAndroidMain :desktopApp:compileKotlinJvm :app:compilePrereleaseDebugKotlin :app:compilePrereleaseDebugAndroidTestKotlin :app:compileStableReleaseKotlin :app:testPrereleaseDebugUnitTest :library:jvmTest :app:lintPrereleaseDebug
 ```
 
 To assemble a local test APK:

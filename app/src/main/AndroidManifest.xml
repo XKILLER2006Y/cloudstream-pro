@@ -90,13 +90,15 @@
     <!--TODO https://stackoverflow.com/questions/41799732/chromecast-button-not-visible-in-android-->
     <!-- PiP needs setAutoEnterEnabled/setSourceRectHint for a good transition on Android 12+;
          that change needs a device to validate, so the manifest suppression stands in until then. -->
+    <!-- allowBackup=false disables cloud backup; dataExtractionRules/backup_descriptor also
+         exclude every domain from Android 12+ device-to-device transfer (tokens, cookies, plugins). -->
     <application
         android:name=".CloudStreamApp"
         android:allowBackup="false"
-        android:appCategory="video"
-        android:banner="@mipmap/ic_banner"
         android:fullBackupContent="@xml/backup_descriptor"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:appCategory="video"
+        android:banner="@mipmap/ic_banner"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:largeHeap="true"
