@@ -44,4 +44,27 @@ class CastCodecsTest {
         assertNull(CastCodecs.linkSupport(link("https://cdn.example/play?id=42")))
         assertNull(CastCodecs.linkSupport(link("https://cdn.example/stream.ts")))
     }
+
+    @Test
+    fun `probed containers override an unknown url extension`() {
+        val unknown = link("https://cdn.example/download/abc123")
+        val mkv = CastProxyServer.StreamProbeResult(
+            isPlayable = true,
+            supportsRange = true,
+            extension = "mkv",
+            mimeType = "video/x-matroska",
+        )
+        val mp4 = mkv.copy(extension = "mp4", mimeType = "video/mp4")
+        val hls = mkv.copy(extension = "m3u8", mimeType = "application/vnd.apple.mpegurl")
+        assertEquals(false, CastCodecs.probedSupport(unknown, mkv))
+        assertEquals(true, CastCodecs.probedSupport(unknown, mp4))
+        assertEquals(true, CastCodecs.probedSupport(unknown, hls))
+        // Missing probe metadata falls back to the link's declared extension.
+        val blankProbe = mkv.copy(extension = "", mimeType = "")
+        assertEquals(null, CastCodecs.probedSupport(unknown, blankProbe))
+        assertEquals(
+            false,
+            CastCodecs.probedSupport(link("https://cdn.example/movie.mkv"), blankProbe),
+        )
+    }
 }

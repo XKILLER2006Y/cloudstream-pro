@@ -13,10 +13,13 @@ import com.google.android.gms.common.images.WebImage
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.context
 import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.cast.CastCodecs
+import com.lagradost.cloudstream3.cast.CastFailoverOutcome
+import com.lagradost.cloudstream3.cast.CastFailureDecision
 import com.lagradost.cloudstream3.cast.CastLoadStatus
 import com.lagradost.cloudstream3.cast.CastMediaPayload
 import com.lagradost.cloudstream3.cast.CastMediaPolicy
 import com.lagradost.cloudstream3.cast.CastProxyServer
+import com.lagradost.cloudstream3.cast.CastSessionMonitor
 import com.lagradost.cloudstream3.cast.CastStreamType
 import com.lagradost.cloudstream3.cast.CastTrackPlan
 import com.lagradost.cloudstream3.mvvm.logError
@@ -27,10 +30,76 @@ import com.lagradost.cloudstream3.ui.result.ResultEpisode
 import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.Coroutines.main
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 object CastHelper {
+    fun interface CastLoadFailover {
+        fun run(): CastFailoverOutcome
+    }
+
+    private const val CAST_PROBE_CACHE_TTL_MS = 60_000L
+    private data class CachedCastProbe(
+        val result: CastProxyServer.StreamProbeResult,
+        val timestampMs: Long,
+    )
+
+    private val castProbeCache = ConcurrentHashMap<String, CachedCastProbe>()
+    private val castProbeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Unknown containers (typically extensionless CDN URLs) are sniffed before cast preflight. */
+    internal fun needsCastProbe(link: ExtractorLink): Boolean =
+        link.type == ExtractorLinkType.VIDEO && CastCodecs.linkSupport(link) == null
+
+    private fun castProbeKey(link: ExtractorLink): String = buildString {
+        append(link.url)
+        append('|')
+        append(link.referer)
+        append('|')
+        append(link.headers.entries.sortedBy { it.key }.joinToString("&") { "${it.key}=${it.value}" })
+    }
+
+    private fun getCachedCastProbe(link: ExtractorLink): CastProxyServer.StreamProbeResult? {
+        val key = castProbeKey(link)
+        val cached = castProbeCache[key] ?: return null
+        if (System.currentTimeMillis() - cached.timestampMs > CAST_PROBE_CACHE_TTL_MS) {
+            castProbeCache.remove(key, cached)
+            return null
+        }
+        return cached.result
+    }
+
+    private fun putCachedCastProbe(link: ExtractorLink, result: CastProxyServer.StreamProbeResult) {
+        if (castProbeCache.size > 64) {
+            val now = System.currentTimeMillis()
+            castProbeCache.entries.removeIf { now - it.value.timestampMs > CAST_PROBE_CACHE_TTL_MS }
+        }
+        castProbeCache[castProbeKey(link)] = CachedCastProbe(result, System.currentTimeMillis())
+    }
+
+    /**
+     * Blocking probe for callers already on an IO dispatcher. Returns null when the link's
+     * extension is already known and needs no extra network round-trip.
+     */
+    internal fun probeCastLink(link: ExtractorLink): CastProxyServer.StreamProbeResult? {
+        if (!needsCastProbe(link)) return null
+        getCachedCastProbe(link)?.let { return it }
+        val result = CastProxyServer.probeStream(link)
+        putCachedCastProbe(link, result)
+        return result
+    }
+
+    internal fun clearCastProbeCacheForTest() {
+        castProbeCache.clear()
+    }
+
     fun getMediaInfo(
         epData: ResultEpisode,
         holder: MetadataHolder,
@@ -41,6 +110,7 @@ object CastHelper {
         selectedSubtitleIndex: Int = -1,
         isLive: Boolean = false,
         knownDurationMs: Long? = null,
+        probe: CastProxyServer.StreamProbeResult? = null,
     ): CastMediaPayload {
         val link = holder.currentLinks[index]
         val movieMetadata = MediaMetadata(MediaMetadata.MEDIA_TYPE_MOVIE)
@@ -70,9 +140,9 @@ object CastHelper {
             hasReferer = link.referer.isNotBlank(),
             hasHeaders = link.headers.isNotEmpty(),
             castableTrackCount = castableTrackCount,
-        )
+        ) || probe?.extension == "m3u8"
         val proxyEntry = if (ctx != null && needsProxy) {
-            CastProxyServer.registerStream(link, subtitles)
+            CastProxyServer.registerStream(link, subtitles, probe)
         } else null
         // DASH manifests are not rewritten by the LAN proxy, so relative segment URLs would
         // resolve against the phone and 404. Keep the media direct for DASH and use the proxy
@@ -104,10 +174,11 @@ object CastHelper {
                 .build()
         }
 
-        val ext = CastProxyServer.inferExtension(link)
-        val contentType = when (link.type) {
-            ExtractorLinkType.M3U8 -> MimeTypes.APPLICATION_M3U8
-            ExtractorLinkType.DASH -> MimeTypes.APPLICATION_MPD
+        val ext = probe?.extension ?: CastProxyServer.inferExtension(link)
+        val contentType = when {
+            probe != null && probe.mimeType.isNotBlank() -> probe.mimeType
+            link.type == ExtractorLinkType.M3U8 -> MimeTypes.APPLICATION_M3U8
+            link.type == ExtractorLinkType.DASH -> MimeTypes.APPLICATION_MPD
             else -> when (ext) {
                 "mkv" -> "video/x-matroska"
                 "webm" -> MimeTypes.VIDEO_WEBM
@@ -299,6 +370,7 @@ object CastHelper {
                 .setAutoplay(true)
                 .setCurrentTime(startTime ?: 0L)
             payload.trackPlan.activeTrackId?.let { request.setActiveTrackIds(longArrayOf(it)) }
+            CastSessionMonitor.onNewCastLoad(payload.mediaInfo)
             awaitLinks(client.load(request.build())) {
                 val handledByFallback = onFailure?.invoke() == true
                 if (!handledByFallback) {
@@ -333,6 +405,8 @@ object CastHelper {
         knownDurationMs: Long? = null,
         isCurrentAttempt: () -> Boolean = { true },
         onAllLinksFailed: (() -> Boolean)? = null,
+        onFailoverReady: ((CastLoadFailover) -> Unit)? = null,
+        probe: CastProxyServer.StreamProbeResult? = null,
     ): Boolean {
         try {
             if (this == null) return false
@@ -341,27 +415,128 @@ object CastHelper {
             if (currentLinks.isEmpty()) return false
             if (currentEpisodeIndex !in episodes.indices) return false
 
-            val epData = episodes[currentEpisodeIndex]
-
-            val holder =
-                MetadataHolder(
-                    apiName,
-                    isMovie,
-                    title,
-                    poster,
-                    currentEpisodeIndex,
-                    episodes,
-                    currentLinks,
-                    subtitles
-                )
-
             val index = if (startIndex == null || startIndex < 0 || startIndex >= currentLinks.size) 0 else startIndex
             if (index !in currentLinks.indices) return false
+            val link = currentLinks[index]
+
+            // Extensionless CDN URLs (common on HubCloud/Pixeldrain) don't advertise whether they
+            // are MP4, MKV or HLS. Sniff the first bytes off the main thread before preflight and
+            // before building MediaInfo, otherwise an MKV gets mislabeled as MP4 and fails on TV.
+            if (probe == null && needsCastProbe(link)) {
+                castProbeScope.launch {
+                    val resolvedProbe = try {
+                        probeCastLink(link)
+                    } catch (e: Exception) {
+                        Log.w("CastHelper", "Cast probe failed for ${link.name}: ${e.message}")
+                        null
+                    }
+                    withContext(Dispatchers.Main.immediate) {
+                        if (!isCurrentAttempt()) return@withContext
+                        val started = startCastResolved(
+                            apiName = apiName,
+                            isMovie = isMovie,
+                            title = title,
+                            poster = poster,
+                            currentEpisodeIndex = currentEpisodeIndex,
+                            episodes = episodes,
+                            currentLinks = currentLinks,
+                            subtitles = subtitles,
+                            index = index,
+                            startTime = startTime,
+                            triedProxyFallback = triedProxyFallback,
+                            attemptCount = attemptCount,
+                            selectedSubtitleIndex = selectedSubtitleIndex,
+                            isLive = isLive,
+                            knownDurationMs = knownDurationMs,
+                            isCurrentAttempt = isCurrentAttempt,
+                            onAllLinksFailed = onAllLinksFailed,
+                            onFailoverReady = onFailoverReady,
+                            probe = resolvedProbe,
+                        )
+                        if (!started) {
+                            // startCast already reported true to the caller before this probe
+                            // ran, so finish the failure path here instead of leaving the UI
+                            // buffering with no load in flight.
+                            val handledByFallback = onAllLinksFailed?.invoke() == true
+                            if (!handledByFallback) {
+                                showToast(
+                                    "Chromecast could not play this format. Try another source.",
+                                    Toast.LENGTH_LONG
+                                )
+                            }
+                        }
+                    }
+                }
+                return true
+            }
+
+            return startCastResolved(
+                apiName = apiName,
+                isMovie = isMovie,
+                title = title,
+                poster = poster,
+                currentEpisodeIndex = currentEpisodeIndex,
+                episodes = episodes,
+                currentLinks = currentLinks,
+                subtitles = subtitles,
+                index = index,
+                startTime = startTime,
+                triedProxyFallback = triedProxyFallback,
+                attemptCount = attemptCount,
+                selectedSubtitleIndex = selectedSubtitleIndex,
+                isLive = isLive,
+                knownDurationMs = knownDurationMs,
+                isCurrentAttempt = isCurrentAttempt,
+                onAllLinksFailed = onAllLinksFailed,
+                onFailoverReady = onFailoverReady,
+                probe = probe,
+            )
+        } catch (e: Exception) {
+            logError(e)
+            return false
+        }
+    }
+
+    private fun CastSession?.startCastResolved(
+        apiName: String,
+        isMovie: Boolean,
+        title: String?,
+        poster: String?,
+        currentEpisodeIndex: Int,
+        episodes: List<ResultEpisode>,
+        currentLinks: List<ExtractorLink>,
+        subtitles: List<SubtitleData>,
+        index: Int,
+        startTime: Long?,
+        triedProxyFallback: Boolean,
+        attemptCount: Int,
+        selectedSubtitleIndex: Int,
+        isLive: Boolean,
+        knownDurationMs: Long?,
+        isCurrentAttempt: () -> Boolean,
+        onAllLinksFailed: (() -> Boolean)?,
+        onFailoverReady: ((CastLoadFailover) -> Unit)?,
+        probe: CastProxyServer.StreamProbeResult?,
+    ): Boolean {
+        try {
+            if (this == null) return false
+            if (!isCurrentAttempt()) return false
+            if (episodes.isEmpty() || currentLinks.isEmpty()) return false
+            if (currentEpisodeIndex !in episodes.indices) return false
+            if (index !in currentLinks.indices) return false
+
+            val epData = episodes[currentEpisodeIndex]
+            val link = currentLinks[index]
 
             // Matroska/AVI and friends have no decoder in the Default Media Receiver. Skip them
             // before a load attempt so the next mirror is tried in milliseconds, instead of after
-            // a receiver timeout.
-            if (CastCodecs.linkSupport(currentLinks[index]) == false) {
+            // a receiver timeout. Probe failures (dead/HTML links) are skipped the same way.
+            val support = when {
+                probe != null && !probe.isPlayable -> false
+                probe != null -> CastCodecs.probedSupport(link, probe)
+                else -> CastCodecs.linkSupport(link)
+            }
+            if (support == false) {
                 val nextIndex = index + 1
                 if (nextIndex < currentLinks.size) {
                     return startCast(
@@ -373,8 +548,8 @@ object CastHelper {
                         episodes,
                         currentLinks,
                         subtitles,
-                        nextIndex,
-                        startTime,
+                        startIndex = nextIndex,
+                        startTime = startTime,
                         triedProxyFallback = false,
                         attemptCount = attemptCount,
                         selectedSubtitleIndex = selectedSubtitleIndex,
@@ -382,6 +557,7 @@ object CastHelper {
                         knownDurationMs = knownDurationMs,
                         isCurrentAttempt = isCurrentAttempt,
                         onAllLinksFailed = onAllLinksFailed,
+                        onFailoverReady = onFailoverReady,
                     )
                 }
                 val handledByFallback = onAllLinksFailed?.invoke() == true
@@ -396,6 +572,18 @@ object CastHelper {
 
             val client = this.remoteMediaClient ?: return false
 
+            val holder =
+                MetadataHolder(
+                    apiName,
+                    isMovie,
+                    title,
+                    poster,
+                    currentEpisodeIndex,
+                    episodes,
+                    currentLinks,
+                    subtitles
+                )
+
             val payload = getMediaInfo(
                 epData,
                 holder,
@@ -406,12 +594,8 @@ object CastHelper {
                 selectedSubtitleIndex = selectedSubtitleIndex,
                 isLive = isLive,
                 knownDurationMs = knownDurationMs,
+                probe = probe,
             )
-
-            val nextAttempt = attemptCount + 1
-            // No second protocol to hand off to, so every mirror gets one try.
-            val attemptCapReached =
-                nextAttempt >= CastMediaPolicy.MAX_ATTEMPTS
 
             val request = MediaLoadRequestData.Builder()
                 .setMediaInfo(payload.mediaInfo)
@@ -419,14 +603,21 @@ object CastHelper {
                 .setCurrentTime(startTime ?: 0L)
             payload.trackPlan.activeTrackId?.let { request.setActiveTrackIds(longArrayOf(it)) }
 
-            awaitLinks(client.load(request.build())) {
-                if (!isCurrentAttempt()) return@awaitLinks
-                when {
-                    // Only worth a second attempt on the same link when the first one went
-                    // direct: the proxy retry is a no-op when it was already proxied, and DASH
-                    // manifests cannot be served through the proxy at all.
-                    !attemptCapReached && !triedProxyFallback && !payload.usedMediaProxy &&
-                        currentLinks[index].type != ExtractorLinkType.DASH -> startCast(
+            // A load can fail either synchronously/asynchronously in its PendingResult or later on
+            // the receiver as IDLE/ERROR after the SDK accepted the request. Both paths race to
+            // handle the same attempt exactly once, then advance mirrors under the shared cap.
+            val attemptSettled = AtomicBoolean(false)
+            fun nextAttempt(): CastFailoverOutcome {
+                val decision = CastMediaPolicy.nextAttemptAfterFailure(
+                    linkIndex = index,
+                    attemptsUsed = attemptCount,
+                    linkCount = currentLinks.size,
+                    triedProxyFallback = triedProxyFallback,
+                    usedMediaProxy = payload.usedMediaProxy,
+                    isDash = link.type == ExtractorLinkType.DASH,
+                )
+                val started = when (decision) {
+                    is CastFailureDecision.RetrySameLink -> startCast(
                         apiName,
                         isMovie,
                         title,
@@ -435,18 +626,20 @@ object CastHelper {
                         episodes,
                         currentLinks,
                         subtitles,
-                        index,
-                        startTime,
+                        startIndex = index,
+                        startTime = startTime,
                         triedProxyFallback = true,
-                        attemptCount = nextAttempt,
+                        attemptCount = decision.nextAttemptCount,
                         selectedSubtitleIndex = selectedSubtitleIndex,
                         isLive = isLive,
                         knownDurationMs = knownDurationMs,
                         isCurrentAttempt = isCurrentAttempt,
                         onAllLinksFailed = onAllLinksFailed,
+                        onFailoverReady = onFailoverReady,
+                        probe = probe,
                     )
 
-                    !attemptCapReached && currentLinks.size > index + 1 -> startCast(
+                    is CastFailureDecision.NextMirror -> startCast(
                         apiName,
                         isMovie,
                         title,
@@ -455,18 +648,19 @@ object CastHelper {
                         episodes,
                         currentLinks,
                         subtitles,
-                        index + 1,
-                        startTime,
+                        startIndex = decision.linkIndex,
+                        startTime = startTime,
                         triedProxyFallback = false,
-                        attemptCount = nextAttempt,
+                        attemptCount = decision.nextAttemptCount,
                         selectedSubtitleIndex = selectedSubtitleIndex,
                         isLive = isLive,
                         knownDurationMs = knownDurationMs,
                         isCurrentAttempt = isCurrentAttempt,
                         onAllLinksFailed = onAllLinksFailed,
+                        onFailoverReady = onFailoverReady,
                     )
 
-                    else -> {
+                    CastFailureDecision.Exhausted -> {
                         val handledByFallback = onAllLinksFailed?.invoke() == true
                         if (!handledByFallback) {
                             showToast(
@@ -474,8 +668,39 @@ object CastHelper {
                                 Toast.LENGTH_LONG
                             )
                         }
+                        return CastFailoverOutcome.EXHAUSTED
                     }
                 }
+                if (!started && isCurrentAttempt()) {
+                    val handledByFallback = onAllLinksFailed?.invoke() == true
+                    if (!handledByFallback) {
+                        showToast(
+                            "Chromecast could not play this format. Try another source.",
+                            Toast.LENGTH_LONG
+                        )
+                    }
+                    return CastFailoverOutcome.EXHAUSTED
+                }
+                return if (isCurrentAttempt()) CastFailoverOutcome.RETRYING else CastFailoverOutcome.IGNORED
+            }
+
+            // Start a fresh receiver error window at the real dispatch point (after any async
+            // probe), so stale IDLE_ERROR statuses from the previous mirror cannot consume a retry.
+            CastSessionMonitor.onNewCastLoad(payload.mediaInfo)
+            val pending = client.load(request.build())
+            if (pending != null) {
+                onFailoverReady?.invoke(CastLoadFailover {
+                    if (!isCurrentAttempt() || !attemptSettled.compareAndSet(false, true)) {
+                        CastFailoverOutcome.IGNORED
+                    } else {
+                        nextAttempt()
+                    }
+                })
+            }
+            awaitLinks(pending) {
+                if (!isCurrentAttempt()) return@awaitLinks
+                if (!attemptSettled.compareAndSet(false, true)) return@awaitLinks
+                nextAttempt()
             }
             return true
         } catch (e: Exception) {

@@ -18,6 +18,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -97,6 +100,23 @@ data class SourceDisplayInfo(
 object GhostScanner {
     private const val GHOST_SCANNER_FOLDER = "ghost_scanner_health_v1"
     private val healthCache = ConcurrentHashMap<String, ProviderHealth>()
+    private val _healthRevision = MutableStateFlow(0L)
+
+    /** Increments whenever provider health changes so Compose HUD badges recompose. */
+    val healthRevision: StateFlow<Long> = _healthRevision
+
+    private fun putHealth(providerName: String, health: ProviderHealth) {
+        val previous = healthCache.put(providerName, health)
+        if (previous != health) _healthRevision.update { it + 1L }
+    }
+
+    private fun removeHealth(providerName: String) {
+        if (healthCache.remove(providerName) != null) _healthRevision.update { it + 1L }
+    }
+
+    private fun bumpHealthRevision() {
+        _healthRevision.update { it + 1L }
+    }
 
     const val PROBE_TIMEOUT_MS = 3000L
     const val HARD_TIMEOUT_MS = 3000L
@@ -136,7 +156,7 @@ object GhostScanner {
                 val health = getKey<ProviderHealth>(key) ?: continue
                 val isBogusZeroIoLatency = health.playbackSuccessCount == 0 && health.latencyMs in 1L..10L
                 if (health.isOnline && health.statusTier != ProviderStatusTier.DEAD && !isBogusZeroIoLatency) {
-                    healthCache[health.providerName] = health
+                    putHealth(health.providerName, health)
                 } else {
                     removeKey(key)
                 }
@@ -208,7 +228,7 @@ object GhostScanner {
             playbackFailureCount = prev?.playbackFailureCount ?: 0,
             camRate = prev?.camRate ?: 0f,
         )
-        healthCache[api.name] = health
+        putHealth(api.name, health)
         runCatching { setKey(GHOST_SCANNER_FOLDER, api.name, health) }
         return health
     }
@@ -243,7 +263,7 @@ object GhostScanner {
             playbackFailureCount = prev?.playbackFailureCount ?: 0,
             camRate = prev?.camRate ?: 0f,
         )
-        healthCache[providerName] = updated
+        putHealth(providerName, updated)
         runCatching { setKey(GHOST_SCANNER_FOLDER, providerName, updated) }
     }
 
@@ -283,7 +303,7 @@ object GhostScanner {
             playbackFailureCount = prev?.playbackFailureCount ?: 0,
             camRate = prev?.camRate ?: 0f,
         )
-        healthCache[providerName] = updated
+        putHealth(providerName, updated)
         runCatching { setKey(GHOST_SCANNER_FOLDER, providerName, updated) }
     }
 
@@ -337,7 +357,7 @@ object GhostScanner {
                 tryCatalogApiFallback(api, prev)?.let { return@withContext it }
                 if (hasProvenPlayback(prev)) {
                     val preserved = prev!!.copy(lastTestedMs = System.currentTimeMillis())
-                    healthCache[api.name] = preserved
+                    putHealth(api.name, preserved)
                     return@withContext preserved
                 }
             }
@@ -370,7 +390,7 @@ object GhostScanner {
                 playbackFailureCount = prev?.playbackFailureCount ?: 0,
                 camRate = prev?.camRate ?: 0f,
             )
-            healthCache[api.name] = health
+            putHealth(api.name, health)
             // Only persist verified online health to disk; purge dead providers immediately
             if (isSuccess) {
                 runCatching { setKey(GHOST_SCANNER_FOLDER, api.name, health) }
@@ -385,7 +405,7 @@ object GhostScanner {
             tryCatalogApiFallback(api, prev)?.let { return@withContext it }
             if (hasProvenPlayback(prev)) {
                 val preserved = prev!!.copy(lastTestedMs = System.currentTimeMillis())
-                healthCache[api.name] = preserved
+                putHealth(api.name, preserved)
                 return@withContext preserved
             }
             val isTerminal = t is java.net.UnknownHostException ||
@@ -406,7 +426,7 @@ object GhostScanner {
                 playbackFailureCount = prev?.playbackFailureCount ?: 0,
                 camRate = prev?.camRate ?: 0f,
             )
-            healthCache[api.name] = health
+            putHealth(api.name, health)
             if (isTerminal && (prev?.playbackSuccessCount ?: 0) == 0) {
                 runCatching { removeKey(GHOST_SCANNER_FOLDER, api.name) }
             }
@@ -421,23 +441,29 @@ object GhostScanner {
             // It MUST NOT mark the provider permanently DEAD or write DEAD to disk!
             if (existing != null && existing.isOnline) {
                 // Keep existing online status & playback telemetry with transient miss note
-                healthCache[providerName] = existing.copy(
-                    lastTestedMs = System.currentTimeMillis(),
-                    errorMessage = "Transient search miss"
+                putHealth(
+                    providerName,
+                    existing.copy(
+                        lastTestedMs = System.currentTimeMillis(),
+                        errorMessage = "Transient search miss"
+                    )
                 )
             } else {
-                healthCache[providerName] = ProviderHealth(
-                    providerName = providerName,
-                    latencyMs = latencyMs,
-                    isOnline = false,
-                    statusTier = ProviderStatusTier.SLOW, // Treat as SLOW instead of DEAD!
-                    lastTestedMs = System.currentTimeMillis(),
-                    errorMessage = "Transient search miss",
-                    avgPlaybackStartMs = existing?.avgPlaybackStartMs ?: -1L,
-                    avgResolvedHeight = existing?.avgResolvedHeight ?: 0,
-                    playbackSuccessCount = existing?.playbackSuccessCount ?: 0,
-                    playbackFailureCount = existing?.playbackFailureCount ?: 0,
-                    camRate = existing?.camRate ?: 0f,
+                putHealth(
+                    providerName,
+                    ProviderHealth(
+                        providerName = providerName,
+                        latencyMs = latencyMs,
+                        isOnline = false,
+                        statusTier = ProviderStatusTier.SLOW, // Treat as SLOW instead of DEAD!
+                        lastTestedMs = System.currentTimeMillis(),
+                        errorMessage = "Transient search miss",
+                        avgPlaybackStartMs = existing?.avgPlaybackStartMs ?: -1L,
+                        avgResolvedHeight = existing?.avgResolvedHeight ?: 0,
+                        playbackSuccessCount = existing?.playbackSuccessCount ?: 0,
+                        playbackFailureCount = existing?.playbackFailureCount ?: 0,
+                        camRate = existing?.camRate ?: 0f,
+                    )
                 )
             }
             return
@@ -461,7 +487,7 @@ object GhostScanner {
             playbackFailureCount = existing?.playbackFailureCount ?: 0,
             camRate = existing?.camRate ?: 0f,
         )
-        healthCache[providerName] = health
+        putHealth(providerName, health)
         runCatching { setKey(GHOST_SCANNER_FOLDER, providerName, health) }
     }
 
@@ -543,7 +569,7 @@ object GhostScanner {
             playbackFailureCount = nextFailure,
             camRate = nextCamRate,
         )
-        healthCache[providerName] = updated
+        putHealth(providerName, updated)
         if (derivedTier != ProviderStatusTier.DEAD) {
             runCatching { setKey(GHOST_SCANNER_FOLDER, providerName, updated) }
         } else {
@@ -609,6 +635,7 @@ object GhostScanner {
 
     fun clearAllHealthForTest() {
         healthCache.clear()
+        bumpHealthRevision()
         clearProbeCache()
     }
 
@@ -623,9 +650,9 @@ object GhostScanner {
             ) {
                 val saved = getKey<ProviderHealth>(GHOST_SCANNER_FOLDER, name)
                 if (saved != null && saved.isOnline) {
-                    healthCache[name] = saved
+                    putHealth(name, saved)
                 } else if (health.errorMessage?.contains("search", ignoreCase = true) == true) {
-                    healthCache.remove(name)
+                    removeHealth(name)
                 }
             }
         }
@@ -748,6 +775,10 @@ object GhostScanner {
             }
         }
         streamProbeCache[url] = CachedStreamProbe(result, timestampMs)
+    }
+
+    fun clearProbeResult(url: String?) {
+        if (!url.isNullOrBlank()) streamProbeCache.remove(url)
     }
 
     fun clearProbeCache() {
@@ -1017,7 +1048,8 @@ object GhostScanner {
         referer: String? = null,
         quality: Int? = null,
         source: String? = null,
-        client: OkHttpClient? = null
+        client: OkHttpClient? = null,
+        forceRefresh: Boolean = false,
     ): StreamProbeResult = withContext(Dispatchers.IO) {
         if (url.isBlank()) {
             return@withContext StreamProbeResult(
@@ -1030,8 +1062,10 @@ object GhostScanner {
             )
         }
 
-        val cached = getProbeResult(url)
-        if (cached != null) return@withContext cached
+        if (!forceRefresh) {
+            val cached = getProbeResult(url)
+            if (cached != null) return@withContext cached
+        }
 
         val okClient = client ?: getProbeClient()
         val startNano = System.nanoTime()
@@ -1198,6 +1232,7 @@ object GhostScanner {
 
     fun probeLinkAsync(
         link: ExtractorLink,
+        forceRefresh: Boolean = false,
         onComplete: ((StreamProbeResult) -> Unit)? = null
     ) {
         if (link.url.isBlank()) return
@@ -1208,7 +1243,8 @@ object GhostScanner {
                     headers = link.getAllHeaders(),
                     referer = link.referer,
                     quality = link.quality,
-                    source = link.source
+                    source = link.source,
+                    forceRefresh = forceRefresh,
                 )
                 onComplete?.invoke(res)
             }

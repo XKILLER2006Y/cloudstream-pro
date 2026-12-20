@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Looper
 import android.util.Log
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
 import com.google.android.gms.cast.MediaInfo
@@ -43,6 +44,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * Google Cast (Chromecast built-in) session manager.
@@ -145,6 +148,21 @@ object TvCastManager {
     private var lastCastRequest: PendingCastRequest? = null
     private var activeMediaRouterCallback: MediaRouter.Callback? = null
 
+    /** Last armed online retry for a receiver IDLE_ERROR, kept until the load changes. */
+    @Volatile
+    private var receiverFailover: CastHelper.CastLoadFailover? = null
+
+    /**
+     * True while the latest online cast request still owns the receiver: through probe/load and
+     * afterward until it fails, stops, or the receiver advances to another episode. Used to ignore
+     * stale receiver errors while a replacement attempt is being prepared.
+     */
+    @Volatile
+    private var receiverRetryPending = false
+
+    @Volatile
+    private var lastKnownCastName: String? = null
+
     @Volatile
     private var pendingChromecastConnectUntilMs: Long = 0L
 
@@ -182,7 +200,10 @@ object TvCastManager {
         pendingCastWatchdogJob = null
         pendingChromecastConnectUntilMs = 0L
         appContext?.let { ctx ->
-            getConnectedDeviceName(ctx)?.let { CastDeviceMemory.rememberChromecastName(ctx, it) }
+            getConnectedDeviceName(ctx)?.let {
+                CastDeviceMemory.rememberChromecastName(ctx, it)
+                lastKnownCastName = it
+            }
             // The monitor owns progress, auto-next and state mirroring for the whole session,
             // so none of it depends on an activity staying alive.
             getCurrentCastSession(ctx)?.let { session ->
@@ -213,6 +234,7 @@ object TvCastManager {
                     session,
                     onPatch = { patch -> applyCastPatch(patch) },
                     onItemChanged = { holder -> onCastItemChanged(holder) },
+                    onLoadError = { handleReceiverLoadError() },
                 )
                 // Process/activity recreation while the receiver is already playing: bring the
                 // single cast notification (and the Wi-Fi/wake locks the LAN proxy needs) back.
@@ -246,6 +268,8 @@ object TvCastManager {
         pendingCastWatchdogJob?.cancel()
         pendingCastWatchdogJob = null
         pendingChromecastConnectUntilMs = 0L
+        receiverFailover = null
+        receiverRetryPending = false
         notifyChromecastStateChanged()
         val hadPending = synchronized(pendingActionLock) {
             (pendingCastAction != null).also { pendingCastAction = null }
@@ -271,7 +295,10 @@ object TvCastManager {
         synchronized(pendingActionLock) { pendingCastAction = null }
         // The session is gone, so the per-session request must not survive into a later
         // connection (manual next/source/subtitle actions would otherwise target old media).
+        castAttemptToken.incrementAndGet()
         lastCastRequest = null
+        receiverFailover = null
+        receiverRetryPending = false
         lastSavedPosMs = 0L
         lastSavedAtMs = 0L
         CastSessionMonitor.stop()
@@ -334,6 +361,32 @@ object TvCastManager {
     }
 
     /**
+     * Receiver reached IDLE/ERROR after a load was accepted. If the current load still has a
+     * mirror/proxy retry left, start it and suppress the generic error patch; otherwise let the
+     * failover report the final exhausted error once.
+     */
+    private fun handleReceiverLoadError(): Boolean {
+        val pending = receiverRetryPending
+        val failover = receiverFailover
+        receiverFailover = null
+        if (failover == null) {
+            // A probe or load dispatch is still pending: ignore stale receiver status so it
+            // cannot overwrite the state while the next attempt is being prepared.
+            return pending
+        }
+        return when (failover.run()) {
+            CastFailoverOutcome.RETRYING -> {
+                if (receiverRetryPending) {
+                    _state.update { it.copy(isBuffering = true, errorMessage = null) }
+                }
+                true
+            }
+            CastFailoverOutcome.EXHAUSTED -> true
+            CastFailoverOutcome.IGNORED -> true
+        }
+    }
+
+    /**
      * The receiver moved to another pre-queued item by itself. Re-point the request and the
      * per-episode lists at the item that is actually playing, so manual next/source/subtitle
      * actions after an auto-advance target the current episode instead of the previous one.
@@ -378,6 +431,11 @@ object TvCastManager {
                 localUri = null,
                 localName = null,
             )
+            // The armed failover closure belongs to the episode we just left; the receiver
+            // auto-advanced to a queued item, so never let a later receiver error retry the old
+            // episode's mirrors over the item that is actually playing.
+            receiverFailover = null
+            receiverRetryPending = false
         }
         _state.update {
             it.copy(
@@ -438,35 +496,63 @@ object TvCastManager {
         performScan(appCtx)
     }
 
+    private suspend fun awaitCastContext(context: Context): CastContext? =
+        withContext(Dispatchers.Main.immediate) {
+            if (!context.isCastApiAvailable()) return@withContext null
+            try {
+                val executor = ContextCompat.getMainExecutor(context)
+                val task = CastContext.getSharedInstance(context.applicationContext, executor)
+                if (task.isComplete) {
+                    if (task.isSuccessful) task.result else null
+                } else {
+                    suspendCancellableCoroutine { cont ->
+                        task.addOnCompleteListener(executor) { completed ->
+                            if (cont.isActive) {
+                                val result = if (completed.isSuccessful) completed.result else null
+                                cont.resume(result)
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Cast context initialization failed: ${e.message}")
+                null
+            }
+        }
+
     private fun performScan(appCtx: Context) {
-        startCastRouteScan(appCtx)
         scanJob?.cancel()
         val myGeneration = scanGeneration.incrementAndGet()
         scanJob = scope.launch {
             _state.update { it.copy(isScanning = true, errorMessage = null) }
             try {
-                val castRoutes = readChromecastRoutes(appCtx)
-                val lastCastName = CastDeviceMemory.lastChromecastName(appCtx)
-                val orderedRoutes = if (lastCastName.isNullOrBlank()) {
-                    castRoutes
-                } else {
-                    castRoutes
-                        .map { route ->
-                            if (route.name.equals(lastCastName, ignoreCase = true)) {
-                                route.copy(isRecent = true)
-                            } else {
-                                route
-                            }
-                        }
-                        .sortedByDescending { it.isRecent }
-                }
-                // The live router callback may have found a Cast route before this pass finished.
-                // Keep those so a slow read cannot hide a TV the router already reported.
-                val callbackRoutes = _state.value.discoveredDevices
-                    .filterIsInstance<TvDevice.Chromecast>()
-                val merged = (orderedRoutes + callbackRoutes).distinctBy { it.routeId }
+                // CastContext.getSharedInstance is asynchronous. Registering the MediaRouter
+                // callback or reading routes before it completes returns an empty route list and
+                // the scan then stops with "No TVs found" even though the TV is on the same Wi-Fi.
+                val castContext = awaitCastContext(appCtx)
+                if (castContext == null || scanGeneration.get() != myGeneration) return@launch
 
-                if (scanGeneration.get() == myGeneration) {
+                val lastCastName = withContext(Dispatchers.IO) {
+                    CastDeviceMemory.lastChromecastName(appCtx)
+                }
+                lastKnownCastName = lastCastName
+                val registered = withContext(Dispatchers.Main.immediate) {
+                    if (scanGeneration.get() != myGeneration) false
+                    else registerCastRouteScanOnMain(appCtx, myGeneration)
+                }
+                if (!registered) return@launch
+
+                // Read and publish atomically on the main thread so a route callback cannot
+                // interleave between the router read and the state update. The snapshot keeps
+                // routes the live callback already reported while the scan was running.
+                withContext(Dispatchers.Main.immediate) {
+                    if (scanGeneration.get() != myGeneration) return@withContext
+                    val routerRoutes = readChromecastRouteEntries(appCtx)
+                    val callbackRoutes = _state.value.discoveredDevices
+                        .filterIsInstance<TvDevice.Chromecast>()
+                        .map { it.toRouteEntry() }
+                    val merged = CastDiscoveryPolicy.mergeRoutes(routerRoutes, callbackRoutes, lastCastName)
+                        .map { it.toChromecast() }
                     _state.update { it.copy(discoveredDevices = merged) }
                 }
             } catch (e: CancellationException) {
@@ -490,36 +576,40 @@ object TvCastManager {
         stopCastRouteScan(context)
     }
 
-    private fun startCastRouteScan(context: Context) {
-        if (!context.isCastApiAvailable()) return
-        main {
-            try {
-                // Ensure CastContext is initialized so CastMediaRouteProvider is registered
-                CastContext.getSharedInstance(context) { it.run() }
-                val selector = MediaRouteSelector.Builder()
-                    .addControlCategory(
-                        CastMediaControlIntent.categoryForCast(
-                            CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID
-                        )
-                    )
-                    .build()
-                val router = MediaRouter.getInstance(context)
-                activeMediaRouterCallback?.let { router.removeCallback(it) }
-                val cb = object : MediaRouter.Callback() {
-                    private fun refresh() = publishCastRoutes(router, selector)
-                    override fun onRouteAdded(router: MediaRouter, route: MediaRouter.RouteInfo) = refresh()
-                    override fun onRouteRemoved(router: MediaRouter, route: MediaRouter.RouteInfo) = refresh()
-                    override fun onRouteChanged(router: MediaRouter, route: MediaRouter.RouteInfo) = refresh()
+    private fun castRouteSelector(): MediaRouteSelector =
+        MediaRouteSelector.Builder()
+            .addControlCategory(
+                CastMediaControlIntent.categoryForCast(
+                    CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID
+                )
+            )
+            .build()
+
+    private fun registerCastRouteScanOnMain(context: Context, generation: Long): Boolean {
+        if (!context.isCastApiAvailable()) return false
+        return try {
+            val selector = castRouteSelector()
+            val router = MediaRouter.getInstance(context.applicationContext)
+            activeMediaRouterCallback?.let { runCatching { router.removeCallback(it) } }
+            val cb = object : MediaRouter.Callback() {
+                private fun refresh() {
+                    if (scanGeneration.get() == generation) {
+                        publishCastRoutes(router, selector)
+                    }
                 }
-                activeMediaRouterCallback = cb
-                router.addCallback(selector, cb, MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN)
-                // Routes already known when the callback registers are not guaranteed to be
-                // re-delivered as onRouteAdded; publish them now so the TV appears immediately
-                // instead of waiting for a route change.
-                publishCastRoutes(router, selector)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed starting active Cast route scan: ${e.message}")
+                override fun onRouteAdded(router: MediaRouter, route: MediaRouter.RouteInfo) = refresh()
+                override fun onRouteRemoved(router: MediaRouter, route: MediaRouter.RouteInfo) = refresh()
+                override fun onRouteChanged(router: MediaRouter, route: MediaRouter.RouteInfo) = refresh()
             }
+            activeMediaRouterCallback = cb
+            router.addCallback(selector, cb, MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN)
+            // Routes already known when the callback registers are not guaranteed to be
+            // re-delivered as onRouteAdded; publish them now.
+            publishCastRoutes(router, selector)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed starting active Cast route scan: ${e.message}")
+            false
         }
     }
 
@@ -534,19 +624,25 @@ object TvCastManager {
         }
     }
 
-    /** Publishes the router's current Cast routes. */
+    /** Publishes the router's current Cast routes, preserving last-used ordering. */
     private fun publishCastRoutes(router: MediaRouter, selector: MediaRouteSelector) {
-        val routes = extractRoutes(router, selector)
+        val routes = CastDiscoveryPolicy.orderRoutes(
+            extractRouteEntries(router, selector),
+            lastKnownCastName,
+        ).map { it.toChromecast() }
         _state.update { it.copy(discoveredDevices = routes) }
     }
 
-    private fun extractRoutes(router: MediaRouter, selector: MediaRouteSelector): List<TvDevice.Chromecast> {
+    private fun extractRouteEntries(
+        router: MediaRouter,
+        selector: MediaRouteSelector,
+    ): List<CastRouteEntry> {
         return router.routes
             .filter { route ->
                 !route.isDefault && route.isEnabled && route.matchesSelector(selector)
             }
             .map { route ->
-                TvDevice.Chromecast(
+                CastRouteEntry(
                     routeId = route.id,
                     name = route.name.orEmpty().ifBlank { "Google Cast TV" },
                     description = route.description,
@@ -555,24 +651,32 @@ object TvCastManager {
             .distinctBy { it.name.trim().lowercase() }
     }
 
-    private suspend fun readChromecastRoutes(context: Context): List<TvDevice.Chromecast> =
-        withContext(Dispatchers.Main) {
-            if (!context.isCastApiAvailable()) return@withContext emptyList()
-            try {
-                val selector = MediaRouteSelector.Builder()
-                    .addControlCategory(
-                        CastMediaControlIntent.categoryForCast(
-                            CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID
-                        )
-                    )
-                    .build()
-                val router = MediaRouter.getInstance(context.applicationContext)
-                extractRoutes(router, selector)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed reading Cast routes: ${e.message}")
-                emptyList()
-            }
+    private fun readChromecastRouteEntries(context: Context): List<CastRouteEntry> {
+        if (!context.isCastApiAvailable()) return emptyList()
+        return try {
+            val router = MediaRouter.getInstance(context.applicationContext)
+            extractRouteEntries(router, castRouteSelector())
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed reading Cast routes: ${e.message}")
+            emptyList()
         }
+    }
+
+    private fun CastRouteEntry.toChromecast(): TvDevice.Chromecast =
+        TvDevice.Chromecast(
+            routeId = routeId,
+            name = name.ifBlank { "Google Cast TV" },
+            description = description,
+            isRecent = isRecent,
+        )
+
+    private fun TvDevice.Chromecast.toRouteEntry(): CastRouteEntry =
+        CastRouteEntry(
+            routeId = routeId,
+            name = name,
+            description = description,
+            isRecent = isRecent,
+        )
 
     fun connectDevice(context: Context, device: TvDevice) {
         val appCtx = context.applicationContext
@@ -824,6 +928,8 @@ object TvCastManager {
             )
         }
         if (localUri != null) {
+            receiverFailover = null
+            receiverRetryPending = false
             val entry = localEntry ?: return false
             val start = {
                 session.startLocalCast(
@@ -857,7 +963,10 @@ object TvCastManager {
         }
 
         val isCurrentAttempt = { castAttemptToken.get() == req.attemptToken }
-        if (Looper.myLooper() == Looper.getMainLooper()) {
+        fun startOnlineOnMain(): Boolean {
+            if (!isCurrentAttempt()) return false
+            receiverFailover = null
+            receiverRetryPending = true
             val ok = session.startCast(
                 apiName = req.apiName,
                 isMovie = req.isMovie,
@@ -873,37 +982,28 @@ object TvCastManager {
                 isLive = req.isLive,
                 knownDurationMs = req.knownDurationMs,
                 isCurrentAttempt = isCurrentAttempt,
-                onAllLinksFailed = { reportUnplayable(ctx, R.string.cast_error_no_more_sources) },
+                onFailoverReady = { failover ->
+                    if (isCurrentAttempt()) receiverFailover = failover
+                },
+                onAllLinksFailed = {
+                    receiverFailover = null
+                    receiverRetryPending = false
+                    cleanupFailedCast(ctx, null, hadMedia)
+                    reportUnplayable(ctx, R.string.cast_error_no_more_sources)
+                },
             )
             if (!ok && isCurrentAttempt()) {
+                receiverFailover = null
+                receiverRetryPending = false
                 cleanupFailedCast(ctx, null, hadMedia)
                 reportUnplayable(ctx, R.string.cast_error_no_more_sources)
             }
             return ok
         }
-        main {
-            val ok = session.startCast(
-                apiName = req.apiName,
-                isMovie = req.isMovie,
-                title = req.title,
-                poster = req.poster,
-                currentEpisodeIndex = req.currentEpisodeIndex,
-                episodes = req.episodes,
-                currentLinks = req.links,
-                subtitles = req.subtitles,
-                startIndex = req.startIndex,
-                startTime = req.startTimeMs,
-                selectedSubtitleIndex = req.selectedSubtitleIndex,
-                isLive = req.isLive,
-                knownDurationMs = req.knownDurationMs,
-                isCurrentAttempt = isCurrentAttempt,
-                onAllLinksFailed = { reportUnplayable(ctx, R.string.cast_error_no_more_sources) },
-            )
-            if (!ok && isCurrentAttempt()) {
-                cleanupFailedCast(ctx, null, hadMedia)
-                reportUnplayable(ctx, R.string.cast_error_no_more_sources)
-            }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return startOnlineOnMain()
         }
+        main { startOnlineOnMain() }
         return true
     }
 
@@ -1047,7 +1147,10 @@ object TvCastManager {
             // Save before clearing the request so the current/next episode pair is still known.
             saveWatchProgress(ui.episodeId, ui.positionMs, ui.durationMs)
         }
+        castAttemptToken.incrementAndGet()
         lastCastRequest = null
+        receiverFailover = null
+        receiverRetryPending = false
         lastSavedPosMs = 0L
         lastSavedAtMs = 0L
         try {
