@@ -1043,11 +1043,10 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                 when (data) {
                     is Resource.Success -> {
                         val d = data.value
-                        (homeMasterRecycler.adapter as? ParentItemAdapter)?.submitList(d.values.map {
-                            it.copy(
-                                list = it.list.copy(list = it.list.list.toMutableList())
-                            )
-                        })
+                        // HomeViewModel publishes copied entries with new list instances on
+                        // expansion, so the adapter can diff them without deep-copying every
+                        // row and poster list on the main thread for each page.
+                        (homeMasterRecycler.adapter as? ParentItemAdapter)?.submitList(d.values)
 
                         saveHomepageToTV(d)
 

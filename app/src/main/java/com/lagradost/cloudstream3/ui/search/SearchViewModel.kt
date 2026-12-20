@@ -130,6 +130,7 @@ class SearchViewModel : ViewModel() {
     companion object {
         const val MAX_SELECTED_GENRES = 2
         private const val GENRE_CACHE_TTL_MS = 5 * 60 * 1000L
+        private const val MAX_GENRE_CACHE_ENTRIES = 4
 
         internal fun filterSearchItems(
             items: List<SearchResponse>,
@@ -232,7 +233,7 @@ class SearchViewModel : ViewModel() {
         object : LinkedHashMap<GenreCacheKey, GenreCacheEntry>(16, 0.75f, true) {
             override fun removeEldestEntry(
                 eldest: MutableMap.MutableEntry<GenreCacheKey, GenreCacheEntry>?
-            ): Boolean = size > 12
+            ): Boolean = size > MAX_GENRE_CACHE_ENTRIES
         }
 
     private var suggestionJob: Job? = null
@@ -760,17 +761,19 @@ class SearchViewModel : ViewModel() {
                 if (currentSearchIndex != searchIndex) return null
 
                 val snapshot = synchronized(searchMutex) {
-                    if (succeeded) {
-                        val filteredItems = filterGenreItems(rawItems, allowNsfw, genrePage.selectedTypes)
-                        expandableSearches[name]?.apply {
-                            val prevSize = this.list.size
-                            this.list = SearchRelevanceHelper.deduplicateItems(this.list + filteredItems)
-                            val addedNew = this.list.size > prevSize
-                            this.currentPage = nextPage
-                            this.hasNext = nextHasNext && addedNew
+                    val existing = expandableSearches[name]
+                    if (existing != null) {
+                        if (succeeded) {
+                            val filteredItems = filterGenreItems(rawItems, allowNsfw, genrePage.selectedTypes)
+                            val merged = SearchRelevanceHelper.deduplicateItems(existing.list + filteredItems)
+                            expandableSearches[name] = existing.copy(
+                                list = merged,
+                                currentPage = nextPage,
+                                hasNext = nextHasNext && merged.size > existing.list.size,
+                            )
+                        } else {
+                            expandableSearches[name] = existing.copy(hasNext = false)
                         }
-                    } else {
-                        current.hasNext = false
                     }
                     HashMap(expandableSearches)
                 }
@@ -801,25 +804,29 @@ class SearchViewModel : ViewModel() {
 
                 val allowNsfw = isNsfwSearchAllowed()
                 val snapshot = synchronized(searchMutex) {
+                    val existing = expandableSearches[name]
                     if (next is Resource.Success) {
                         val nextValue = next.value
                         val filteredItems = filterSearchItems(nextValue.items, allowNsfw)
-                        expandableSearches[name]?.apply {
-                            this.hasNext = nextValue.hasNext
-                            this.currentPage = nextPage
-
-                            debugWarning({ filteredItems.any { outer -> this.list.any { it.url == outer.url } } }) {
-                                "Expanded search contained an item that was previously already in the list.\nQuery = $query, $filteredItems = ${this.list}"
+                        if (existing != null) {
+                            debugWarning({ filteredItems.any { outer -> existing.list.any { it.url == outer.url } } }) {
+                                "Expanded search contained an item that was previously already in the list.\nQuery = $query, $filteredItems = ${existing.list}"
                             }
 
-                            // just to be sure we are not adding the same shit for some reason
-                            // Avoids weird behavior in the recyclerview by recreating the list
-                            this.list = SearchRelevanceHelper.deduplicateItems(this.list + filteredItems)
-                        } ?: debugWarning {
-                            "Expanded an item not in search load named $name, current list is ${expandableSearches.keys}"
+                            // Replace with a fresh snapshot entry so other observers never see
+                            // a half-mutated list while deep pagination keeps growing it.
+                            expandableSearches[name] = existing.copy(
+                                hasNext = nextValue.hasNext,
+                                currentPage = nextPage,
+                                list = SearchRelevanceHelper.deduplicateItems(existing.list + filteredItems),
+                            )
+                        } else {
+                            debugWarning {
+                                "Expanded an item not in search load named $name, current list is ${expandableSearches.keys}"
+                            }
                         }
-                    } else {
-                        current.hasNext = false
+                    } else if (existing != null) {
+                        expandableSearches[name] = existing.copy(hasNext = false)
                     }
                     HashMap(expandableSearches)
                 }

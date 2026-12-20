@@ -109,6 +109,20 @@ class UserPreferenceDelegate<T : Any>(
 }
 
 object DataStoreHelper {
+    // Card views query watch state on every bind while scrolling catalogues. Reading and
+    // JSON-decoding the SharedPreferences entry repeatedly on the main thread caused visible
+    // scroll jank, so remember recent ids until any DataStore write or account switch.
+    private const val RESULT_WATCH_STATE_CACHE_SIZE = 2048
+    private val resultWatchStateLock = Any()
+    private var resultWatchStateCacheAccount: String? = null
+    private var resultWatchStateCacheGen: Long = -1L
+    private val resultWatchStateCache =
+        object : LinkedHashMap<Int, WatchType>(64, 0.75f, true) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<Int, WatchType>?
+            ): Boolean = size > RESULT_WATCH_STATE_CACHE_SIZE
+        }
+
     // be aware, don't change the index of these as Account uses the index for the art
     val profileImages = arrayOf(
         R.drawable.profile_bg_dark_blue,
@@ -896,13 +910,36 @@ object DataStoreHelper {
     }
 
     fun getResultWatchState(id: Int): WatchType {
-        return WatchType.fromInternalId(
+        val account = currentAccount
+        val cacheGeneration = DataStore.cacheGeneration.get()
+        val canCache = context != null
+        if (canCache) {
+            synchronized(resultWatchStateLock) {
+                if (resultWatchStateCacheAccount == account && resultWatchStateCacheGen == cacheGeneration) {
+                    resultWatchStateCache[id]?.let { return it }
+                } else {
+                    resultWatchStateCache.clear()
+                    resultWatchStateCacheAccount = account
+                    resultWatchStateCacheGen = cacheGeneration
+                }
+            }
+        }
+
+        val state = WatchType.fromInternalId(
             getKey<Int>(
-                "$currentAccount/$RESULT_WATCH_STATE",
+                "$account/$RESULT_WATCH_STATE",
                 id.toString(),
                 null,
             )
         )
+        if (canCache) {
+            synchronized(resultWatchStateLock) {
+                if (resultWatchStateCacheAccount == account && resultWatchStateCacheGen == cacheGeneration) {
+                    resultWatchStateCache[id] = state
+                }
+            }
+        }
+        return state
     }
 
     fun getResultSeason(id: Int): Int? {
