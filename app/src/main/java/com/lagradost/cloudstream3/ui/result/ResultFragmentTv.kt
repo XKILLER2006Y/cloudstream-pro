@@ -83,6 +83,7 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
         loadingDialog?.dismissSafe(activity)
         loadingDialog = null
         updateUIEvent -= onUpdateUICallback
+        if (::viewModel.isInitialized) viewModel.cancelSpeculativePrewarm()
         activity?.detachBackPressedCallback(this@ResultFragmentTv.toString())
         super.onDestroyView()
     }

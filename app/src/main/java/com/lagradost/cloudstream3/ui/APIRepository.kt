@@ -68,7 +68,9 @@ class APIRepository(val api: MainAPI) {
 
         private val cache = atomicListOf<SavedLoadResponse>()
         private var cacheIndex: Int = 0
-        const val CACHE_SIZE = 100
+        // Keep a bounded working set of recently opened titles. Deep recommendation chains used
+        // to retain up to 100 full LoadResponse graphs (episodes, cast, trailers) globally.
+        const val CACHE_SIZE = 32
 
         init {
             afterPluginsLoadedEvent += { forceReload ->
@@ -78,7 +80,7 @@ class APIRepository(val api: MainAPI) {
 
         private val homeCache = atomicListOf<SavedHomePageResponse>()
         private var homeCacheIndex: Int = 0
-        const val HOME_CACHE_SIZE = 20
+        const val HOME_CACHE_SIZE = 8
         const val HOME_CACHE_FOLDER = "home_cache"
 
         fun getTimeout(desired: Long?): Long {

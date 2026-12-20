@@ -383,9 +383,10 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
         }
 
         updateUIEvent -= onUpdateUICallback
+        if (::viewModel.isInitialized) viewModel.cancelSpeculativePrewarm()
         playerHostView?.release()
+        player = playerHostView?.player ?: CS3IPlayer()
         playerHostView = null
-        player = CS3IPlayer()
         playerBinding = null
         resultBinding?.resultScroll?.setOnClickListener(null)
         resultBinding = null

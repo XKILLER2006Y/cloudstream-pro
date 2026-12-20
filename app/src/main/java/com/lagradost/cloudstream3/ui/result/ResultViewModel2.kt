@@ -157,6 +157,7 @@ class ResultViewModel2 : ViewModel() {
     private var currentResponse: LoadResponse? = null
     var EPISODE_RANGE_SIZE: Int = 20
     fun clear() {
+        abortPrewarm()
         currentResponse = null
         _page.postValue(null)
     }
@@ -917,6 +918,7 @@ class ResultViewModel2 : ViewModel() {
         isCasting: Boolean = false,
         work: suspend (CoroutineScope.(LinkLoadingResult) -> Unit)
     ) {
+        cancelSpeculativePrewarm()
         currentLoadLinkJob?.cancel()
         currentLoadLinkJob = viewModelScope.launchSafe {
             ioWorkSafe {
@@ -1301,6 +1303,7 @@ class ResultViewModel2 : ViewModel() {
             }
 
             ACTION_PLAY_EPISODE_IN_PLAYER -> {
+                cancelSpeculativePrewarm()
                 val list = HashMap<String, String>(currentResponse?.syncData ?: emptyMap())
                 val generator = generator ?: return
 
@@ -2196,6 +2199,28 @@ class ResultViewModel2 : ViewModel() {
     }
 
     private var prewarmedTargetEpisodeId: Int? = null
+    private var prewarmJob: Job? = null
+    private val prewarmGeneration = java.util.concurrent.atomic.AtomicLong(0L)
+    @Volatile
+    private var prewarmStartedGeneration: Long = -1L
+
+    private fun abortPrewarm() {
+        prewarmJob?.cancel()
+        prewarmJob = null
+        prewarmedTargetEpisodeId = null
+        prewarmStartedGeneration = -1L
+        prewarmGeneration.incrementAndGet()
+    }
+
+    /**
+     * Cancels speculative prewarm while it is still only waiting to start. Once provider
+     * extraction has started it may be shared through RepoLinkGenerator's in-flight dedup with
+     * the player, so it is left to finish instead of aborting a joined playback load.
+     */
+    fun cancelSpeculativePrewarm() {
+        if (prewarmStartedGeneration == prewarmGeneration.get()) return
+        abortPrewarm()
+    }
 
     fun speculativePrewarmPrimaryEpisode() {
         val targetEp = resume()?.result
@@ -2204,10 +2229,24 @@ class ResultViewModel2 : ViewModel() {
 
         if (prewarmedTargetEpisodeId == targetEp.id) return
         prewarmedTargetEpisodeId = targetEp.id
+        if (prewarmStartedGeneration == prewarmGeneration.get()) {
+            // Previous speculative extraction already started and may be shared with playback,
+            // so let it finish rather than cancelling the shared in-flight extraction.
+            prewarmJob = null
+        } else {
+            prewarmJob?.cancel()
+            prewarmJob = null
+        }
+        val generation = prewarmGeneration.incrementAndGet()
 
-        viewModelScope.launchSafe {
+        prewarmJob = viewModelScope.launchSafe {
             ioWorkSafe {
                 try {
+                    // Give quick browse/play/back navigation a window to cancel before running
+                    // provider extraction and stream probes in the background.
+                    kotlinx.coroutines.delay(1200)
+                    if (!isActive) return@ioWorkSafe
+                    prewarmStartedGeneration = generation
                     android.util.Log.d("OTTPreWarm", "Speculatively pre-warming primary stream for epId=${targetEp.id} name=${targetEp.name}")
                     val generator = RepoLinkGenerator(listOf(targetEp))
                     generator.generateLinks(
@@ -2458,7 +2497,7 @@ class ResultViewModel2 : ViewModel() {
 
             preferDubStatus = dubStatus
             currentShowFillers = showFillers
-            prewarmedTargetEpisodeId = null
+            abortPrewarm()
 
             // set api
             val api = APIHolder.getApiFromNameNull(apiName) ?: APIHolder.getApiFromUrlNull(url)

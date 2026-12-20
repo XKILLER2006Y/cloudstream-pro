@@ -63,7 +63,10 @@ object ImageLoader {
             or image hosting services causes unauthorized exceptions **/
             .components {
                 add(ImageCompatibilityInterceptor())
-                add(OkHttpNetworkFetcherFactory(callFactory = { buildDefaultClient(context) }))
+                // Build the HTTP client once per image loader. Constructing it per image request
+                // rebuilt the DNS/TLS/interceptor stack on every poster bind while scrolling.
+                val imageClient = buildDefaultClient(context)
+                add(OkHttpNetworkFetcherFactory(callFactory = { imageClient }))
                 if (isBrokenHardware) {
                     add(BitmapFactoryDecoder.Factory())
                 } // sw decoder

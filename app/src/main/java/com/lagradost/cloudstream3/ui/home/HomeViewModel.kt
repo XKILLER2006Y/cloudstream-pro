@@ -65,6 +65,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 class HomeViewModel : ViewModel() {
     companion object {
+        private const val MAX_PREVIEW_ITEMS = 24
+
         suspend fun getResumeWatching(): List<DataStoreHelper.ResumeWatchingResult>? {
             val resumeWatching = withContext(Dispatchers.IO) {
                 getAllResumeStateIds()?.mapNotNull { id ->
@@ -260,22 +262,28 @@ class HomeViewModel : ViewModel() {
                         next.value.filterNotNull().forEach { main ->
                             main.items.forEach { newList ->
                                 val key = newList.name
-                                expandable[key]?.apply {
-                                    hasNext = main.hasNext
-                                    currentPage = nextPage
-
-                                    debugWarning({ newList.list.any { outer -> this.list.list.any { it.url == outer.url } } }) {
-                                        "Expanded contained an item that was previously already in the list\n${list.name} = ${this.list.list}\n${newList.name} = ${newList.list}"
+                                expandable[key]?.let { existing ->
+                                    debugWarning({ newList.list.any { outer -> existing.list.list.any { it.url == outer.url } } }) {
+                                        "Expanded contained an item that was previously already in the list\n${existing.list.name} = ${existing.list.list}\n${newList.name} = ${newList.list}"
                                     }
 
-                                    this.list.list = (this.list.list + newList.list).distinctBy { it.url } // just to be sure we are not adding the same shit for some reason
+                                    // Replace the entry with an immutable snapshot so the previous
+                                    // LiveData map is not mutated in place while DiffUtil reads it.
+                                    val merged = (existing.list.list + newList.list).distinctBy { it.url }
+                                    expandable[key] = existing.copy(
+                                        list = existing.list.copy(list = merged),
+                                        hasNext = main.hasNext,
+                                        currentPage = nextPage,
+                                    )
                                 } ?: debugWarning {
                                     "Expanded an item not in main load named $key, current list is ${expandable.keys}"
                                 }
                             }
                         }
                     } else {
-                        current.hasNext = false
+                        expandable[name]?.let { existing ->
+                            expandable[name] = existing.copy(hasNext = false)
+                        }
                     }
                 }
                 _page.postValue(Resource.Success(expandable.toMap()))
@@ -327,9 +335,13 @@ class HomeViewModel : ViewModel() {
         addJob?.cancel()
         addJob = viewModelScope.launchSafe {
             ioWorkSafe {
-                updatePreviewResponses(previewResponses, previewResponsesAdded, currentShuffledList, 1)
+                if (previewMutex.withLock { previewResponses.size } < MAX_PREVIEW_ITEMS) {
+                    updatePreviewResponses(previewResponses, previewResponsesAdded, currentShuffledList, 1)
+                }
                 val snapshot = previewMutex.withLock { previewResponses.toList() }
-                _preview.postValue(Resource.Success((previewResponsesAdded.size < currentShuffledList.size) to snapshot))
+                val hasMore = snapshot.size < MAX_PREVIEW_ITEMS &&
+                    previewMutex.withLock { previewResponsesAdded.size < currentShuffledList.size }
+                _preview.postValue(Resource.Success(hasMore to snapshot))
             }
         }
     }
@@ -390,9 +402,7 @@ class HomeViewModel : ViewModel() {
                             expandable[list.name] =
                                 ExpandableHomepageList(
                                     filteredList.copy(
-                                        list = CopyOnWriteArrayList(
-                                            filteredList.list
-                                        )
+                                        list = filteredList.list.toList()
                                     ), 1, home.hasNext
                                 )
                         }
@@ -439,7 +449,7 @@ class HomeViewModel : ViewModel() {
                                         )
                                     )
                                 } else {
-                                    _preview.postValue(Resource.Success((previewResponsesAdded.size < currentShuffledList.size) to snapshot))
+                                    _preview.postValue(Resource.Success((previewResponsesAdded.size < currentShuffledList.size && snapshot.size < MAX_PREVIEW_ITEMS) to snapshot))
                                 }
                             }
                         } else {
