@@ -183,7 +183,17 @@ data class AudioTrack(
     val channelCount: Int?,
     val formatIndex: Int?,
     val groupIndex: Int? = null,
-) : Track
+) : Track {
+    /** Binary-compatible constructor for third-party players built before [groupIndex] existed. */
+    constructor(
+        id: String?,
+        label: String?,
+        language: String?,
+        sampleMimeType: String?,
+        channelCount: Int?,
+        formatIndex: Int?,
+    ) : this(id, label, language, sampleMimeType, channelCount, formatIndex, null)
+}
 
 data class TextTrack(
     override val id: String?,
@@ -232,8 +242,12 @@ interface IPlayer {
     /** True while the current item is a live stream (no seekable duration). */
     fun isLiveStream(): Boolean = false
 
-    fun seekTime(time: Long, source: PlayerEventSource = PlayerEventSource.UI)
-    fun seekTo(time: Long, source: PlayerEventSource = PlayerEventSource.UI)
+    fun seekTime(time: Long, source: PlayerEventSource = PlayerEventSource.UI) {
+        IPlayerCompat.seekTime(this, time)
+    }
+    fun seekTo(time: Long, source: PlayerEventSource = PlayerEventSource.UI) {
+        IPlayerCompat.seekTo(this, time)
+    }
 
     fun getSubtitleOffset(): Long // in ms
     fun setSubtitleOffset(offset: Long) // in ms
@@ -243,7 +257,9 @@ interface IPlayer {
         @MainThread eventHandler: ((PlayerEvent) -> Unit),
         /** this is used to request when the player should report back view percentage */
         requestedListeningPercentages: List<Int>? = null,
-    )
+    ) {
+        IPlayerCompat.initCallbacks(this, eventHandler)
+    }
 
     fun releaseCallbacks()
 
@@ -274,7 +290,9 @@ interface IPlayer {
     fun getCurrentPreferredSubtitle(): SubtitleData?
     fun setMediaMetadata(metadata: androidx.media3.common.MediaMetadata?) {}
 
-    fun handleEvent(event: CSPlayerEvent, source: PlayerEventSource = PlayerEventSource.UI)
+    fun handleEvent(event: CSPlayerEvent, source: PlayerEventSource = PlayerEventSource.UI) {
+        IPlayerCompat.handleEvent(this, event)
+    }
 
     fun onStop()
     fun onPause()
@@ -301,10 +319,19 @@ interface IPlayer {
     fun getAspectRatio(): Rational?
 
     /** If no parameters are set it'll default to no set size, Specifying the id allows for track overrides to force the player to pick the quality. */
-    fun setMaxVideoSize(width: Int = Int.MAX_VALUE, height: Int = Int.MAX_VALUE, id: String? = null)
+    fun setMaxVideoSize(width: Int = Int.MAX_VALUE, height: Int = Int.MAX_VALUE, id: String? = null) {
+        IPlayerCompat.setMaxVideoSize(this, width, height)
+    }
 
     /** If no trackLanguage is set it'll default to first track. Specifying the id allows for track overrides as the language can be identical. */
-    fun setPreferredAudioTrack(trackLanguage: String?, id: String? = null, formatIndex: Int? = null, groupIndex: Int? = null)
+    fun setPreferredAudioTrack(trackLanguage: String?, id: String? = null, formatIndex: Int? = null) {
+        setPreferredAudioTrack(trackLanguage, id, formatIndex, null)
+    }
+
+    /** If no trackLanguage is set it'll default to first track. Specifying the id allows for track overrides as the language can be identical. */
+    fun setPreferredAudioTrack(trackLanguage: String?, id: String? = null, formatIndex: Int? = null, groupIndex: Int? = null) {
+        IPlayerCompat.setPreferredAudioTrack(this, trackLanguage, id, formatIndex)
+    }
 
     /** Get the current subtitle cues, for use with syncing */
     fun getSubtitleCues(): List<SubtitleCue>
