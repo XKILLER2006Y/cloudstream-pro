@@ -1090,6 +1090,9 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                     }
                     fun loadBackdrop(url: String?, allowFallback: Boolean) {
                         val targetView = resultBinding?.resultPosterBackground ?: return
+                        if (targetView.getTag(R.id.result_backdrop_url_tag) != url) {
+                            targetView.setTag(R.id.result_backdrop_url_tag, url)
+                        }
                         targetView.loadImage(
                             url,
                             headers = d.posterHeaders
@@ -1099,52 +1102,64 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                                     val fallback = d.posterImage
                                     if (allowFallback && !fallback.isNullOrBlank() && fallback != url) {
                                         activity?.runOnUiThread {
-                                            if (isAdded) {
+                                            if (isAdded &&
+                                                resultBinding?.resultPosterBackground === targetView &&
+                                                targetView.getTag(R.id.result_backdrop_url_tag) == url
+                                            ) {
                                                 loadBackdrop(fallback, allowFallback = false)
                                             }
                                         }
                                     }
                                 },
                                 onSuccess = { _, result ->
+                                    val cacheKey = url ?: return@listener
+                                    if (targetView.getTag(R.id.result_backdrop_url_tag) != cacheKey) {
+                                        return@listener
+                                    }
                                     try {
-                                        val res = context?.resources ?: return@listener
-                                        val bitmap = try {
-                                            result.image.asDrawable(res).toBitmap()
-                                        } catch (_: Throwable) {
-                                            null
-                                        }
-                                        val cacheKey = url ?: return@listener
-                                        if (bitmap != null) {
-                                            com.lagradost.cloudstream3.utils.UIHelper.createPaletteAsync(cacheKey, bitmap) { palette ->
-                                                activity?.runOnUiThread {
-                                                    try {
-                                                        if (!isAdded || resultBinding == null) return@runOnUiThread
-                                                        val darkColor = palette.getDarkVibrantColor(
-                                                            palette.getDarkMutedColor(
-                                                                palette.getDominantColor(android.graphics.Color.TRANSPARENT)
+                                        val res = targetView.resources
+                                        com.lagradost.cloudstream3.utils.UIHelper.createPaletteAsync(
+                                            url = cacheKey,
+                                            bitmapProvider = {
+                                                try {
+                                                    result.image.asDrawable(res).toBitmap()
+                                                } catch (_: Throwable) {
+                                                    null
+                                                }
+                                            }
+                                        ) { palette ->
+                                            activity?.runOnUiThread {
+                                                try {
+                                                    if (!isAdded || resultBinding == null) return@runOnUiThread
+                                                    if (resultBinding?.resultPosterBackground !== targetView) return@runOnUiThread
+                                                    if (targetView.getTag(R.id.result_backdrop_url_tag) != cacheKey) {
+                                                        return@runOnUiThread
+                                                    }
+                                                    val darkColor = palette.getDarkVibrantColor(
+                                                        palette.getDarkMutedColor(
+                                                            palette.getDominantColor(android.graphics.Color.TRANSPARENT)
+                                                        )
+                                                    )
+                                                    if (darkColor != android.graphics.Color.TRANSPARENT) {
+                                                        val bgGradient = android.graphics.drawable.GradientDrawable(
+                                                            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                                                            intArrayOf(
+                                                                com.lagradost.cloudstream3.utils.UIHelper.adjustAlpha(darkColor, 0.45f),
+                                                                android.graphics.Color.TRANSPARENT
                                                             )
                                                         )
-                                                        if (darkColor != android.graphics.Color.TRANSPARENT) {
-                                                            val bgGradient = android.graphics.drawable.GradientDrawable(
-                                                                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                                                                intArrayOf(
-                                                                    com.lagradost.cloudstream3.utils.UIHelper.adjustAlpha(darkColor, 0.45f),
-                                                                    android.graphics.Color.TRANSPARENT
-                                                                )
-                                                            )
-                                                            resultBinding?.resultTopHolder?.foreground = bgGradient
-                                                            GlassHelper.applyAmbientAuroraGlow(resultBinding?.resultTopHolder, palette, alpha = 0.22f)
-                                                        }
-                                                        val rCtx = resultBinding?.resultRoot?.context
-                                                        if (rCtx != null && GlassHelper.isLiquidGlassEnabled(rCtx)) {
-                                                            GlassHelper.applyAdaptiveCinemaWash(
-                                                                resultBinding?.resultRoot,
-                                                                palette,
-                                                                GlassHelper.isLightTheme(rCtx),
-                                                            )
-                                                        }
-                                                    } catch (_: Throwable) {}
-                                                }
+                                                        resultBinding?.resultTopHolder?.foreground = bgGradient
+                                                        GlassHelper.applyAmbientAuroraGlow(resultBinding?.resultTopHolder, palette, alpha = 0.22f)
+                                                    }
+                                                    val rCtx = resultBinding?.resultRoot?.context
+                                                    if (rCtx != null && GlassHelper.isLiquidGlassEnabled(rCtx)) {
+                                                        GlassHelper.applyAdaptiveCinemaWash(
+                                                            resultBinding?.resultRoot,
+                                                            palette,
+                                                            GlassHelper.isLightTheme(rCtx),
+                                                        )
+                                                    }
+                                                } catch (_: Throwable) {}
                                             }
                                         }
                                     } catch (_: Throwable) {}

@@ -81,6 +81,7 @@ import com.lagradost.cloudstream3.ui.settings.Globals.PHONE
 import com.lagradost.cloudstream3.ui.settings.Globals.TV
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
 import com.lagradost.cloudstream3.utils.AppContextUtils.isRtl
+import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
 import com.lagradost.cloudstream3.utils.Coroutines.main
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -340,28 +341,97 @@ object UIHelper {
     }
 
     val createPaletteAsyncCache = androidx.collection.LruCache<String, Palette>(100)
-    fun createPaletteAsync(url: String, bitmap: Bitmap, callback: (Palette) -> Unit) {
-        createPaletteAsyncCache[url]?.let { palette ->
+
+    private val paletteCacheLock = Any()
+    private val pendingPaletteCallbacks = HashMap<String, MutableList<(Palette) -> Unit>>()
+
+    /**
+     * Palette generation that can defer the expensive bitmap conversion until after the
+     * in-memory palette cache was checked. Coil success callbacks run on the main thread,
+     * so converting a full hero/backdrop bitmap there (and doing it again for every rebind)
+     * is a common source of scroll jank.
+     *
+     * [bitmapProvider] is invoked on the worker thread only on a cache miss. Callbacks are
+     * not guaranteed to run on the main thread; UI callers should post as needed.
+     */
+    fun createPaletteAsync(
+        url: String,
+        bitmapProvider: () -> Bitmap?,
+        callback: (Palette) -> Unit
+    ) {
+        var cachedPalette: Palette? = null
+        var shouldStartRequest = false
+
+        synchronized(paletteCacheLock) {
+            cachedPalette = createPaletteAsyncCache[url]
+            if (cachedPalette == null) {
+                val pending = pendingPaletteCallbacks[url]
+                if (pending != null) {
+                    pending.add(callback)
+                } else {
+                    pendingPaletteCallbacks[url] = mutableListOf(callback)
+                    shouldStartRequest = true
+                }
+            }
+        }
+
+        cachedPalette?.let { palette ->
             callback.invoke(palette)
             return
         }
-        try {
-            val safeBitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.config == Bitmap.Config.HARDWARE) {
-                bitmap.copy(Bitmap.Config.ARGB_8888, false)
-            } else {
-                bitmap
-            }
-            if (safeBitmap == null || safeBitmap.isRecycled) return
+        if (!shouldStartRequest) return
 
-            Palette.from(safeBitmap).generate { paletteNull ->
-                paletteNull?.let { palette ->
-                    createPaletteAsyncCache.put(url, palette)
-                    callback(palette)
+        ioSafe {
+            val palette = try {
+                val bitmap = bitmapProvider()
+                if (bitmap == null || bitmap.isRecycled) {
+                    null
+                } else {
+                    val safeBitmap =
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.config == Bitmap.Config.HARDWARE) {
+                            bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                        } else {
+                            bitmap
+                        }
+                    if (safeBitmap == null || safeBitmap.isRecycled) {
+                        null
+                    } else {
+                        try {
+                            Palette.from(safeBitmap).generate()
+                        } finally {
+                            if (safeBitmap !== bitmap) safeBitmap.recycle()
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                // Defensive guard against hardware bitmap errors and OEM palette exceptions
+                null
+            }
+
+            if (palette == null) {
+                synchronized(paletteCacheLock) {
+                    pendingPaletteCallbacks.remove(url)
+                }
+                return@ioSafe
+            }
+
+            var callbacks: List<(Palette) -> Unit> = emptyList()
+            synchronized(paletteCacheLock) {
+                createPaletteAsyncCache.put(url, palette)
+                callbacks = pendingPaletteCallbacks.remove(url) ?: emptyList()
+            }
+            callbacks.forEach { it ->
+                try {
+                    it(palette)
+                } catch (_: Throwable) {
+                    // A recycled view must not be able to break the shared palette request.
                 }
             }
-        } catch (_: Throwable) {
-            // Defensive guard against hardware bitmap errors and OEM palette exceptions
         }
+    }
+
+    fun createPaletteAsync(url: String, bitmap: Bitmap, callback: (Palette) -> Unit) {
+        createPaletteAsync(url, { bitmap }, callback)
     }
 
     fun Activity.hideSystemUI() {

@@ -38,6 +38,7 @@ class PageAdapter(
     }
 
     override fun onClearView(holder: ViewHolderState<Any>) {
+        SearchResultBuilder.clear(holder.itemView)
         when (val binding = holder.view) {
             is SearchResultGridExpandedBinding -> {
                 clearImage(binding.imageView)
@@ -61,12 +62,15 @@ class PageAdapter(
         )
 
         // See searchAdaptor for this, it basically fixes the height
-        val params = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            coverHeight
-        )
-        if (params.height != binding.imageView.layoutParams.height || params.width != binding.imageView.layoutParams.width) {
-            binding.imageView.layoutParams = params
+        val targetHeight = coverHeight
+        val currentParams = binding.imageView.layoutParams
+        if (currentParams.height != targetHeight ||
+            currentParams.width != ViewGroup.LayoutParams.MATCH_PARENT
+        ) {
+            binding.imageView.layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                targetHeight
+            )
         }
 
         val showProgress = item.episodesCompleted?.let{ it>0 } ?: false && item.episodesTotal != null

@@ -243,11 +243,32 @@ class LiquidGlassNavBar @JvmOverloads constructor(
     private var isSelfInvalidating = false
     private var hasValidCpuBackdrop = false
     private var lastCaptureTime = 0L
+    private var lastScrollChangeTime = 0L
     private var navFreezeUntilMs = 0L
     private val postSettleCaptureRunnable = Runnable {
         if (isAttachedToWindow && glassEnabled && !frameQueued) {
             lastCaptureTime = SystemClock.uptimeMillis()
             captureBackdrop(currentPipeline(isHardwareAccelerated))
+        }
+    }
+    private val cpuScrollSettleRunnable = Runnable {
+        if (isAttachedToWindow &&
+            glassEnabled &&
+            !frameQueued &&
+            !isScrubbing &&
+            SystemClock.uptimeMillis() >= navFreezeUntilMs
+        ) {
+            lastCaptureTime = SystemClock.uptimeMillis()
+            captureBackdrop(BackdropPipeline.CPU_FROSTED_BITMAP)
+        }
+    }
+    private val scrollChangedListener = ViewTreeObserver.OnScrollChangedListener {
+        lastScrollChangeTime = SystemClock.uptimeMillis()
+        if (currentPipeline(isHardwareAccelerated) == BackdropPipeline.CPU_FROSTED_BITMAP) {
+            // The CPU fallback redraws the whole window into a bitmap and runs two box
+            // blurs on the UI thread. Never do that mid-scroll; wait until scrolling settles.
+            removeCallbacks(cpuScrollSettleRunnable)
+            postDelayed(cpuScrollSettleRunnable, CPU_SCROLL_SETTLE_DELAY_MS)
         }
     }
 
@@ -275,7 +296,11 @@ class LiquidGlassNavBar @JvmOverloads constructor(
             return@OnPreDrawListener true
         }
 
-        val intervalMs = 32L
+        val isCpuFallback = pipeline == BackdropPipeline.CPU_FROSTED_BITMAP
+        if (isCpuFallback && now - lastScrollChangeTime < CPU_SCROLL_QUIET_MS) {
+            return@OnPreDrawListener true
+        }
+        val intervalMs = if (isCpuFallback) CPU_CAPTURE_INTERVAL_MS else GPU_CAPTURE_INTERVAL_MS
         if (now - lastCaptureTime >= intervalMs && isShown && isVisible && alpha > 0.01f && width > 0 && height > 0) {
             lastCaptureTime = now
             captureBackdrop(pipeline)
@@ -356,6 +381,7 @@ class LiquidGlassNavBar @JvmOverloads constructor(
         if (!effective) {
             cancelPhysicsFrame()
             unregisterPreDrawListener()
+            removeCallbacks(cpuScrollSettleRunnable)
             discardHardwareBackdrop()
             recycleCpuBitmaps()
             outlineProvider = ViewOutlineProvider.BACKGROUND
@@ -526,6 +552,7 @@ class LiquidGlassNavBar @JvmOverloads constructor(
     private fun registerPreDrawListener() {
         if (!isPreDrawRegistered && viewTreeObserver.isAlive) {
             viewTreeObserver.addOnPreDrawListener(preDrawListener)
+            viewTreeObserver.addOnScrollChangedListener(scrollChangedListener)
             isPreDrawRegistered = true
         }
     }
@@ -533,6 +560,7 @@ class LiquidGlassNavBar @JvmOverloads constructor(
     private fun unregisterPreDrawListener() {
         if (isPreDrawRegistered && viewTreeObserver.isAlive) {
             viewTreeObserver.removeOnPreDrawListener(preDrawListener)
+            viewTreeObserver.removeOnScrollChangedListener(scrollChangedListener)
         }
         isPreDrawRegistered = false
     }
@@ -552,6 +580,7 @@ class LiquidGlassNavBar @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         removeCallbacks(postSettleCaptureRunnable)
+        removeCallbacks(cpuScrollSettleRunnable)
         LiquidGlassRuntimeConfig.removeListener(this)
         cancelPhysicsFrame()
         unregisterPreDrawListener()
@@ -1016,6 +1045,13 @@ class LiquidGlassNavBar @JvmOverloads constructor(
     }
 
     companion object {
+        // Scrolling redraws the whole underlying window into the dock's RenderNode.
+        // ~21fps is plenty for a blurred backdrop and leaves more headroom for the list itself.
+        private const val GPU_CAPTURE_INTERVAL_MS = 48L
+        private const val CPU_CAPTURE_INTERVAL_MS = 120L
+        private const val CPU_SCROLL_SETTLE_DELAY_MS = 180L
+        private const val CPU_SCROLL_QUIET_MS = 160L
+
         data class DockPalette(
             val tintR: Float,
             val tintG: Float,

@@ -2,4 +2,6 @@
 <resources>
     <item name="glass_last_blur_radius_tag" type="id" />
     <item name="view_observers_tag" type="id" />
+    <item name="home_hero_url_tag" type="id" />
+    <item name="result_backdrop_url_tag" type="id" />
 </resources>

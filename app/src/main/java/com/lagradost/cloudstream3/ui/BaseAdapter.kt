@@ -13,7 +13,6 @@ import androidx.recyclerview.widget.RecyclerView.ViewHolder
 import androidx.viewbinding.ViewBinding
 import coil3.dispose
 import java.util.WeakHashMap
-import java.util.concurrent.CopyOnWriteArrayList
 
 open class ViewHolderState<T>(val view: ViewBinding) : ViewHolder(view.root) {
     open fun save(): T? = null
@@ -128,13 +127,43 @@ abstract class BaseAdapter<
      * @param commitCallback Optional runnable that is executed when the List is committed, if it is committed.
      * This is needed for some tasks as submitList will use a background thread for diff
      * */
+    private var lastSubmittedSource: Collection<T>? = null
+    private var lastSubmittedSnapshot: List<T>? = null
+
     open fun submitList(list: Collection<T>?, commitCallback : Runnable? = null) {
-        // deep copy at least the top list, because otherwise adapter can go crazy
+        // Snapshot at least the top list, because otherwise the adapter can go crazy if the
+        // caller mutates its collection while DiffUtil is running on the background thread.
+        // A plain ArrayList is enough here: the snapshot itself is never mutated after submit,
+        // and it avoids CopyOnWriteArrayList's extra lock/array bookkeeping on every page bind.
         if (list.isNullOrEmpty()) {
+            lastSubmittedSource = null
+            lastSubmittedSnapshot = null
             mDiffer.submitList(null, commitCallback) // It is "faster" to submit null than emptyList()
         } else {
-            mDiffer.submitList(CopyOnWriteArrayList(list), commitCallback)
+            val snapshot = ArrayList<T>(list.size)
+            snapshot.addAll(list)
+            lastSubmittedSource = list
+            lastSubmittedSnapshot = snapshot
+            mDiffer.submitList(snapshot, commitCallback)
         }
+    }
+
+    /**
+     * Submits [list] without copying or diffing when it is the exact same collection instance
+     * that was submitted last time. Callers must only use this for immutable snapshots, or
+     * when they guarantee the source collection is not mutated in place.
+     *
+     * This is intentionally separate from [submitList] so the defensive-copy contract stays
+     * intact for every existing caller.
+     */
+    open fun submitListIfUnchanged(list: Collection<T>?, commitCallback : Runnable? = null) {
+        if (list != null && list === lastSubmittedSource && lastSubmittedSnapshot != null) {
+            // AsyncListDiffer short-circuits when the submitted list is identical to its
+            // current list, so this avoids another snapshot and a redundant DiffUtil pass.
+            mDiffer.submitList(lastSubmittedSnapshot, commitCallback)
+            return
+        }
+        submitList(list, commitCallback)
     }
 
     override fun getItemCount(): Int {

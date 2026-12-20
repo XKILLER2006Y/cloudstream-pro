@@ -43,6 +43,13 @@ import androidx.core.view.isVisible
 object GlassHelper {
     const val LIQUID_GLASS_KEY = "ios_liquid_glass_ui_key"
 
+    /**
+     * Scroll blur is stepped by 1px instead of the default 0.5px so a full 400px hero
+     * scroll creates at most 24 RenderEffect instances instead of 48, while remaining
+     * visually smooth at typical scroll speeds.
+     */
+    const val SCROLL_BLUR_QUANTIZATION_STEP = 1f
+
     enum class GlassTier {
         OFF,
         TV_AURORA,
@@ -408,7 +415,8 @@ object GlassHelper {
                 }
                 if (!posterView.isAttachedToWindow) return
                 val quantized = quantizeBlurRadius(
-                    calculateBlurProgress(scrollOffset, maxScroll, maxRadius)
+                    calculateBlurProgress(scrollOffset, maxScroll, maxRadius),
+                    step = SCROLL_BLUR_QUANTIZATION_STEP,
                 )
                 val lastRadius = posterView.getTag(R.id.glass_last_blur_radius_tag) as? Float
                 if (lastRadius == quantized) return

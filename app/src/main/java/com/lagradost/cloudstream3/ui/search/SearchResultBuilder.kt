@@ -2,11 +2,16 @@ package com.lagradost.cloudstream3.ui.search
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.view.MotionEvent
 import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.cardview.widget.CardView
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.toColorInt
 import androidx.core.view.isVisible
 import androidx.palette.graphics.Palette
 import androidx.preference.PreferenceManager
@@ -29,9 +34,11 @@ import com.lagradost.cloudstream3.utils.ImageLoader.loadImage
 import com.lagradost.cloudstream3.utils.SubtitleHelper
 import com.lagradost.cloudstream3.utils.UIHelper.toPx
 import com.lagradost.cloudstream3.utils.getImageFromDrawable
-import androidx.core.content.ContextCompat
-import android.graphics.Color
-import androidx.core.graphics.toColorInt
+
+private const val STYLE_UNSET = -1
+private const val STYLE_LEGACY = 0
+private const val STYLE_LIQUID_DARK = 1
+private const val STYLE_LIQUID_LIGHT = 2
 
 object SearchResultBuilder {
     private val showCache: MutableMap<String, Boolean> = mutableMapOf()
@@ -43,6 +50,35 @@ object SearchResultBuilder {
     private const val KEY_SHOW_HD = "show_hd_key"
     private const val KEY_SHOW_RATING = "show_rating_key"
     private const val KEY_DIM_COMPLETED = "dim_completed_media_key"
+
+    private val legacyPressDownInterpolator = DecelerateInterpolator()
+    private val legacyPressUpInterpolator = OvershootInterpolator(1.2f)
+
+    @SuppressLint("ClickableViewAccessibility")
+    private val legacyPressTouchListener = View.OnTouchListener { v, event ->
+        try {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.animate()
+                        .scaleX(0.96f)
+                        .scaleY(0.96f)
+                        .setDuration(120)
+                        .setInterpolator(legacyPressDownInterpolator)
+                        .start()
+                }
+                MotionEvent.ACTION_UP,
+                MotionEvent.ACTION_CANCEL -> {
+                    v.animate()
+                        .scaleX(1.0f)
+                        .scaleY(1.0f)
+                        .setDuration(180)
+                        .setInterpolator(legacyPressUpInterpolator)
+                        .start()
+                }
+            }
+        } catch (_: Throwable) {}
+        false
+    }
 
     fun updateCache(context: Context?) {
         if (context == null) return
@@ -60,19 +96,144 @@ object SearchResultBuilder {
         showCache[KEY_DIM_COMPLETED] = settingsManager.getBoolean(KEY_DIM_COMPLETED, false)
     }
 
-    class SearchResultViewHolder(view: View) {
-        val cardView: ImageView = view.findViewById(R.id.imageView)
-        val cardText: TextView? = view.findViewById(R.id.imageText)
-        val textIsDub: TextView? = view.findViewById(R.id.text_is_dub)
-        val textIsSub: TextView? = view.findViewById(R.id.text_is_sub)
-        val textFlag: TextView? = view.findViewById(R.id.text_flag)
-        val rating: TextView? = view.findViewById(R.id.text_rating)
-        val textQuality: TextView? = view.findViewById(R.id.text_quality)
-        val shadow: View? = view.findViewById(R.id.title_shadow)
-        val bg: CardView = view.findViewById(R.id.background_card)
-        val bar: ProgressBar? = view.findViewById(R.id.watchProgress)
-        val playImg: ImageView? = view.findViewById(R.id.search_item_download_play)
-        val episodeText: TextView? = view.findViewById(R.id.episode_text)
+    class SearchResultViewHolder(val itemView: View) {
+        val cardView: ImageView = itemView.findViewById(R.id.imageView)
+        val cardText: TextView? = itemView.findViewById(R.id.imageText)
+        val textIsDub: TextView? = itemView.findViewById(R.id.text_is_dub)
+        val textIsSub: TextView? = itemView.findViewById(R.id.text_is_sub)
+        val textFlag: TextView? = itemView.findViewById(R.id.text_flag)
+        val rating: TextView? = itemView.findViewById(R.id.text_rating)
+        val textQuality: TextView? = itemView.findViewById(R.id.text_quality)
+        val shadow: View? = itemView.findViewById(R.id.title_shadow)
+        val bg: CardView = itemView.findViewById(R.id.background_card)
+        val bar: ProgressBar? = itemView.findViewById(R.id.watchProgress)
+        val playImg: ImageView? = itemView.findViewById(R.id.search_item_download_play)
+        val episodeText: TextView? = itemView.findViewById(R.id.episode_text)
+
+        var boundCard: SearchResponse? = null
+        var boundPosition: Int = -1
+        var boundClickCallback: ((SearchClickCallback) -> Unit)? = null
+        var boundPosterUrl: String? = null
+        var appliedStyle: Int = STYLE_UNSET
+        val visibleBoxes = arrayOfNulls<TextView>(3)
+
+        val clickListener = View.OnClickListener {
+            val card = boundCard ?: return@OnClickListener
+            val callback = boundClickCallback ?: return@OnClickListener
+            callback.invoke(
+                SearchClickCallback(
+                    if (card is DataStoreHelper.ResumeWatchingResult) SEARCH_ACTION_PLAY_FILE else SEARCH_ACTION_LOAD,
+                    cardView,
+                    boundPosition,
+                    card
+                )
+            )
+        }
+
+        val longClickListener = View.OnLongClickListener { view ->
+            val card = boundCard ?: return@OnLongClickListener false
+            val callback = boundClickCallback ?: return@OnLongClickListener false
+            callback.invoke(
+                SearchClickCallback(
+                    SEARCH_ACTION_SHOW_METADATA,
+                    view,
+                    boundPosition,
+                    card
+                )
+            )
+            true
+        }
+
+        val focusListener = View.OnFocusChangeListener { view, hasFocus ->
+            val card = boundCard
+            val callback = boundClickCallback
+            if (hasFocus && card != null && callback != null) {
+                callback.invoke(
+                    SearchClickCallback(
+                        SEARCH_ACTION_FOCUSED,
+                        view,
+                        boundPosition,
+                        card
+                    )
+                )
+            }
+            if (isLayout(TV)) {
+                val targetScale = if (hasFocus) 1.06f else 1.0f
+                view.animate().cancel()
+                view.animate()
+                    .scaleX(targetScale)
+                    .scaleY(targetScale)
+                    .setDuration(80)
+                    .setInterpolator(tvFocusInterpolator)
+                    .start()
+            }
+        }
+
+        companion object {
+            private val tvFocusInterpolator = DecelerateInterpolator()
+        }
+    }
+
+    fun clear(itemView: View?) {
+        val holder = itemView?.getTag(R.id.imageView) as? SearchResultViewHolder ?: return
+        holder.boundCard = null
+        holder.boundClickCallback = null
+        holder.boundPosterUrl = null
+    }
+
+    private fun applySurfaceStyle(
+        holder: SearchResultViewHolder,
+        style: Int,
+        isLight: Boolean,
+        context: Context,
+    ) {
+        val bg = holder.bg
+        if (style == STYLE_LEGACY) {
+            bg.radius = context.resources.getDimension(R.dimen.rounded_image_radius)
+            bg.cardElevation = 10.toPx.toFloat()
+            bg.foreground = ContextCompat.getDrawable(context, R.drawable.outline_drawable)
+            holder.textIsDub?.setTextColor(ContextCompat.getColor(context, R.color.dubColorText))
+            holder.textIsSub?.setTextColor(ContextCompat.getColor(context, R.color.subColorText))
+            val defaultTextColor = ContextCompat.getColor(context, R.color.textColor)
+            holder.rating?.setTextColor(defaultTextColor)
+            holder.textQuality?.setTextColor(defaultTextColor)
+            holder.episodeText?.setTextColor(defaultTextColor)
+            holder.textIsDub?.backgroundTintList = null
+            return
+        }
+
+        try {
+            bg.radius = 16.toPx.toFloat()
+            bg.cardElevation = 6.toPx.toFloat()
+            bg.foreground = ContextCompat.getDrawable(context, R.drawable.liquid_glass_card_rim)
+            val pillBase = ContextCompat.getDrawable(
+                context,
+                if (isLight) R.drawable.liquid_glass_capsule_pill_light else R.drawable.liquid_glass_capsule_pill
+            )
+            val pillColor = if (isLight) "#0F1117".toColorInt() else "#F5F6FA".toColorInt()
+            val getPill = { pillBase?.constantState?.newDrawable(context.resources)?.mutate() }
+            holder.rating?.let {
+                it.background = getPill()
+                it.setTextColor(pillColor)
+            }
+            holder.textQuality?.let {
+                it.background = getPill()
+                it.setTextColor(pillColor)
+            }
+            holder.textIsDub?.let {
+                it.background = getPill()
+                it.setTextColor(pillColor)
+            }
+            holder.textIsSub?.let {
+                it.background = getPill()
+                it.setTextColor(pillColor)
+            }
+            holder.episodeText?.let {
+                it.background = getPill()
+                it.setTextColor(pillColor)
+            }
+            holder.textIsDub?.backgroundTintList = null
+        } catch (_: Throwable) {}
     }
 
     // The listener only animates scale and returns false so the item's own OnClickListener
@@ -89,6 +250,10 @@ object SearchResultBuilder {
     ) {
         val holder = (itemView.getTag(R.id.imageView) as? SearchResultViewHolder)
             ?: SearchResultViewHolder(itemView).also { itemView.setTag(R.id.imageView, it) }
+
+        holder.boundCard = card
+        holder.boundPosition = position
+        holder.boundClickCallback = clickCallback
 
         val cardView = holder.cardView
         val cardText = holder.cardText
@@ -159,52 +324,18 @@ object SearchResultBuilder {
         cardView.isVisible = true
 
         val isLiquidGlass = GlassHelper.isLiquidGlassEnabled(itemView.context)
-        if (isLiquidGlass) {
-            try {
-                val isLight = GlassHelper.isLightTheme(itemView.context)
-                bg.radius = 16.toPx.toFloat()
-                bg.cardElevation = 6.toPx.toFloat()
-                bg.foreground = ContextCompat.getDrawable(itemView.context, R.drawable.liquid_glass_card_rim)
-                val pillBase = ContextCompat.getDrawable(
-                    itemView.context,
-                    if (isLight) R.drawable.liquid_glass_capsule_pill_light else R.drawable.liquid_glass_capsule_pill
-                )
-                val pillColor = if (isLight) "#0F1117".toColorInt() else "#F5F6FA".toColorInt()
-                val getPill = { pillBase?.constantState?.newDrawable(itemView.context.resources)?.mutate() }
-                rating?.let {
-                    it.background = getPill()
-                    it.setTextColor(pillColor)
-                }
-                textQuality?.let {
-                    it.background = getPill()
-                    it.setTextColor(pillColor)
-                }
-                textIsDub?.let {
-                    it.background = getPill()
-                    it.setTextColor(pillColor)
-                }
-                textIsSub?.let {
-                    it.background = getPill()
-                    it.setTextColor(pillColor)
-                }
-                episodeText?.let {
-                    it.background = getPill()
-                    it.setTextColor(pillColor)
-                }
-            } catch (_: Throwable) {}
-        } else {
-            bg.radius = itemView.context.resources.getDimension(R.dimen.rounded_image_radius)
-            bg.cardElevation = 10.toPx.toFloat()
-            bg.foreground = ContextCompat.getDrawable(itemView.context, R.drawable.outline_drawable)
-            textIsDub?.setTextColor(ContextCompat.getColor(itemView.context, R.color.dubColorText))
-            textIsSub?.setTextColor(ContextCompat.getColor(itemView.context, R.color.subColorText))
-            val defaultTextColor = ContextCompat.getColor(itemView.context, R.color.textColor)
-            rating?.setTextColor(defaultTextColor)
-            textQuality?.setTextColor(defaultTextColor)
-            episodeText?.setTextColor(defaultTextColor)
+        val isLight = if (isLiquidGlass) GlassHelper.isLightTheme(itemView.context) else false
+        val style = when {
+            !isLiquidGlass -> STYLE_LEGACY
+            isLight -> STYLE_LIQUID_LIGHT
+            else -> STYLE_LIQUID_DARK
+        }
+        if (holder.appliedStyle != style) {
+            applySurfaceStyle(holder, style, isLight, itemView.context)
+            holder.appliedStyle = style
         }
 
-        val dimCompleted = showCache["dim_completed_media_key"] ?: false
+        val dimCompleted = showCache[KEY_DIM_COMPLETED] ?: false
         val targetId = card.id ?: (card.apiName + card.url).hashCode()
         val isCompleted = DataStoreHelper.getResultWatchState(targetId) == WatchType.COMPLETED ||
             (card as? DataStoreHelper.ResumeWatchingResult)?.let { rw ->
@@ -213,65 +344,27 @@ object SearchResultBuilder {
             } == true
         cardView.alpha = if (dimCompleted && isCompleted) 0.5f else 1.0f
 
-        if (!card.posterUrl.isNullOrEmpty()) {
-            cardView.loadImage(card.posterUrl, card.posterHeaders) {
-                error { getImageFromDrawable(itemView.context, R.drawable.default_cover) }
+        val posterUrl = card.posterUrl
+        if (!posterUrl.isNullOrEmpty()) {
+            if (holder.boundPosterUrl != posterUrl || cardView.drawable == null) {
+                holder.boundPosterUrl = posterUrl
+                cardView.loadImage(posterUrl, card.posterHeaders) {
+                    error { getImageFromDrawable(itemView.context, R.drawable.default_cover) }
+                }
             }
-        } else cardView.loadImage(R.drawable.default_cover)
-
-        fun click(view: View?) {
-            clickCallback.invoke(
-                SearchClickCallback(
-                    if (card is DataStoreHelper.ResumeWatchingResult) SEARCH_ACTION_PLAY_FILE else SEARCH_ACTION_LOAD,
-                    cardView,
-                    position,
-                    card
-                )
-            )
-        }
-
-        fun longClick(view: View?) {
-            clickCallback.invoke(
-                SearchClickCallback(
-                    SEARCH_ACTION_SHOW_METADATA,
-                    view ?: return,
-                    position,
-                    card
-                )
-            )
-        }
-
-        fun focus(view: View?, focus: Boolean) {
-            if (focus) {
-                clickCallback.invoke(
-                    SearchClickCallback(
-                        SEARCH_ACTION_FOCUSED,
-                        view ?: return,
-                        position,
-                        card
-                    )
-                )
-            }
+        } else {
+            holder.boundPosterUrl = null
+            cardView.loadImage(R.drawable.default_cover)
         }
 
         bg.isFocusable = false
         bg.isFocusableInTouchMode = false
         if (!isLayout(TV)) {
-            bg.setOnClickListener {
-                click(it)
-            }
-            bg.setOnLongClickListener {
-                longClick(it)
-                return@setOnLongClickListener true
-            }
+            bg.setOnClickListener(holder.clickListener)
+            bg.setOnLongClickListener(holder.longClickListener)
         }
-        //
-        //
-        //
 
-        itemView.setOnClickListener {
-            click(it)
-        }
+        itemView.setOnClickListener(holder.clickListener)
         if (nextFocusUp != null) {
             itemView.nextFocusUpId = nextFocusUp
         }
@@ -280,78 +373,21 @@ object SearchResultBuilder {
             itemView.nextFocusDownId = nextFocusDown
         }
 
-        /*when (nextFocusBehavior) {
-            true -> itemView.nextFocusLeftId = bg.id
-            false -> itemView.nextFocusRightId = bg.id
-            null -> {
-                bg.nextFocusRightId = -1
-                bg.nextFocusLeftId = -1
-            }
-        }*/
-
         if (isLayout(TV)) {
-            // bg.isFocusable = true
-            // bg.isFocusableInTouchMode = true
-            // bg.touchscreenBlocksFocus = false
             itemView.isFocusableInTouchMode = true
             itemView.isFocusable = true
         }
 
-        /**/
-
         if (!isLayout(TV)) {
-            if (GlassHelper.isLiquidGlassEnabled(itemView.context)) {
+            if (isLiquidGlass) {
                 GlassHelper.attachTactilePressPhysics(itemView)
             } else {
-                itemView.setOnTouchListener { v, event ->
-                    try {
-                        when (event.actionMasked) {
-                            android.view.MotionEvent.ACTION_DOWN -> {
-                                v.animate()
-                                    .scaleX(0.96f)
-                                    .scaleY(0.96f)
-                                    .setDuration(120)
-                                    .setInterpolator(android.view.animation.DecelerateInterpolator())
-                                    .start()
-                            }
-                            android.view.MotionEvent.ACTION_UP,
-                            android.view.MotionEvent.ACTION_CANCEL -> {
-                                v.animate()
-                                    .scaleX(1.0f)
-                                    .scaleY(1.0f)
-                                    .setDuration(180)
-                                    .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
-                                    .start()
-                            }
-                        }
-                    } catch (_: Throwable) {}
-                    false
-                }
+                itemView.setOnTouchListener(legacyPressTouchListener)
             }
         }
 
-        itemView.setOnLongClickListener {
-            longClick(it)
-            return@setOnLongClickListener true
-        }
-
-        /*bg.setOnFocusChangeListener { view, b ->
-            focus(view, b)
-        }*/
-
-        itemView.setOnFocusChangeListener { view, b ->
-            focus(view, b)
-            if (isLayout(TV)) {
-                val targetScale = if (b) 1.06f else 1.0f
-                view.animate().cancel()
-                view.animate()
-                    .scaleX(targetScale)
-                    .scaleY(targetScale)
-                    .setDuration(80)
-                    .setInterpolator(android.view.animation.DecelerateInterpolator())
-                    .start()
-            }
-        }
+        itemView.setOnLongClickListener(holder.longClickListener)
+        itemView.setOnFocusChangeListener(holder.focusListener)
 
         when (card) {
             is LiveSearchResponse -> {
@@ -374,7 +410,7 @@ object SearchResultBuilder {
                 }
                 playImg?.visibility = View.VISIBLE
                 if (card.type?.isMovieType() == false && showEpisodeText) {
-                    episodeText?.context?.getShortSeasonText(card.episode, card.season)?.let {text->
+                    episodeText?.context?.getShortSeasonText(card.episode, card.season)?.let { text ->
                         episodeText.text = text
                         episodeText.isVisible = true
                     }
@@ -417,30 +453,31 @@ object SearchResultBuilder {
             }
         }
 
-        // This is the logic for making the rounded corners more round on the top and bottom element
-        // a bit dirty to do memory allocation, but it makes it more extensible and is easier to reason about
-        // then a large if statement
-
-        // Requires that the ordering here is the same as in the xml
-        val boxes = arrayListOf<TextView>()
-        for (view in arrayOf(textIsDub, textIsSub, rating)) {
-            if (view?.isVisible == true) {
-                boxes.add(view)
-            }
+        // This is the logic for making the rounded corners more round on the top and bottom element.
+        // Reuse the holder's small array instead of allocating a list and array on every bind.
+        var boxCount = 0
+        if (textIsDub?.isVisible == true) {
+            holder.visibleBoxes[boxCount++] = textIsDub
+        }
+        if (textIsSub?.isVisible == true) {
+            holder.visibleBoxes[boxCount++] = textIsSub
+        }
+        if (rating?.isVisible == true) {
+            holder.visibleBoxes[boxCount++] = rating
         }
         if (!isLiquidGlass) {
-            if (boxes.size == 1) {
-                boxes[0].setBackgroundResource(R.drawable.bg_color_both)
-            } else if (boxes.size > 1) {
-                boxes[0].setBackgroundResource(R.drawable.bg_color_top)
-                for (i in 1 until boxes.size) {
-                    boxes[i].setBackgroundResource(R.drawable.bg_color_center)
+            when {
+                boxCount == 1 -> {
+                    holder.visibleBoxes[0]?.setBackgroundResource(R.drawable.bg_color_both)
                 }
-                boxes[boxes.size - 1].setBackgroundResource(R.drawable.bg_color_bottom)
+                boxCount > 1 -> {
+                    holder.visibleBoxes[0]?.setBackgroundResource(R.drawable.bg_color_top)
+                    for (i in 1 until boxCount - 1) {
+                        holder.visibleBoxes[i]?.setBackgroundResource(R.drawable.bg_color_center)
+                    }
+                    holder.visibleBoxes[boxCount - 1]?.setBackgroundResource(R.drawable.bg_color_bottom)
+                }
             }
-        }
-        textIsDub?.apply {
-            backgroundTintList = null
         }
     }
 }
