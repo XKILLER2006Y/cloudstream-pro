@@ -35,3 +35,15 @@ CloudStream Pro incorporates hardened networking, playback, and release-verifica
 - **Scoped HLS AES-128 Key Headers:** Sensitive `Authorization` and `Cookie` headers are restricted strictly to matching origins with HTTP 2xx and 16-byte key validation.
 - **Multi-Tier DoH DNS Hardening:** Failover chain (`Cloudflare → Google → AdGuard → Quad9 → System`) with IPv4/IPv6 bogon & ISP sinkhole rejection.
 - **Automated Scanning:** GitHub **CodeQL** SAST, **Dependency Review**, **Secret Scanning + Push Protection**, and **Dependabot Security Updates** continuously guard `main`.
+
+---
+
+## Accepted Risk: Biometric Prompt Is a Local UI Gate
+
+GitHub CodeQL alert [#1](https://github.com/XKILLER2006Y/cloudstream-pro/security/code-scanning/1) (`java/android/insecure-local-authentication`) reports that `BiometricAuthenticator` uses `BiometricPrompt` without a `CryptoObject` at `app/src/main/java/com/lagradost/cloudstream3/utils/BiometricAuthenticator.kt:56`. This is accepted, not an oversight:
+
+- The prompt gates local UI entry (profile selection and account settings). It does not protect a cryptographic key, token, or server credential, and the app stores no secret behind it.
+- The flow deliberately allows the device credential as a fallback on Android 11+, so binding the prompt to a biometric-only Keystore key would narrow the supported flow without protecting any data.
+- The threat model is a person holding an unlocked device. A rooted device or a modified APK can bypass any client-side UI gate, with or without a `CryptoObject`.
+
+The alert is dismissed as "won't fix" in GitHub code scanning. If profiles or tokens are later protected by a Keystore-backed key, the prompt should be bound to that key's `CryptoObject`.
