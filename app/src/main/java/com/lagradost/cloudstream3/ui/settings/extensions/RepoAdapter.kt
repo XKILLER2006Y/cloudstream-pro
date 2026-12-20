@@ -17,6 +17,20 @@ import com.lagradost.cloudstream3.utils.UIHelper.clipboardHelper
 import com.lagradost.cloudstream3.utils.getImageFromDrawable
 import com.lagradost.cloudstream3.utils.txt
 
+private class RepoPhoneViewHolder(
+    val binding: RepositoryItemBinding,
+) : ViewHolderState<Any>(binding) {
+    var boundItem: RepositoryData? = null
+    val errorImage = getImageFromDrawable(binding.root.context, R.drawable.ic_github_logo)
+}
+
+private class RepoTvViewHolder(
+    val binding: RepositoryItemTvBinding,
+) : ViewHolderState<Any>(binding) {
+    var boundItem: RepositoryData? = null
+    val errorImage = getImageFromDrawable(binding.root.context, R.drawable.ic_github_logo)
+}
+
 class RepoAdapter(
     val isSetup: Boolean,
     val clickCallback: RepoAdapter.(RepositoryData) -> Unit,
@@ -28,22 +42,54 @@ class RepoAdapter(
     })) {
 
     override fun onCreateContent(parent: ViewGroup): ViewHolderState<Any> {
-        val layout = if (isLayout(TV)) RepositoryItemTvBinding.inflate(
-            LayoutInflater.from(parent.context),
-            parent,
-            false
-        ) else RepositoryItemBinding.inflate(
-            LayoutInflater.from(parent.context),
-            parent,
-            false
-        )
-        return ViewHolderState(layout)
+        return if (isLayout(TV)) {
+            val binding = RepositoryItemTvBinding.inflate(
+                LayoutInflater.from(parent.context),
+                parent,
+                false
+            )
+            val holder = RepoTvViewHolder(binding)
+            binding.actionButton.setOnClickListener {
+                holder.boundItem?.let { item -> imageClickCallback(item) }
+            }
+            binding.repositoryItemRoot.setOnClickListener {
+                holder.boundItem?.let { item -> clickCallback(item) }
+            }
+            holder
+        } else {
+            val binding = RepositoryItemBinding.inflate(
+                LayoutInflater.from(parent.context),
+                parent,
+                false
+            )
+            val holder = RepoPhoneViewHolder(binding)
+            binding.actionButton.setOnClickListener {
+                holder.boundItem?.let { item -> imageClickCallback(item) }
+            }
+            binding.repositoryItemRoot.setOnClickListener {
+                holder.boundItem?.let { item -> clickCallback(item) }
+            }
+            binding.repositoryItemRoot.setOnLongClickListener {
+                val item = holder.boundItem ?: return@setOnLongClickListener false
+                val shareableRepoData =
+                    "${item.name}$SHAREABLE_REPO_SEPARATOR\n ${item.url}"
+                clipboardHelper(txt(R.string.repo_copy_label), shareableRepoData)
+                true
+            }
+            holder
+        }
     }
 
     override fun onClearView(holder: ViewHolderState<Any>) {
-        when (val binding = holder.view) {
-            is RepositoryItemBinding -> clearImage(binding.entryIcon)
-            is RepositoryItemTvBinding -> clearImage(binding.entryIcon)
+        when (holder) {
+            is RepoPhoneViewHolder -> {
+                holder.boundItem = null
+                clearImage(holder.binding.entryIcon)
+            }
+            is RepoTvViewHolder -> {
+                holder.boundItem = null
+                clearImage(holder.binding.entryIcon)
+            }
         }
     }
 
@@ -51,9 +97,10 @@ class RepoAdapter(
         val isPrebuilt = PREBUILT_REPOSITORIES.contains(item)
         val drawable =
             if (isSetup) R.drawable.netflix_download else R.drawable.ic_baseline_delete_outline_24
-        when (val binding = holder.view) {
-            is RepositoryItemTvBinding -> {
-                binding.apply {
+        when (holder) {
+            is RepoTvViewHolder -> {
+                holder.boundItem = item
+                holder.binding.apply {
                     // Only shows icon if on setup or if it isn't a prebuilt repo.
                     // No delete buttons on prebuilt repos.
                     val shouldShowAction = !isPrebuilt || isSetup
@@ -63,26 +110,13 @@ class RepoAdapter(
                         actionButton.contentDescription = root.context.getString(
                             if (isSetup) R.string.download else R.string.delete_repository
                         )
-                        actionButton.setOnClickListener {
-                            imageClickCallback(item)
-                        }
-                    } else {
-                        actionButton.setOnClickListener(null)
                     }
 
-                    repositoryItemRoot.setOnClickListener {
-                        clickCallback(item)
-                    }
                     mainText.text = item.name
                     subText.text = item.url
                     if (!item.iconUrl.isNullOrEmpty()) {
                         entryIcon.loadImage(item.iconUrl) {
-                            error(
-                                getImageFromDrawable(
-                                    binding.root.context,
-                                    R.drawable.ic_github_logo
-                                )
-                            )
+                            error(holder.errorImage)
                         }
                     } else {
                         entryIcon.loadImage(R.drawable.ic_github_logo)
@@ -90,8 +124,9 @@ class RepoAdapter(
                 }
             }
 
-            is RepositoryItemBinding -> {
-                binding.apply {
+            is RepoPhoneViewHolder -> {
+                holder.boundItem = item
+                holder.binding.apply {
                     // Only shows icon if on setup or if it isn't a prebuilt repo.
                     // No delete buttons on prebuilt repos.
                     val shouldShowAction = !isPrebuilt || isSetup
@@ -101,34 +136,13 @@ class RepoAdapter(
                         actionButton.contentDescription = root.context.getString(
                             if (isSetup) R.string.download else R.string.delete_repository
                         )
-                        actionButton.setOnClickListener {
-                            imageClickCallback(item)
-                        }
-                    } else {
-                        actionButton.setOnClickListener(null)
-                    }
-
-                    repositoryItemRoot.setOnClickListener {
-                        clickCallback(item)
-                    }
-
-                    repositoryItemRoot.setOnLongClickListener {
-                        val shareableRepoData =
-                            "${item.name}$SHAREABLE_REPO_SEPARATOR\n ${item.url}"
-                        clipboardHelper(txt(R.string.repo_copy_label), shareableRepoData)
-                        true
                     }
 
                     mainText.text = item.name
                     subText.text = item.url
                     if (!item.iconUrl.isNullOrEmpty()) {
                         entryIcon.loadImage(item.iconUrl) {
-                            error(
-                                getImageFromDrawable(
-                                    binding.root.context,
-                                    R.drawable.ic_github_logo
-                                )
-                            )
+                            error(holder.errorImage)
                         }
                     } else {
                         entryIcon.loadImage(R.drawable.ic_github_logo)

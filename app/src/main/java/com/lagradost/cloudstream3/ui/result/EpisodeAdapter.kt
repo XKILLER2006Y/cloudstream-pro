@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.ui.result
 
 import android.content.Context
+import android.util.LruCache
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -254,6 +255,14 @@ class EpisodeAdapter(
                 setMaxRecycledViews(HAS_POSTER or CONTENT, 10)
                 setMaxRecycledViews(HAS_NO_POSTER or CONTENT, 10)
             }
+
+        private val descriptionHtmlCache = LruCache<String, CharSequence>(64)
+
+        private fun cachedDescriptionHtml(description: String?): CharSequence {
+            if (description == null) return ""
+            descriptionHtmlCache.get(description)?.let { return it }
+            return description.html().also { descriptionHtmlCache.put(description, it) }
+        }
     }
 
     private fun resolveDownloadCard(
@@ -461,7 +470,7 @@ class EpisodeAdapter(
                     episodeRating.isGone = episodeRating.text.isNullOrBlank()
 
                     episodeDescript.apply {
-                        text = item.description.html()
+                        text = cachedDescriptionHtml(item.description)
                         isGone = text.isNullOrBlank()
                         maxLines = 4
                         setOnClickListener(epHolder.descriptionClickListener)

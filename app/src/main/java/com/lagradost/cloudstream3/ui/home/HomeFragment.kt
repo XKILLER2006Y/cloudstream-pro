@@ -802,6 +802,13 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
 
     private var currentApiName: String? = null
     private var toggleRandomButton = false
+    private var randomCandidatesSource: Map<String, HomeViewModel.ExpandableHomepageList>? = null
+    private var randomCandidates: List<SearchResponse> = emptyList()
+    private val randomHomeClickListener = View.OnClickListener {
+        randomCandidates.randomOrNull()?.let { card ->
+            activity?.loadSearchResult(card)
+        }
+    }
     private var isFabHidden = false
 
     private var bottomSheetDialog: BottomSheetDialog? = null
@@ -880,6 +887,8 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
             homeSwitchAccount.setOnClickListener {
                 activity?.showAccountSelectLinear()
             }
+            homeRandom.setOnClickListener(randomHomeClickListener)
+            homeRandomButtonTv.setOnClickListener(randomHomeClickListener)
 
             val homeMasterAdapter = HomeParentItemAdapterPreview(
                 homeViewModel, accountViewModel
@@ -1063,19 +1072,17 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
 
                         //home_loaded?.isVisible = true
                         if (toggleRandomButton) {
-                            val distinct = d.values
-                                .flatMap { it.list.list }
-                                .distinctBy { it.url }
-                            val hasItems = distinct.isNotEmpty()
-                            val isPhone = isLayout(PHONE)
-                            val randomClickListener = View.OnClickListener {
-                                distinct.randomOrNull()?.let { activity.loadSearchResult(it) }
+                            if (randomCandidatesSource !== d) {
+                                randomCandidatesSource = d
+                                randomCandidates = d.values
+                                    .flatMap { it.list.list }
+                                    .distinctBy { it.url }
                             }
+                            val hasItems = randomCandidates.isNotEmpty()
+                            val isPhone = isLayout(PHONE)
 
                             homeRandom.isVisible = isPhone && hasItems
-                            homeRandom.setOnClickListener(randomClickListener)
                             homeRandomButtonTv.isVisible = !isPhone && hasItems
-                            homeRandomButtonTv.setOnClickListener(randomClickListener)
                         } else {
                             homeRandom.isGone = true
                             homeRandomButtonTv.isGone = true

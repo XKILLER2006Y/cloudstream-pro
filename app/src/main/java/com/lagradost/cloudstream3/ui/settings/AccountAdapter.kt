@@ -23,23 +23,38 @@ class AccountAdapter(
         })
     ) {
 
+    private inner class AccountViewHolder(
+        val binding: AccountSingleBinding,
+    ) : ViewHolderState<Any>(binding) {
+        var boundItem: AuthData? = null
+        val clickListener = View.OnClickListener { view ->
+            boundItem?.let { item ->
+                clickCallback.invoke(AccountClickCallback(0, view, item))
+            }
+        }
+    }
+
     override fun onCreateContent(parent: ViewGroup): ViewHolderState<Any> {
-        return ViewHolderState(
-            AccountSingleBinding.inflate(
-                LayoutInflater.from(parent.context),
-                parent,
-                false
-            )
+        val binding = AccountSingleBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
         )
+        val holder = AccountViewHolder(binding)
+        binding.root.setOnClickListener(holder.clickListener)
+        return holder
     }
 
     override fun onClearView(holder: ViewHolderState<Any>) {
-        val binding = holder.view as? AccountSingleBinding ?: return
-        clearImage(binding.accountProfilePicture)
+        val holderState = holder as? AccountViewHolder ?: return
+        holderState.boundItem = null
+        clearImage(holderState.binding.accountProfilePicture)
     }
 
     override fun onBindContent(holder: ViewHolderState<Any>, item: AuthData, position: Int) {
-        val binding = holder.view as? AccountSingleBinding ?: return
+        val holderState = holder as? AccountViewHolder ?: return
+        holderState.boundItem = item
+        val binding = holderState.binding
         binding.apply {
             accountName.text = item.user.name
                 ?: "${binding.accountName.context.getString(R.string.account)} ${position + 1}"
@@ -48,10 +63,6 @@ class AccountAdapter(
                 item.user.profilePicture,
                 headers = item.user.profilePictureHeaders
             )
-
-            root.setOnClickListener {
-                clickCallback.invoke(AccountClickCallback(0, root, item))
-            }
         }
     }
 }

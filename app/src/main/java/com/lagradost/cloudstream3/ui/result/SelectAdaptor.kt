@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.ui.result
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.lagradost.cloudstream3.databinding.ResultSelectionBinding
@@ -22,32 +23,42 @@ class SelectAdaptor(val callback: (Any) -> Unit) :
     })) {
     private var selectedIndex: Int = -1
 
+    private inner class SelectViewHolder(
+        val binding: ResultSelectionBinding,
+    ) : ViewHolderState<Any>(binding) {
+        var boundValue: Any? = null
+        val clickListener = View.OnClickListener {
+            boundValue?.let { value -> callback.invoke(value) }
+        }
+    }
+
     override fun onCreateContent(parent: ViewGroup): ViewHolderState<Any> {
-        return ViewHolderState(
-            ResultSelectionBinding.inflate(
-                LayoutInflater.from(parent.context),
-                parent,
-                false
-            )
+        val binding = ResultSelectionBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
         )
+        val holder = SelectViewHolder(binding)
+        binding.root.apply {
+            if (isLayout(TV)) {
+                isFocusable = true
+                isFocusableInTouchMode = true
+            }
+            setOnClickListener(holder.clickListener)
+        }
+        return holder
+    }
+
+    override fun onClearView(holder: ViewHolderState<Any>) {
+        (holder as? SelectViewHolder)?.boundValue = null
     }
 
     override fun onBindContent(holder: ViewHolderState<Any>, item: SelectData, position: Int) {
-        when (val binding = holder.view) {
-            is ResultSelectionBinding -> {
-                binding.root.apply {
-                    if (isLayout(TV)) {
-                        isFocusable = true
-                        isFocusableInTouchMode = true
-                    }
-
-                    isSelected = position == selectedIndex
-                    setText(item.first)
-                    setOnClickListener {
-                        callback.invoke(item.second)
-                    }
-                }
-            }
+        val holderState = holder as? SelectViewHolder ?: return
+        holderState.boundValue = item.second
+        holderState.binding.root.apply {
+            isSelected = position == selectedIndex
+            setText(item.first)
         }
     }
 

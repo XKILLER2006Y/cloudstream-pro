@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.home
 
+import android.util.LruCache
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -23,6 +24,13 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.viewbinding.ViewBinding
 import coil3.asDrawable
 import coil3.request.crossfade
+
+private val homeScrollTitleHtmlCache = LruCache<String, CharSequence>(32)
+
+private fun cachedHomeScrollTitleHtml(raw: String): CharSequence {
+    homeScrollTitleHtmlCache.get(raw)?.let { return it }
+    return raw.html().also { homeScrollTitleHtmlCache.put(raw, it) }
+}
 
 private class HomeScrollViewHolder(val binding: ViewBinding) : ViewHolderState<Any>(binding) {
     var boundItem: LoadResponse? = null
@@ -104,7 +112,7 @@ class HomeScrollAdapter(
                     isGone = item.tags.isNullOrEmpty()
                     maxLines = 2
                 }
-                binding.homeScrollPreviewTitle.text = item.name.html()
+                binding.homeScrollPreviewTitle.text = cachedHomeScrollTitleHtml(item.name)
 
                 bindLogo(
                     url = item.logoUrl,

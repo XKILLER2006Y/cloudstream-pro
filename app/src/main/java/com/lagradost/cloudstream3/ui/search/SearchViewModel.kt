@@ -928,7 +928,7 @@ class SearchViewModel : ViewModel() {
                 val memBudget = DeviceMemoryProfile.inspect(CloudStreamApp.context, isTvOrEmu)
                 val concurrency = memBudget.searchConcurrency
                 val providerTimeoutMs = memBudget.searchProviderTimeoutMs
-                var lastUiPostMs = 0L
+                val lastUiPostMs = java.util.concurrent.atomic.AtomicLong(0L)
                 val allowNsfw = ignoreSettings || isNsfwSearchAllowed()
                 val activeRepos = GhostScanner.sortRepos(repos).filter { a ->
                     (ignoreSettings || providersActive.contains(a.name)) && (!isQuickSearch || a.hasQuickSearch)
@@ -973,8 +973,8 @@ class SearchViewModel : ViewModel() {
                         }
 
                         val now = System.currentTimeMillis()
-                        if (now - lastUiPostMs > 100L) {
-                            lastUiPostMs = now
+                        val prev = lastUiPostMs.get()
+                        if (now - prev > 100L && lastUiPostMs.compareAndSet(prev, now)) {
                             _currentSearch.postValue(synchronized(searchMutex) { HashMap(expandableSearches) })
                         }
                     }

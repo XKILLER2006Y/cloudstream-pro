@@ -321,4 +321,170 @@ class CatalogLagRegressionTest {
         assertFalse(home.contains(".withLayer()"))
         assertFalse(search.contains(".withLayer()"))
     }
+
+    @Test
+    fun libraryPageProgress_handlesMissingEpisodeTotalsSafely() {
+        val src = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/library/PageAdapter.kt")
+
+        assertTrue(src.contains("val completed = item.episodesCompleted ?: 0"))
+        assertTrue(src.contains("val total = item.episodesTotal ?: 0"))
+        assertTrue(src.contains("val showProgress = total > 0 && completed > 0"))
+        assertTrue(src.contains("binding.watchProgress.progress = completed.coerceAtMost(total)"))
+        assertFalse(src.contains("item.episodesCompleted?.let{ it>0 }"))
+    }
+
+    @Test
+    fun profilesAdapter_cachesPaletteTintsAndReusesClickListeners() {
+        val src = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/player/source_priority/ProfilesAdapter.kt")
+
+        assertTrue(src.contains("private val paletteTints = ConcurrentHashMap<Int, ColorStateList>()"))
+        assertTrue(src.contains("private val generatingPalettes = ConcurrentHashMap.newKeySet<Int>()"))
+        assertTrue(src.contains("private inner class ProfileViewHolder"))
+        assertTrue(src.contains("holder.binding.cardView.setOnClickListener(holder.clickListener)"))
+        assertTrue(src.contains("binding.cardView.setOnClickListener(holderState.clickListener)"))
+        assertTrue(src.contains("notifyItemChanged(index)"))
+    }
+
+    @Test
+    fun pluginAndRepoAdapters_reuseListenersAndCacheExpensiveBindWork() {
+        val plugin = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/settings/extensions/PluginAdapter.kt")
+        val repo = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/settings/extensions/RepoAdapter.kt")
+
+        assertTrue(plugin.contains("private inner class RepositoryViewHolderState"))
+        assertTrue(plugin.contains("private val descriptionCache = LruCache<String, CharSequence>(64)"))
+        assertTrue(plugin.contains("private val resolvedIconUrlCache = LruCache<String, String>(64)"))
+        assertTrue(plugin.contains("binding.root.setOnClickListener(holder.itemClickListener)"))
+        assertTrue(plugin.contains("binding.actionSettings.setOnClickListener(holder.settingsClickListener)"))
+        assertTrue(plugin.contains("binding.actionButton.setOnClickListener(holder.actionClickListener)"))
+        assertTrue(repo.contains("private class RepoPhoneViewHolder"))
+        assertTrue(repo.contains("private class RepoTvViewHolder"))
+        assertTrue(repo.contains("holder.boundItem?.let { item -> imageClickCallback(item) }"))
+        assertTrue(repo.contains("clipboardHelper(txt(R.string.repo_copy_label), shareableRepoData)"))
+    }
+
+    @Test
+    fun accountAdapters_guardRippleForegroundAndReuseBoundListeners() {
+        val account = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/account/AccountAdapter.kt")
+        val settings = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/settings/AccountAdapter.kt")
+
+        assertTrue(account.contains("private val rippleTagId = View.generateViewId()"))
+        assertTrue(account.contains("if (getTag(rippleTagId) == true) return"))
+        assertTrue(account.contains("setTag(rippleTagId, true)"))
+        assertTrue(account.contains("private inner class SelectAccountViewHolder"))
+        assertTrue(account.contains("private inner class EditAccountViewHolder"))
+        assertTrue(account.contains("private inner class AddAccountViewHolder"))
+        assertTrue(settings.contains("private inner class AccountViewHolder"))
+        assertTrue(settings.contains("val clickListener = View.OnClickListener"))
+    }
+
+    @Test
+    fun subtitleOffsetAdapter_usesIndexedLookupAndRangeNotifications() {
+        val src = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/player/SubtitleOffsetItemAdapter.kt")
+
+        assertTrue(src.contains("private val subtitleInterpolator = DecelerateInterpolator()"))
+        assertTrue(src.contains("private inner class SubtitleCueViewHolder"))
+        assertTrue(src.contains("var alphaAnimator: ObjectAnimator? = null"))
+        assertTrue(src.contains("var progressAnimator: ObjectAnimator? = null"))
+        assertTrue(src.contains("private fun ensureIndex(list: List<SubtitleCue>)"))
+        assertTrue(src.contains("private fun upperBoundByStart"))
+        assertTrue(src.contains("notifyItemRangeChanged(runStart, runEnd - runStart + 1)"))
+        assertTrue(src.contains("if (timeMs == previousTime) return"))
+        assertFalse(src.contains("notifyItemChanged(item.index)"))
+    }
+
+    @Test
+    fun homePreview_cachesHtmlAndPreservesChipReuse() {
+        val src = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/home/HomeParentItemAdapterPreview.kt")
+
+        assertTrue(src.contains("private val htmlCache = LruCache<String, CharSequence>(32)"))
+        assertTrue(src.contains("private fun cachedHtml(raw: String): CharSequence"))
+        assertTrue(src.contains("if (selectedItem === item && selectedPosition == position)"))
+        assertTrue(src.contains("bindPhoneBookmarkState(viewBinding, item)"))
+        assertFalse(src.contains("homePreviewTags.removeAllViews()"))
+    }
+
+    @Test
+    fun homeAndLibraryScreens_reuseRandomButtonsAndTabControls() {
+        val home = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/home/HomeFragment.kt")
+        val library = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/library/LibraryFragment.kt")
+
+        assertTrue(home.contains("private var randomCandidatesSource:"))
+        assertTrue(home.contains("private val randomHomeClickListener = View.OnClickListener"))
+        assertTrue(home.contains("homeRandom.setOnClickListener(randomHomeClickListener)"))
+        assertTrue(home.contains("if (randomCandidatesSource !== d)"))
+        assertTrue(library.contains("private var lastPageTitles: List<String?>? = null"))
+        assertTrue(library.contains("private val randomLibraryClickListener = View.OnClickListener"))
+        assertTrue(library.contains("if (pageTitles != lastPageTitles)"))
+        assertTrue(library.contains("libraryTabLayout.addOnTabSelectedListener(tabSelectedListener)"))
+        assertTrue(library.contains("lastPageTitles = null"))
+    }
+
+    @Test
+    fun searchRunSearch_usesAtomicThrottle() {
+        val src = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/search/SearchViewModel.kt")
+
+        assertFalse(src.contains("var lastUiPostMs = 0L"))
+        assertTrue(src.contains("val lastUiPostMs = java.util.concurrent.atomic.AtomicLong(0L)"))
+        assertTrue(src.contains("lastUiPostMs.compareAndSet(prev, now)"))
+    }
+
+    @Test
+    fun resultAndLogoLoaders_skipDuplicateRequests() {
+        val phone = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/result/ResultFragmentPhone.kt")
+        val result = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/result/ResultFragment.kt")
+        val ids = readSource("app/src/main/res/values/ids.xml")
+
+        assertTrue(phone.contains("if (targetView.getTag(R.id.result_backdrop_url_tag) == url &&"))
+        assertTrue(phone.contains("targetView.setTag(R.id.result_backdrop_url_tag, null)"))
+        assertTrue(phone.contains("var boundSortSelections:"))
+        assertTrue(phone.contains("var boundDubSelections:"))
+        assertTrue(phone.contains("var boundRangeSelections:"))
+        assertTrue(phone.contains("var boundSeasonSelections:"))
+        assertTrue(result.contains("logo_url_tag"))
+        assertTrue(result.contains("logoView.setImageDrawable(null)"))
+        assertTrue(ids.contains("name=\"logo_url_tag\""))
+    }
+
+    @Test
+    fun priorityAndPlaybackFormatters_avoidPerCallFormatAllocation() {
+        val priority = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/player/source_priority/PriorityAdapter.kt")
+        val dialog = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/player/source_priority/SourcePriorityDialog.kt")
+        val speeds = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/player/PlaybackSpeeds.kt")
+
+        assertTrue(priority.contains("private var numberFormat: NumberFormat? = null"))
+        assertTrue(priority.contains("private class PriorityViewHolder"))
+        assertTrue(priority.contains("binding.addButton.setOnClickListener(holder.addClickListener)"))
+        assertTrue(dialog.contains("val numberFormat = NumberFormat.getIntegerInstance()"))
+        assertFalse(dialog.contains("NumberFormat.getIntegerInstance().format"))
+        assertTrue(speeds.contains("private val speedFormat = object : ThreadLocal<DecimalFormat>()"))
+        assertTrue(speeds.contains("speedFormat.get().format(speed.toDouble())"))
+    }
+
+    @Test
+    fun resultAndSelectAdapters_reuseListenersAndStaticFocusSetup() {
+        val image = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/result/ImageAdapter.kt")
+        val select = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/result/SelectAdaptor.kt")
+
+        assertTrue(image.contains("nextFocusDownId = this@ImageAdapter.nextFocusDown ?: View.NO_ID"))
+        assertTrue(image.contains("val callback = clickCallback"))
+        assertTrue(select.contains("private inner class SelectViewHolder"))
+        assertTrue(select.contains("var boundValue: Any? = null"))
+        assertTrue(select.contains("setOnClickListener(holder.clickListener)"))
+        assertTrue(select.contains("holderState.boundValue = item.second"))
+    }
+
+    @Test
+    fun homeScrollAndEpisodeAdapters_cacheHtmlParsing() {
+        val homeScroll = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/home/HomeScrollAdapter.kt")
+        val episode = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/result/EpisodeAdapter.kt")
+
+        assertTrue(homeScroll.contains("private val homeScrollTitleHtmlCache = LruCache<String, CharSequence>(32)"))
+        assertTrue(homeScroll.contains("private fun cachedHomeScrollTitleHtml(raw: String): CharSequence"))
+        assertTrue(homeScroll.contains("cachedHomeScrollTitleHtml(item.name)"))
+        assertFalse(homeScroll.contains("binding.homeScrollPreviewTitle.text = item.name.html()"))
+        assertTrue(episode.contains("private val descriptionHtmlCache = LruCache<String, CharSequence>(64)"))
+        assertTrue(episode.contains("private fun cachedDescriptionHtml(description: String?): CharSequence"))
+        assertTrue(episode.contains("text = cachedDescriptionHtml(item.description)"))
+        assertFalse(episode.contains("text = item.description.html()"))
+    }
 }

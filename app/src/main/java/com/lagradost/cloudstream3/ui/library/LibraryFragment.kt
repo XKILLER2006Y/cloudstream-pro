@@ -100,19 +100,36 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
     private var toggleRandomButton = false
     private var libraryHandler: Handler? = null
     private var tabLayoutMediator: TabLayoutMediator? = null
-    private var tabSelectedListener: TabLayout.OnTabSelectedListener? = null
+    private var lastPageTitles: List<String?>? = null
     private var searchCallback: Runnable? = null
+    private val tabSelectedListener = object : TabLayout.OnTabSelectedListener {
+        override fun onTabSelected(tab: TabLayout.Tab?) {
+            val page = tab?.position ?: -1
+            if (page >= 0) {
+                libraryViewModel.switchPage(page)
+            }
+        }
+
+        override fun onTabUnselected(tab: TabLayout.Tab?) = Unit
+        override fun onTabReselected(tab: TabLayout.Tab?) = Unit
+    }
+    private val randomLibraryClickListener = View.OnClickListener {
+        val position = libraryViewModel.currentPage.value ?: 0
+        val syncIdName = libraryViewModel.currentSyncApi?.syncIdName ?: return@OnClickListener
+        val currentPages = (libraryViewModel.pages.value as? Resource.Success)?.value ?: return@OnClickListener
+        currentPages.getOrNull(position)?.items?.randomOrNull()?.let { item ->
+            loadLibraryItem(syncIdName, item.syncId, item)
+        }
+    }
 
     override fun onDestroyView() {
         binding?.mainSearch?.removeCallbacks(searchCallback)
         searchCallback = null
         libraryHandler?.removeCallbacksAndMessages(null)
         libraryHandler = null
-        tabSelectedListener?.let { listener ->
-            binding?.root?.findViewById<TabLayout>(R.id.library_tab_layout)
-                ?.removeOnTabSelectedListener(listener)
-        }
-        tabSelectedListener = null
+        binding?.root?.findViewById<TabLayout>(R.id.library_tab_layout)
+            ?.removeOnTabSelectedListener(tabSelectedListener)
+        lastPageTitles = null
         tabLayoutMediator?.detach()
         tabLayoutMediator = null
         super.onDestroyView()
@@ -281,6 +298,8 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
             binding.libraryRandom.visibility = View.GONE
             binding.libraryRandomButtonTv.visibility = View.GONE
         }
+        binding.libraryRandom.setOnClickListener(randomLibraryClickListener)
+        binding.libraryRandomButtonTv.setOnClickListener(randomLibraryClickListener)
 
         /**
          * Shows a plugin selection dialogue and saves the response
@@ -461,19 +480,6 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
                             binding.searchBar.setExpanded(true)
                         }
 
-                        // Set up random button click listener
-                        if (toggleRandomButton) {
-                            val randomClickListener = View.OnClickListener {
-                                val position = libraryViewModel.currentPage.value ?: 0
-                                val syncIdName = libraryViewModel.currentSyncApi?.syncIdName ?: return@OnClickListener
-                                val currentPages = (libraryViewModel.pages.value as? Resource.Success)?.value ?: return@OnClickListener
-                                currentPages.getOrNull(position)?.items?.randomOrNull()?.let { item ->
-                                    loadLibraryItem(syncIdName, item.syncId, item)
-                                }
-                            }
-                            libraryRandom.setOnClickListener(randomClickListener)
-                            libraryRandomButtonTv.setOnClickListener(randomClickListener)
-                        }
                         updateRandomVisibility(binding)
 
                         // Only stop loading after 300ms to hide the fade effect the viewpager produces when updating
@@ -512,41 +518,31 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
                         val libraryTabLayout = binding.root.findViewById<TabLayout>(R.id.library_tab_layout)
                         if (libraryTabLayout != null) {
                             libraryTabLayout.isVisible = !showNotice && pages.isNotEmpty()
-                            tabSelectedListener?.let { libraryTabLayout.removeOnTabSelectedListener(it) }
-                            tabLayoutMediator?.detach()
-                            tabLayoutMediator = TabLayoutMediator(
-                                libraryTabLayout,
-                                viewpager,
-                            ) { tab, position ->
-                                tab.text = pages.getOrNull(position)?.title?.asStringNull(context)
-                                tab.view.tag = "tv_no_focus_tag"
-                                tab.view.nextFocusDownId = R.id.viewpager
+                            val pageTitles = pages.map { it.title.asStringNull(context) }
+                            if (pageTitles != lastPageTitles) {
+                                lastPageTitles = pageTitles
+                                libraryTabLayout.removeOnTabSelectedListener(tabSelectedListener)
+                                tabLayoutMediator?.detach()
+                                tabLayoutMediator = TabLayoutMediator(
+                                    libraryTabLayout,
+                                    viewpager,
+                                ) { tab, position ->
+                                    tab.text = pageTitles.getOrNull(position)
+                                    tab.view.tag = "tv_no_focus_tag"
+                                    tab.view.nextFocusDownId = R.id.viewpager
 
-                                tab.view.setOnClickListener {
-                                    val currentItem = binding.viewpager.currentItem
-                                    val distance = abs(position - currentItem)
-                                    hideViewpager(distance)
-                                }
-                                //Expand the appBar on tab focus
-                                tab.view.setOnFocusChangeListener { _, _ ->
-                                    binding.searchBar.setExpanded(true)
-                                }
-                            }.also { it.attach() }
-
-                            val listener = object : TabLayout.OnTabSelectedListener {
-                                override fun onTabSelected(tab: TabLayout.Tab?) {
-                                    libraryTabLayout.selectedTabPosition.let { page ->
-                                        if (page >= 0) {
-                                            libraryViewModel.switchPage(page)
-                                        }
+                                    tab.view.setOnClickListener {
+                                        val currentItem = binding.viewpager.currentItem
+                                        val distance = abs(position - currentItem)
+                                        hideViewpager(distance)
                                     }
-                                }
-
-                                override fun onTabUnselected(tab: TabLayout.Tab?) = Unit
-                                override fun onTabReselected(tab: TabLayout.Tab?) = Unit
+                                    //Expand the appBar on tab focus
+                                    tab.view.setOnFocusChangeListener { _, _ ->
+                                        binding.searchBar.setExpanded(true)
+                                    }
+                                }.also { it.attach() }
+                                libraryTabLayout.addOnTabSelectedListener(tabSelectedListener)
                             }
-                            tabSelectedListener = listener
-                            libraryTabLayout.addOnTabSelectedListener(listener)
                         }
                     }
                 }

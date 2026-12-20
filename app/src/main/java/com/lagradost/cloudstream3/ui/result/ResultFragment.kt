@@ -234,8 +234,18 @@ object ResultFragment {
         logoView: ImageView,
         titleView: TextView
     ) {
+        val logoKey = url?.takeIf { it.isNotBlank() }
+        if (logoKey != null &&
+            logoView.getTag(R.id.logo_url_tag) == logoKey &&
+            logoView.drawable != null
+        ) {
+            return
+        }
+        logoView.setTag(R.id.logo_url_tag, logoKey)
+
         // Cancel any pending image load to avoid race conditions when scrolling fast
         logoView.dispose()
+        logoView.setImageDrawable(null)
 
         // Clean up the views completely before we do anything.
         // This stops weird state bleeding when RecyclerView recycles these views.
