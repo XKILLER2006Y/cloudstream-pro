@@ -36,6 +36,40 @@ import java.nio.ByteBuffer
 
 object ImageLoader {
     private const val TAG = "CoilImgLoader"
+    private const val MAX_CACHED_HEADER_SETS = 8
+
+    private fun buildNetworkHeaders(headers: Map<String, String>?): NetworkHeaders {
+        val headerBuilder = NetworkHeaders.Builder()
+        headerBuilder["User-Agent"] = USER_AGENT
+        headers?.forEach { (key, value) ->
+            headerBuilder[key] = value
+        }
+        return headerBuilder.build()
+    }
+
+    private val defaultNetworkHeaders: NetworkHeaders by lazy { buildNetworkHeaders(null) }
+
+    // Most posters share either no headers or the same headers map instance, so cache the
+    // built Coil header object instead of allocating a builder on every image request.
+    private val networkHeadersCache = object : LinkedHashMap<Map<String, String>, NetworkHeaders>(
+        16, 0.75f, true
+    ) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<Map<String, String>, NetworkHeaders>?
+        ): Boolean = size > MAX_CACHED_HEADER_SETS
+    }
+
+    private fun getNetworkHeaders(headers: Map<String, String>?): NetworkHeaders {
+        val safeHeaders = headers ?: return defaultNetworkHeaders
+        if (safeHeaders.isEmpty()) return defaultNetworkHeaders
+        synchronized(networkHeadersCache) {
+            networkHeadersCache[safeHeaders]?.let { return it }
+            val built = buildNetworkHeaders(safeHeaders)
+            networkHeadersCache[safeHeaders] = built
+            return built
+        }
+    }
+
     internal fun buildImageLoader(context: PlatformContext): ImageLoader {
         val isBrokenHardware = hasPotentialBrokenHardware()
         return ImageLoader.Builder(context)
@@ -113,12 +147,7 @@ object ImageLoader {
         }
         // headers can be overridden by extensions.
         this.load(imageData, SingletonImageLoader.get(context)) {
-            this.httpHeaders(NetworkHeaders.Builder().also { headerBuilder ->
-                headerBuilder["User-Agent"] = USER_AGENT
-                headers?.forEach { (key, value) ->
-                    headerBuilder[key] = value
-                }
-            }.build())
+            this.httpHeaders(getNetworkHeaders(headers))
             builder() // if passed
         }
     }

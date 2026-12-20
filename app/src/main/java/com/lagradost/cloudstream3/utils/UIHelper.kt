@@ -112,28 +112,43 @@ object UIHelper {
         @AttrRes textColor: Int? = R.attr.white,
     ) {
         if (view == null) return
-        view.removeAllViews()
         val context = view.context ?: return
-        val maxTags = tags.take(10) // Limited because they are too much
+        val maxCount = minOf(tags.size, 10) // Limited because they are too much
+        val textColorValue = textColor?.let { context.colorFromAttribute(it) }
 
-        maxTags.forEach { tag ->
-            val chip = Chip(context)
-            val chipDrawable = ChipDrawable.createFromAttributes(
-                context,
-                null,
-                0,
-                style
-            )
-            chip.setChipDrawable(chipDrawable)
+        while (view.childCount > maxCount) {
+            view.removeViewAt(view.childCount - 1)
+        }
+        for (i in 0 until maxCount) {
+            val tag = tags[i]
+            val childAt = view.getChildAt(i)
+            val existing = childAt as? Chip
+            val chip = if (existing != null && existing.tag == style) {
+                existing
+            } else {
+                if (childAt != null) view.removeViewAt(i)
+                Chip(context).apply {
+                    setChipDrawable(
+                        ChipDrawable.createFromAttributes(
+                            context,
+                            null,
+                            0,
+                            style
+                        )
+                    )
+                    this.tag = style
+                }.also { created ->
+                    view.addView(created, i)
+                }
+            }
             chip.text = tag
             chip.isChecked = false
             chip.isCheckable = false
             chip.isFocusable = false
             chip.isClickable = false
-            textColor?.let {
-                chip.setTextColor(context.colorFromAttribute(it))
+            if (textColorValue != null) {
+                chip.setTextColor(textColorValue)
             }
-            view.addView(chip)
         }
     }
 

@@ -3,6 +3,7 @@ package com.lagradost.cloudstream3.ui.home
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
+import android.graphics.drawable.Drawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -26,6 +27,7 @@ import com.lagradost.cloudstream3.ui.settings.Globals.TV
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
 import com.lagradost.cloudstream3.utils.AppContextUtils.isRecyclerScrollable
 import com.lagradost.cloudstream3.utils.GlassHelper
+import com.lagradost.cloudstream3.utils.ProviderHealthHelper
 
 class LoadClickCallback(
     val action: Int = 0,
@@ -53,6 +55,16 @@ open class ParentItemAdapter(
     }
 
     data class ParentItemHolder(val binding: ViewBinding) : ViewHolderState<Bundle>(binding) {
+        var boundItem: HomeViewModel.ExpandableHomepageList? = null
+        var boundExpandName: String? = null
+        var expandCount: Int = 0
+        var arrowDrawableRes: Int = 0
+        var arrowDrawable: Drawable? = null
+        var cachedLabelName: String? = null
+        var cachedLabelRevision: Long = -1L
+        var cachedLabel: CharSequence? = null
+        var appliedLabel: CharSequence? = null
+
         override fun save(): Bundle = Bundle().apply {
             val recyclerView = (binding as? HomepageParentBinding)?.homeChildRecyclerview
             putParcelable(
@@ -83,15 +95,11 @@ open class ParentItemAdapter(
     ) {
         val binding = holder.view
         if (binding !is HomepageParentBinding) return
+        (holder as? ParentItemHolder)?.boundItem = item
         (binding.homeChildRecyclerview.adapter as? HomeChildItemAdapter)?.apply {
             isHorizontal = item.list.isHorizontalImages
             hasNext = item.hasNext
             submitListIfUnchanged(item.list.list)
-        }
-        if (isLayout(PHONE or EMULATOR)) {
-            binding.homeChildMoreInfo.setOnClickListener {
-                moreInfoClickCallback.invoke(item)
-            }
         }
     }
 
@@ -100,10 +108,10 @@ open class ParentItemAdapter(
         item: HomeViewModel.ExpandableHomepageList,
         position: Int
     ) {
-        val startFocus = R.id.nav_rail_view
-        val endFocus = View.NO_ID
         val binding = holder.view
         if (binding !is HomepageParentBinding) return
+        val parentHolder = holder as? ParentItemHolder
+        parentHolder?.boundItem = item
         val info = item.list
         binding.apply {
             val upId = if (isLayout(TV)) {
@@ -139,57 +147,48 @@ open class ParentItemAdapter(
                 }
             }
 
-            homeChildRecyclerview.setLinearListLayout(
-                isHorizontal = true,
-                nextLeft = startFocus,
-                nextRight = endFocus,
-            )
-            homeChildMoreInfo.text = com.lagradost.cloudstream3.utils.ProviderHealthHelper.formatProviderLabel(
-                apiName = info.name,
-                displayName = info.name,
-                detailed = true,
-            )
-            val isLiquid = GlassHelper.isLiquidGlassEnabled(holder.itemView.context)
-            homeChildMoreInfo.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                null,
-                null,
-                ContextCompat.getDrawable(
-                    holder.itemView.context,
-                    if (isLiquid) R.drawable.ic_circle_arrow_forward_glass else R.drawable.ic_baseline_arrow_forward_24
-                ),
-                null
-            )
-
-            homeChildRecyclerview.clearOnScrollListeners()
-            homeChildRecyclerview.addOnScrollListener(object :
-                RecyclerView.OnScrollListener() {
-                var expandCount = 0
-                val name = item.list.name
-
-                override fun onScrollStateChanged(
-                    recyclerView: RecyclerView,
-                    newState: Int
+            if (parentHolder != null) {
+                if (parentHolder.boundExpandName != info.name) {
+                    parentHolder.boundExpandName = info.name
+                }
+                // Mirrors the old per-bind scroll listener which started with expandCount = 0.
+                parentHolder.expandCount = 0
+                val labelRevision = ProviderHealthHelper.getHealthRevision()
+                if (parentHolder.cachedLabelName != info.name ||
+                    parentHolder.cachedLabelRevision != labelRevision ||
+                    parentHolder.cachedLabel == null
                 ) {
-                    super.onScrollStateChanged(recyclerView, newState)
-
-                    val adapter = recyclerView.adapter
-                    if (adapter !is HomeChildItemAdapter) return
-
-                    val count = adapter.itemCount
-                    val hasNext = adapter.hasNext
-                    //!recyclerView.canScrollHorizontally(1)
-                    if (!recyclerView.isRecyclerScrollable() && hasNext && expandCount != count) {
-                        expandCount = count
-                        expandCallback?.invoke(name)
-                    }
+                    parentHolder.cachedLabel = ProviderHealthHelper.formatProviderLabel(
+                        apiName = info.name,
+                        displayName = info.name,
+                        detailed = true,
+                    )
+                    parentHolder.cachedLabelName = info.name
+                    parentHolder.cachedLabelRevision = labelRevision
                 }
-            })
-
-            //(recyclerView.adapter as HomeChildItemAdapter).notifyDataSetChanged()
-            if (isLayout(PHONE or EMULATOR)) {
-                homeChildMoreInfo.setOnClickListener {
-                    moreInfoClickCallback.invoke(item)
+                val label = parentHolder.cachedLabel
+                if (label != null && parentHolder.appliedLabel !== label) {
+                    homeChildMoreInfo.text = label
+                    parentHolder.appliedLabel = label
                 }
+                val arrowRes = if (GlassHelper.isLiquidGlassEnabled(holder.itemView.context)) {
+                    R.drawable.ic_circle_arrow_forward_glass
+                } else {
+                    R.drawable.ic_baseline_arrow_forward_24
+                }
+                if (parentHolder.arrowDrawableRes != arrowRes) {
+                    parentHolder.arrowDrawable = ContextCompat.getDrawable(
+                        holder.itemView.context,
+                        arrowRes
+                    )
+                    parentHolder.arrowDrawableRes = arrowRes
+                }
+                homeChildMoreInfo.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    null,
+                    null,
+                    parentHolder.arrowDrawable,
+                    null
+                )
             }
         }
     }
@@ -210,7 +209,38 @@ open class ParentItemAdapter(
             HomepageParentBinding.inflate(inflater)
         }
 
-        return ParentItemHolder(binding)
+        val holder = ParentItemHolder(binding)
+        binding.homeChildRecyclerview.setLinearListLayout(
+            isHorizontal = true,
+            nextLeft = R.id.nav_rail_view,
+            nextRight = View.NO_ID,
+        )
+        if (isLayout(PHONE or EMULATOR)) {
+            binding.homeChildMoreInfo.setOnClickListener {
+                holder.boundItem?.let { moreInfoClickCallback.invoke(it) }
+            }
+        }
+        binding.homeChildRecyclerview.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(
+                recyclerView: RecyclerView,
+                newState: Int
+            ) {
+                super.onScrollStateChanged(recyclerView, newState)
+
+                val adapter = recyclerView.adapter
+                if (adapter !is HomeChildItemAdapter) return
+
+                val count = adapter.itemCount
+                val hasNext = adapter.hasNext
+                val name = holder.boundExpandName ?: return
+                //!recyclerView.canScrollHorizontally(1)
+                if (!recyclerView.isRecyclerScrollable() && hasNext && holder.expandCount != count) {
+                    holder.expandCount = count
+                    expandCallback?.invoke(name)
+                }
+            }
+        })
+        return holder
     }
 }
 

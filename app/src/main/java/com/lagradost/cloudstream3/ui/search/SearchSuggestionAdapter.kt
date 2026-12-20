@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.ui.search
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isGone
 import com.lagradost.cloudstream3.databinding.SearchSuggestionFooterBinding
@@ -21,12 +22,32 @@ data class SearchSuggestionCallback(
     val clickAction: Int,
 )
 
+private class SearchSuggestionViewHolder(val binding: SearchSuggestionItemBinding) :
+    ViewHolderState<Any>(binding) {
+    var boundSuggestion: String? = null
+    var boundCallback: ((SearchSuggestionCallback) -> Unit)? = null
+
+    val itemClickListener = View.OnClickListener {
+        val suggestion = boundSuggestion ?: return@OnClickListener
+        boundCallback?.invoke(SearchSuggestionCallback(suggestion, SEARCH_SUGGESTION_CLICK))
+    }
+
+    val fillClickListener = View.OnClickListener {
+        val suggestion = boundSuggestion ?: return@OnClickListener
+        boundCallback?.invoke(SearchSuggestionCallback(suggestion, SEARCH_SUGGESTION_FILL))
+    }
+}
+
 class SearchSuggestionAdapter(
     private val clickCallback: (SearchSuggestionCallback) -> Unit,
 ) : NoStateAdapter<String>(diffCallback = BaseDiffCallback(itemSame = { a, b -> a == b })) {
 
     // Add footer for all layouts
     override val footers = 1
+
+    private val clearClickListener = View.OnClickListener {
+        clickCallback.invoke(SearchSuggestionCallback("", SEARCH_SUGGESTION_CLEAR))
+    }
 
     override fun submitList(list: Collection<String>?, commitCallback: Runnable?) {
         super.submitList(list) {
@@ -39,9 +60,22 @@ class SearchSuggestionAdapter(
     }
 
     override fun onCreateContent(parent: ViewGroup): ViewHolderState<Any> {
-        return ViewHolderState(
-            SearchSuggestionItemBinding.inflate(LayoutInflater.from(parent.context), parent, false),
+        val binding = SearchSuggestionItemBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
         )
+        val holder = SearchSuggestionViewHolder(binding)
+        binding.suggestionItem.setOnClickListener(holder.itemClickListener)
+        binding.suggestionFill.setOnClickListener(holder.fillClickListener)
+        return holder
+    }
+
+    override fun onClearView(holder: ViewHolderState<Any>) {
+        (holder as? SearchSuggestionViewHolder)?.apply {
+            boundSuggestion = null
+            boundCallback = null
+        }
     }
 
     override fun onBindContent(
@@ -49,20 +83,10 @@ class SearchSuggestionAdapter(
         item: String,
         position: Int
     ) {
-        val binding = holder.view as? SearchSuggestionItemBinding ?: return
-        binding.apply {
-            suggestionText.text = item
-
-            // Click on the whole item to search
-            suggestionItem.setOnClickListener {
-                clickCallback.invoke(SearchSuggestionCallback(item, SEARCH_SUGGESTION_CLICK))
-            }
-
-            // Click on the arrow to fill the search box without searching
-            suggestionFill.setOnClickListener {
-                clickCallback.invoke(SearchSuggestionCallback(item, SEARCH_SUGGESTION_FILL))
-            }
-        }
+        val suggestionHolder = holder as? SearchSuggestionViewHolder ?: return
+        suggestionHolder.boundSuggestion = item
+        suggestionHolder.boundCallback = clickCallback
+        suggestionHolder.binding.suggestionText.text = item
     }
 
     override fun onCreateFooter(parent: ViewGroup): ViewHolderState<Any> {
@@ -79,9 +103,7 @@ class SearchSuggestionAdapter(
                 isFocusable = true
                 isFocusableInTouchMode = true
             }
-            setOnClickListener {
-                clickCallback.invoke(SearchSuggestionCallback("", SEARCH_SUGGESTION_CLEAR))
-            }
+            setOnClickListener(clearClickListener)
         }
     }
 }

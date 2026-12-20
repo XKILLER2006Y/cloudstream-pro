@@ -457,10 +457,10 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
             if (isLayout(TV)) {
                 chip.setOnFocusChangeListener { v, hasFocus ->
                     if (hasFocus) {
-                        v.animate().withLayer().scaleX(1.08f).scaleY(1.08f).translationZ(6f).setDuration(120).start()
+                        v.animate().scaleX(1.08f).scaleY(1.08f).translationZ(6f).setDuration(120).start()
                         binding.providerChipsScroll.smoothScrollTo(v.left - 50, 0)
                     } else {
-                        v.animate().withLayer().scaleX(1.0f).scaleY(1.0f).translationZ(0f).setDuration(120).start()
+                        v.animate().scaleX(1.0f).scaleY(1.0f).translationZ(0f).setDuration(120).start()
                     }
                 }
             }
@@ -699,11 +699,11 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
             if (isLayout(TV)) {
                 chip.setOnFocusChangeListener { v, hasFocus ->
                     if (hasFocus) {
-                        v.animate().withLayer().scaleX(1.08f).scaleY(1.08f)
+                        v.animate().scaleX(1.08f).scaleY(1.08f)
                             .translationZ(6f).setDuration(120).start()
                         binding.genreChipsScroll.smoothScrollTo((v.left - 50).coerceAtLeast(0), 0)
                     } else {
-                        v.animate().withLayer().scaleX(1.0f).scaleY(1.0f)
+                        v.animate().scaleX(1.0f).scaleY(1.0f)
                             .translationZ(0f).setDuration(120).start()
                     }
                 }

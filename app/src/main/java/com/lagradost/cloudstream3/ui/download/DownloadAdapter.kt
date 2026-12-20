@@ -3,12 +3,13 @@ package com.lagradost.cloudstream3.ui.download
 import android.annotation.SuppressLint
 import android.text.format.Formatter.formatShortFileSize
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
-import androidx.viewbinding.ViewBinding
+import coil3.dispose
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.databinding.DownloadChildEpisodeBinding
 import com.lagradost.cloudstream3.databinding.DownloadHeaderEpisodeBinding
@@ -69,6 +70,130 @@ data class DownloadHeaderClickEvent(
     val data: DownloadObjects.DownloadHeaderCached
 )
 
+private class DownloadHeaderViewHolder(val binding: DownloadHeaderEpisodeBinding) :
+    ViewHolderState<Any>(binding) {
+    var boundCard: VisualDownloadCached.Header? = null
+    var boundChild: VisualDownloadCached.Child? = null
+    var boundHeaderClickCallback: ((DownloadHeaderClickEvent) -> Unit)? = null
+    var boundItemClickCallback: ((DownloadClickEvent) -> Unit)? = null
+    var boundSelectionChangedCallback: ((Int, Boolean) -> Unit)? = null
+    var multiDeleteState: Boolean = false
+    var boundPosterUrl: String? = null
+    var appliedGlassStyle: Int = Int.MIN_VALUE
+
+    val headerClickListener = View.OnClickListener {
+        val card = boundCard ?: return@OnClickListener
+        if (multiDeleteState) {
+            toggleIsChecked(binding.deleteCheckbox, card.data.id)
+        } else {
+            val child = boundChild
+            if (child != null) {
+                boundItemClickCallback?.invoke(
+                    DownloadClickEvent(
+                        DOWNLOAD_ACTION_PLAY_FILE,
+                        child.data
+                    )
+                )
+            } else {
+                boundHeaderClickCallback?.invoke(
+                    DownloadHeaderClickEvent(
+                        DOWNLOAD_ACTION_GO_TO_CHILD,
+                        card.data
+                    )
+                )
+            }
+        }
+    }
+
+    val headerLongClickListener = View.OnLongClickListener {
+        val card = boundCard ?: return@OnLongClickListener true
+        if (multiDeleteState) {
+            toggleIsChecked(binding.deleteCheckbox, card.data.id)
+        } else {
+            boundSelectionChangedCallback?.invoke(card.data.id, true)
+        }
+        true
+    }
+
+    val posterClickListener = View.OnClickListener {
+        val card = boundCard ?: return@OnClickListener
+        if (multiDeleteState) {
+            toggleIsChecked(binding.deleteCheckbox, card.data.id)
+        } else {
+            boundHeaderClickCallback?.invoke(
+                DownloadHeaderClickEvent(
+                    DOWNLOAD_ACTION_LOAD_RESULT,
+                    card.data
+                )
+            )
+        }
+    }
+
+    val posterLongClickListener = View.OnLongClickListener {
+        val card = boundCard ?: return@OnLongClickListener true
+        toggleIsChecked(binding.deleteCheckbox, card.data.id)
+        true
+    }
+
+    val checkboxListener = android.widget.CompoundButton.OnCheckedChangeListener { _, isChecked ->
+        val card = boundCard ?: return@OnCheckedChangeListener
+        boundSelectionChangedCallback?.invoke(card.data.id, isChecked)
+    }
+
+    private fun toggleIsChecked(checkbox: CheckBox, itemId: Int) {
+        val isChecked = !checkbox.isChecked
+        checkbox.isChecked = isChecked
+        if (!multiDeleteState) {
+            boundSelectionChangedCallback?.invoke(itemId, isChecked)
+        }
+    }
+}
+
+private class DownloadChildViewHolder(val binding: DownloadChildEpisodeBinding) :
+    ViewHolderState<Any>(binding) {
+    var boundCard: VisualDownloadCached.Child? = null
+    var boundItemClickCallback: ((DownloadClickEvent) -> Unit)? = null
+    var boundSelectionChangedCallback: ((Int, Boolean) -> Unit)? = null
+    var multiDeleteState: Boolean = false
+
+    val holderClickListener = View.OnClickListener {
+        val card = boundCard ?: return@OnClickListener
+        if (multiDeleteState) {
+            toggleIsChecked(binding.deleteCheckbox, card.data.id)
+        } else {
+            boundItemClickCallback?.invoke(
+                DownloadClickEvent(
+                    DOWNLOAD_ACTION_PLAY_FILE,
+                    card.data
+                )
+            )
+        }
+    }
+
+    val holderLongClickListener = View.OnLongClickListener {
+        val card = boundCard ?: return@OnLongClickListener true
+        if (multiDeleteState) {
+            toggleIsChecked(binding.deleteCheckbox, card.data.id)
+        } else {
+            boundSelectionChangedCallback?.invoke(card.data.id, true)
+        }
+        true
+    }
+
+    val checkboxListener = android.widget.CompoundButton.OnCheckedChangeListener { _, isChecked ->
+        val card = boundCard ?: return@OnCheckedChangeListener
+        boundSelectionChangedCallback?.invoke(card.data.id, isChecked)
+    }
+
+    private fun toggleIsChecked(checkbox: CheckBox, itemId: Int) {
+        val isChecked = !checkbox.isChecked
+        checkbox.isChecked = isChecked
+        if (!multiDeleteState) {
+            boundSelectionChangedCallback?.invoke(itemId, isChecked)
+        }
+    }
+}
+
 class DownloadAdapter(
     private val onHeaderClickEvent: (DownloadHeaderClickEvent) -> Unit,
     private val onItemClickEvent: (DownloadClickEvent) -> Unit,
@@ -83,59 +208,45 @@ class DownloadAdapter(
     }
 
 
-    private fun bindHeader(binding: ViewBinding, card: VisualDownloadCached.Header?) {
-        if (binding !is DownloadHeaderEpisodeBinding || card == null) return
+    private fun bindHeader(holder: DownloadHeaderViewHolder, card: VisualDownloadCached.Header?) {
+        val binding = holder.binding
+        holder.boundCard = card
+        holder.boundChild = card?.child
+        if (card == null) return
+        holder.boundHeaderClickCallback = onHeaderClickEvent
+        holder.boundItemClickCallback = onItemClickEvent
+        holder.boundSelectionChangedCallback = onItemSelectionChanged
+        holder.multiDeleteState = isMultiDeleteState
 
         val data = card.data
         binding.apply {
             val ctx = binding.root.context
-            if (GlassHelper.isLiquidGlassEnabled(ctx) && !isLayout(TV)) {
-                val isLight = GlassHelper.isLightTheme(ctx)
-                episodeHolder.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
-                episodeHolder.cardElevation = 0f
-                episodeHolder.getChildAt(0)?.setBackgroundResource(
-                    if (isLight) R.drawable.liquid_glass_card_bg_light else R.drawable.liquid_glass_card_bg
-                )
-                GlassHelper.attachTactilePressPhysics(episodeHolder)
+            val isLiquid = GlassHelper.isLiquidGlassEnabled(ctx) && !isLayout(TV)
+            val glassStyle = if (isLiquid) {
+                if (GlassHelper.isLightTheme(ctx)) 2 else 1
+            } else {
+                0
             }
-            episodeHolder.apply {
-                if (isMultiDeleteState) {
-                    setOnClickListener {
-                        toggleIsChecked(deleteCheckbox, data.id)
-                    }
-                    setOnLongClickListener {
-                        toggleIsChecked(deleteCheckbox, data.id)
-                        true
-                    }
-                } else {
-                    setOnLongClickListener {
-                        onItemSelectionChanged.invoke(data.id, true)
-                        true
-                    }
+            if (holder.appliedGlassStyle != glassStyle) {
+                holder.appliedGlassStyle = glassStyle
+                if (isLiquid) {
+                    val isLight = glassStyle == 2
+                    episodeHolder.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    episodeHolder.cardElevation = 0f
+                    episodeHolder.getChildAt(0)?.setBackgroundResource(
+                        if (isLight) R.drawable.liquid_glass_card_bg_light else R.drawable.liquid_glass_card_bg
+                    )
+                    GlassHelper.attachTactilePressPhysics(episodeHolder)
                 }
             }
 
-            downloadHeaderPoster.apply {
-                loadImage(data.poster)
-                if (isMultiDeleteState) {
-                    setOnClickListener {
-                        toggleIsChecked(deleteCheckbox, data.id)
-                    }
-                } else {
-                    setOnClickListener {
-                        onHeaderClickEvent.invoke(
-                            DownloadHeaderClickEvent(
-                                DOWNLOAD_ACTION_LOAD_RESULT,
-                                data
-                            )
-                        )
-                    }
-                }
-
-                setOnLongClickListener {
-                    toggleIsChecked(deleteCheckbox, data.id)
-                    true
-                }
+            val posterUrl = data.poster
+            if (posterUrl.isNullOrBlank()) {
+                holder.boundPosterUrl = null
+                downloadHeaderPoster.dispose()
+            } else if (holder.boundPosterUrl != posterUrl || downloadHeaderPoster.drawable == null) {
+                holder.boundPosterUrl = posterUrl
+                downloadHeaderPoster.loadImage(posterUrl)
             }
             downloadHeaderTitle.text = data.name
             val formattedSize = formatShortFileSize(binding.root.context, card.totalBytes)
@@ -151,9 +262,7 @@ class DownloadAdapter(
             }
 
             if (isMultiDeleteState) {
-                deleteCheckbox.setOnCheckedChangeListener { _, isChecked ->
-                    onItemSelectionChanged.invoke(data.id, isChecked)
-                }
+                deleteCheckbox.setOnCheckedChangeListener(holder.checkboxListener)
             }
         }
     }
@@ -217,17 +326,6 @@ class DownloadAdapter(
         downloadHeaderInfo.isVisible = true
         downloadButton.setDefaultClickListener(card.child, downloadHeaderInfo, onItemClickEvent)
         downloadButton.isVisible = !isMultiDeleteState
-
-        if (!isMultiDeleteState) {
-            episodeHolder.setOnClickListener {
-                onItemClickEvent.invoke(
-                    DownloadClickEvent(
-                        DOWNLOAD_ACTION_PLAY_FILE,
-                        card.child
-                    )
-                )
-            }
-        }
     }
 
     private fun DownloadHeaderEpisodeBinding.handleParentDownload(
@@ -255,21 +353,15 @@ class DownloadAdapter(
             downloadHeaderInfo.text = null
             logError(e)
         }
-
-        if (!isMultiDeleteState) {
-            episodeHolder.setOnClickListener {
-                onHeaderClickEvent.invoke(
-                    DownloadHeaderClickEvent(
-                        DOWNLOAD_ACTION_GO_TO_CHILD,
-                        card.data
-                    )
-                )
-            }
-        }
     }
 
-    private fun bindChild(binding: ViewBinding, card: VisualDownloadCached.Child?) {
-        if (binding !is DownloadChildEpisodeBinding || card == null) return
+    private fun bindChild(holder: DownloadChildViewHolder, card: VisualDownloadCached.Child?) {
+        val binding = holder.binding
+        holder.boundCard = card
+        if (card == null) return
+        holder.boundItemClickCallback = onItemClickEvent
+        holder.boundSelectionChangedCallback = onItemSelectionChanged
+        holder.multiDeleteState = isMultiDeleteState
 
         val data = card.data
         binding.apply {
@@ -334,40 +426,6 @@ class DownloadAdapter(
                 isSelected = true // Needed for text repeating
             }
 
-            downloadChildEpisodeHolder.setOnClickListener {
-                onItemClickEvent.invoke(DownloadClickEvent(DOWNLOAD_ACTION_PLAY_FILE, data))
-            }
-
-            downloadChildEpisodeHolder.apply {
-                when {
-                    isMultiDeleteState -> {
-                        setOnClickListener {
-                            toggleIsChecked(deleteCheckbox, data.id)
-                        }
-                        setOnLongClickListener {
-                            toggleIsChecked(deleteCheckbox, data.id)
-                            true
-                        }
-                    }
-
-                    else -> {
-                        setOnClickListener {
-                            onItemClickEvent.invoke(
-                                DownloadClickEvent(
-                                    DOWNLOAD_ACTION_PLAY_FILE,
-                                    data
-                                )
-                            )
-                        }
-
-                        setOnLongClickListener {
-                            onItemSelectionChanged.invoke(data.id, true)
-                            true
-                        }
-                    }
-                }
-            }
-
             deleteCheckbox.setOnCheckedChangeListener(null)
             deleteCheckbox.apply {
                 isVisible = isMultiDeleteState
@@ -375,21 +433,54 @@ class DownloadAdapter(
             }
 
             if (isMultiDeleteState) {
-                deleteCheckbox.setOnCheckedChangeListener { _, isChecked ->
-                    onItemSelectionChanged.invoke(data.id, isChecked)
-                }
+                deleteCheckbox.setOnCheckedChangeListener(holder.checkboxListener)
             }
         }
     }
 
     override fun onCreateCustomContent(parent: ViewGroup, viewType: Int): ViewHolderState<Any> {
         val inflater = LayoutInflater.from(parent.context)
-        val binding = when (viewType) {
-            VIEW_TYPE_HEADER -> DownloadHeaderEpisodeBinding.inflate(inflater, parent, false)
-            VIEW_TYPE_CHILD -> DownloadChildEpisodeBinding.inflate(inflater, parent, false)
+        return when (viewType) {
+            VIEW_TYPE_HEADER -> {
+                val binding = DownloadHeaderEpisodeBinding.inflate(inflater, parent, false)
+                val holder = DownloadHeaderViewHolder(binding)
+                binding.episodeHolder.setOnClickListener(holder.headerClickListener)
+                binding.episodeHolder.setOnLongClickListener(holder.headerLongClickListener)
+                binding.downloadHeaderPoster.setOnClickListener(holder.posterClickListener)
+                binding.downloadHeaderPoster.setOnLongClickListener(holder.posterLongClickListener)
+                holder
+            }
+
+            VIEW_TYPE_CHILD -> {
+                val binding = DownloadChildEpisodeBinding.inflate(inflater, parent, false)
+                val holder = DownloadChildViewHolder(binding)
+                binding.downloadChildEpisodeHolder.setOnClickListener(holder.holderClickListener)
+                binding.downloadChildEpisodeHolder.setOnLongClickListener(holder.holderLongClickListener)
+                holder
+            }
+
             else -> throw IllegalArgumentException("Invalid view type")
         }
-        return ViewHolderState(binding)
+    }
+
+    override fun onClearView(holder: ViewHolderState<Any>) {
+        when (holder) {
+            is DownloadHeaderViewHolder -> {
+                holder.boundCard = null
+                holder.boundChild = null
+                holder.boundHeaderClickCallback = null
+                holder.boundItemClickCallback = null
+                holder.boundSelectionChangedCallback = null
+                holder.boundPosterUrl = null
+                holder.binding.downloadHeaderPoster.dispose()
+            }
+
+            is DownloadChildViewHolder -> {
+                holder.boundCard = null
+                holder.boundItemClickCallback = null
+                holder.boundSelectionChangedCallback = null
+            }
+        }
     }
 
     override fun onBindContent(
@@ -397,14 +488,14 @@ class DownloadAdapter(
         item: VisualDownloadCached,
         position: Int
     ) {
-        when (val binding = holder.view) {
-            is DownloadHeaderEpisodeBinding -> bindHeader(
-                binding,
+        when (holder) {
+            is DownloadHeaderViewHolder -> bindHeader(
+                holder,
                 item as? VisualDownloadCached.Header
             )
 
-            is DownloadChildEpisodeBinding -> bindChild(
-                binding,
+            is DownloadChildViewHolder -> bindChild(
+                holder,
                 item as? VisualDownloadCached.Child
             )
         }
@@ -422,14 +513,6 @@ class DownloadAdapter(
         if (isMultiDeleteState == value) return
         isMultiDeleteState = value
         notifyDataSetChanged() // This is shit, but what can you do?
-    }
-
-    private fun toggleIsChecked(checkbox: CheckBox, itemId: Int) {
-        val isChecked = !checkbox.isChecked
-        checkbox.isChecked = isChecked
-        if (!isMultiDeleteState) {
-            onItemSelectionChanged.invoke(itemId, isChecked)
-        }
     }
 
     class DiffCallback : DiffUtil.ItemCallback<VisualDownloadCached>() {

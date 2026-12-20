@@ -2,12 +2,14 @@ package com.lagradost.cloudstream3.ui.result
 
 import android.content.Context
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.setPadding
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.viewbinding.ViewBinding
 import coil3.dispose
 import com.lagradost.cloudstream3.APIHolder.unixTimeMS
 import com.lagradost.cloudstream3.CommonActivity
@@ -86,6 +88,141 @@ private fun episodeDisplayName(item: ResultEpisode, context: Context): String {
     }
 }
 
+private fun setViewWidth(view: View, width: Int) {
+    val params = view.layoutParams ?: return
+    if (params.width != width) {
+        params.width = width
+        view.layoutParams = params
+    }
+}
+
+private object EpisodeDateFormatter {
+    private var cachedLocale: Locale? = null
+    private var cachedFormat: DateFormat? = null
+    private var cachedDate: Date? = null
+
+    @Synchronized
+    fun format(timestamp: Long): String {
+        val locale = Locale.getDefault()
+        val format = cachedFormat
+        val date = cachedDate ?: Date().also { cachedDate = it }
+        date.time = timestamp
+        if (format == null || cachedLocale != locale) {
+            val created = SimpleDateFormat.getDateInstance(DateFormat.LONG, locale)
+            cachedFormat = created
+            cachedLocale = locale
+            return created.format(date)
+        }
+        return format.format(date)
+    }
+}
+
+private class EpisodeViewHolder(val binding: ViewBinding) : ViewHolderState<Any>(binding) {
+    var boundItem: ResultEpisode? = null
+    var boundClickCallback: ((EpisodeClickEvent) -> Unit)? = null
+    var boundDownloadClickCallback: ((DownloadClickEvent) -> Unit)? = null
+    var cachedDownload: DownloadObjects.DownloadEpisodeCached? = null
+    var boundPosterUrl: String? = null
+    var descriptionExpanded: Boolean = false
+    var appliedGlassStyle: Int = Int.MIN_VALUE
+
+    val clickListener = View.OnClickListener {
+        val item = boundItem ?: return@OnClickListener
+        val pos = bindingAdapterPosition
+        if (pos != RecyclerView.NO_POSITION) {
+            boundClickCallback?.invoke(EpisodeClickEvent(pos, ACTION_CLICK_DEFAULT, item))
+        }
+    }
+
+    val longClickListener = View.OnLongClickListener {
+        val item = boundItem ?: return@OnLongClickListener true
+        val pos = bindingAdapterPosition
+        if (pos != RecyclerView.NO_POSITION) {
+            boundClickCallback?.invoke(EpisodeClickEvent(pos, ACTION_SHOW_OPTIONS, item))
+        }
+        true
+    }
+
+    val posterClickListener = View.OnClickListener {
+        val item = boundItem ?: return@OnClickListener
+        val pos = bindingAdapterPosition
+        if (pos != RecyclerView.NO_POSITION) {
+            boundClickCallback?.invoke(EpisodeClickEvent(pos, ACTION_CLICK_DEFAULT, item))
+        }
+    }
+
+    val posterLongClickListener = View.OnLongClickListener {
+        val item = boundItem ?: return@OnLongClickListener true
+        val pos = bindingAdapterPosition
+        if (pos != RecyclerView.NO_POSITION) {
+            boundClickCallback?.invoke(EpisodeClickEvent(pos, ACTION_SHOW_TOAST, item))
+        }
+        true
+    }
+
+    val descriptionClickListener = View.OnClickListener { v ->
+        val item = boundItem ?: return@OnClickListener
+        if (isLayout(TV)) {
+            val pos = bindingAdapterPosition
+            if (pos != RecyclerView.NO_POSITION) {
+                boundClickCallback?.invoke(
+                    EpisodeClickEvent(
+                        pos,
+                        ACTION_SHOW_DESCRIPTION,
+                        item
+                    )
+                )
+            }
+        } else {
+            descriptionExpanded = !descriptionExpanded
+            (v as? android.widget.TextView)?.maxLines =
+                if (descriptionExpanded) Integer.MAX_VALUE else 4
+        }
+    }
+
+    val downloadListener: (DownloadClickEvent) -> Unit = { event ->
+        val item = boundItem
+        when (event.action) {
+            DOWNLOAD_ACTION_DOWNLOAD -> {
+                val pos = bindingAdapterPosition
+                if (item != null && pos != RecyclerView.NO_POSITION) {
+                    boundClickCallback?.invoke(
+                        EpisodeClickEvent(
+                            pos,
+                            ACTION_DOWNLOAD_EPISODE,
+                            item
+                        )
+                    )
+                }
+            }
+
+            DOWNLOAD_ACTION_LONG_CLICK -> {
+                val pos = bindingAdapterPosition
+                if (item != null && pos != RecyclerView.NO_POSITION) {
+                    boundClickCallback?.invoke(
+                        EpisodeClickEvent(
+                            pos,
+                            ACTION_DOWNLOAD_MIRROR,
+                            item
+                        )
+                    )
+                }
+            }
+
+            else -> {
+                boundDownloadClickCallback?.invoke(event)
+            }
+        }
+    }
+
+    fun clearBindings() {
+        boundItem = null
+        boundClickCallback = null
+        boundDownloadClickCallback = null
+        boundPosterUrl = null
+    }
+}
+
 class EpisodeAdapter(
     private var hasDownloadSupport: Boolean,
     private val clickCallback: (EpisodeClickEvent) -> Unit,
@@ -100,6 +237,7 @@ class EpisodeAdapter(
         hasDownloadSupport = enabled
         notifyItemRangeChanged(0, itemCount)
     }
+
     companion object {
         const val HAS_POSTER: Int = 0
         const val HAS_NO_POSTER: Int = 1
@@ -118,10 +256,41 @@ class EpisodeAdapter(
             }
     }
 
+    private fun resolveDownloadCard(
+        holder: EpisodeViewHolder,
+        item: ResultEpisode
+    ): DownloadObjects.DownloadEpisodeCached {
+        val cached = holder.cachedDownload
+        if (cached != null &&
+            cached.name == item.name &&
+            cached.poster == item.poster &&
+            cached.episode == item.episode &&
+            cached.season == item.season &&
+            cached.id == item.id &&
+            cached.parentId == item.parentId &&
+            cached.score == item.score &&
+            cached.description == item.description
+        ) {
+            return cached
+        }
+        return DownloadObjects.DownloadEpisodeCached(
+            name = item.name,
+            poster = item.poster,
+            episode = item.episode,
+            season = item.season,
+            id = item.id,
+            parentId = item.parentId,
+            score = item.score,
+            description = item.description,
+            cacheTime = System.currentTimeMillis(),
+        ).also { holder.cachedDownload = it }
+    }
+
     override fun onClearView(holder: ViewHolderState<Any>) {
         if (holder.itemView.hasFocus()) {
             holder.itemView.clearFocus()
         }
+        (holder as? EpisodeViewHolder)?.clearBindings()
 
         when (val binding = holder.view) {
             is ResultEpisodeLargeBinding -> {
@@ -137,7 +306,7 @@ class EpisodeAdapter(
     override fun onCreateCustomContent(parent: ViewGroup, viewType: Int): ViewHolderState<Any> {
         return when (viewType) {
             HAS_NO_POSTER -> {
-                ViewHolderState(
+                EpisodeViewHolder(
                     ResultEpisodeBinding.inflate(
                         LayoutInflater.from(parent.context),
                         parent,
@@ -147,7 +316,7 @@ class EpisodeAdapter(
             }
 
             HAS_POSTER -> {
-                ViewHolderState(
+                EpisodeViewHolder(
                     ResultEpisodeLargeBinding.inflate(
                         LayoutInflater.from(parent.context),
                         parent,
@@ -162,78 +331,56 @@ class EpisodeAdapter(
 
     override fun onBindContent(holder: ViewHolderState<Any>, item: ResultEpisode, position: Int) {
         val itemView = holder.itemView
+        val epHolder = holder as? EpisodeViewHolder ?: return
+        epHolder.boundItem = item
+        epHolder.boundClickCallback = clickCallback
+        epHolder.boundDownloadClickCallback = downloadClickCallback
+        epHolder.descriptionExpanded = false
+
         when (val binding = holder.view) {
             is ResultEpisodeLargeBinding -> {
                 val setWidth =
                     if (isLayout(TV or EMULATOR)) TV_EP_SIZE.toPx else ViewGroup.LayoutParams.MATCH_PARENT
 
                 binding.apply {
-                    episodeLinHolder.layoutParams.width = setWidth
-                    episodeHolderLarge.layoutParams.width = setWidth
-                    episodeHolder.layoutParams.width = setWidth
+                    setViewWidth(episodeLinHolder, setWidth)
+                    setViewWidth(episodeHolderLarge, setWidth)
+                    setViewWidth(episodeHolder, setWidth)
 
                     val epCtx = itemView.context
                     val isLiquidGlass = GlassHelper.isLiquidGlassEnabled(epCtx) && !isLayout(TV)
-                    if (isLiquidGlass) {
-                        val isLight = GlassHelper.isLightTheme(epCtx)
-                        episodeHolderLarge.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        episodeHolderLarge.cardElevation = 0f
-                        episodeHolder.setBackgroundResource(
-                            if (isLight) R.drawable.liquid_glass_card_bg_light else R.drawable.liquid_glass_card_bg
-                        )
-                        val pad = 12.toPx
-                        episodeHolder.setPadding(pad, pad, pad, pad)
-                    } else if (isLayout(PHONE or EMULATOR) && CommonActivity.appliedTheme == R.style.AmoledMode) {
-                        episodeHolderLarge.radius = 0.0f
-                        episodeHolder.setPadding(0)
+                    val glassStyle = when {
+                        isLiquidGlass -> if (GlassHelper.isLightTheme(epCtx)) 2 else 1
+                        isLayout(PHONE or EMULATOR) && CommonActivity.appliedTheme == R.style.AmoledMode -> 3
+                        else -> 0
+                    }
+                    if (epHolder.appliedGlassStyle != glassStyle) {
+                        epHolder.appliedGlassStyle = glassStyle
+                        when (glassStyle) {
+                            1, 2 -> {
+                                val isLight = glassStyle == 2
+                                episodeHolderLarge.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                episodeHolderLarge.cardElevation = 0f
+                                episodeHolder.setBackgroundResource(
+                                    if (isLight) R.drawable.liquid_glass_card_bg_light else R.drawable.liquid_glass_card_bg
+                                )
+                                val pad = 12.toPx
+                                episodeHolder.setPadding(pad, pad, pad, pad)
+                            }
+
+                            3 -> {
+                                episodeHolderLarge.radius = 0.0f
+                                episodeHolder.setPadding(0)
+                            }
+                        }
                     }
 
                     downloadButton.isVisible = hasDownloadSupport
                     downloadButton.setDefaultClickListener(
-                        DownloadObjects.DownloadEpisodeCached(
-                            name = item.name,
-                            poster = item.poster,
-                            episode = item.episode,
-                            season = item.season,
-                            id = item.id,
-                            parentId = item.parentId,
-                            score = item.score,
-                            description = item.description,
-                            cacheTime = System.currentTimeMillis(),
-                        ), null
-                    ) {
-                        when (it.action) {
-                            DOWNLOAD_ACTION_DOWNLOAD -> {
-                                val pos = holder.bindingAdapterPosition
-                                if (pos != RecyclerView.NO_POSITION) {
-                                    clickCallback.invoke(
-                                        EpisodeClickEvent(
-                                            pos,
-                                            ACTION_DOWNLOAD_EPISODE,
-                                            item
-                                        )
-                                    )
-                                }
-                            }
-
-                            DOWNLOAD_ACTION_LONG_CLICK -> {
-                                val pos = holder.bindingAdapterPosition
-                                if (pos != RecyclerView.NO_POSITION) {
-                                    clickCallback.invoke(
-                                        EpisodeClickEvent(
-                                            pos,
-                                            ACTION_DOWNLOAD_MIRROR,
-                                            item
-                                        )
-                                    )
-                                }
-                            }
-
-                            else -> {
-                                downloadClickCallback.invoke(it)
-                            }
-                        }
-                    }
+                        resolveDownloadCard(epHolder, item),
+                        null,
+                        epHolder.downloadListener
+                    )
 
                     val status = VideoDownloadManager.downloadStatus[item.id]
                     downloadButton.resetView()
@@ -272,28 +419,33 @@ class EpisodeAdapter(
                     }
 
                     val targetEpisodeId = item.id
-                    val posterVisible = !item.poster.isNullOrBlank()
+                    val posterUrl = item.poster?.takeIf { it.isNotBlank() }
+                    val posterVisible = posterUrl != null
                     episodeUpcomingIcon.tag = targetEpisodeId
-                    if (posterVisible) {
-                        val isUpcoming = item.airDate != null && unixTimeMS < item.airDate
-                        episodePoster.loadImage(item.poster) {
-                            if (isUpcoming) {
-                                error {
-                                    // If the poster has an url, but it is faulty then
-                                    // we use the episodeUpcomingIcon if it is an upcoming episode
-                                    main {
-                                        // Make sure it is on the main thread and still bound to this episode
-                                        if (episodeUpcomingIcon.tag == targetEpisodeId) {
-                                            episodeUpcomingIcon.isVisible = true
+                    if (posterUrl != null) {
+                        if (epHolder.boundPosterUrl != posterUrl || episodePoster.drawable == null) {
+                            epHolder.boundPosterUrl = posterUrl
+                            val isUpcoming = item.airDate != null && unixTimeMS < item.airDate
+                            episodePoster.loadImage(posterUrl) {
+                                if (isUpcoming) {
+                                    error {
+                                        // If the poster has an url, but it is faulty then
+                                        // we use the episodeUpcomingIcon if it is an upcoming episode
+                                        main {
+                                            // Make sure it is on the main thread and still bound to this episode
+                                            if (episodeUpcomingIcon.tag == targetEpisodeId) {
+                                                episodeUpcomingIcon.isVisible = true
+                                            }
                                         }
-                                    }
 
-                                    null // We only care about the runnable
+                                        null // We only care about the runnable
+                                    }
                                 }
                             }
                         }
                     } else {
                         // Clear the image
+                        epHolder.boundPosterUrl = null
                         episodePoster.dispose()
                     }
                     episodePoster.isVisible = posterVisible
@@ -312,27 +464,7 @@ class EpisodeAdapter(
                         text = item.description.html()
                         isGone = text.isNullOrBlank()
                         maxLines = 4
-
-                        var isExpanded = false
-                        setOnClickListener {
-                            if (isLayout(TV)) {
-                                val pos = holder.bindingAdapterPosition
-                                if (pos != RecyclerView.NO_POSITION) {
-                                    clickCallback.invoke(
-                                        EpisodeClickEvent(
-                                            pos,
-                                            ACTION_SHOW_DESCRIPTION,
-                                            item
-                                        )
-                                    )
-                                }
-                            } else {
-                                isExpanded = !isExpanded
-                                maxLines = if (isExpanded) {
-                                    Integer.MAX_VALUE
-                                } else 4
-                            }
-                        }
+                        setOnClickListener(epHolder.descriptionClickListener)
                     }
 
                     if (item.airDate != null) {
@@ -342,6 +474,7 @@ class EpisodeAdapter(
                             episodeProgress.isVisible = false
                             episodePlayIcon.isVisible = false
                             episodeUpcomingIcon.isVisible = !posterVisible
+                            episodeDate.isVisible = true
                             episodeDate.setText(
                                 txt(
                                     R.string.episode_upcoming_format,
@@ -355,12 +488,8 @@ class EpisodeAdapter(
                             episodePlayIcon.isVisible = true
                             episodeUpcomingIcon.isVisible = false
 
-                            val formattedAirDate = SimpleDateFormat.getDateInstance(
-                                DateFormat.LONG,
-                                Locale.getDefault()
-                            ).apply {
-                            }.format(Date(item.airDate))
-
+                            val formattedAirDate = EpisodeDateFormatter.format(item.airDate)
+                            episodeDate.isVisible = true
                             episodeDate.setText(txt(formattedAirDate))
                         }
                     } else {
@@ -376,41 +505,12 @@ class EpisodeAdapter(
                     )
 
                     if (isLayout(EMULATOR or PHONE)) {
-                        episodePoster.setOnClickListener {
-                            val pos = holder.bindingAdapterPosition
-                            if (pos != RecyclerView.NO_POSITION) {
-                                clickCallback.invoke(
-                                    EpisodeClickEvent(
-                                        pos,
-                                        ACTION_CLICK_DEFAULT,
-                                        item
-                                    )
-                                )
-                            }
-                        }
-
-                        episodePoster.setOnLongClickListener {
-                            val pos = holder.bindingAdapterPosition
-                            if (pos != RecyclerView.NO_POSITION) {
-                                clickCallback.invoke(
-                                    EpisodeClickEvent(
-                                        pos,
-                                        ACTION_SHOW_TOAST,
-                                        item
-                                    )
-                                )
-                            }
-                            return@setOnLongClickListener true
-                        }
+                        episodePoster.setOnClickListener(epHolder.posterClickListener)
+                        episodePoster.setOnLongClickListener(epHolder.posterLongClickListener)
                     }
                 }
 
-                itemView.setOnClickListener {
-                    val pos = holder.bindingAdapterPosition
-                    if (pos != RecyclerView.NO_POSITION) {
-                        clickCallback.invoke(EpisodeClickEvent(pos, ACTION_CLICK_DEFAULT, item))
-                    }
-                }
+                itemView.setOnClickListener(epHolder.clickListener)
 
                 if (isLayout(TV)) {
                     itemView.isFocusable = true
@@ -418,80 +518,43 @@ class EpisodeAdapter(
                     //itemView.touchscreenBlocksFocus = false
                 }
 
-                itemView.setOnLongClickListener {
-                    val pos = holder.bindingAdapterPosition
-                    if (pos != RecyclerView.NO_POSITION) {
-                        clickCallback.invoke(EpisodeClickEvent(pos, ACTION_SHOW_OPTIONS, item))
-                    }
-                    return@setOnLongClickListener true
-                }
+                itemView.setOnLongClickListener(epHolder.longClickListener)
             }
 
             is ResultEpisodeBinding -> {
-                binding.episodeHolder.layoutParams.apply {
-                    width =
-                        if (isLayout(TV or EMULATOR)) TV_EP_SIZE.toPx else ViewGroup.LayoutParams.MATCH_PARENT
-                }
+                setViewWidth(
+                    binding.episodeHolder,
+                    if (isLayout(TV or EMULATOR)) TV_EP_SIZE.toPx else ViewGroup.LayoutParams.MATCH_PARENT
+                )
 
                 binding.apply {
                     val epCtx = itemView.context
-                    if (GlassHelper.isLiquidGlassEnabled(epCtx) && !isLayout(TV)) {
-                        val isLight = GlassHelper.isLightTheme(epCtx)
-                        episodeHolder.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        episodeHolder.cardElevation = 0f
-                        episodeHolder.getChildAt(0)?.apply {
-                            setBackgroundResource(
-                                if (isLight) R.drawable.liquid_glass_card_bg_light else R.drawable.liquid_glass_card_bg
-                            )
-                            setPadding(10.toPx, 0, 6.toPx, 0)
+                    val isLiquidGlass = GlassHelper.isLiquidGlassEnabled(epCtx) && !isLayout(TV)
+                    val glassStyle = if (isLiquidGlass) {
+                        if (GlassHelper.isLightTheme(epCtx)) 2 else 1
+                    } else {
+                        0
+                    }
+                    if (epHolder.appliedGlassStyle != glassStyle) {
+                        epHolder.appliedGlassStyle = glassStyle
+                        if (isLiquidGlass) {
+                            val isLight = glassStyle == 2
+                            episodeHolder.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
+                            episodeHolder.cardElevation = 0f
+                            episodeHolder.getChildAt(0)?.apply {
+                                setBackgroundResource(
+                                    if (isLight) R.drawable.liquid_glass_card_bg_light else R.drawable.liquid_glass_card_bg
+                                )
+                                setPadding(10.toPx, 0, 6.toPx, 0)
+                            }
                         }
                     }
                     downloadButton.isVisible = hasDownloadSupport
                     downloadButton.setDefaultClickListener(
-                        DownloadObjects.DownloadEpisodeCached(
-                            name = item.name,
-                            poster = item.poster,
-                            episode = item.episode,
-                            season = item.season,
-                            id = item.id,
-                            parentId = item.parentId,
-                            score = item.score,
-                            description = item.description,
-                            cacheTime = System.currentTimeMillis(),
-                        ), null
-                    ) {
-                        when (it.action) {
-                            DOWNLOAD_ACTION_DOWNLOAD -> {
-                                val pos = holder.bindingAdapterPosition
-                                if (pos != RecyclerView.NO_POSITION) {
-                                    clickCallback.invoke(
-                                        EpisodeClickEvent(
-                                            pos,
-                                            ACTION_DOWNLOAD_EPISODE,
-                                            item
-                                        )
-                                    )
-                                }
-                            }
-
-                            DOWNLOAD_ACTION_LONG_CLICK -> {
-                                val pos = holder.bindingAdapterPosition
-                                if (pos != RecyclerView.NO_POSITION) {
-                                    clickCallback.invoke(
-                                        EpisodeClickEvent(
-                                            pos,
-                                            ACTION_DOWNLOAD_MIRROR,
-                                            item
-                                        )
-                                    )
-                                }
-                            }
-
-                            else -> {
-                                downloadClickCallback.invoke(it)
-                            }
-                        }
-                    }
+                        resolveDownloadCard(epHolder, item),
+                        null,
+                        epHolder.downloadListener
+                    )
 
                     val status = VideoDownloadManager.downloadStatus[item.id]
                     downloadButton.resetView()
@@ -525,18 +588,7 @@ class EpisodeAdapter(
                         }
                     }
 
-                    itemView.setOnClickListener {
-                        val pos = holder.bindingAdapterPosition
-                        if (pos != RecyclerView.NO_POSITION) {
-                            clickCallback.invoke(
-                                EpisodeClickEvent(
-                                    pos,
-                                    ACTION_CLICK_DEFAULT,
-                                    item
-                                )
-                            )
-                        }
-                    }
+                    itemView.setOnClickListener(epHolder.clickListener)
 
                     if (isLayout(TV)) {
                         itemView.isFocusable = true
@@ -544,13 +596,7 @@ class EpisodeAdapter(
                         //itemView.touchscreenBlocksFocus = false
                     }
 
-                    itemView.setOnLongClickListener {
-                        val pos = holder.bindingAdapterPosition
-                        if (pos != RecyclerView.NO_POSITION) {
-                            clickCallback.invoke(EpisodeClickEvent(pos, ACTION_SHOW_OPTIONS, item))
-                        }
-                        return@setOnLongClickListener true
-                    }
+                    itemView.setOnLongClickListener(epHolder.longClickListener)
 
                     //binding.resultEpisodeDownload.isVisible = hasDownloadSupport
                     //binding.resultEpisodeProgressDownloaded.isVisible = hasDownloadSupport

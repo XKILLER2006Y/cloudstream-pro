@@ -2,6 +2,7 @@ package com.lagradost.cloudstream3.ui.download.queue
 
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isGone
 import androidx.fragment.app.Fragment
@@ -33,6 +34,81 @@ import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.KEY_DOWN
 
 /** An item in the adapter can either be a separator or a real item.
  * isCurrentlyDownloading is used to fully update items as opposed to just moving them. */
+private class DownloadQueueViewHolder(val binding: DownloadQueueItemBinding) :
+    ViewHolderState<Unit>(binding) {
+    var boundWrapper: DownloadQueueWrapper? = null
+
+    val downloadClickListener = View.OnClickListener { view ->
+        val queueWrapper = boundWrapper ?: return@OnClickListener
+        val context = view.context
+        val episodeCached =
+            getKey<DownloadObjects.DownloadEpisodeCached>(
+                DOWNLOAD_EPISODE_CACHE,
+                getFolderName(queueWrapper.parentId.toString(), queueWrapper.id.toString())
+            )
+
+        val downloadInfo = context.getKey<DownloadObjects.DownloadedFileInfo>(
+            KEY_DOWNLOAD_INFO,
+            queueWrapper.id.toString()
+        )
+
+        val isCurrentlyDownloading = queueWrapper.isCurrentlyDownloading()
+
+        val actionList = arrayListOf<Pair<Int, Int>>()
+
+        if (isCurrentlyDownloading && episodeCached != null) {
+            // KEY_DOWNLOAD_INFO is used in the file deletion, and is required to exist to delete anything
+            if (downloadInfo != null) {
+                actionList.add(Pair(DOWNLOAD_ACTION_DELETE_FILE, R.string.popup_delete_file))
+            } else {
+                actionList.add(Pair(DOWNLOAD_ACTION_CANCEL_PENDING, R.string.cancel))
+            }
+
+            val currentStatus = VideoDownloadManager.downloadStatus[queueWrapper.id]
+
+            when (currentStatus) {
+                VideoDownloadManager.DownloadType.IsDownloading -> {
+                    actionList.add(
+                        Pair(
+                            DOWNLOAD_ACTION_PAUSE_DOWNLOAD,
+                            R.string.popup_pause_download
+                        )
+                    )
+                }
+
+                VideoDownloadManager.DownloadType.IsPaused -> {
+                    actionList.add(
+                        Pair(
+                            DOWNLOAD_ACTION_RESUME_DOWNLOAD,
+                            R.string.popup_resume_download
+                        )
+                    )
+                }
+
+                else -> {}
+            }
+
+            view.popupMenuNoIcons(
+                actionList
+            ) {
+                handleDownloadClick(DownloadClickEvent(itemId, episodeCached))
+            }
+        } else {
+            actionList.add(Pair(DOWNLOAD_ACTION_CANCEL_PENDING, R.string.cancel))
+
+            view.popupMenuNoIcons(
+                actionList
+            ) {
+                when (itemId) {
+                    DOWNLOAD_ACTION_CANCEL_PENDING -> {
+                        DownloadQueueManager.cancelDownload(queueWrapper.id)
+                    }
+                }
+            }
+        }
+    }
+}
+
 class DownloadAdapterItem(val item: DownloadQueueWrapper?) {
     val isSeparator = item == null
 }
@@ -54,7 +130,9 @@ class DownloadQueueAdapter(fragment: Fragment? = null) : BaseAdapter<DownloadAda
     override fun onCreateContent(parent: ViewGroup): ViewHolderState<Unit> {
         val inflater = LayoutInflater.from(parent.context)
         val binding = DownloadQueueItemBinding.inflate(inflater, parent, false)
-        return ViewHolderState(binding)
+        val holder = DownloadQueueViewHolder(binding)
+        binding.downloadButton.setOnClickListener(holder.downloadClickListener)
+        return holder
     }
 
     override fun onBindContent(
@@ -62,6 +140,8 @@ class DownloadQueueAdapter(fragment: Fragment? = null) : BaseAdapter<DownloadAda
         item: DownloadAdapterItem,
         position: Int
     ) {
+        val queueHolder = holder as? DownloadQueueViewHolder ?: return
+        queueHolder.boundWrapper = item.item
         when (val binding = holder.view) {
             is DownloadQueueItemBinding -> {
                 if (item.item == null) {
@@ -121,74 +201,6 @@ class DownloadQueueAdapter(fragment: Fragment? = null) : BaseAdapter<DownloadAda
             downloadChildEpisodeTextExtra.isGone = downloadChildEpisodeTextExtra.text.isNullOrBlank()
 
             val status = VideoDownloadManager.downloadStatus[queueWrapper.id]
-
-            downloadButton.setOnClickListener { view ->
-                val episodeCached =
-                    getKey<DownloadObjects.DownloadEpisodeCached>(
-                        DOWNLOAD_EPISODE_CACHE,
-                        getFolderName(queueWrapper.parentId.toString(), queueWrapper.id.toString())
-                    )
-
-                val downloadInfo = context.getKey<DownloadObjects.DownloadedFileInfo>(
-                    KEY_DOWNLOAD_INFO,
-                    queueWrapper.id.toString()
-                )
-
-                val isCurrentlyDownloading = queueWrapper.isCurrentlyDownloading()
-
-                val actionList = arrayListOf<Pair<Int,Int>>()
-
-                if (isCurrentlyDownloading && episodeCached != null) {
-                    // KEY_DOWNLOAD_INFO is used in the file deletion, and is required to exist to delete anything
-                    if (downloadInfo != null) {
-                        actionList.add(Pair(DOWNLOAD_ACTION_DELETE_FILE, R.string.popup_delete_file))
-                    } else {
-                        actionList.add(Pair(DOWNLOAD_ACTION_CANCEL_PENDING, R.string.cancel))
-                    }
-
-                    val currentStatus = VideoDownloadManager.downloadStatus[queueWrapper.id]
-
-                    when (currentStatus) {
-                        VideoDownloadManager.DownloadType.IsDownloading -> {
-                            actionList.add(
-                                Pair(
-                                    DOWNLOAD_ACTION_PAUSE_DOWNLOAD,
-                                    R.string.popup_pause_download
-                                )
-                            )
-                        }
-
-                        VideoDownloadManager.DownloadType.IsPaused -> {
-                            actionList.add(
-                                Pair(
-                                    DOWNLOAD_ACTION_RESUME_DOWNLOAD,
-                                    R.string.popup_resume_download
-                                )
-                            )
-                        }
-
-                        else -> {}
-                    }
-
-                    view.popupMenuNoIcons(
-                        actionList
-                    ) {
-                        handleDownloadClick(DownloadClickEvent(itemId, episodeCached))
-                    }
-                } else {
-                    actionList.add(Pair(DOWNLOAD_ACTION_CANCEL_PENDING, R.string.cancel))
-
-                    view.popupMenuNoIcons(
-                        actionList
-                    ) {
-                        when (itemId) {
-                            DOWNLOAD_ACTION_CANCEL_PENDING -> {
-                                DownloadQueueManager.cancelDownload(queueWrapper.id)
-                            }
-                        }
-                    }
-                }
-            }
 
             downloadButton.resetView()
             downloadButton.setStatus(status)
