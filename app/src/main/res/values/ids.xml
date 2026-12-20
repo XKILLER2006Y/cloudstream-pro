@@ -4,4 +4,5 @@
     <item name="view_observers_tag" type="id" />
     <item name="home_hero_url_tag" type="id" />
     <item name="result_backdrop_url_tag" type="id" />
+    <item name="logo_url_tag" type="id" />
 </resources>

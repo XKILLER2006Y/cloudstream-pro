@@ -39,6 +39,10 @@ object PlaybackSpeeds {
         return target.coerceAtMost(MAX_HOLD_SPEED)
     }
 
+    private val speedFormat = object : ThreadLocal<DecimalFormat>() {
+        override fun initialValue(): DecimalFormat = DecimalFormat("0.##")
+    }
+
     /** Formats a speed for display without trailing zeroes, e.g. 2.0 -> "2x", 1.25 -> "1.25x". */
-    fun format(speed: Float): String = DecimalFormat("0.##").format(speed.toDouble()) + "x"
+    fun format(speed: Float): String = speedFormat.get().format(speed.toDouble()) + "x"
 }

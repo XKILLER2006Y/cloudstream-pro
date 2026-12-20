@@ -117,6 +117,7 @@ import com.lagradost.cloudstream3.utils.getImageFromDrawable
 import com.lagradost.cloudstream3.utils.setText
 import com.lagradost.cloudstream3.utils.setTextHtml
 import com.lagradost.cloudstream3.utils.txt
+import com.lagradost.cloudstream3.utils.UiText
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentLinkedDeque
 import kotlin.math.roundToInt
@@ -682,21 +683,25 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                 resultSortButton.setText(it)
             }
 
+            var boundSortSelections: List<Pair<UiText, EpisodeSortType>>? = null
             observe(viewModel.sortSelections) { sort ->
-                resultBinding?.resultSortButton?.setOnClickListener { view ->
-                    view?.context?.let { ctx ->
-                        val names = sort
-                            .mapNotNull { (text, r) ->
-                                r to (text.asStringNull(ctx) ?: return@mapNotNull null)
-                            }
+                if (sort !== boundSortSelections) {
+                    boundSortSelections = sort
+                    resultBinding?.resultSortButton?.setOnClickListener { view ->
+                        view?.context?.let { ctx ->
+                            val names = sort
+                                .mapNotNull { (text, r) ->
+                                    r to (text.asStringNull(ctx) ?: return@mapNotNull null)
+                                }
 
-                        activity?.showDialog(
-                            names.map { it.second },
-                            viewModel.selectedSortingIndex.value ?: -1,
-                            ctx.getString(R.string.sort_by),
-                            false,
-                            {}) { itemId ->
-                            viewModel.setSort(names[itemId].first)
+                            activity?.showDialog(
+                                names.map { it.second },
+                                viewModel.selectedSortingIndex.value ?: -1,
+                                ctx.getString(R.string.sort_by),
+                                false,
+                                {}) { itemId ->
+                                viewModel.setSort(names[itemId].first)
+                            }
                         }
                     }
                 }
@@ -1090,6 +1095,11 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                     }
                     fun loadBackdrop(url: String?, allowFallback: Boolean) {
                         val targetView = resultBinding?.resultPosterBackground ?: return
+                        if (targetView.getTag(R.id.result_backdrop_url_tag) == url &&
+                            targetView.drawable != null
+                        ) {
+                            return
+                        }
                         if (targetView.getTag(R.id.result_backdrop_url_tag) != url) {
                             targetView.setTag(R.id.result_backdrop_url_tag, url)
                         }
@@ -1107,6 +1117,14 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                                                 targetView.getTag(R.id.result_backdrop_url_tag) == url
                                             ) {
                                                 loadBackdrop(fallback, allowFallback = false)
+                                            }
+                                        }
+                                    } else {
+                                        activity?.runOnUiThread {
+                                            if (resultBinding?.resultPosterBackground === targetView &&
+                                                targetView.getTag(R.id.result_backdrop_url_tag) == url
+                                            ) {
+                                                targetView.setTag(R.id.result_backdrop_url_tag, null)
                                             }
                                         }
                                     }
@@ -1533,112 +1551,118 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
 
 //        val preferDub = context?.getApiDubstatusSettings()?.all { it == DubStatus.Dubbed } == true
 
+        var boundDubSelections: List<Pair<UiText?, DubStatus>>? = null
         observe(viewModel.dubSubSelections) { range ->
-            resultBinding?.resultDubSelect?.setOnClickListener { view ->
-                view?.context?.let { ctx ->
-                    view.popupMenuNoIconsAndNoStringRes(
-                        range
-                            .mapNotNull { (text, status) ->
-                                Pair(
-                                    status.ordinal,
-                                    text?.asStringNull(ctx) ?: return@mapNotNull null
-                                )
-                            }) {
-                        viewModel.changeDubStatus(DubStatus.entries[itemId])
+            if (range !== boundDubSelections) {
+                boundDubSelections = range
+                resultBinding?.resultDubSelect?.setOnClickListener { view ->
+                    view?.context?.let { ctx ->
+                        view.popupMenuNoIconsAndNoStringRes(
+                            range
+                                .mapNotNull { (text, status) ->
+                                    Pair(
+                                        status.ordinal,
+                                        text?.asStringNull(ctx) ?: return@mapNotNull null
+                                    )
+                                }) {
+                            viewModel.changeDubStatus(DubStatus.entries[itemId])
+                        }
                     }
                 }
             }
         }
 
+        var boundRangeSelections: List<Pair<UiText?, EpisodeRange>>? = null
         observe(viewModel.rangeSelections) { range ->
-            resultBinding?.resultEpisodeSelect?.setOnClickListener { view ->
-                view?.context?.let { ctx ->
-                    val names = range
-                        .mapNotNull { (text, r) ->
-                            r to (text?.asStringNull(ctx) ?: return@mapNotNull null)
-                        }
+            if (range !== boundRangeSelections) {
+                boundRangeSelections = range
+                resultBinding?.resultEpisodeSelect?.setOnClickListener { view ->
+                    view?.context?.let { ctx ->
+                        val names = range
+                            .mapNotNull { (text, r) ->
+                                r to (text?.asStringNull(ctx) ?: return@mapNotNull null)
+                            }
 
-                    activity?.showDialog(
-                        names.map { it.second },
-                        names.indexOfFirst { it.second == selectEpisodeRange },
-                        ctx.getString(R.string.episodes),
-                        false,
-                        {}) { itemId ->
-                        viewModel.changeRange(names[itemId].first)
-                    }
-                }
-            }
-
-            resultBinding?.resultEpisodeSelect?.setOnLongClickListener { view ->
-                val ctx = view?.context ?: return@setOnLongClickListener false
-                val currentRanges = range.map { it.second }
-                if (currentRanges.isEmpty()) return@setOnLongClickListener false
-
-                val editText = EditText(ctx).apply {
-                    inputType = InputType.TYPE_CLASS_NUMBER
-                    hint = ctx.getString(R.string.enter_episode_number)
-                    setSingleLine(true)
-                    val padding = (16 * resources.displayMetrics.density).toInt()
-                    setPadding(padding, padding, padding, padding)
-                }
-
-                AlertDialog.Builder(ctx, R.style.AlertDialogCustom)
-                    .setTitle(R.string.jump_to_episode)
-                    .setView(editText)
-                    .setPositiveButton(R.string.search) { _, _ ->
-                        val targetEp = editText.text.toString().trim().toIntOrNull()
-                        if (targetEp == null) return@setPositiveButton
-
-                        val targetRange = currentRanges.find { r ->
-                            val minEp = minOf(r.startEpisode, r.endEpisode)
-                            val maxEp = maxOf(r.startEpisode, r.endEpisode)
-                            targetEp in minEp..maxEp
-                        } ?: currentRanges.firstOrNull()
-
-                        if (targetRange != null) {
-                            viewModel.changeRange(targetRange)
-                            showToast(ctx.getString(R.string.jumped_to_episode, targetEp), Toast.LENGTH_SHORT)
-                            resultBinding?.resultEpisodes?.postDelayed({
-                                val adapter = resultBinding?.resultEpisodes?.adapter as? EpisodeAdapter
-                                val episodesList: List<ResultEpisode> = adapter?.currentList ?: emptyList()
-                                val targetIndex = episodesList.indexOfFirst { it.episode == targetEp }
-                                if (targetIndex >= 0) {
-                                    resultBinding?.resultEpisodes?.scrollToPosition(targetIndex)
-                                }
-                            }, 300)
-                        } else {
-                            showToast(ctx.getString(R.string.episode_not_found, targetEp), Toast.LENGTH_SHORT)
+                        activity?.showDialog(
+                            names.map { it.second },
+                            names.indexOfFirst { it.second == selectEpisodeRange },
+                            ctx.getString(R.string.episodes),
+                            false,
+                            {}) { itemId ->
+                            viewModel.changeRange(names[itemId].first)
                         }
                     }
-                    .setNegativeButton(R.string.cancel, null)
-                    .show()
-                true
+                }
+
+                resultBinding?.resultEpisodeSelect?.setOnLongClickListener { view ->
+                    val ctx = view?.context ?: return@setOnLongClickListener false
+                    val currentRanges = range.map { it.second }
+                    if (currentRanges.isEmpty()) return@setOnLongClickListener false
+
+                    val editText = EditText(ctx).apply {
+                        inputType = InputType.TYPE_CLASS_NUMBER
+                        hint = ctx.getString(R.string.enter_episode_number)
+                        setSingleLine(true)
+                        val padding = (16 * resources.displayMetrics.density).toInt()
+                        setPadding(padding, padding, padding, padding)
+                    }
+
+                    AlertDialog.Builder(ctx, R.style.AlertDialogCustom)
+                        .setTitle(R.string.jump_to_episode)
+                        .setView(editText)
+                        .setPositiveButton(R.string.search) { _, _ ->
+                            val targetEp = editText.text.toString().trim().toIntOrNull()
+                            if (targetEp == null) return@setPositiveButton
+
+                            val targetRange = currentRanges.find { r ->
+                                val minEp = minOf(r.startEpisode, r.endEpisode)
+                                val maxEp = maxOf(r.startEpisode, r.endEpisode)
+                                targetEp in minEp..maxEp
+                            } ?: currentRanges.firstOrNull()
+
+                            if (targetRange != null) {
+                                viewModel.changeRange(targetRange)
+                                showToast(ctx.getString(R.string.jumped_to_episode, targetEp), Toast.LENGTH_SHORT)
+                                resultBinding?.resultEpisodes?.postDelayed({
+                                    val adapter = resultBinding?.resultEpisodes?.adapter as? EpisodeAdapter
+                                    val episodesList: List<ResultEpisode> = adapter?.currentList ?: emptyList()
+                                    val targetIndex = episodesList.indexOfFirst { it.episode == targetEp }
+                                    if (targetIndex >= 0) {
+                                        resultBinding?.resultEpisodes?.scrollToPosition(targetIndex)
+                                    }
+                                }, 300)
+                            } else {
+                                showToast(ctx.getString(R.string.episode_not_found, targetEp), Toast.LENGTH_SHORT)
+                            }
+                        }
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+                    true
+                }
             }
         }
 
+        var boundSeasonSelections: List<Pair<UiText?, Int>>? = null
         observe(viewModel.seasonSelections) { seasonList ->
-            resultBinding?.resultSeasonButton?.setOnClickListener { view ->
+            if (seasonList !== boundSeasonSelections) {
+                boundSeasonSelections = seasonList
+                resultBinding?.resultSeasonButton?.setOnClickListener { view ->
 
-                view?.context?.let { ctx ->
-                    val names = seasonList
-                        .mapNotNull { (text, r) ->
-                            r to (text?.asStringNull(ctx) ?: return@mapNotNull null)
+                    view?.context?.let { ctx ->
+                        val names = seasonList
+                            .mapNotNull { (text, r) ->
+                                r to (text?.asStringNull(ctx) ?: return@mapNotNull null)
+                            }
+
+                        activity?.showDialog(
+                            names.map { it.second },
+                            names.indexOfFirst { it.second == selectSeason },
+                            ctx.getString(R.string.season),
+                            false,
+                            {}) { itemId ->
+                            viewModel.changeSeason(names[itemId].first)
                         }
-
-                    activity?.showDialog(
-                        names.map { it.second },
-                        names.indexOfFirst { it.second == selectSeason },
-                        ctx.getString(R.string.season),
-                        false,
-                        {}) { itemId ->
-                        viewModel.changeSeason(names[itemId].first)
                     }
-
-                    //view.popupMenuNoIconsAndNoStringRes(names.mapIndexed { index, (_, name) ->
-                    //    index to name
-                    //}) {
-                    //    viewModel.changeSeason(names[itemId].first)
-                    //}
                 }
             }
         }

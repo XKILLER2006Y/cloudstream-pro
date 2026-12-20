@@ -73,11 +73,13 @@ class PageAdapter(
             )
         }
 
-        val showProgress = item.episodesCompleted?.let{ it>0 } ?: false && item.episodesTotal != null
+        val completed = item.episodesCompleted ?: 0
+        val total = item.episodesTotal ?: 0
+        val showProgress = total > 0 && completed > 0
         binding.watchProgress.isVisible = showProgress
         if (showProgress) {
-            binding.watchProgress.max = item.episodesTotal
-            binding.watchProgress.progress = item.episodesCompleted
+            binding.watchProgress.max = total
+            binding.watchProgress.progress = completed.coerceAtMost(total)
         }
 
         binding.imageText.text = item.name

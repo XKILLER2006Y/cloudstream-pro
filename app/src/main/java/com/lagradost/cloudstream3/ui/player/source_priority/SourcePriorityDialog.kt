@@ -42,15 +42,16 @@ class SourcePriorityDialog(
         }
         var priorityValue =
             QualityDataHelper.getProfileSetting(profile.id, ProfileSettings.SourceRegexPriority)
+        val numberFormat = NumberFormat.getIntegerInstance()
         val priorityText = android.widget.TextView(ctx).apply {
-            text = NumberFormat.getIntegerInstance().format(priorityValue)
+            text = numberFormat.format(priorityValue)
             gravity = android.view.Gravity.CENTER
             minWidth = (36 * ctx.resources.displayMetrics.density).toInt()
             textSize = 14f
             setTextColor(ctx.getColor(R.color.white))
         }
         val renderPriority = {
-            priorityText.text = NumberFormat.getIntegerInstance().format(priorityValue)
+            priorityText.text = numberFormat.format(priorityValue)
         }
         val minusBtn = android.widget.ImageView(ctx).apply {
             setImageResource(com.lagradost.cloudstream3.R.drawable.ic_baseline_remove_24)

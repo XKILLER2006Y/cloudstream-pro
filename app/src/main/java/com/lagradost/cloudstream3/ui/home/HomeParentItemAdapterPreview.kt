@@ -3,6 +3,7 @@ package com.lagradost.cloudstream3.ui.home
 import android.content.Context
 import android.os.Bundle
 import android.os.Parcelable
+import android.util.LruCache
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -175,6 +176,12 @@ class HomeParentItemAdapterPreview(
         private var bookmarkList: List<SearchResponse> = emptyList()
         private var yearFormatLocale: Locale? = null
         private var yearFormat: NumberFormat? = null
+        private val htmlCache = LruCache<String, CharSequence>(32)
+
+        private fun cachedHtml(raw: String): CharSequence {
+            htmlCache.get(raw)?.let { return it }
+            return raw.html().also { htmlCache.put(raw, it) }
+        }
 
         private fun formatYear(year: Int): String {
             val locale = Locale.getDefault()
@@ -343,12 +350,37 @@ class HomeParentItemAdapterPreview(
 
         private val homeNonePadding: View = itemView.findViewById(R.id.home_none_padding)
 
+        private fun bindPhoneBookmarkState(
+            viewBinding: FragmentHomeHeadBinding,
+            item: LoadResponse,
+        ) {
+            val id = item.getId()
+            val watchType =
+                DataStoreHelper.getResultWatchState(id)
+            viewBinding.homePreviewBookmark.setText(watchType.buttonLabelRes())
+            viewBinding.homePreviewBookmark.setCompoundDrawablesWithIntrinsicBounds(
+                null,
+                ContextCompat.getDrawable(
+                    viewBinding.homePreviewBookmark.context,
+                    watchType.iconRes
+                ),
+                null,
+                null
+            )
+        }
+
         fun onSelect(item: LoadResponse, position: Int) {
+            if (selectedItem === item && selectedPosition == position) {
+                (binding as? FragmentHomeHeadBinding)?.let { viewBinding ->
+                    bindPhoneBookmarkState(viewBinding, item)
+                }
+                return
+            }
             selectedItem = item
             selectedPosition = position
             (binding as? FragmentHomeHeadTvBinding)?.apply {
                 homePreviewDescription.isGone = item.plot.isNullOrBlank()
-                homePreviewDescription.text = item.plot?.html() ?: ""
+                homePreviewDescription.text = item.plot?.let { cachedHtml(it) } ?: ""
 
                 val scoreText = item.score?.toStringNull(0.1, 10, 1, false)
 
@@ -390,7 +422,7 @@ class HomeParentItemAdapterPreview(
                     homePreviewCast.isVisible = false
                 }
 
-                homePreviewText.text = item.name.html()
+                homePreviewText.text = cachedHtml(item.name)
                 populateChips(
                     homePreviewTags,
                     item.tags?.take(6) ?: emptyList(),
@@ -410,23 +442,8 @@ class HomeParentItemAdapterPreview(
 
                 homePreviewInfoBtt.isClickable = true
             }
-            (binding as? FragmentHomeHeadBinding)?.apply {
-                //homePreviewImage.setImage(item.posterUrl, item.posterHeaders)
-
-                // very ugly code, but I don't care
-                val id = item.getId()
-                val watchType =
-                    DataStoreHelper.getResultWatchState(id)
-                homePreviewBookmark.setText(watchType.buttonLabelRes())
-                homePreviewBookmark.setCompoundDrawablesWithIntrinsicBounds(
-                    null,
-                    ContextCompat.getDrawable(
-                        homePreviewBookmark.context,
-                        watchType.iconRes
-                    ),
-                    null,
-                    null
-                )
+            (binding as? FragmentHomeHeadBinding)?.let { viewBinding ->
+                bindPhoneBookmarkState(viewBinding, item)
             }
         }
 
@@ -680,7 +697,6 @@ class HomeParentItemAdapterPreview(
                 homePreviewDuration.isGone = true
                 homePreviewCast.text = ""
                 homePreviewCast.isVisible = false
-                homePreviewTags.removeAllViews()
                 homePreviewTags.isGone = true
                 homeBackgroundPosterWatermarkBadgeHolder.setImageDrawable(null)
                 homeBackgroundPosterWatermarkBadgeHolder.isVisible = false

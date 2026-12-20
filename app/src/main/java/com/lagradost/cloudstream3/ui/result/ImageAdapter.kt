@@ -32,9 +32,42 @@ class ImageAdapter(
     }
 
     override fun onCreateContent(parent: ViewGroup): ViewHolderState<Any> {
-        return ViewHolderState(
-            ResultMiniImageBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        val binding = ResultMiniImageBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
         )
+        binding.root.apply {
+            nextFocusDownId = this@ImageAdapter.nextFocusDown ?: View.NO_ID
+            nextFocusUpId = this@ImageAdapter.nextFocusUp ?: View.NO_ID
+            val isTv = isLayout(TV)
+            val callback = clickCallback
+            if (callback != null) {
+                if (isTv) {
+                    isClickable = true
+                    isLongClickable = true
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                }
+                setOnClickListener {
+                    callback.invoke(IMAGE_CLICK)
+                }
+                setOnLongClickListener {
+                    callback.invoke(IMAGE_LONG_CLICK)
+                    true
+                }
+            } else {
+                setOnClickListener(null)
+                setOnLongClickListener(null)
+                isClickable = false
+                isLongClickable = false
+                if (isTv) {
+                    isFocusable = false
+                    isFocusableInTouchMode = false
+                }
+            }
+        }
+        return ViewHolderState(binding)
     }
 
     override fun onClearView(holder: ViewHolderState<Any>) {
@@ -44,35 +77,6 @@ class ImageAdapter(
 
     override fun onBindContent(holder: ViewHolderState<Any>, item: Int, position: Int) {
         val binding = holder.view as? ResultMiniImageBinding ?: return
-
-        binding.root.apply {
-            loadImage(item)
-            this.nextFocusDownId = nextFocusDown ?: View.NO_ID
-            this.nextFocusUpId = nextFocusUp ?: View.NO_ID
-            if (clickCallback != null) {
-                if (isLayout(TV)) {
-                    isClickable = true
-                    isLongClickable = true
-                    isFocusable = true
-                    isFocusableInTouchMode = true
-                }
-                setOnClickListener {
-                    clickCallback.invoke(IMAGE_CLICK)
-                }
-                setOnLongClickListener {
-                    clickCallback.invoke(IMAGE_LONG_CLICK)
-                    return@setOnLongClickListener true
-                }
-            } else {
-                setOnClickListener(null)
-                setOnLongClickListener(null)
-                isClickable = false
-                isLongClickable = false
-                if (isLayout(TV)) {
-                    isFocusable = false
-                    isFocusableInTouchMode = false
-                }
-            }
-        }
+        binding.root.loadImage(item)
     }
 }

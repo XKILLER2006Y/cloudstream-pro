@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.player.source_priority
 
+import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.view.LayoutInflater
@@ -18,6 +19,7 @@ import com.lagradost.cloudstream3.ui.ViewHolderState
 import com.lagradost.cloudstream3.utils.ImageLoader.loadImage
 import com.lagradost.cloudstream3.utils.drawableToBitmap
 import com.lagradost.cloudstream3.utils.setText
+import java.util.concurrent.ConcurrentHashMap
 
 class ProfilesAdapter(
     val usedProfile: Int?,
@@ -37,22 +39,56 @@ class ProfilesAdapter(
             R.drawable.profile_bg_red,
             R.drawable.profile_bg_orange,
         )
+        private val paletteTints = ConcurrentHashMap<Int, ColorStateList>()
+        private val generatingPalettes = ConcurrentHashMap.newKeySet<Int>()
+
+        private fun applyProfileTint(
+            wifiText: TextView,
+            dataText: TextView,
+            downloadText: TextView,
+            tint: ColorStateList,
+        ) {
+            wifiText.backgroundTintList = tint
+            dataText.backgroundTintList = tint
+            downloadText.backgroundTintList = tint
+        }
+    }
+
+    private inner class ProfileViewHolder(
+        val binding: PlayerQualityProfileItemBinding,
+    ) : ViewHolderState<Any>(binding) {
+        val clickListener = View.OnClickListener {
+            val adapterPos = bindingAdapterPosition
+            if (adapterPos == androidx.recyclerview.widget.RecyclerView.NO_POSITION) {
+                return@OnClickListener
+            }
+            val prevIndex = currentItem
+            // Prevent UI bug when re-selecting the item quickly
+            if (prevIndex == adapterPos) {
+                return@OnClickListener
+            }
+            currentItem = adapterPos
+            clickCallback.invoke(prevIndex, adapterPos)
+        }
     }
 
     override fun onCreateContent(parent: ViewGroup): ViewHolderState<Any> {
-        return ViewHolderState(
+        val holder = ProfileViewHolder(
             PlayerQualityProfileItemBinding.inflate(
                 LayoutInflater.from(parent.context),
                 parent,
                 false
             )
         )
+        holder.binding.cardView.setOnClickListener(holder.clickListener)
+        return holder
     }
 
     override fun onClearView(holder: ViewHolderState<Any>) {
-        when (val binding = holder.view) {
-            is PlayerQualityProfileItemBinding -> {
-                clearImage(binding.profileImageBackground)
+        when (holder) {
+            is ProfileViewHolder -> clearImage(holder.binding.profileImageBackground)
+            else -> when (val binding = holder.view) {
+                is PlayerQualityProfileItemBinding -> clearImage(binding.profileImageBackground)
             }
         }
     }
@@ -62,7 +98,8 @@ class ProfilesAdapter(
         item: QualityDataHelper.QualityProfile,
         position: Int
     ) {
-        val binding = holder.view as? PlayerQualityProfileItemBinding ?: return
+        val holderState = holder as? ProfileViewHolder ?: return
+        val binding = holderState.binding
 
         val priorityText: TextView = binding.profileText
         val profileBg: ImageView = binding.profileImageBackground
@@ -70,7 +107,6 @@ class ProfilesAdapter(
         val dataText: TextView = binding.textIsMobileData
         val downloadText: TextView = binding.textIsDownloadData
         val outline: View = binding.outline
-        val cardView: View = binding.cardView
         val itemView = holder.itemView
 
         priorityText.setText(item.name)
@@ -78,49 +114,22 @@ class ProfilesAdapter(
         wifiText.isVisible = item.types.contains(QualityDataHelper.QualityProfileType.WiFi)
         downloadText.isVisible = item.types.contains(QualityDataHelper.QualityProfileType.Download)
 
-        fun setCurrentItem() {
-            val adapterPos = holder.bindingAdapterPosition
-            if (adapterPos == androidx.recyclerview.widget.RecyclerView.NO_POSITION) return
-            val prevIndex = currentItem
-            // Prevent UI bug when re-selecting the item quickly
-            if (prevIndex == adapterPos) {
-                return
-            }
-            currentItem = adapterPos
-            clickCallback.invoke(prevIndex, adapterPos)
-        }
-
         outline.isVisible = currentItem == position
         val drawableResId = art[position % art.size]
-        itemView.tag = drawableResId
         profileBg.loadImage(drawableResId)
 
-        val drawable = ContextCompat.getDrawable(itemView.context, drawableResId)
-        if (drawable != null) {
-            // Convert Drawable to Bitmap
-            val bitmap = drawableToBitmap(drawable)
-            if (bitmap != null) {
-                // Use Palette to extract colors from the bitmap
-                Palette.from(bitmap).generate { palette ->
-                    if (holder.bindingAdapterPosition == androidx.recyclerview.widget.RecyclerView.NO_POSITION ||
-                        itemView.tag != drawableResId
-                    ) {
-                        return@generate
-                    }
-                    val color = palette?.getDarkVibrantColor(
-                        ContextCompat.getColor(
-                            itemView.context,
-                            R.color.dubColorBg
-                        )
-                    )
-
-                    if (color != null) {
-                        wifiText.backgroundTintList = ColorStateList.valueOf(color)
-                        dataText.backgroundTintList = ColorStateList.valueOf(color)
-                        downloadText.backgroundTintList = ColorStateList.valueOf(color)
-                    }
-                }
-            }
+        val fallbackColor = ContextCompat.getColor(itemView.context, R.color.dubColorBg)
+        val cachedTint = paletteTints[drawableResId]
+        if (cachedTint != null) {
+            applyProfileTint(wifiText, dataText, downloadText, cachedTint)
+        } else {
+            applyProfileTint(
+                wifiText,
+                dataText,
+                downloadText,
+                ColorStateList.valueOf(fallbackColor)
+            )
+            requestPalette(itemView.context, drawableResId, fallbackColor)
         }
 
         val textStyle =
@@ -131,9 +140,29 @@ class ProfilesAdapter(
             }
 
         priorityText.setTypeface(null, textStyle)
+        binding.cardView.setOnClickListener(holderState.clickListener)
+    }
 
-        cardView.setOnClickListener {
-            setCurrentItem()
+    private fun requestPalette(context: Context, drawableResId: Int, fallbackColor: Int) {
+        if (!generatingPalettes.add(drawableResId)) return
+        val bitmap = ContextCompat.getDrawable(context, drawableResId)?.let {
+            drawableToBitmap(it)
+        }
+        if (bitmap == null) {
+            generatingPalettes.remove(drawableResId)
+            return
+        }
+        Palette.from(bitmap).generate { palette ->
+            val color = palette?.getDarkVibrantColor(fallbackColor) ?: fallbackColor
+            paletteTints[drawableResId] = ColorStateList.valueOf(color)
+            generatingPalettes.remove(drawableResId)
+            if (color != fallbackColor) {
+                immutableCurrentList.forEachIndexed { index, _ ->
+                    if (art[index % art.size] == drawableResId) {
+                        notifyItemChanged(index)
+                    }
+                }
+            }
         }
     }
 
