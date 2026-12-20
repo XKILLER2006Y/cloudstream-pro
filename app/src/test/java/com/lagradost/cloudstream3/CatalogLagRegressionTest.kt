@@ -452,7 +452,7 @@ class CatalogLagRegressionTest {
         val speeds = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/player/PlaybackSpeeds.kt")
 
         assertTrue(priority.contains("private var numberFormat: NumberFormat? = null"))
-        assertTrue(priority.contains("private inner class PriorityViewHolder"))
+        assertTrue(priority.contains("private class PriorityViewHolder"))
         assertTrue(priority.contains("binding.addButton.setOnClickListener(holder.addClickListener)"))
         assertTrue(dialog.contains("val numberFormat = NumberFormat.getIntegerInstance()"))
         assertFalse(dialog.contains("NumberFormat.getIntegerInstance().format"))

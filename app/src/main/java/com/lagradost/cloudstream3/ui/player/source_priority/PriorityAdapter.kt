@@ -33,10 +33,11 @@ class PriorityAdapter<T>() :
         return format.format(value)
     }
 
-    private inner class PriorityViewHolder(
+    private class PriorityViewHolder(
         val binding: PlayerPrioritizeItemBinding,
+        private val formatPriority: (Int) -> String,
     ) : ViewHolderState<Any>(binding) {
-        var boundItem: SourcePriority<T>? = null
+        var boundItem: SourcePriority<*>? = null
 
         val addClickListener = View.OnClickListener {
             val item = boundItem ?: return@OnClickListener
@@ -57,7 +58,7 @@ class PriorityAdapter<T>() :
             parent,
             false
         )
-        val holder = PriorityViewHolder(binding)
+        val holder = PriorityViewHolder(binding) { value -> formatPriority(value) }
         binding.addButton.setOnClickListener(holder.addClickListener)
         binding.subtractButton.setOnClickListener(holder.subtractClickListener)
         return holder
