@@ -60,6 +60,7 @@ jobs:
       # in seconds, so the whole configuration-time deprecation set lands in the
       # log here, once, instead of being rediscovered at migration time.
       - name: Verify plugin ABI contract
+        id: abi
         run: ./gradlew :library:checkKotlinAbi --console=plain --warning-mode all
 
       # Compiles every module that ships in the APK, plus :desktopApp, which is in
@@ -70,6 +71,7 @@ jobs:
       # build is required or expected. The androidTest source set is compiled here
       # too, so test code cannot rot when the emulator lane is skipped.
       - name: Compile all modules
+        id: compile
         run: |
           ./gradlew \
             :library:compileAndroidMain \
@@ -83,6 +85,7 @@ jobs:
 
       # :library:jvmTest carries 500+ tests that the previous workflow never ran.
       - name: Unit tests (app + library JVM)
+        id: unit-tests
         run: |
           ./gradlew \
             :app:testPrereleaseDebugUnitTest \
@@ -90,9 +93,11 @@ jobs:
             --console=plain
 
       - name: Run Android Lint
+        id: lint
         run: ./gradlew :app:lintPrereleaseDebug --console=plain
 
       - name: Assemble prerelease debug APK
+        id: assemble
         run: ./gradlew :app:assemblePrereleaseDebug --console=plain
 
       # always() alone publishes on cancellation too, where the XML globs are
@@ -100,6 +105,13 @@ jobs:
       # run UI. Cancelled runs verified nothing and should say nothing.
       - name: Publish CI Summary
         if: always() && !cancelled()
+        env:
+          ABI_OUTCOME: ${{ steps.abi.outcome }}
+          COMPILE_OUTCOME: ${{ steps.compile.outcome }}
+          TEST_OUTCOME: ${{ steps.unit-tests.outcome }}
+          LINT_OUTCOME: ${{ steps.lint.outcome }}
+          ASSEMBLE_OUTCOME: ${{ steps.assemble.outcome }}
+          JOB_STATUS: ${{ job.status }}
         run: |
           python3 - <<'PY'
           import glob, os, xml.etree.ElementTree as ET
@@ -114,10 +126,25 @@ jobs:
                   skipped += int(root.attrib.get("skipped", 0))
               return tests, failures, errors, skipped
 
+          def outcome_label(outcome):
+              return {
+                  "success": "**Passed**",
+                  "failure": "**Failed**",
+                  "cancelled": "Cancelled",
+                  "skipped": "Skipped",
+              }.get(outcome, "Not run")
+
+          def test_row(label, t, outcome):
+              tests, failures, errors, skipped = t
+              passed = max(0, tests - failures - errors - skipped)
+              return f"| {label} | {outcome_label(outcome)} — **{passed}/{tests} passed** (failures: {failures}, errors: {errors}, skipped: {skipped}) |"
+
+          app_outcome = os.environ.get("TEST_OUTCOME", "")
+          # Both suites run in the same step, so its outcome applies to both.
           app = collect("app/build/test-results/testPrereleaseDebugUnitTest/TEST-*.xml")
           lib = collect("library/build/test-results/jvmTest/TEST-*.xml")
-          total = tuple(a + b for a, b in zip(app, lib))
 
+          lint_outcome = os.environ.get("LINT_OUTCOME", "")
           lint_errors = lint_warnings = 0
           lint_xml = "app/build/reports/lint-results-prereleaseDebug.xml"
           if os.path.exists(lint_xml):
@@ -129,29 +156,35 @@ jobs:
                   elif sev == "Warning":
                       lint_warnings += 1
 
+          compile_outcome = os.environ.get("COMPILE_OUTCOME", "")
+          abi_outcome = os.environ.get("ABI_OUTCOME", "")
+          assemble_outcome = os.environ.get("ASSEMBLE_OUTCOME", "")
           apk_paths = glob.glob("app/build/outputs/apk/prerelease/debug/*.apk")
-          apk_info = "Not built"
-          if apk_paths:
+          if assemble_outcome == "success" and apk_paths:
               sz_mb = os.path.getsize(apk_paths[0]) / (1024 * 1024)
               apk_info = f"`{os.path.basename(apk_paths[0])}` ({sz_mb:.1f} MB)"
+          elif assemble_outcome == "success":
+              apk_info = "Missing despite successful assemble step"
+          else:
+              apk_info = f"Not built ({outcome_label(assemble_outcome)})"
 
-          def row(label, t):
-              tests, failures, errors, skipped = t
-              passed = max(0, tests - failures - errors - skipped)
-              return f"| {label} | **{passed}/{tests} passed** (failures: {failures}, errors: {errors}, skipped: {skipped}) |"
+          tests, failures, errors, skipped = tuple(a + b for a, b in zip(app, lib))
+          passed = max(0, tests - failures - errors - skipped)
 
           lines = [
               "## CloudStream Pro CI Report",
               "",
+              f"**Overall job status:** `{os.environ.get('JOB_STATUS') or 'unknown'}`",
+              "",
               "| Check | Result |",
               "| --- | --- |",
-              row("App unit tests (`testPrereleaseDebugUnitTest`)", app),
-              row("Library JVM tests (`jvmTest`)", lib),
-              row("Total", total),
-              f"| Android Lint (`lintPrereleaseDebug`) | **{lint_errors} errors**, {lint_warnings} warnings |",
-              "| Release compilation (`compileStableReleaseKotlin`) | Verified |",
-              "| Plugin ABI (`checkKotlinAbi`) | Verified |",
-              "| Desktop module (`desktopApp:compileKotlinJvm`) | Verified |",
+              test_row("App unit tests (`testPrereleaseDebugUnitTest`)", app, app_outcome),
+              test_row("Library JVM tests (`jvmTest`)", lib, app_outcome),
+              f"| Total tests | {outcome_label(app_outcome)} — **{passed}/{tests} passed** (failures: {failures}, errors: {errors}, skipped: {skipped}) |",
+              f"| Android Lint (`lintPrereleaseDebug`) | {outcome_label(lint_outcome)} — **{lint_errors} errors**, {lint_warnings} warnings |",
+              f"| Release compilation (`compileStableReleaseKotlin`) | {outcome_label(compile_outcome)} |",
+              f"| Plugin ABI (`checkKotlinAbi`) | {outcome_label(abi_outcome)} |",
+              f"| Desktop module (`desktopApp:compileKotlinJvm`) | {outcome_label(compile_outcome)} |",
               f"| Debug APK artifact | {apk_info} |",
           ]
           summary_file = os.environ.get("GITHUB_STEP_SUMMARY")

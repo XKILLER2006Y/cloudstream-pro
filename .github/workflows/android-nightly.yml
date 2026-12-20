@@ -30,7 +30,6 @@ concurrency:
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
   nightly:
@@ -101,10 +100,24 @@ jobs:
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/
 
-      # A red scheduled run is easy to miss, so it mirrors into one issue and
-      # dedupes by label. Pull-request validation runs never touch issues.
+  # A red scheduled run is easy to miss, so it mirrors into one issue and
+  # dedupes by label. Kept in its own job so only the GitHub CLI steps - not the
+  # emulator action or checkout - receive an issues:write token. Pull-request
+  # validation runs never touch issues.
+  report:
+    name: Report nightly issue status
+    needs: nightly
+    if: >-
+      always() && !cancelled() &&
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) &&
+      (needs.nightly.result == 'success' || needs.nightly.result == 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
       - name: Open or update the nightly failure issue
-        if: failure() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+        if: needs.nightly.result == 'failure'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -118,7 +131,7 @@ jobs:
           fi
 
       - name: Close the nightly issue after a recovery
-        if: success() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+        if: needs.nightly.result == 'success'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

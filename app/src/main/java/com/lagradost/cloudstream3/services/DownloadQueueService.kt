@@ -53,9 +53,11 @@ import kotlin.time.Duration.Companion.seconds
 class DownloadQueueService : Service() {
     private var queueJob: kotlinx.coroutines.Job? = null
     private var wakeLock: android.os.PowerManager.WakeLock? = null
+    private var wakeLockJob: kotlinx.coroutines.Job? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var autoResumeJob: kotlinx.coroutines.Job? = null
     private val autoPausedIds = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
+    private val networkPauseDispatchIds = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
     private val userPausedIds = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
     @Volatile
     private var lastStartId: Int = -1
@@ -67,6 +69,8 @@ class DownloadQueueService : Service() {
         const val DOWNLOAD_QUEUE_CHANNEL_NAME = "Download queue service"
         const val DOWNLOAD_QUEUE_CHANNEL_DESCRIPTION = "App download queue notification."
         const val DOWNLOAD_QUEUE_NOTIFICATION_ID = 917194232 // Random unique
+        private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
+        private const val WAKE_LOCK_REFRESH_INTERVAL_MS = 5 * 60 * 1000L
         @Volatile
         var isRunning = false
         @Volatile
@@ -124,20 +128,24 @@ class DownloadQueueService : Service() {
 
 
     private fun hasPendingNetworkResume(): Boolean {
-        return autoPausedIds.isNotEmpty() ||
+        return autoPausedIds.any { !userPausedIds.contains(it) } ||
                 VideoDownloadManager.downloadStatus.any { it.value == VideoDownloadManager.DownloadType.IsPaused && !userPausedIds.contains(it.key) }
     }
 
     private fun refreshWakeLock() {
         safe {
-            if (wakeLock?.isHeld == false) {
-                wakeLock?.acquire(10 * 60 * 1000L)
+            val lock = wakeLock ?: return@safe
+            if (lock.isHeld) {
+                lock.release()
             }
+            lock.acquire(WAKE_LOCK_TIMEOUT_MS)
         }
     }
 
     private fun handleNetworkLost() {
         isNetworkConnected = false
+        autoResumeJob?.cancel()
+        autoResumeJob = null
         ioSafe {
             val instances = _downloadInstances.value
             for (instance in instances) {
@@ -148,9 +156,14 @@ class DownloadQueueService : Service() {
                 ) {
                     Log.d(TAG, "Network disconnected: auto-pausing active download $id to preserve progress")
                     autoPausedIds.add(id)
-                    VideoDownloadManager.downloadStatus[id] = VideoDownloadManager.DownloadType.IsPaused
-                    VideoDownloadManager.downloadStatusEvent.invoke(id to VideoDownloadManager.DownloadType.IsPaused)
-                    VideoDownloadManager.downloadEvent.invoke(id to VideoDownloadManager.DownloadActionType.Pause)
+                    networkPauseDispatchIds.add(id)
+                    try {
+                        VideoDownloadManager.downloadStatus[id] = VideoDownloadManager.DownloadType.IsPaused
+                        VideoDownloadManager.downloadStatusEvent.invoke(id to VideoDownloadManager.DownloadType.IsPaused)
+                        VideoDownloadManager.downloadEvent.invoke(id to VideoDownloadManager.DownloadActionType.Pause)
+                    } finally {
+                        networkPauseDispatchIds.remove(id)
+                    }
                 }
             }
             updateNotification(this@DownloadQueueService, 0, DownloadQueueManager.queue.value.size)
@@ -163,7 +176,7 @@ class DownloadQueueService : Service() {
         autoResumeJob = ioSafe {
             // Debounce to allow network connection and DNS routing to settle
             delay(1500.milliseconds)
-            if (!isRunning) return@ioSafe
+            if (!isRunning || !isNetworkConnected) return@ioSafe
 
             val context = this@DownloadQueueService
             refreshWakeLock()
@@ -206,6 +219,7 @@ class DownloadQueueService : Service() {
             // 3. Resume any lingering autoPausedIds
             for (id in autoPausedIds.toList()) {
                 autoPausedIds.remove(id)
+                if (userPausedIds.contains(id)) continue
                 val pkg = VideoDownloadManager.getDownloadResumePackage(context, id)
                 if (pkg != null) {
                     DownloadQueueManager.addToQueue(pkg.toWrapper())
@@ -258,7 +272,12 @@ class DownloadQueueService : Service() {
             }
 
             VideoDownloadManager.DownloadActionType.Pause -> {
-                if (isNetworkConnected && !autoPausedIds.contains(event.first)) {
+                // Pause events dispatched by handleNetworkLost are tagged before invoke,
+                // so a manual pause of an already auto-paused download still sticks.
+                if (networkPauseDispatchIds.remove(event.first)) {
+                    // Auto-paused because connectivity was lost.
+                } else {
+                    autoPausedIds.remove(event.first)
                     userPausedIds.add(event.first)
                 }
             }
@@ -288,7 +307,7 @@ class DownloadQueueService : Service() {
             val pm = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
             wakeLock = pm?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "cloudstream3:download_queue")?.apply {
                 setReferenceCounted(false)
-                acquire(10 * 60 * 1000L)
+                acquire(WAKE_LOCK_TIMEOUT_MS)
             }
         } catch (e: Exception) {
             logError(e)
@@ -368,6 +387,13 @@ class DownloadQueueService : Service() {
         }
 
         ensureQueueLoopRunning()
+        wakeLockJob = ioSafe {
+            while (isRunning) {
+                delay(WAKE_LOCK_REFRESH_INTERVAL_MS)
+                if (!isRunning) break
+                refreshWakeLock()
+            }
+        }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -492,6 +518,8 @@ class DownloadQueueService : Service() {
         networkCallback = null
         autoResumeJob?.cancel()
         autoResumeJob = null
+        wakeLockJob?.cancel()
+        wakeLockJob = null
         autoPausedIds.clear()
         userPausedIds.clear()
 

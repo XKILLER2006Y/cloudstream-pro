@@ -16,6 +16,11 @@
         <domain includeSubdomains="true">animeskip.com</domain>
         <domain includeSubdomains="true">trakt.tv</domain>
         <domain includeSubdomains="true">jsdelivr.net</domain>
+        <domain includeSubdomains="true">themoviedb.org</domain>
+        <domain includeSubdomains="true">mydramalist.com</domain>
+        <domain includeSubdomains="true">aniskip.com</domain>
+        <domain includeSubdomains="true">theintrodb.org</domain>
+        <domain includeSubdomains="true">introdb.app</domain>
     </domain-config>
     <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
         <trust-anchors>

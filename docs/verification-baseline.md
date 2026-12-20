@@ -794,8 +794,9 @@ their current majors in one verified PR: `checkout@v7`, `upload-artifact@v7`,
 `setup-java@v6`, `setup-gradle@v6`, `labeler@v7`, `attest-build-provenance@v4`,
 `dependency-review-action@v5`, `configure-pages@v6`, `upload-pages-artifact@v5`,
 `deploy-pages@v5`. The Node 20 warnings are gone - 0 occurrences in run
-48237225805. `github/codeql-action@v3` needs no bump: it is a composite action
-that runs its own binary, not JavaScript on a Node runtime.
+48237225805. `github/codeql-action` is a composite action that runs its own
+binary, not JavaScript on a Node runtime; `codeql.yml` pins its current majors
+(`init@v4` and `analyze@v4`).
 
 The same PR also repaired `PR Labeler`, which had been in `startup_failure`
 since 2026-12-02. See "Labeler trigger" above.

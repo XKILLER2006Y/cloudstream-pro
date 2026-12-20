@@ -78,6 +78,7 @@ import com.lagradost.cloudstream3.CommonActivity.activity
 import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.mvvm.logError
+import com.lagradost.cloudstream3.ui.account.AccountSelectActivity2
 import com.lagradost.cloudstream3.utils.DataStoreHelper
 import com.lagradost.cloudstream3.utils.DataStoreHelper.profileImages
 import com.lagradost.cloudstream3.utils.GitInfo.currentCommitHash
@@ -264,7 +265,7 @@ object SettingsFragmentScreen : Screen {
                         .clickable {
                             activity.navigate(
                                 R.id.accountSelectActivity,
-                                Bundle().apply { putBoolean("isFromMainActivity", true) }
+                                AccountSelectActivity2.internalLaunchArgs()
                             )
                         }
                         .padding(

@@ -1,5 +1,8 @@
 package com.lagradost.cloudstream4.viewmodels
 
+import kotlin.concurrent.Volatile
+import kotlinx.coroutines.CancellationException
+
 import androidx.annotation.CheckResult
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
@@ -32,7 +35,9 @@ import kotlinx.collections.immutable.puttingAll
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -490,6 +495,19 @@ class ExtensionsViewModel2(
     private val addRepositoryDispatcher = SingleActiveQuery(dispatcher = Dispatchers.IO)
     private val updatePluginsDispatcher = SingleActiveQuery(dispatcher = Dispatchers.IO)
 
+    @Volatile
+    private var updateAllPluginIds: Set<Uuid> = emptySet()
+
+    private inline fun <T> runCatchingCancellable(block: () -> T): Result<T> {
+        return try {
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         repositoryDispatcher.cancelAllNow()
@@ -526,7 +544,9 @@ class ExtensionsViewModel2(
 
             ExtensionsAction.CancelPluginsUpdate -> {
                 viewModelScope.launch {
-                    downloadDispatcher.cancelAll()
+                    val ids = updateAllPluginIds
+                    updatePluginsDispatcher.cancel()
+                    ids.forEach { downloadDispatcher.cancelOne(it) }
                     updatePluginsDispatcher.launch {
                         updateState {
                             copy(updateAllPluginsDialog = null)
@@ -789,7 +809,7 @@ class ExtensionsViewModel2(
                     copy(status = RepositoryStatus.Loading)
                 })
             }
-            runCatching { manager.deleteRepository(repository.info) }.onSuccess {
+            runCatchingCancellable { manager.deleteRepository(repository.info) }.onSuccess {
                 /** -> Remove all visual state of this plugin */
                 updateState {
                     copy(
@@ -812,7 +832,7 @@ class ExtensionsViewModel2(
     private suspend fun deletePlugin(plugin: Plugin) {
         val downloadLocation = plugin.downloadLocation ?: return
         downloadDispatcher.launch(plugin.uuid) {
-            runCatching { manager.deletePlugin(downloadLocation) }.onFailure { t ->
+            runCatchingCancellable { manager.deletePlugin(downloadLocation) }.onFailure { t ->
                 updateState {
                     copy(plugins = plugins.updating(plugin.uuid) {
                         copy(status = PluginStatus.Failed(t))
@@ -864,7 +884,7 @@ class ExtensionsViewModel2(
             description = null
         )
         addRepositoryDispatcher.launch {
-            runCatching {
+            runCatchingCancellable {
                 manager.getPlugins(
                     repository,
                     uuid
@@ -915,72 +935,79 @@ class ExtensionsViewModel2(
 
     private suspend fun updateAllPlugins() = updatePluginsDispatcher.launch {
         val plugins = state.value.plugins.data.values.filter { it.downloadLocation != null && it.source != null }
-        val updateMutex = Mutex()
-        var failed = 0
-        var downloaded = 0
-        val total = plugins.size
+        updateAllPluginIds = plugins.map { it.uuid }.toSet()
+        try {
+            val updateMutex = Mutex()
+            var failed = 0
+            var downloaded = 0
+            val total = plugins.size
 
-        updateState {
-            copy(
-                updateAllPluginsDialog = PluginsUpdatingDialog(
-                    total = total,
-                    failed = 0,
-                    downloaded = 0
-                )
-            )
-        }
-
-        val downloadSemaphore = Semaphore(4)
-        for (plugin in plugins) {
-            downloadDispatcher.launch(plugin.uuid) {
-                val isSuccess = downloadSemaphore.withPermit {
-                    downloadPlugin(plugin)
-                }
-                if (!isActive) {
-                    return@launch
-                }
-
-                updateMutex.withLock {
-                    if (isSuccess) {
-                        downloaded += 1
-                    } else {
-                        failed += 1
-                    }
-                    updateState {
-                        copy(
-                            updateAllPluginsDialog = PluginsUpdatingDialog(
-                                total = total,
-                                failed = failed,
-                                downloaded = downloaded
-                            )
-                        )
-                    }
-                }
-            }
-        }
-
-        downloadDispatcher.joinAll()
-
-        if (!isActive) {
-            return@launch
-        }
-
-        updateMutex.withLock {
             updateState {
                 copy(
                     updateAllPluginsDialog = PluginsUpdatingDialog(
                         total = total,
-                        failed = failed,
-                        downloaded = downloaded
+                        failed = 0,
+                        downloaded = 0
                     )
                 )
             }
+
+            val downloadSemaphore = Semaphore(4)
+            val updateJobs = mutableListOf<Job>()
+            for (plugin in plugins) {
+                if (!isActive) break
+                updateJobs.add(downloadDispatcher.launch(plugin.uuid) {
+                    val isSuccess = downloadSemaphore.withPermit {
+                        downloadPlugin(plugin)
+                    }
+                    if (!isActive) {
+                        return@launch
+                    }
+
+                    updateMutex.withLock {
+                        if (isSuccess) {
+                            downloaded += 1
+                        } else {
+                            failed += 1
+                        }
+                        updateState {
+                            copy(
+                                updateAllPluginsDialog = PluginsUpdatingDialog(
+                                    total = total,
+                                    failed = failed,
+                                    downloaded = downloaded
+                                )
+                            )
+                        }
+                    }
+                })
+            }
+
+            updateJobs.joinAll()
+
+            if (!isActive) {
+                return@launch
+            }
+
+            updateMutex.withLock {
+                updateState {
+                    copy(
+                        updateAllPluginsDialog = PluginsUpdatingDialog(
+                            total = total,
+                            failed = failed,
+                            downloaded = downloaded
+                        )
+                    )
+                }
+            }
+        } finally {
+            updateAllPluginIds = emptySet()
         }
     }
 
     private suspend fun downloadPlugin(plugin: Plugin): Boolean {
         val source = plugin.source ?: return false
-        runCatching {
+        runCatchingCancellable {
             manager.downloadPlugin(
                 source = source,
                 downloadProgress = { downloadedBytes, totalBytes ->
@@ -1016,7 +1043,7 @@ class ExtensionsViewModel2(
 
     private suspend fun loadRepository(uuid: Uuid, repository: RepositoryInfo) {
         repositoryDispatcher.launch(uuid) {
-            runCatching {
+            runCatchingCancellable {
                 manager.getPlugins(
                     repository,
                     uuid

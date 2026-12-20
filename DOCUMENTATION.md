@@ -7,9 +7,9 @@ This document records the comprehensive architectural enhancements, hardware eng
 ## 1. Executive Summary & Verification Matrix
 
 - **Target Engine**: CloudStream v4 Universal (Multiplatform Architecture)
-- **Git Branch**: `master` (Tracked directly against `recloudstream/cloudstream`)
-- **Working Tree**: 100% clean, verified, and signed
-- **Deployable Artifact**: `CloudStream-v4-Universal.apk` (76.1 MB, signed with release and debug keystores)
+- **Canonical Repo / Branch**: `XKILLER2006Y/cloudstream-pro` on `main` (upstream sync target: `recloudstream/cloudstream`)
+- **Verification**: Every change is validated by CI (`.github/workflows/ci.yml`: plugin ABI contract, all-module compile, app/library unit tests, Android Lint) on an up-to-date PR branch
+- **Release Artifacts**: Built, signed with the release keystore, and provenance-attested by `.github/workflows/release.yml` for rolling prerelease and stable GitHub Releases
 - **Target Verification Platforms**:
   - **OnePlus 11R**: Android 14 / OxygenOS 14, 120Hz LTPO AMOLED, Snapdragon 8+ Gen 1
   - **Sony Bravia 4K TV**: Android TV 12, Google TV, eARC soundbar bitstream passthrough
@@ -334,29 +334,20 @@ Full interactive UI, navigation, network streaming, and player test execution pe
 ## 5. Build, Signing & Deployment Instructions
 
 ### 5.1 Prerequisites
-- **JDK**: OpenJDK 17 or 21 (`JAVA_HOME` pointing to valid 64-bit JDK)
-- **Android SDK**: Build-Tools 35.0.0, Platform API 35
-- **ADB**: Android Debug Bridge installed in system PATH or BlueStacks HD-Adb
+- **JDK**: 17 (Temurin recommended)
+- **Android SDK**: `compileSdk 37`, `targetSdk 36`, `minSdk 24` with matching build-tools
+- **ADB**: Android Debug Bridge from Android SDK platform-tools
 
 ### 5.2 Build & Signing Commands
 ```powershell
-# 1. Compile release APK
-.\gradlew.bat assemblePrereleaseRelease --offline
+# 1. Build the prerelease APK (signed when release signing properties are present)
+.\gradlew.bat :app:assemblePrereleaseRelease
 
-# 2. Align and sign universal APK with debug keystore
-$buildTools = "C:\Users\himanshu yadav\AppData\Local\Android\Sdk\build-tools\35.0.0"
-$unsigned = "app\build\outputs\apk\prerelease\release\app-prerelease-release-unsigned.apk"
-$aligned = "app\build\outputs\apk\prerelease\release\app-aligned.apk"
-$outApk = "C:\Users\himanshu yadav\Desktop\CloudStream-v4-Universal.apk"
-$keystore = "$env:USERPROFILE\.android\debug.keystore"
-
-& "$buildTools\zipalign.exe" -v -p 4 $unsigned $aligned
-& "$buildTools\apksigner.bat" sign --ks $keystore --ks-pass pass:android --key-pass pass:android --out $outApk $aligned
-& "$buildTools\apksigner.bat" verify $outApk
-
-# 3. Streamed install to active BlueStacks emulator or USB phone
-& "C:\Program Files\BlueStacks_nxt\HD-Adb.exe" -s emulator-5554 install -r "C:\Users\himanshu yadav\Desktop\CloudStream-v4-Universal.apk"
+# 2. Build the stable APK
+.\gradlew.bat :app:assembleStableRelease
 ```
+
+Release signing is configured by `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD` (or the matching `release.storeFile`, `release.storePassword`, `release.keyAlias`, `release.keyPassword` keys in an untracked `local.properties`). CI does not fall back to unsigned debug builds: `.github/workflows/release.yml` decodes `SIGNING_KEYSTORE_BASE64` into a temporary keystore, fails if any signing secret is missing, verifies the APK signer certificate before publishing, and gates uploads/attestations/releases behind the `dry_run` input. Local verification is driven by `.github/workflows/ci.yml` (see `CONTRIBUTING.md`).
 
 ---
 
@@ -726,6 +717,7 @@ To address all visual defects, navigation collisions, player gesture latency, an
    - Validated `grayTextColor` (`#8E8E93`) against `#121214` (5.86:1 contrast ratio) and `#000000` (6.51:1 contrast ratio), exceeding WCAG AA standards.
 
 ### 17.5 Milestone 5: Offline Build, Test Suite, Universal Release Artifact & BlueStacks 5 Certification
+> Historical milestone snapshot from the earlier local v4 build. Current test counts, artifacts, and release signing are produced by CI (`.github/workflows/ci.yml` and `.github/workflows/release.yml`), not by a local debug-signed APK.
 1. **Automated Unit & Adversarial Test Suite**:
    - Unit tests executed offline via `./gradlew.bat :library:jvmTest :app:testPrereleaseDebugUnitTest --offline`.
    - **Pass Rate: 100% (623 passing tests, 0 failures, 0 errors)**.
@@ -753,9 +745,9 @@ To address all visual defects, navigation collisions, player gesture latency, an
 
 ---
 
-## 18. Final Deployment Sign-Off Matrix
+## 18. Final Deployment Sign-Off Matrix (Historical Milestone Snapshot)
 
-| Deliverable | Location | Status | Checksum / Size |
+| Historical Deliverable | Location | Status at Milestone | Checksum / Size |
 |---|---|---|---|
 | **Signed Universal Release APK** | `C:\Users\himanshu yadav\Desktop\CloudStream-v4-Universal.apk` | **VERIFIED & SIGNED** | `76,172,183 bytes` (v1/v2/v3 signatures active) |
 | **Complete Technical Specification** | `DOCUMENTATION.md` | **FINALIZED** | Complete multiplatform spec, Apple Liquid Glass architecture, BlueStacks 5 sign-off |

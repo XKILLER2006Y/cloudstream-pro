@@ -26,8 +26,7 @@ import com.lagradost.cloudstream3.ui.player.SubtitleOrigin
 import com.lagradost.cloudstream3.ui.result.ResultEpisode
 import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.Coroutines.main
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
@@ -144,15 +143,19 @@ object CastHelper {
         timeoutMs: Long = CastMediaPolicy.LOAD_TIMEOUT_MS,
         callback: (Boolean) -> Unit
     ) {
-        if (pending == null) return
+        if (pending == null) {
+            // RemoteMediaClient.load()/queueAppendItem() return null when the request could not be
+            // dispatched at all. That must take the same failure path as an async load error,
+            // otherwise mirror fallback, queue cleanup and buffering state wait forever.
+            invokeFailureCallback(callback)
+            return
+        }
         main {
             // Resolve the failure first, then invoke the callback outside the try block. A
             // fallback callback may itself throw (re-entrant load); keeping it inside the try
             // would run the callback a second time and start two competing cast sessions.
             val failed = try {
-                val res = withTimeoutOrNull(timeoutMs) {
-                    withContext(Dispatchers.IO) { pending.await() }
-                }
+                val res = awaitPendingResult(pending, timeoutMs)
                 if (res == null) {
                     Log.w("CastHelper", "Cast load timed out after ${timeoutMs}ms")
                     true
@@ -171,8 +174,50 @@ object CastHelper {
                 true
             }
             if (failed) {
-                runCatching { callback.invoke(true) }
-                    .onFailure { Log.w("CastHelper", "Cast fallback callback threw: ${it.message}") }
+                invokeFailureCallback(callback)
+            }
+        }
+    }
+
+    private fun invokeFailureCallback(callback: (Boolean) -> Unit) {
+        runCatching { callback.invoke(true) }
+            .onFailure { Log.w("CastHelper", "Cast fallback callback threw: ${it.message}") }
+    }
+
+    /**
+     * Waits for a GMS request without blocking a coroutine thread in [PendingResult.await].
+     * Blocking await is not cancellable, so a hung Cast load previously defeated the timeout.
+     * The result callback completes [CompletableDeferred]; timeout/cancellation cancels the
+     * pending request instead of leaving both the request and the caller stuck.
+     */
+    private suspend fun awaitPendingResult(
+        pending: PendingResult<RemoteMediaClient.MediaChannelResult>,
+        timeoutMs: Long,
+    ): RemoteMediaClient.MediaChannelResult? = awaitCallbackOrTimeout<RemoteMediaClient.MediaChannelResult>(
+        timeoutMs = timeoutMs,
+        register = { onResult ->
+            pending.setResultCallback { result -> onResult(result) }
+        },
+        cancel = { runCatching { pending.cancel() } },
+    )
+
+    /**
+     * Bridges a callback API to a cancellable suspend wait. Kept separate from GMS types so the
+     * timeout/cancel contract is JVM-testable.
+     */
+    internal suspend fun <T : Any> awaitCallbackOrTimeout(
+        timeoutMs: Long,
+        register: ((T?) -> Unit) -> Unit,
+        cancel: () -> Unit,
+    ): T? {
+        val deferred = CompletableDeferred<T?>()
+        register { result -> deferred.complete(result) }
+        return try {
+            withTimeoutOrNull(timeoutMs) { deferred.await() }
+        } finally {
+            if (!deferred.isCompleted) {
+                deferred.cancel()
+                cancel()
             }
         }
     }

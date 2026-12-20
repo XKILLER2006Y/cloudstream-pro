@@ -121,13 +121,15 @@ internal object Fmp4Cbcs {
     }
 
     private fun parseTenc(data: ByteArray, tenc: Box): TrackKeys? {
-        if (tenc.body + 23 > tenc.end) throw ErrorLoadingException("tenc box is truncated")
+        // FullBox header, reserved byte, pattern byte, isProtected, ivSize,
+        // and the 16-byte default KID.
+        if (tenc.body + 24 > tenc.end) throw ErrorLoadingException("tenc box is truncated")
         val version = data[tenc.body].toInt() and 0xFF
-        val patternByte = data[tenc.body + 4].toInt() and 0xFF
+        val patternByte = data[tenc.body + 5].toInt() and 0xFF
         val crypt = if (version >= 1) patternByte ushr 4 else 0
         val skip = if (version >= 1) patternByte and 0x0F else 0
-        val isProtected = data[tenc.body + 5].toInt() and 0xFF
-        val ivSize = data[tenc.body + 6].toInt() and 0xFF
+        val isProtected = data[tenc.body + 6].toInt() and 0xFF
+        val ivSize = data[tenc.body + 7].toInt() and 0xFF
         // An encrypted sample entry can still declare its track unprotected;
         // those samples pass through untouched.
         if (isProtected == 0) return null
@@ -138,17 +140,17 @@ internal object Fmp4Cbcs {
         }
         var constantIv: ByteArray? = null
         if (ivSize == 0) {
-            if (tenc.body + 24 > tenc.end) throw ErrorLoadingException("tenc constant IV is truncated")
-            val size = data[tenc.body + 23].toInt() and 0xFF
+            if (tenc.body + 25 > tenc.end) throw ErrorLoadingException("tenc constant IV is truncated")
+            val size = data[tenc.body + 24].toInt() and 0xFF
             if (size != 8 && size != 16 && size != 0) {
                 throw UnsupportedOperationException(
                     "SAMPLE-AES cbcs constant IV size $size is not supported"
                 )
             }
-            if (tenc.body + 24 + size > tenc.end) {
+            if (tenc.body + 25 + size > tenc.end) {
                 throw ErrorLoadingException("tenc constant IV is truncated")
             }
-            if (size > 0) constantIv = data.copyOfRange(tenc.body + 24, tenc.body + 24 + size)
+            if (size > 0) constantIv = data.copyOfRange(tenc.body + 25, tenc.body + 25 + size)
         }
         return TrackKeys(crypt, skip, ivSize, constantIv)
     }
@@ -294,8 +296,10 @@ internal object Fmp4Cbcs {
 
     /**
      * `cbcs` protects `cryptBlocks` 16-byte blocks out of every
-     * `cryptBlocks + skipBlocks` and restarts CBC at the start of each
-     * protected run. A trailing partial block is never encrypted.
+     * `cryptBlocks + skipBlocks`. CBC chaining restarts once per subsample and
+     * continues across the protected runs inside it, so the protected blocks
+     * are decrypted as one continuous stream. A trailing partial block is
+     * never encrypted.
      */
     private fun decryptRegion(
         data: ByteArray,
@@ -313,12 +317,33 @@ internal object Fmp4Cbcs {
             return
         }
         if (keys.cryptBlocks <= 0) return
+        var encryptedBlocks = 0
         var block = 0
         while (block < blocks) {
             val run = minOf(keys.cryptBlocks, blocks - block)
-            val from = offset + block * 16
-            val plain = aesDecrypt(key, iv, data.copyOfRange(from, from + run * 16))
-            plain.copyInto(data, from)
+            encryptedBlocks += run
+            block += keys.cryptBlocks + keys.skipBlocks
+        }
+        if (encryptedBlocks == 0) return
+
+        // Gather only the protected blocks so one CBC call chains through the
+        // skipped clear blocks exactly like the pattern requires.
+        val ciphertext = ByteArray(encryptedBlocks * 16)
+        var source = 0
+        block = 0
+        while (block < blocks) {
+            val run = minOf(keys.cryptBlocks, blocks - block)
+            data.copyInto(ciphertext, source, offset + block * 16, offset + (block + run) * 16)
+            source += run * 16
+            block += keys.cryptBlocks + keys.skipBlocks
+        }
+        val plain = aesDecrypt(key, iv, ciphertext)
+        var destination = 0
+        block = 0
+        while (block < blocks) {
+            val run = minOf(keys.cryptBlocks, blocks - block)
+            plain.copyInto(data, offset + block * 16, destination, destination + run * 16)
+            destination += run * 16
             block += keys.cryptBlocks + keys.skipBlocks
         }
     }

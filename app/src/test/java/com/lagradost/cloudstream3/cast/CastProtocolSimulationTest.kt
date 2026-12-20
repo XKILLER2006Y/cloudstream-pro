@@ -24,11 +24,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
+import okio.ByteString.Companion.encodeUtf8
 import java.io.ByteArrayOutputStream
 import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * End-to-end protocol simulations for the cast stack.
@@ -196,6 +199,29 @@ class CastProtocolSimulationTest {
         assertEquals("Streaming", response.header("transferMode.dlna.org"))
         assertTrue(response.header("contentFeatures.dlna.org")!!.contains("DLNA.ORG_OP=01"))
         assertArrayEquals(payload.copyOfRange(10, 20), response.bodyBytes())
+    }
+
+    @Test
+    fun `blank Range header serves a full 200 response without Content-Range`() {
+        val payload = ByteArray(256) { (it % 251).toByte() }
+        val entry = CastProxyServer.registerStream(
+            videoLink("https://cdn.example.com/movie.mp4"),
+            emptyList(),
+            probe = CastProxyServer.StreamProbeResult(
+                isPlayable = true,
+                supportsRange = true,
+                extension = "mp4",
+                mimeType = "video/mp4",
+                contentLengthBytes = payload.size.toLong(),
+                headerBytes = payload,
+            )
+        )
+
+        val response = get("/stream/${entry.token}/video.mp4", mapOf("Range" to ""))
+        assertEquals(200, response.code)
+        assertNull(response.header("Content-Range"))
+        assertEquals(payload.size.toString(), response.header("Content-Length"))
+        assertArrayEquals(payload, response.bodyBytes())
     }
 
     @Test
@@ -556,6 +582,86 @@ class CastProtocolSimulationTest {
     }
 
     @Test
+    fun `HLS routes reject unknown hosts without contacting them`() {
+        val hits = AtomicInteger(0)
+        val evil = FakeServer { exchange ->
+            hits.incrementAndGet()
+            exchange.respondBytes(200, "evil".toByteArray(), "video/mp2t")
+        }
+        closeables += evil
+        val upstream = FakeServer { exchange ->
+            exchange.respondText(200, "#EXTM3U\n#EXT-X-ENDLIST\n", "application/vnd.apple.mpegurl")
+        }
+        closeables += upstream
+        val entry = CastProxyServer.registerStream(
+            ExtractorLink(
+                source = "test",
+                name = "HLS 720p",
+                url = "${upstream.baseUrl}/master.m3u8",
+                referer = "https://private.example/",
+                quality = 720,
+                headers = mapOf("Authorization" to "Bearer secret-token"),
+                type = ExtractorLinkType.M3U8,
+            ),
+            emptyList(),
+        )
+
+        val forged = "http://localhost:${evil.port}/steal.ts".encodeUtf8().base64Url()
+        assertEquals(403, get("/hls/${entry.token}/seg?u=$forged").code)
+        assertEquals(403, get("/hls/${entry.token}/playlist.m3u8?u=$forged").code)
+        assertEquals(0, hits.get())
+    }
+
+    @Test
+    fun `HLS routes allowlist cross-host targets only after a fetched playlist references them`() {
+        val segmentBytes = "cross-host-segment".toByteArray()
+        val segmentServer = FakeServer { exchange ->
+            exchange.respondBytes(200, segmentBytes, "video/mp2t")
+        }
+        closeables += segmentServer
+        val upstream = FakeServer { exchange ->
+            exchange.respondText(
+                200,
+                "#EXTM3U\n#EXTINF:4.0,\nhttp://localhost:${segmentServer.port}/seg.ts\n#EXT-X-ENDLIST\n",
+                "application/vnd.apple.mpegurl",
+            )
+        }
+        closeables += upstream
+        val entry = CastProxyServer.registerStream(
+            ExtractorLink(
+                source = "test",
+                name = "HLS 720p",
+                url = "${upstream.baseUrl}/master.m3u8",
+                referer = "",
+                quality = 720,
+                type = ExtractorLinkType.M3U8,
+            ),
+            emptyList(),
+        )
+
+        val forged = "http://localhost:${segmentServer.port}/seg.ts".encodeUtf8().base64Url()
+        assertEquals(403, get("/hls/${entry.token}/seg?u=$forged").code)
+
+        val playlist = get("/hls/${entry.token}/playlist.m3u8")
+        assertEquals(200, playlist.code)
+        val route = playlist.bodyAscii().lines().first { it.contains("/seg?u=") }
+        val segment = get(route)
+        assertEquals(200, segment.code)
+        assertArrayEquals(segmentBytes, segment.bodyBytes())
+    }
+
+    @Test
+    fun `oversized request line and header line receive 431`() {
+        val longRequestLine =
+            "GET /" + "a".repeat(20_000) + " HTTP/1.1\r\nHost: x\r\n\r\n"
+        assertTrue(rawRequestStatus(longRequestLine).contains("431"))
+
+        val longHeaderLine =
+            "GET / HTTP/1.1\r\nHost: x\r\nX-Big: " + "b".repeat(20_000) + "\r\n\r\n"
+        assertTrue(rawRequestStatus(longHeaderLine).contains("431"))
+    }
+
+    @Test
     fun `WebM served without an extension probes as webm and not as matroska`() {
         val docType = "webm"
         val webm = byteArrayOf(
@@ -831,6 +937,20 @@ class CastProtocolSimulationTest {
         videoWatchState = VideoWatchState.None,
     )
 
+    private fun rawRequestStatus(raw: String): String {
+        Socket("127.0.0.1", CastProxyServer.port).use { socket ->
+            socket.soTimeout = 5_000
+            socket.getOutputStream().apply {
+                write(raw.toByteArray(Charsets.US_ASCII))
+                flush()
+            }
+            return socket.getInputStream()
+                .bufferedReader(Charsets.US_ASCII)
+                .readLine()
+                .orEmpty()
+        }
+    }
+
     private fun get(path: String, headers: Map<String, String> = emptyMap()) = request("GET", path, headers)
 
     private fun head(path: String, headers: Map<String, String> = emptyMap()) = request("HEAD", path, headers)
@@ -881,7 +1001,8 @@ class CastProtocolSimulationTest {
             start()
         }
 
-        val baseUrl: String get() = "http://127.0.0.1:${server.address.port}"
+        val baseUrl: String get() = "http://127.0.0.1:$port"
+        val port: Int get() = server.address.port
 
         override fun close() {
             server.stop(0)

@@ -206,6 +206,36 @@ class CastProxyUnitTest {
 
         // Empty store has nothing to evict.
         assertNull(CastProxyServer.sessionEvictionVictim(emptyList(), now))
+
+        // A session registered but not fetched yet has lastClientActivityMs == 0; its
+        // creation time must keep it out of the idle pool and make the older active session
+        // the eviction victim, even before the TV has made its first request.
+        val justRegistered = listOf(
+            Triple("active-old", now - 1_000L, now - 50_000L),
+            Triple("fresh", 0L, now - 100L),
+        )
+        assertEquals("active-old", CastProxyServer.sessionEvictionVictim(justRegistered, now))
+    }
+
+    @Test
+    fun `bounded subtitle reader accepts exact limit and rejects one byte over`() {
+        val exact = ByteArray(64) { it.toByte() }
+        val ok = CastProxyServer.readLimitedBytes(exact.inputStream(), exact.size.toLong())
+        assertTrue(ok is CastProxyServer.BoundedRead.Data)
+        assertTrue(exact.contentEquals((ok as CastProxyServer.BoundedRead.Data).bytes))
+
+        val tooLarge = CastProxyServer.readLimitedBytes(
+            (exact + 1.toByte()).inputStream(),
+            exact.size.toLong(),
+        )
+        assertEquals(CastProxyServer.BoundedRead.TooLarge, tooLarge)
+
+        val empty = CastProxyServer.readLimitedBytes(ByteArray(0).inputStream(), 0L)
+        assertTrue(empty is CastProxyServer.BoundedRead.Data)
+        assertEquals(0, (empty as CastProxyServer.BoundedRead.Data).bytes.size)
+
+        val oneOverZero = CastProxyServer.readLimitedBytes(byteArrayOf(1).inputStream(), 0L)
+        assertEquals(CastProxyServer.BoundedRead.TooLarge, oneOverZero)
     }
 
     @Test

@@ -64,6 +64,23 @@ data class DisplayLink(
 
 private val FILE_SIZE_REGEX = Regex("""(?i)\b(\d+(?:\.\d+)?)\s*(GB|GIB|MB|MIB|TB|TIB)\b""")
 
+/**
+ * A boolean request that is consumed by the operation it was set for. Without this, a one-off
+ * cache bypass stayed set when its load was cancelled and silently disabled the provider cache
+ * for every later, unrelated load.
+ */
+internal class OneShotFlag {
+    private val pending = AtomicBoolean(false)
+
+    var value: Boolean
+        get() = pending.get()
+        set(newValue) {
+            pending.set(newValue)
+        }
+
+    fun consume(): Boolean = pending.getAndSet(false)
+}
+
 fun parseSizeInMb(name: String?): Int? {
     if (name.isNullOrBlank()) return null
     val match = FILE_SIZE_REGEX.find(name) ?: return null
@@ -384,7 +401,13 @@ class PlayerGeneratorViewModel : ViewModel() {
     private val _currentSubtitleYear = MutableLiveData<Int?>(null)
     val currentSubtitleYear: LiveData<Int?> = _currentSubtitleYear
 
-    var forceClearCache = false
+    private val forceClearCacheFlag = OneShotFlag()
+
+    var forceClearCache: Boolean
+        get() = forceClearCacheFlag.value
+        set(value) {
+            forceClearCacheFlag.value = value
+        }
 
     fun setSubtitleYear(year: Int?) {
         _currentSubtitleYear.postValue(year)
@@ -654,6 +677,9 @@ class PlayerGeneratorViewModel : ViewModel() {
     ) {
         Log.i(TAG, "loadLinks with generator=$generator and index=$episodeIndex")
         currentJob?.cancel()
+        // Consume the one-shot request here, before the job can be cancelled or fail, so it can
+        // never leak into a later unrelated load.
+        val clearCache = forceClearCacheFlag.consume()
         val index = episodeIndex
 
         // Clear old data and reset the state (optionally carrying over subtitles across cross-provider failover)
@@ -681,7 +707,7 @@ class PlayerGeneratorViewModel : ViewModel() {
             val loadingState = safeApiCall {
                 generator?.generateLinks(
                     sourceTypes = sourceTypes,
-                    clearCache = forceClearCache,
+                    clearCache = clearCache,
                     callback = { link ->
                         if (isActive) {
                             modifyState {

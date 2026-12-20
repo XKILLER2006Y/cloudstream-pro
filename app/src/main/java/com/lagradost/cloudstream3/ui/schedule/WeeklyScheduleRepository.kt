@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class WeeklyScheduleResult(
     val days: List<ScheduleDay>,
@@ -118,6 +119,9 @@ internal class WeeklyScheduleRepository(
         if (candidates.isEmpty()) return emptyList()
 
         val semaphore = Semaphore(PARALLEL_DETAILS)
+        // A parsed detail response with no episode inside the window is a valid empty week.
+        // Only a total detail-call failure is an error that should reach the stale-cache path.
+        val anyDetailsParsed = AtomicBoolean(false)
         val entries = coroutineScope {
             candidates.map { (id, candidate) ->
                 async {
@@ -130,13 +134,14 @@ internal class WeeklyScheduleRepository(
                     } catch (_: Throwable) {
                         null
                     }
+                    if (details != null) anyDetailsParsed.set(true)
                     WeeklyScheduleParser.toEntry(details, id, candidate.displayTitle, start)
                 }
             }.awaitAll().filterNotNull()
         }
-        // Candidates existed but every detail call failed: that is a network failure, not an
-        // empty week, and it must reach the stale-cache/error path.
-        if (entries.isEmpty()) error("TMDB detail calls returned no usable air dates")
+        if (entries.isEmpty() && !anyDetailsParsed.get()) {
+            error("TMDB detail calls returned no usable air dates")
+        }
         return WeeklySchedule.dedupe(entries)
     }
 

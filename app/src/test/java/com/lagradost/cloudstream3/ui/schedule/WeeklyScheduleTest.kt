@@ -333,6 +333,21 @@ class WeeklyScheduleTest {
     }
 
     @Test
+    fun repository_returnsEmptyWeekWhenDetailsParseButNothingAirsInWindow() = runBlocking {
+        val h = harness()
+        // Valid TMDB detail responses whose next episode falls outside the seven-day window.
+        h.responses["/tv/11"] = detailsJson(airDate = "2026-12-30")
+
+        val result = h.repository().load()
+
+        assertNotNull(result)
+        assertTrue(result!!.isEmpty)
+        assertFalse(result.fromCache)
+        assertFalse(result.stale)
+        assertTrue(h.cache.isEmpty())
+    }
+
+    @Test
     fun repository_readsOnlyTheFirstPagesItNeeds() = runBlocking {
         val h = harness()
         h.responses["/tv/on_the_air"] =

@@ -53,61 +53,112 @@ jobs:
       - name: Decode signing keystore
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
-            printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "${RUNNER_TEMP}/release.jks"
-            echo "RELEASE_STORE_FILE=${RUNNER_TEMP}/release.jks" >> "$GITHUB_ENV"
-            echo "HAS_SIGNING=true" >> "$GITHUB_ENV"
-          else
-            echo "HAS_SIGNING=false" >> "$GITHUB_ENV"
-          fi
-
-      - name: Resolve version
-        run: |
-          VERSION_NAME=$(grep -E '^versionName\s*=' gradle/libs.versions.toml | sed -E 's/.*"([^"]+)".*/\1/')
-          if [ -z "$VERSION_NAME" ]; then
-            echo "Could not resolve versionName from gradle/libs.versions.toml" >&2
+          set -euo pipefail
+          missing=()
+          for name in SIGNING_KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              missing+=("$name")
+            fi
+          done
+          if [ "${#missing[@]}" -ne 0 ]; then
+            echo "::error::Missing required signing secret(s): ${missing[*]}. Refusing to build or publish an unsigned release."
             exit 1
           fi
-          echo "VERSION_NAME=${VERSION_NAME}" >> "$GITHUB_ENV"
+          umask 077
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "${RUNNER_TEMP}/release.jks"
+          if [ ! -s "${RUNNER_TEMP}/release.jks" ]; then
+            echo "::error::Decoded signing keystore is empty"
+            exit 1
+          fi
+          echo "RELEASE_STORE_FILE=${RUNNER_TEMP}/release.jks" >> "$GITHUB_ENV"
+
+      - name: Resolve and validate release metadata
+        env:
+          RELEASE_TAG_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          DRY_RUN_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+        run: |
+          set -euo pipefail
+          VERSION_NAME=$(grep -E '^versionName\s*=' gradle/libs.versions.toml | sed -E 's/.*"([^"]+)".*/\1/')
+          if [ -z "$VERSION_NAME" ]; then
+            echo "::error::Could not resolve versionName from gradle/libs.versions.toml" >&2
+            exit 1
+          fi
+          if ! printf '%s' "$RELEASE_TAG_INPUT" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'; then
+            echo "::error::Invalid release tag '$RELEASE_TAG_INPUT' (must match ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$)" >&2
+            exit 1
+          fi
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::Checked-out HEAD ($HEAD_SHA) does not match GITHUB_SHA ($GITHUB_SHA)" >&2
+            exit 1
+          fi
+          TAG_SHA=$(git rev-parse -q --verify "refs/tags/${RELEASE_TAG_INPUT}^{commit}" || true)
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            if [ "$GITHUB_REF" != "refs/tags/${RELEASE_TAG_INPUT}" ]; then
+              echo "::error::Push release must run from refs/tags/${RELEASE_TAG_INPUT} (got $GITHUB_REF)" >&2
+              exit 1
+            fi
+            if [ -z "$TAG_SHA" ] || [ "$TAG_SHA" != "$HEAD_SHA" ]; then
+              echo "::error::Tag ${RELEASE_TAG_INPUT} does not resolve to the checked-out commit ${HEAD_SHA}" >&2
+              exit 1
+            fi
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$DRY_RUN_INPUT" != "true" ]; then
+              if [ "$RELEASE_TAG_INPUT" = "pre-release" ]; then
+                if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+                  echo "::error::Publishing the rolling pre-release is only allowed from main (got $GITHUB_REF)" >&2
+                  exit 1
+                fi
+              elif [ "$GITHUB_REF" != "refs/heads/main" ] && [ "$GITHUB_REF" != "refs/tags/${RELEASE_TAG_INPUT}" ]; then
+                echo "::error::Publishing a stable release requires dispatching from main or refs/tags/${RELEASE_TAG_INPUT} (got $GITHUB_REF)" >&2
+                exit 1
+              fi
+            fi
+            if [ "$RELEASE_TAG_INPUT" != "pre-release" ] && [ -n "$TAG_SHA" ] && [ "$TAG_SHA" != "$HEAD_SHA" ]; then
+              echo "::error::Tag ${RELEASE_TAG_INPUT} points to ${TAG_SHA}, not the checked-out commit ${HEAD_SHA}" >&2
+              exit 1
+            fi
+          else
+            echo "::error::Unsupported event ${GITHUB_EVENT_NAME}" >&2
+            exit 1
+          fi
+          {
+            echo "VERSION_NAME=${VERSION_NAME}"
+            echo "RELEASE_TAG=${RELEASE_TAG_INPUT}"
+            echo "DRY_RUN=${DRY_RUN_INPUT}"
+          } >> "$GITHUB_ENV"
 
       - name: Assemble release APKs
         env:
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           OPENSUBTITLES_KEY: ${{ secrets.OPENSUBTITLES_KEY }}
         run: |
+          set -euo pipefail
           rm -rf release-assets
           mkdir -p release-assets
-          if [ "${HAS_SIGNING}" = "true" ]; then
-            if [ "$RELEASE_TAG" = "pre-release" ]; then
-              ./gradlew :app:assemblePrereleaseRelease --console=plain
-              PRE_APK=$(find app/build/outputs/apk/prerelease/release -maxdepth 1 -type f -name '*.apk' | head -n 1)
-              if [ -z "$PRE_APK" ]; then
-                echo "Expected signed prerelease APK was not generated" >&2
-                exit 1
-              fi
-              cp "$PRE_APK" "release-assets/app-prerelease-release.apk"
-            else
-              ./gradlew :app:assembleStableRelease --console=plain
-              STABLE_APK=$(find app/build/outputs/apk/stable/release -maxdepth 1 -type f -name '*.apk' | head -n 1)
-              if [ -z "$STABLE_APK" ]; then
-                echo "Expected signed stable APK was not generated" >&2
-                exit 1
-              fi
-              cp "$STABLE_APK" "release-assets/cloudstream-pro-${VERSION_NAME}.apk"
-            fi
-          else
-            ./gradlew :app:assemblePrereleaseDebug --console=plain
-            DEBUG_APK=$(find app/build/outputs/apk/prerelease/debug -maxdepth 1 -type f -name '*.apk' | head -n 1)
-            if [ -z "$DEBUG_APK" ]; then
-              echo "Fallback debug APK not generated" >&2
+          if [ "$RELEASE_TAG" = "pre-release" ]; then
+            ./gradlew :app:assemblePrereleaseRelease --console=plain
+            PRE_APK=$(find app/build/outputs/apk/prerelease/release -maxdepth 1 -type f -name '*.apk' | head -n 1)
+            if [ -z "$PRE_APK" ]; then
+              echo "::error::Expected signed prerelease APK was not generated" >&2
               exit 1
             fi
-            cp "$DEBUG_APK" "release-assets/app-prerelease-debug.apk"
+            cp "$PRE_APK" "release-assets/app-prerelease-release.apk"
+          else
+            ./gradlew :app:assembleStableRelease --console=plain
+            STABLE_APK=$(find app/build/outputs/apk/stable/release -maxdepth 1 -type f -name '*.apk' | head -n 1)
+            if [ -z "$STABLE_APK" ]; then
+              echo "::error::Expected signed stable APK was not generated" >&2
+              exit 1
+            fi
+            cp "$STABLE_APK" "release-assets/cloudstream-pro-${VERSION_NAME}.apk"
           fi
           (cd release-assets && sha256sum *.apk > SHA256SUMS.txt)
           ls -lh release-assets
@@ -119,7 +170,6 @@ jobs:
       # A different signer is not a warning - it means no existing install can
       # ever update to this build.
       - name: Verify the published APKs are signed by the expected identity
-        if: env.HAS_SIGNING == 'true'
         env:
           EXPECTED_CERT_SHA256: ed88fbb000fd5faa56c9e0ad1e566ef88152c8f79d99c26a531e4d90b92cb0b4
         run: |
@@ -160,24 +210,26 @@ jobs:
           echo "every published APK is signed by the expected identity"
 
       - name: Attest APK build provenance
-        if: env.HAS_SIGNING == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: "release-assets/*.apk"
 
       - name: Upload APK artifacts
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
         uses: actions/upload-artifact@v7
         with:
           name: cloudstream-pro-release-apks
           path: "release-assets/*"
+          if-no-files-found: error
 
       - name: Publish GitHub Release
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           IS_PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease || false }}
         run: |
+          set -euo pipefail
           AUTO_NOTES=$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
             -f tag_name="$RELEASE_TAG" \
             -f target_commitish="$GITHUB_SHA" \
@@ -191,8 +243,11 @@ jobs:
 
             rm -rf pre-assets
             mkdir -p pre-assets
-            [ -f release-assets/app-prerelease-release.apk ] && cp release-assets/app-prerelease-release.apk pre-assets/
-            [ -f release-assets/app-prerelease-debug.apk ] && cp release-assets/app-prerelease-debug.apk pre-assets/
+            if [ ! -f release-assets/app-prerelease-release.apk ]; then
+              echo "::error::Signed prerelease APK is missing from release-assets" >&2
+              exit 1
+            fi
+            cp release-assets/app-prerelease-release.apk pre-assets/
             (cd pre-assets && sha256sum *.apk > SHA256SUMS.txt)
             ASSETS=(pre-assets/*)
 
@@ -221,24 +276,20 @@ jobs:
             else
               gh release create "pre-release" "${ASSETS[@]}" \
                 --prerelease \
+                --target "$GITHUB_SHA" \
                 --title "CloudStream Pro Pre-release" \
                 --notes-file "$NOTES_FILE"
             fi
           else
             rm -rf stable-assets
             mkdir -p stable-assets
-            if [ -f "release-assets/cloudstream-pro-${VERSION_NAME}.apk" ]; then
-              cp "release-assets/cloudstream-pro-${VERSION_NAME}.apk" stable-assets/
-              STABLE_ASSET_NAME="cloudstream-pro-${VERSION_NAME}.apk"
-              STABLE_ASSET_LINE="- \`${STABLE_ASSET_NAME}\` — Signed Stable Release"
-            elif [ -f "release-assets/app-prerelease-debug.apk" ]; then
-              cp "release-assets/app-prerelease-debug.apk" stable-assets/
-              STABLE_ASSET_NAME="app-prerelease-debug.apk"
-              STABLE_ASSET_LINE="- \`${STABLE_ASSET_NAME}\` — Unsigned Fallback Debug Build"
-            else
-              echo "No APK asset found for stable release" >&2
+            STABLE_ASSET_NAME="cloudstream-pro-${VERSION_NAME}.apk"
+            if [ ! -f "release-assets/${STABLE_ASSET_NAME}" ]; then
+              echo "::error::Signed stable APK release-assets/${STABLE_ASSET_NAME} is missing" >&2
               exit 1
             fi
+            cp "release-assets/${STABLE_ASSET_NAME}" stable-assets/
+            STABLE_ASSET_LINE="- \`${STABLE_ASSET_NAME}\` - Signed Stable Release"
             (cd stable-assets && sha256sum *.apk > SHA256SUMS.txt)
 
             NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
@@ -293,6 +344,7 @@ jobs:
             else
               gh release create "$RELEASE_TAG" stable-assets/* \
                 "${PRERELEASE_FLAG[@]}" \
+                --target "$GITHUB_SHA" \
                 --title "CloudStream Pro ${RELEASE_TAG}" \
                 --notes-file "$NOTES_FILE"
             fi

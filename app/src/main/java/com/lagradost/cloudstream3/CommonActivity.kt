@@ -253,17 +253,19 @@ object CommonActivity {
         val launcher =
             componentActivity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
                 if (result.resultCode == AppCompatActivity.RESULT_OK) {
-                    val actionUid =
-                        getKey<String>("last_click_action") ?: return@registerForActivityResult
-                    Log.d(TAG, "Loading action $actionUid result handler")
-                    val action = VideoClickActionHolder.getByUniqueId(actionUid) as? OpenInAppAction
-                        ?: return@registerForActivityResult
-                    val actInstance = activity ?: weakActivity.get()
-                        ?: return@registerForActivityResult
-                    action.onResultSafe(actInstance, result.data)
-                    removeKey("last_click_action")
-                    removeKey("last_opened")
+                    val actionUid = getKey<String>("last_click_action")
+                    if (actionUid != null) {
+                        Log.d(TAG, "Loading action $actionUid result handler")
+                        val action = VideoClickActionHolder.getByUniqueId(actionUid) as? OpenInAppAction
+                        val actInstance = activity ?: weakActivity.get()
+                        if (action != null && actInstance != null) {
+                            action.onResultSafe(actInstance, result.data)
+                        }
+                    }
                 }
+                // Always clear the pending external-action markers, including cancelled results.
+                removeKey("last_click_action")
+                removeKey("last_opened")
             }
         MainActivity.activityResultLauncher = launcher
 

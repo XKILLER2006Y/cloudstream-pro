@@ -10,6 +10,7 @@ import com.lagradost.cloudstream3.newTvSeriesSearchResponse
 import com.lagradost.cloudstream3.ui.result.ResultEpisode
 import com.lagradost.cloudstream3.ui.result.VideoWatchState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,6 +61,33 @@ class PlayerHelpersTest {
             parentId = 0,
             videoWatchState = VideoWatchState.None,
         )
+
+    @Test
+    fun externalSubtitleLanguageMarksSidecarsAndRecognizesLegacyMarker() {
+        val sidecar = PlayerSubtitleHelper.externalSubtitleLanguage("English [SDH]")
+        assertEquals("-English [SDH]", sidecar)
+        assertTrue(PlayerSubtitleHelper.isExternalSubtitleLanguage(sidecar))
+        assertTrue(PlayerSubtitleHelper.isExternalSubtitleLanguage("_English"))
+        assertTrue(PlayerSubtitleHelper.isExternalSubtitleLanguage("-"))
+        assertFalse(PlayerSubtitleHelper.isExternalSubtitleLanguage("en"))
+        assertFalse(PlayerSubtitleHelper.isExternalSubtitleLanguage(""))
+        assertFalse(PlayerSubtitleHelper.isExternalSubtitleLanguage(null))
+    }
+
+    @Test
+    fun oneShotFlagIsConsumedByTheNextLoadOnly() {
+        val flag = OneShotFlag()
+        assertFalse(flag.consume())
+
+        flag.value = true
+        assertTrue(flag.value)
+        assertTrue(flag.consume())
+        assertFalse(flag.value)
+        assertFalse(flag.consume())
+
+        flag.value = true
+        assertTrue(flag.consume())
+    }
 
     @Test
     fun extractYear_prefersValidExplicitYearAndFallsBackToTitle() {

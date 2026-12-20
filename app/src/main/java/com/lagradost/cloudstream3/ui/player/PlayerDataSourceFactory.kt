@@ -287,7 +287,7 @@ internal object PlayerDataSourceFactory {
             }
             val subConfig = MediaItem.SubtitleConfiguration.Builder(sub.getFixedUrl().toUri())
                 .setMimeType(sub.mimeType)
-                .setLanguage("_${sub.name}")
+                .setLanguage(PlayerSubtitleHelper.externalSubtitleLanguage(sub.name))
                 .setId(sub.getId())
                 .setSelectionFlags(0)
                 .build()
