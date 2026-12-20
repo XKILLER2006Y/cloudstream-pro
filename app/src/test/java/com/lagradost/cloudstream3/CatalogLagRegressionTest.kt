@@ -78,4 +78,67 @@ class CatalogLagRegressionTest {
         assertTrue(tv.contains("if (::viewModel.isInitialized) viewModel.cancelSpeculativePrewarm()"))
         assertTrue(phone.contains("player = playerHostView?.player ?: CS3IPlayer()"))
     }
+
+    @Test
+    fun baseAdapter_snapshotsWithArrayListAndSkipsUnchangedRebinds() {
+        val src = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/BaseAdapter.kt")
+        val parent = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/home/HomeParentItemAdapter.kt")
+
+        assertFalse(src.contains("import java.util.concurrent.CopyOnWriteArrayList"))
+        assertTrue(src.contains("val snapshot = ArrayList<T>(list.size)"))
+        assertTrue(src.contains("fun submitListIfUnchanged"))
+        assertTrue(parent.contains("submitListIfUnchanged(item.list.list)"))
+    }
+
+    @Test
+    fun searchResultBuilder_reusesViewListenersAndSkipsRepeatedSurfaceStyling() {
+        val src = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/search/SearchResultBuilder.kt")
+
+        assertTrue(src.contains("val clickListener = View.OnClickListener"))
+        assertTrue(src.contains("val focusListener = View.OnFocusChangeListener"))
+        assertTrue(src.contains("if (holder.appliedStyle != style)"))
+        assertTrue(src.contains("holder.visibleBoxes"))
+        assertFalse(src.contains("arrayListOf<TextView>()"))
+        assertFalse(src.contains(".withLayer()"))
+    }
+
+    @Test
+    fun paletteGeneration_defersBitmapConversionAndDropsStaleHeroUpdates() {
+        val helper = readSource("app/src/main/java/com/lagradost/cloudstream3/utils/UIHelper.kt")
+        val home = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/home/HomeScrollAdapter.kt")
+        val phone = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/result/ResultFragmentPhone.kt")
+
+        assertTrue(helper.contains("bitmapProvider: () -> Bitmap?"))
+        assertTrue(helper.contains("ioSafe {"))
+        assertTrue(helper.contains("pendingPaletteCallbacks"))
+        assertTrue(home.contains("home_hero_url_tag"))
+        assertTrue(home.contains("UIHelper.createPaletteAsync("))
+        assertTrue(phone.contains("result_backdrop_url_tag"))
+        assertTrue(phone.contains("bitmapProvider = {"))
+    }
+
+    @Test
+    fun dockBackdropCapture_isThrottledAndPausedDuringCpuScroll() {
+        val src = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/widget/LiquidGlassNavBar.kt")
+        val glass = readSource("app/src/main/java/com/lagradost/cloudstream3/utils/GlassHelper.kt")
+
+        assertTrue(src.contains("GPU_CAPTURE_INTERVAL_MS = 48L"))
+        assertTrue(src.contains("CPU_SCROLL_QUIET_MS"))
+        assertTrue(src.contains("scrollChangedListener"))
+        assertTrue(src.contains("cpuScrollSettleRunnable"))
+        assertTrue(glass.contains("SCROLL_BLUR_QUANTIZATION_STEP = 1f"))
+        assertTrue(glass.contains("step = SCROLL_BLUR_QUANTIZATION_STEP"))
+    }
+
+    @Test
+    fun homeFabAndChildBindings_avoidPerFrameAnimatorAndListenerChurn() {
+        val home = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/home/HomeFragment.kt")
+        val child = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/home/HomeChildItemAdapter.kt")
+
+        assertTrue(home.contains("isFabHidden"))
+        assertTrue(home.contains("dy > 2 && !isFabHidden"))
+        assertTrue(child.contains("val focusListener: View.OnFocusChangeListener"))
+        assertTrue(child.contains("val searchClickCallback"))
+        assertTrue(child.contains("boundClickCallback = this@HomeChildItemAdapter.clickCallback"))
+    }
 }

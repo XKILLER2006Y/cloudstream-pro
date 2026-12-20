@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isGone
 import com.lagradost.cloudstream3.LoadResponse
+import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.databinding.HomeScrollViewBinding
 import com.lagradost.cloudstream3.databinding.HomeScrollViewTvBinding
 import com.lagradost.cloudstream3.ui.BaseDiffCallback
@@ -43,7 +44,8 @@ class HomeScrollAdapter(
     override fun onClearView(holder: ViewHolderState<Any>) {
         when (val binding = holder.view) {
             is HomeScrollViewBinding -> {
-                binding.titleShadow.setBackgroundResource(com.lagradost.cloudstream3.R.drawable.background_shadow)
+                binding.titleShadow.setBackgroundResource(R.drawable.background_shadow)
+                binding.homeScrollPreview.setTag(R.id.home_hero_url_tag, null)
                 clearImage(binding.homeScrollPreview)
             }
 
@@ -66,7 +68,6 @@ class HomeScrollAdapter(
 
         when (binding) {
             is HomeScrollViewBinding -> {
-                binding.titleShadow.setBackgroundResource(com.lagradost.cloudstream3.R.drawable.background_shadow)
                 loadHeroImage(
                     binding = binding,
                     url = primaryUrl,
@@ -129,31 +130,46 @@ class HomeScrollAdapter(
         headers: Map<String, String>?,
         fallbackUrl: String?,
     ) {
-        binding.homeScrollPreview.loadImage(url, headers) {
+        val preview = binding.homeScrollPreview
+        if (preview.getTag(R.id.home_hero_url_tag) != url) {
+            binding.titleShadow.setBackgroundResource(R.drawable.background_shadow)
+            preview.setTag(R.id.home_hero_url_tag, url)
+        }
+        preview.loadImage(url, headers) {
             crossfade(250)
             listener(
                 onError = { _, _ ->
                     if (!fallbackUrl.isNullOrBlank() && fallbackUrl != url) {
-                        binding.homeScrollPreview.post {
-                            loadHeroImage(binding, fallbackUrl, headers, fallbackUrl = null)
+                        preview.post {
+                            if (preview.getTag(R.id.home_hero_url_tag) == url) {
+                                loadHeroImage(binding, fallbackUrl, headers, fallbackUrl = null)
+                            }
                         }
                     }
                 },
                 onSuccess = { _, result ->
+                    if (url == null || preview.getTag(R.id.home_hero_url_tag) != url) {
+                        return@listener
+                    }
                     try {
-                        val res = binding.root.context.resources
-                        val bitmap = try {
-                            result.image.asDrawable(res).toBitmap()
-                        } catch (_: Throwable) {
-                            null
-                        }
-                        if (bitmap != null && url != null) {
-                            UIHelper.createPaletteAsync(url, bitmap) { palette ->
-                                (binding.root.context as? android.app.Activity)?.runOnUiThread {
-                                    try {
-                                        GlassHelper.applyBottomHeroScrim(binding.titleShadow, palette)
-                                    } catch (_: Throwable) {}
+                        val res = preview.context.resources
+                        UIHelper.createPaletteAsync(
+                            url = url,
+                            bitmapProvider = {
+                                try {
+                                    result.image.asDrawable(res).toBitmap()
+                                } catch (_: Throwable) {
+                                    null
                                 }
+                            }
+                        ) { palette ->
+                            preview.post {
+                                if (preview.getTag(R.id.home_hero_url_tag) != url) {
+                                    return@post
+                                }
+                                try {
+                                    GlassHelper.applyBottomHeroScrim(binding.titleShadow, palette)
+                                } catch (_: Throwable) {}
                             }
                         }
                     } catch (_: Throwable) {}

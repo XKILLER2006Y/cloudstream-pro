@@ -69,6 +69,7 @@ class SearchAdapter(
     }
 
     override fun onClearView(holder: ViewHolderState<Any>) {
+        SearchResultBuilder.clear(holder.itemView)
         clearImage(
             when (val binding = holder.view) {
                 is SearchResultGridExpandedBinding -> binding.imageView
@@ -86,12 +87,15 @@ class SearchAdapter(
         }
 
         if (imageView != null) {
-            val params = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                coverHeight
-            )
-            if (imageView.layoutParams.width != params.width || imageView.layoutParams.height != params.height) {
-                imageView.layoutParams = params
+            val targetHeight = coverHeight
+            val currentParams = imageView.layoutParams
+            if (currentParams.width != ViewGroup.LayoutParams.MATCH_PARENT ||
+                currentParams.height != targetHeight
+            ) {
+                imageView.layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    targetHeight
+                )
             }
         }
         SearchResultBuilder.bind(clickCallback, item, position, holder.view.root)

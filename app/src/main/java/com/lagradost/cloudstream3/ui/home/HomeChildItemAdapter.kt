@@ -32,6 +32,49 @@ class HomeScrollViewHolderState(view: ViewBinding) : ViewHolderState<Boolean>(vi
     // but this is because the focus clears before the view is removed
     // so we have to manually store it
     var wasFocused: Boolean = false
+    var boundItem: SearchResponse? = null
+    var boundPosition: Int = -1
+    var boundClickCallback: ((SearchClickCallback) -> Unit)? = null
+
+    val searchClickCallback: (SearchClickCallback) -> Unit = { click ->
+        when (click.action) {
+            SEARCH_ACTION_LOAD, SEARCH_ACTION_FOCUSED -> wasFocused = true
+        }
+        boundClickCallback?.invoke(click)
+    }
+
+    val focusListener: View.OnFocusChangeListener = View.OnFocusChangeListener { view, hasFocus ->
+        wasFocused = hasFocus
+        if (hasFocus) {
+            val item = boundItem
+            val callback = boundClickCallback
+            if (item != null && callback != null) {
+                callback.invoke(
+                    SearchClickCallback(
+                        SEARCH_ACTION_FOCUSED,
+                        view,
+                        boundPosition,
+                        item
+                    )
+                )
+            }
+        }
+        if (isLayout(TV)) {
+            val targetScale = if (hasFocus) 1.06f else 1.0f
+            view.animate().cancel()
+            view.animate()
+                .scaleX(targetScale)
+                .scaleY(targetScale)
+                .setDuration(80)
+                .setInterpolator(focusInterpolator)
+                .start()
+        }
+    }
+
+    companion object {
+        private val focusInterpolator = android.view.animation.DecelerateInterpolator()
+    }
+
     override fun save(): Boolean = wasFocused
     override fun restore(state: Boolean) {
         if (state) {
@@ -192,6 +235,11 @@ open class HomeChildItemAdapter(
         holder.itemView.animate().cancel()
         holder.itemView.scaleX = 1.0f
         holder.itemView.scaleY = 1.0f
+        (holder as? HomeScrollViewHolderState)?.apply {
+            boundItem = null
+            boundClickCallback = null
+        }
+        SearchResultBuilder.clear(holder.itemView)
         super.onClearView(holder)
     }
 
@@ -223,14 +271,15 @@ open class HomeChildItemAdapter(
     ) {
         applyBinding(holder, position == 0)
 
+        val scrollHolder = holder as? HomeScrollViewHolderState
+        scrollHolder?.apply {
+            boundItem = item
+            boundPosition = position
+            boundClickCallback = this@HomeChildItemAdapter.clickCallback
+        }
+
         SearchResultBuilder.bind(
-            clickCallback = { click ->
-                // ok, so here we hijack the callback to fix the focus
-                when (click.action) {
-                    SEARCH_ACTION_LOAD, SEARCH_ACTION_FOCUSED -> (holder as? HomeScrollViewHolderState)?.wasFocused = true
-                }
-                clickCallback(click)
-            },
+            clickCallback = scrollHolder?.searchClickCallback ?: clickCallback,
             item,
             position,
             holder.itemView,
@@ -242,29 +291,8 @@ open class HomeChildItemAdapter(
             holder.itemView.nextFocusLeftId = if (position == 0) R.id.nav_rail_view else View.NO_ID
         }
 
-        holder.itemView.setOnFocusChangeListener { view, hasFocus ->
-            (holder as? HomeScrollViewHolderState)?.wasFocused = hasFocus
-            if (hasFocus) {
-                clickCallback.invoke(
-                    SearchClickCallback(
-                        SEARCH_ACTION_FOCUSED,
-                        view,
-                        position,
-                        item
-                    )
-                )
-            }
-            if (isLayout(TV)) {
-                val targetScale = if (hasFocus) 1.06f else 1.0f
-                view.animate()
-                    .cancel()
-                view.animate()
-                    .scaleX(targetScale)
-                    .scaleY(targetScale)
-                    .setDuration(80)
-                    .setInterpolator(android.view.animation.DecelerateInterpolator())
-                    .start()
-            }
+        scrollHolder?.let {
+            holder.itemView.setOnFocusChangeListener(it.focusListener)
         }
 
         holder.itemView.tag = position

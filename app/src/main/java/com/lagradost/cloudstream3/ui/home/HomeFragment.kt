@@ -802,6 +802,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
 
     private var currentApiName: String? = null
     private var toggleRandomButton = false
+    private var isFabHidden = false
 
     private var bottomSheetDialog: BottomSheetDialog? = null
 
@@ -860,6 +861,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
 
     @SuppressLint("SetTextI18n")
     override fun onBindingCreated(binding: FragmentHomeBinding) {
+        isFabHidden = false
         context?.let { HomeChildItemAdapter.updatePosterSize(it) }
         (activity as? ComponentActivity)?.attachBackPressedCallback("HomeFragment_BackPress") {
             handleTvBackPress(this)
@@ -962,11 +964,15 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
 
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                     if (isLayout(PHONE)) {
-                        // Fab is only relevant to Phone: auto-hide on scroll down to keep movie browsing clean
-                        if (dy > 2) {
+                        // Fab is only relevant to Phone: auto-hide on scroll down to keep movie browsing clean.
+                        // Only start the animation when visibility state changes; starting a fresh
+                        // 200ms animator on every scroll frame churns the animator/layout pipeline.
+                        if (dy > 2 && !isFabHidden) {
+                            isFabHidden = true
                             homeApiFab.animate().translationY(200.toPx.toFloat()).alpha(0f).setDuration(200).start()
                             homeRandom.animate().translationY(200.toPx.toFloat()).alpha(0f).setDuration(200).start()
-                        } else if (dy < -20 || !recyclerView.canScrollVertically(-1)) {
+                        } else if ((dy < -20 || !recyclerView.canScrollVertically(-1)) && isFabHidden) {
+                            isFabHidden = false
                             homeApiFab.animate().translationY(0f).alpha(1f).setDuration(200).start()
                             homeRandom.animate().translationY(0f).alpha(1f).setDuration(200).start()
                         }

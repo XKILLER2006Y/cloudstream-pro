@@ -86,7 +86,7 @@ open class ParentItemAdapter(
         (binding.homeChildRecyclerview.adapter as? HomeChildItemAdapter)?.apply {
             isHorizontal = item.list.isHorizontalImages
             hasNext = item.hasNext
-            submitList(item.list.list)
+            submitListIfUnchanged(item.list.list)
         }
         if (isLayout(PHONE or EMULATOR)) {
             binding.homeChildMoreInfo.setOnClickListener {
@@ -135,7 +135,7 @@ open class ParentItemAdapter(
                     this.clickCallback = this@ParentItemAdapter.clickCallback
                     nextFocusUp = upId
                     nextFocusDown = downId
-                    submitList(item.list.list)
+                    submitListIfUnchanged(item.list.list)
                 }
             }
 
