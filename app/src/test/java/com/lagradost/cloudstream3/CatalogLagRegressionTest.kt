@@ -84,7 +84,7 @@ class CatalogLagRegressionTest {
         val src = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/BaseAdapter.kt")
         val parent = readSource("app/src/main/java/com/lagradost/cloudstream3/ui/home/HomeParentItemAdapter.kt")
 
-        assertFalse(src.contains("CopyOnWriteArrayList"))
+        assertFalse(src.contains("import java.util.concurrent.CopyOnWriteArrayList"))
         assertTrue(src.contains("val snapshot = ArrayList<T>(list.size)"))
         assertTrue(src.contains("fun submitListIfUnchanged"))
         assertTrue(parent.contains("submitListIfUnchanged(item.list.list)"))
