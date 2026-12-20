@@ -7,7 +7,7 @@
 [![Downloads](https://img.shields.io/github/downloads/XKILLER2006Y/cloudstream-pro/total?color=0284c7)](https://github.com/XKILLER2006Y/cloudstream-pro/releases)
 [![Stars](https://img.shields.io/github/stars/XKILLER2006Y/cloudstream-pro?style=flat)](https://github.com/XKILLER2006Y/cloudstream-pro/stargazers)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Android-6.0%2B%20(API%2023%E2%80%9337)-3DDC84?logo=android&logoColor=white)](https://github.com/XKILLER2006Y/cloudstream-pro)
+[![Platform](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%E2%80%9337)-3DDC84?logo=android&logoColor=white)](https://github.com/XKILLER2006Y/cloudstream-pro)
 
 **⚠️ Disclaimer:** By default, CloudStream Pro includes **zero built-in video sources**. You must install third-party extensions/repositories to stream content. Built cleanly atop upstream [`recloudstream/cloudstream`](https://github.com/recloudstream/cloudstream) (`v4.9.1` baseline) with major UI, Genre Discovery, Media3 playback, networking, reliability, and security upgrades.
 
