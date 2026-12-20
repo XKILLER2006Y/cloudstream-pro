@@ -73,7 +73,7 @@ data class DownloadHeaderClickEvent(
 private class DownloadHeaderViewHolder(val binding: DownloadHeaderEpisodeBinding) :
     ViewHolderState<Any>(binding) {
     var boundCard: VisualDownloadCached.Header? = null
-    var boundChild: VisualDownloadCached.Child? = null
+    var boundChild: DownloadObjects.DownloadEpisodeCached? = null
     var boundHeaderClickCallback: ((DownloadHeaderClickEvent) -> Unit)? = null
     var boundItemClickCallback: ((DownloadClickEvent) -> Unit)? = null
     var boundSelectionChangedCallback: ((Int, Boolean) -> Unit)? = null
@@ -91,14 +91,7 @@ private class DownloadHeaderViewHolder(val binding: DownloadHeaderEpisodeBinding
                 boundItemClickCallback?.invoke(
                     DownloadClickEvent(
                         DOWNLOAD_ACTION_PLAY_FILE,
-                        child.data
-                    )
-                )
-            } else {
-                boundHeaderClickCallback?.invoke(
-                    DownloadHeaderClickEvent(
-                        DOWNLOAD_ACTION_GO_TO_CHILD,
-                        card.data
+                        child
                     )
                 )
             }

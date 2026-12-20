@@ -200,7 +200,7 @@ class HomeParentItemAdapterPreview(
                 else -> null
             }
 
-        private val bookmarkTitleView: TextView?
+        private val bookmarkTitleView: View?
             get() = when (val currentBinding = binding) {
                 is FragmentHomeHeadBinding -> currentBinding.homeBookmarkParentItemTitle
                 is FragmentHomeHeadTvBinding -> if (isLayout(EMULATOR)) {
