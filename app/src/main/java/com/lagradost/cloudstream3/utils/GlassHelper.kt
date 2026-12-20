@@ -61,6 +61,11 @@ object GlassHelper {
     @Volatile
     private var cachedEnabled: Boolean? = null
 
+    // Reused per-thread so binding dozens of cards does not allocate a TypedValue each time.
+    private val lightThemeTypedValue = object : ThreadLocal<TypedValue>() {
+        override fun initialValue(): TypedValue = TypedValue()
+    }
+
     // Ref-counted host Activity blur (ported from InstaZen ZenBlur / ZenBlur31)
     private val activityBlurRefCount = WeakHashMap<Activity, Int>()
 
@@ -120,7 +125,7 @@ object GlassHelper {
     fun isLightTheme(context: Context?): Boolean {
         if (context == null) return false
         return try {
-            val tv = TypedValue()
+            val tv = lightThemeTypedValue.get() ?: TypedValue()
             context.theme.resolveAttribute(androidx.appcompat.R.attr.isLightTheme, tv, true) &&
                 tv.data != 0
         } catch (_: Throwable) {

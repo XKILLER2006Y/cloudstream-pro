@@ -149,6 +149,9 @@ open class PieFetchButton(context: Context, attributeSet: AttributeSet) :
     }
 
     private var currentStatus: DownloadStatusTell? = null
+    private var defaultClickCard: DownloadObjects.DownloadEpisodeCached? = null
+    private var defaultClickCallback: ((DownloadClickEvent) -> Unit)? = null
+    private var defaultClickTarget: View? = null
 
     protected fun setDefaultClickListener(
         view: View, textView: TextView?, card: DownloadObjects.DownloadEpisodeCached,
@@ -156,61 +159,70 @@ open class PieFetchButton(context: Context, attributeSet: AttributeSet) :
     ) {
         this.progressText = textView
         this.setPersistentId(card.id)
-        view.setOnClickListener {
-            if (isZeroBytes) {
-                val localQueue = queue.value
-                val localInstances = downloadInstances.value
-                val id = card.id
+        this.defaultClickCard = card
+        this.defaultClickCallback = callback
+        if (defaultClickTarget !== view) {
+            defaultClickTarget = view
+            view.setOnClickListener { clickedView ->
+                val boundCard = defaultClickCard ?: return@setOnClickListener
+                val boundCallback = defaultClickCallback ?: return@setOnClickListener
+                if (isZeroBytes) {
+                    val localQueue = queue.value
+                    val localInstances = downloadInstances.value
+                    val id = boundCard.id
 
-                // If the download is already in queue or active downloads, provide an option to cancel it
-                if (localQueue.any { q -> q.id == id } || localInstances.any { i -> i.downloadQueueWrapper.id == id }) {
-                    it.popupMenuNoIcons(
-                        arrayListOf(
-                            Pair(DOWNLOAD_ACTION_CANCEL_PENDING, R.string.cancel),
-                        )
-                    ) {
-                        callback(DownloadClickEvent(itemId, card))
+                    // If the download is already in queue or active downloads, provide an option to cancel it
+                    if (localQueue.any { q -> q.id == id } || localInstances.any { i -> i.downloadQueueWrapper.id == id }) {
+                        clickedView.popupMenuNoIcons(
+                            arrayListOf(
+                                Pair(DOWNLOAD_ACTION_CANCEL_PENDING, R.string.cancel),
+                            )
+                        ) {
+                            boundCallback(DownloadClickEvent(itemId, boundCard))
+                        }
+                    } else {
+                        // Otherwise just start a download instantly
+                        removeKey(KEY_RESUME_PACKAGES, boundCard.id.toString())
+                        boundCallback(DownloadClickEvent(DOWNLOAD_ACTION_DOWNLOAD, boundCard))
                     }
                 } else {
-                    // Otherwise just start a download instantly
-                    removeKey(KEY_RESUME_PACKAGES, card.id.toString())
-                    callback(DownloadClickEvent(DOWNLOAD_ACTION_DOWNLOAD, card))
-                }
-            } else {
-                val list = arrayListOf(
-                    Pair(DOWNLOAD_ACTION_PLAY_FILE, R.string.popup_play_file),
-                    Pair(DOWNLOAD_ACTION_DELETE_FILE, R.string.popup_delete_file),
-                )
+                    val list = arrayListOf(
+                        Pair(DOWNLOAD_ACTION_PLAY_FILE, R.string.popup_play_file),
+                        Pair(DOWNLOAD_ACTION_DELETE_FILE, R.string.popup_delete_file),
+                    )
 
-                currentMetaData.apply {
-                    // DON'T RESUME A DOWNLOADED FILE lastState != VideoDownloadManager.DownloadType.IsDone &&
-                    if (progressPercentage < 98) {
-                        list.add(
-                            if (status == VideoDownloadManager.DownloadType.IsDownloading)
-                                Pair(DOWNLOAD_ACTION_PAUSE_DOWNLOAD, R.string.popup_pause_download)
-                            else
-                                Pair(
-                                    DOWNLOAD_ACTION_RESUME_DOWNLOAD,
-                                    R.string.popup_resume_download
-                                )
-                        )
+                    currentMetaData.apply {
+                        // DON'T RESUME A DOWNLOADED FILE lastState != VideoDownloadManager.DownloadType.IsDone &&
+                        if (progressPercentage < 98) {
+                            list.add(
+                                if (status == VideoDownloadManager.DownloadType.IsDownloading)
+                                    Pair(DOWNLOAD_ACTION_PAUSE_DOWNLOAD, R.string.popup_pause_download)
+                                else
+                                    Pair(
+                                        DOWNLOAD_ACTION_RESUME_DOWNLOAD,
+                                        R.string.popup_resume_download
+                                    )
+                            )
+                        }
+                    }
+
+                    clickedView.popupMenuNoIcons(
+                        list
+                    ) {
+                        boundCallback(DownloadClickEvent(itemId, boundCard))
+                        // boundCallback.invoke(DownloadClickEvent(itemId, data))
                     }
                 }
-
-                it.popupMenuNoIcons(
-                    list
-                ) {
-                    callback(DownloadClickEvent(itemId, card))
-                    // callback.invoke(DownloadClickEvent(itemId, data))
-                }
             }
-        }
 
-        view.setOnLongClickListener {
-            callback(DownloadClickEvent(DOWNLOAD_ACTION_LONG_CLICK, card))
-
-            // clickCallback.invoke(DownloadClickEvent(DOWNLOAD_ACTION_LONG_CLICK, data))
-            return@setOnLongClickListener true
+            view.setOnLongClickListener {
+                val boundCard = defaultClickCard ?: return@setOnLongClickListener true
+                defaultClickCallback?.invoke(
+                    DownloadClickEvent(DOWNLOAD_ACTION_LONG_CLICK, boundCard)
+                )
+                // clickCallback.invoke(DownloadClickEvent(DOWNLOAD_ACTION_LONG_CLICK, data))
+                true
+            }
         }
     }
 

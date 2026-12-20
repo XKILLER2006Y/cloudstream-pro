@@ -58,7 +58,6 @@ import com.lagradost.cloudstream3.utils.UIHelper.getSpanCount
 import com.lagradost.cloudstream3.utils.UIHelper.navigate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 import androidx.core.graphics.toColorInt
 
@@ -444,11 +443,7 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
                             }
                         }
 
-                        (viewpager.adapter as? ViewpagerAdapter)?.submitList(pages.map {
-                            it.copy(
-                                items = CopyOnWriteArrayList(it.items)
-                            )
-                        })
+                        (viewpager.adapter as? ViewpagerAdapter)?.submitList(pages)
                         //fix focus on the viewpager itself
                         (viewpager.getChildAt(0) as? RecyclerView)?.apply {
                             tag = "tv_no_focus_tag"

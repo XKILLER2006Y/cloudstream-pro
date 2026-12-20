@@ -41,6 +41,26 @@ object ProviderHealthHelper {
 
     private val healthMap = ConcurrentHashMap<String, HealthRecord>()
     private val searchSessionCounter = AtomicInteger(1)
+    private val localHealthRevision = AtomicLong(0)
+
+    /** Combined revision for local health records and persisted GhostScanner health. */
+    fun getHealthRevision(): Long {
+        return localHealthRevision.get() + GhostScanner.healthRevision.value
+    }
+
+    private data class LabelCacheKey(
+        val apiName: String?,
+        val displayName: String?,
+        val detailed: Boolean,
+        val prefix: String,
+        val revision: Long,
+    )
+
+    private val labelCache = object : LinkedHashMap<LabelCacheKey, CharSequence>(16, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<LabelCacheKey, CharSequence>?
+        ): Boolean = size > 64
+    }
 
     /**
      * Called whenever a new search query begins.
@@ -58,6 +78,7 @@ object ProviderHealthHelper {
                 record.lastUpdatedMs = now
             }
         }
+        localHealthRevision.incrementAndGet()
     }
 
     fun recordResult(apiName: String?, success: Boolean, isPlayback: Boolean = false) {
@@ -98,6 +119,7 @@ object ProviderHealthHelper {
             }
         }
         // Failure count is NOT erased to 0 on success. Historical playback failures persist.
+        localHealthRevision.incrementAndGet()
     }
 
     fun getHealth(apiName: String?): HealthStatus {
@@ -289,6 +311,16 @@ object ProviderHealthHelper {
         prefix: String = "",
     ): CharSequence {
         val base = displayName ?: apiName ?: return ""
+        val key = LabelCacheKey(
+            apiName = apiName,
+            displayName = displayName,
+            detailed = detailed,
+            prefix = prefix,
+            revision = getHealthRevision(),
+        )
+        synchronized(labelCache) {
+            labelCache[key]?.let { return it }
+        }
         val badge = formatCleanBadge(apiName, detailed = detailed)
         val sb = SpannableStringBuilder()
         if (prefix.isNotBlank()) sb.append(prefix)
@@ -296,7 +328,11 @@ object ProviderHealthHelper {
         if (badge.isNotEmpty()) {
             sb.append("  ").append(badge)
         }
-        return sb
+        val result: CharSequence = sb
+        synchronized(labelCache) {
+            labelCache[key] = result
+        }
+        return result
     }
 
     fun recordResponse(apiName: String?, latencyMs: Long, success: Boolean) {
@@ -394,5 +430,6 @@ object ProviderHealthHelper {
         healthMap.clear()
         activeProbes.clear()
         lastProbeTime.clear()
+        localHealthRevision.incrementAndGet()
     }
 }

@@ -17,6 +17,58 @@ import com.lagradost.cloudstream3.ui.ViewHolderState
 import com.lagradost.cloudstream3.ui.newSharedPool
 import com.lagradost.cloudstream3.utils.ImageLoader.loadImage
 
+private val actorOvershootInterpolator = OvershootInterpolator()
+
+private class ActorViewHolder(val binding: CastItemBinding) : ViewHolderState<Any>(binding) {
+    var boundItem: ActorData? = null
+    var boundFocusCallback: ((View?) -> Unit)? = null
+    var boundUpdateCallback: (() -> Unit)? = null
+    var invertedMap: HashMap<ActorData, Boolean>? = null
+    var boundActorImageUrl: String? = null
+    var boundVoiceActorImageUrl: String? = null
+
+    private val updateAnimation: Animation = ScaleAnimation(
+        0.8f, 1f,
+        0.8f, 1f,
+        Animation.RELATIVE_TO_SELF, 0.5f,
+        Animation.RELATIVE_TO_SELF, 0.5f
+    ).apply {
+        fillAfter = true
+        duration = 200
+        interpolator = actorOvershootInterpolator
+    }
+
+    val focusListener = View.OnFocusChangeListener { v, hasFocus ->
+        if (hasFocus) {
+            boundFocusCallback?.invoke(v)
+        }
+    }
+
+    val clickListener = View.OnClickListener { v ->
+        val item = boundItem ?: return@OnClickListener
+        // Anime cast entries may describe a character; look up the real performer.
+        ActorFilmographySheet.show(v.context, item.voiceActor ?: item.actor)
+    }
+
+    val longClickListener = View.OnLongClickListener {
+        boundUpdateCallback?.invoke()
+        true
+    }
+
+    fun playUpdateAnimation() {
+        binding.voiceActorImageHolder2.startAnimation(updateAnimation)
+    }
+
+    fun clearBindings() {
+        boundItem = null
+        boundFocusCallback = null
+        boundUpdateCallback = null
+        invertedMap = null
+        boundActorImageUrl = null
+        boundVoiceActorImageUrl = null
+    }
+}
+
 class ActorAdaptor(
     private var nextFocusUpId: Int? = null,
     private val focusCallback: (View?) -> Unit = {}
@@ -32,9 +84,14 @@ class ActorAdaptor(
     val inverted: HashMap<ActorData, Boolean> = hashMapOf()
 
     override fun onCreateContent(parent: ViewGroup): ViewHolderState<Any> {
-        return ViewHolderState(
-            CastItemBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-        )
+        val binding = CastItemBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        val holder = ActorViewHolder(binding)
+        binding.root.apply {
+            setOnFocusChangeListener(holder.focusListener)
+            setOnClickListener(holder.clickListener)
+            setOnLongClickListener(holder.longClickListener)
+        }
+        return holder
     }
 
     override fun onClearView(holder: ViewHolderState<Any>) {
@@ -45,37 +102,35 @@ class ActorAdaptor(
                 binding.voiceActorImageHolder2.clearAnimation()
             }
         }
+        (holder as? ActorViewHolder)?.clearBindings()
     }
 
     override fun onUpdateContent(holder: ViewHolderState<Any>, item: ActorData, position: Int) {
-        when (val binding = holder.view) {
-            is CastItemBinding -> {
-                val anim: Animation = ScaleAnimation(
-                    0.8f, 1f,
-                    0.8f, 1f,
-                    Animation.RELATIVE_TO_SELF, 0.5f,
-                    Animation.RELATIVE_TO_SELF, 0.5f
-                )
-                anim.fillAfter = true
-                anim.duration = 200
-                anim.interpolator = OvershootInterpolator()
-                binding.voiceActorImageHolder2.startAnimation(anim)
-            }
-        }
+        (holder as? ActorViewHolder)?.playUpdateAnimation()
         super.onUpdateContent(holder, item, position)
     }
 
     override fun onBindContent(holder: ViewHolderState<Any>, item: ActorData, position: Int) {
+        val actorHolder = holder as? ActorViewHolder ?: return
+        actorHolder.boundItem = item
+        actorHolder.boundFocusCallback = focusCallback
+        actorHolder.invertedMap = inverted
+        actorHolder.boundUpdateCallback = {
+            val currentPos = holder.bindingAdapterPosition
+            val currentItem = getItemOrNull(currentPos)
+            if (currentItem != null) {
+                inverted[currentItem] = !inverted.getOrDefault(currentItem, false)
+                onUpdateContent(holder, currentItem, currentPos)
+            }
+        }
         when (val binding = holder.view) {
             is CastItemBinding -> {
                 val itemView = binding.root
                 val isInverted = inverted.getOrDefault(item, false)
 
-                val (mainImg, vaImage) = if (!isInverted || item.voiceActor?.image.isNullOrBlank()) {
-                    Pair(item.actor.image, item.voiceActor?.image)
-                } else {
-                    Pair(item.voiceActor?.image, item.actor.image)
-                }
+                val swapImages = isInverted && !item.voiceActor?.image.isNullOrBlank()
+                val mainImg = if (swapImages) item.voiceActor?.image else item.actor.image
+                val vaImage = if (swapImages) item.actor.image else item.voiceActor?.image
 
                 // Fix tv focus escaping the recyclerview
                 itemView.nextFocusLeftId = if (position == 0) R.id.result_cast_items else View.NO_ID
@@ -84,56 +139,38 @@ class ActorAdaptor(
                     itemView.nextFocusUpId = it
                 }
 
-                itemView.setOnFocusChangeListener { v, hasFocus ->
-                    if (hasFocus) {
-                        focusCallback(v)
-                    }
-                }
-
-                itemView.setOnClickListener {
-                    // Anime cast entries may describe a character; look up the real performer.
-                    ActorFilmographySheet.show(itemView.context, item.voiceActor ?: item.actor)
-                }
-
-                itemView.setOnLongClickListener {
-                    val currentPos = holder.bindingAdapterPosition
-                    val currentItem = getItemOrNull(currentPos) ?: return@setOnLongClickListener true
-                    inverted[currentItem] = !inverted.getOrDefault(currentItem, false)
-                    this.onUpdateContent(holder, currentItem, currentPos)
-                    true
-                }
-
                 binding.apply {
-                    actorImage.loadImage(mainImg)
+                    if (mainImg.isNullOrBlank()) {
+                        actorHolder.boundActorImageUrl = null
+                        clearImage(actorImage)
+                    } else if (actorHolder.boundActorImageUrl != mainImg || actorImage.drawable == null) {
+                        actorHolder.boundActorImageUrl = mainImg
+                        actorImage.loadImage(mainImg)
+                    }
 
                     actorName.text = item.actor.name
-                    item.role?.let {
-                        actorExtra.context?.getString(
-                            when (it) {
-                                ActorRole.Main -> {
-                                    R.string.actor_main
-                                }
-
-                                ActorRole.Supporting -> {
-                                    R.string.actor_supporting
-                                }
-
-                                ActorRole.Background -> {
-                                    R.string.actor_background
-                                }
-                            }
-                        )?.let { text ->
-                            actorExtra.isVisible = true
-                            actorExtra.text = text
+                    val roleRes = item.role?.let { role ->
+                        when (role) {
+                            ActorRole.Main -> R.string.actor_main
+                            ActorRole.Supporting -> R.string.actor_supporting
+                            ActorRole.Background -> R.string.actor_background
                         }
-                    } ?: item.roleString?.let {
+                    }
+                    if (roleRes != null) {
                         actorExtra.isVisible = true
-                        actorExtra.text = it
-                    } ?: run {
-                        actorExtra.isVisible = false
+                        actorExtra.setText(roleRes)
+                    } else {
+                        val roleString = item.roleString
+                        if (roleString != null) {
+                            actorExtra.isVisible = true
+                            actorExtra.text = roleString
+                        } else {
+                            actorExtra.isVisible = false
+                        }
                     }
 
                     if (item.voiceActor == null) {
+                        actorHolder.boundVoiceActorImageUrl = null
                         voiceActorImageHolder.isVisible = false
                         voiceActorName.isVisible = false
                     } else {
@@ -141,8 +178,14 @@ class ActorAdaptor(
                         voiceActorName.isVisible = true
                         voiceActorImageHolder.isVisible = !vaImage.isNullOrEmpty()
                         if (!vaImage.isNullOrEmpty()) {
-                            voiceActorImage.loadImage(vaImage)
+                            if (actorHolder.boundVoiceActorImageUrl != vaImage ||
+                                voiceActorImage.drawable == null
+                            ) {
+                                actorHolder.boundVoiceActorImageUrl = vaImage
+                                voiceActorImage.loadImage(vaImage)
+                            }
                         } else {
+                            actorHolder.boundVoiceActorImageUrl = null
                             clearImage(voiceActorImage)
                         }
                     }

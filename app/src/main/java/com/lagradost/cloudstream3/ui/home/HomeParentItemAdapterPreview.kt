@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SearchView
 import androidx.core.content.ContextCompat
@@ -66,6 +67,7 @@ import androidx.preference.PreferenceManager
 import com.lagradost.cloudstream3.ui.setRecycledViewPool
 import com.lagradost.cloudstream3.utils.UIHelper.toPx
 import java.text.NumberFormat
+import java.util.Locale
 
 class HomeParentItemAdapterPreview(
     private val viewModel: HomeViewModel,
@@ -166,6 +168,49 @@ class HomeParentItemAdapterPreview(
                 LoadClickCallback(0, view, position, item)
             )
         }
+
+        private var selectedItem: LoadResponse? = null
+        private var selectedPosition: Int = -1
+        private var resumeList: List<SearchResponse> = emptyList()
+        private var bookmarkList: List<SearchResponse> = emptyList()
+        private var yearFormatLocale: Locale? = null
+        private var yearFormat: NumberFormat? = null
+
+        private fun formatYear(year: Int): String {
+            val locale = Locale.getDefault()
+            val format = yearFormat
+            if (format == null || yearFormatLocale != locale) {
+                val created = NumberFormat.getIntegerInstance(locale)
+                yearFormat = created
+                yearFormatLocale = locale
+                return created.format(year)
+            }
+            return format.format(year)
+        }
+
+        private val resumeTitleView: TextView?
+            get() = when (val currentBinding = binding) {
+                is FragmentHomeHeadBinding -> currentBinding.homeWatchParentItemTitle
+                is FragmentHomeHeadTvBinding -> if (isLayout(EMULATOR)) {
+                    currentBinding.homeWatchParentItemTitle
+                } else {
+                    null
+                }
+
+                else -> null
+            }
+
+        private val bookmarkTitleView: View?
+            get() = when (val currentBinding = binding) {
+                is FragmentHomeHeadBinding -> currentBinding.homeBookmarkParentItemTitle
+                is FragmentHomeHeadTvBinding -> if (isLayout(EMULATOR)) {
+                    currentBinding.homeBookmarkParentItemTitle
+                } else {
+                    null
+                }
+
+                else -> null
+            }
 
         private val resumeAdapter = ResumeItemAdapter(
             nextFocusUp = itemView.nextFocusUpId,
@@ -299,6 +344,8 @@ class HomeParentItemAdapterPreview(
         private val homeNonePadding: View = itemView.findViewById(R.id.home_none_padding)
 
         fun onSelect(item: LoadResponse, position: Int) {
+            selectedItem = item
+            selectedPosition = position
             (binding as? FragmentHomeHeadTvBinding)?.apply {
                 homePreviewDescription.isGone = item.plot.isNullOrBlank()
                 homePreviewDescription.text = item.plot?.html() ?: ""
@@ -323,7 +370,7 @@ class HomeParentItemAdapterPreview(
                 homePreviewScore.isGone = scoreText == null
 
                 item.year?.let { year ->
-                    homePreviewYear.text = NumberFormat.getIntegerInstance().format(year)
+                    homePreviewYear.text = formatYear(year)
                 }
                 homePreviewYear.isGone = item.year == null
 
@@ -362,31 +409,9 @@ class HomeParentItemAdapterPreview(
                     item.tags.isNullOrEmpty()
 
                 homePreviewInfoBtt.isClickable = true
-                homePreviewInfoBtt.setOnClickListener { view ->
-                    viewModel.click(
-                        LoadClickCallback(0, view, position, item)
-                    )
-                }
             }
             (binding as? FragmentHomeHeadBinding)?.apply {
                 //homePreviewImage.setImage(item.posterUrl, item.posterHeaders)
-
-                homePreviewPlay.setOnClickListener { view ->
-                    viewModel.click(
-                        LoadClickCallback(
-                            START_ACTION_RESUME_LATEST,
-                            view,
-                            position,
-                            item
-                        )
-                    )
-                }
-
-                homePreviewInfo.setOnClickListener { view ->
-                    viewModel.click(
-                        LoadClickCallback(0, view, position, item)
-                    )
-                }
 
                 // very ugly code, but I don't care
                 val id = item.getId()
@@ -402,42 +427,6 @@ class HomeParentItemAdapterPreview(
                     null,
                     null
                 )
-
-                homePreviewBookmark.setOnClickListener { fab ->
-                    fab.context.getActivity()?.showBottomDialog(
-                        WatchType.entries
-                            .map { fab.context.getString(it.stringRes) }
-                            .toList(),
-                        DataStoreHelper.getResultWatchState(id).ordinal,
-                        fab.context.getString(R.string.action_add_to_bookmarks),
-                        showApply = false,
-                        {}) {
-                        val newValue = WatchType.entries[it]
-
-                        val owner = fab.context.getActivity() as? ViewModelStoreOwner
-                        val resultViewModel = owner?.let { ViewModelProvider(it)[ResultViewModel2::class.java] }
-                            ?: ResultViewModel2()
-
-                        resultViewModel.updateWatchStatus(
-                            newValue,
-                            fab.context,
-                            item
-                        ) { statusChanged: Boolean ->
-                            if (!statusChanged) return@updateWatchStatus
-
-                            homePreviewBookmark.setCompoundDrawablesWithIntrinsicBounds(
-                                null,
-                                ContextCompat.getDrawable(
-                                    homePreviewBookmark.context,
-                                    newValue.iconRes
-                                ),
-                                null,
-                                null
-                            )
-                            homePreviewBookmark.setText(newValue.buttonLabelRes())
-                        }
-                    }
-                }
             }
         }
 
@@ -671,17 +660,15 @@ class HomeParentItemAdapterPreview(
         }
 
         private fun resetPreviewDetails() {
+            selectedItem = null
+            selectedPosition = -1
             dotsView?.update(0, 0)
             (binding as? FragmentHomeHeadBinding)?.apply {
                 homePreviewTitleHolder.isVisible = false
-                homePreviewPlay.setOnClickListener(null)
-                homePreviewInfo.setOnClickListener(null)
-                homePreviewBookmark.setOnClickListener(null)
             }
             (binding as? FragmentHomeHeadTvBinding)?.apply {
                 homePreviewInfoBtt.isVisible = true
                 homePreviewInfoBtt.isClickable = false
-                homePreviewInfoBtt.setOnClickListener(null)
                 homePreviewText.text = ""
                 homePreviewDescription.text = ""
                 homePreviewDescription.isGone = true
@@ -704,8 +691,10 @@ class HomeParentItemAdapterPreview(
             if (preview is Resource.Success || preview is Resource.Loading) {
                 homeNonePadding.apply {
                     val params = layoutParams
-                    params.height = 0
-                    layoutParams = params
+                    if (params != null && params.height != 0) {
+                        params.height = 0
+                        layoutParams = params
+                    }
                 }
             } else fixPaddingStatusbarView(homeNonePadding)
 
@@ -719,7 +708,7 @@ class HomeParentItemAdapterPreview(
                     homePreviewShimmer?.stopShimmer()
                     homePreviewShimmer?.isGone = true
                     val previewList = preview.value.second
-                    previewAdapter.submitList(previewList)
+                    previewAdapter.submitListIfUnchanged(previewList)
                     previewAdapter.hasMoreItems = preview.value.first
 
                     if (heroStyle == 2 || previewList.isEmpty()) {
@@ -793,7 +782,7 @@ class HomeParentItemAdapterPreview(
                                 homePreviewInfoBtt.layoutParams = params
                             }
                         }
-                        previewAdapter.submitList(listOf())
+                        previewAdapter.submitListIfUnchanged(emptyList())
                         previewViewpager.setCurrentItem(0, false)
                         previewViewpager.isInvisible = true
                         previewViewpagerText.isVisible = true
@@ -807,7 +796,7 @@ class HomeParentItemAdapterPreview(
                 else -> {
                     homePreviewShimmer?.stopShimmer()
                     homePreviewShimmer?.isGone = true
-                    previewAdapter.submitList(listOf())
+                    previewAdapter.submitListIfUnchanged(emptyList())
                     previewViewpager.setCurrentItem(0, false)
                     previewViewpager.isVisible = false
                     previewViewpagerText.isVisible = false
@@ -833,68 +822,18 @@ class HomeParentItemAdapterPreview(
         }
 
         private fun updateResume(resumeWatching: List<SearchResponse>) {
+            resumeList = resumeWatching
             resumeHolder.isVisible = resumeWatching.isNotEmpty()
-            resumeAdapter.submitList(resumeWatching)
+            resumeAdapter.submitListIfUnchanged(resumeWatching)
             updateTvHeaderFocus()
-
-            if (
-                binding is FragmentHomeHeadBinding ||
-                binding is FragmentHomeHeadTvBinding &&
-                isLayout(EMULATOR)
-            ) {
-                val title = (binding as? FragmentHomeHeadBinding)?.homeWatchParentItemTitle
-                    ?: (binding as? FragmentHomeHeadTvBinding)?.homeWatchParentItemTitle
-
-                title?.setOnClickListener {
-                    viewModel.popup(
-                        HomeViewModel.ExpandableHomepageList(
-                            HomePageList(
-                                title.text.toString(),
-                                resumeWatching,
-                                false
-                            ), 1, false
-                        ),
-                        deleteCallback = {
-                            viewModel.deleteResumeWatching()
-                        }
-                    )
-                }
-            }
         }
 
         private fun updateBookmarks(data: Pair<Boolean, List<SearchResponse>>) {
             val (visible, list) = data
+            bookmarkList = list
             bookmarkHolder.isVisible = visible
-            bookmarkAdapter.submitList(list)
+            bookmarkAdapter.submitListIfUnchanged(list)
             updateTvHeaderFocus()
-
-            if (
-                binding is FragmentHomeHeadBinding ||
-                binding is FragmentHomeHeadTvBinding &&
-                isLayout(EMULATOR)
-            ) {
-                val title = (binding as? FragmentHomeHeadBinding)?.homeBookmarkParentItemTitle
-                    ?: (binding as? FragmentHomeHeadTvBinding)?.homeBookmarkParentItemTitle
-
-                title?.setOnClickListener {
-                    val items = toggleList.map { it.first }.filter { it.isChecked }
-                    if (items.isEmpty()) return@setOnClickListener // we don't want to show an empty dialog
-                    val textSum = items
-                        .mapNotNull { it.text }.joinToString()
-
-                    viewModel.popup(
-                        HomeViewModel.ExpandableHomepageList(
-                            HomePageList(
-                                textSum,
-                                list,
-                                false
-                            ), 1, false
-                        ), deleteCallback = {
-                            viewModel.deleteBookmarks(list)
-                        }
-                    )
-                }
-            }
         }
 
         private var isRegistered = false
@@ -924,6 +863,111 @@ class HomeParentItemAdapterPreview(
                         isUpdatingChips = false
                     }
                     toggleListHolder?.isGone = visible.isEmpty()
+                }
+            }
+
+            resumeTitleView?.setOnClickListener { view ->
+                val currentList = resumeList
+                val titleText = (view as? TextView)?.text?.toString()
+                    ?: resumeTitleView?.text?.toString()
+                    ?: ""
+                viewModel.popup(
+                    HomeViewModel.ExpandableHomepageList(
+                        HomePageList(
+                            titleText,
+                            currentList,
+                            false
+                        ), 1, false
+                    ),
+                    deleteCallback = {
+                        viewModel.deleteResumeWatching()
+                    }
+                )
+            }
+
+            bookmarkTitleView?.setOnClickListener {
+                val items = toggleList.map { it.first }.filter { it.isChecked }
+                if (items.isEmpty()) return@setOnClickListener
+                val textSum = items.mapNotNull { it.text }.joinToString()
+                val currentList = bookmarkList
+                viewModel.popup(
+                    HomeViewModel.ExpandableHomepageList(
+                        HomePageList(
+                            textSum,
+                            currentList,
+                            false
+                        ), 1, false
+                    ), deleteCallback = {
+                        viewModel.deleteBookmarks(currentList)
+                    }
+                )
+            }
+
+            (binding as? FragmentHomeHeadTvBinding)?.apply {
+                homePreviewInfoBtt.setOnClickListener { view ->
+                    val item = selectedItem ?: return@setOnClickListener
+                    viewModel.click(
+                        LoadClickCallback(0, view, selectedPosition, item)
+                    )
+                }
+            }
+
+            (binding as? FragmentHomeHeadBinding)?.apply {
+                homePreviewPlay.setOnClickListener { view ->
+                    val item = selectedItem ?: return@setOnClickListener
+                    viewModel.click(
+                        LoadClickCallback(
+                            START_ACTION_RESUME_LATEST,
+                            view,
+                            selectedPosition,
+                            item
+                        )
+                    )
+                }
+
+                homePreviewInfo.setOnClickListener { view ->
+                    val item = selectedItem ?: return@setOnClickListener
+                    viewModel.click(
+                        LoadClickCallback(0, view, selectedPosition, item)
+                    )
+                }
+
+                homePreviewBookmark.setOnClickListener { fab ->
+                    val item = selectedItem ?: return@setOnClickListener
+                    val id = item.getId()
+                    fab.context.getActivity()?.showBottomDialog(
+                        WatchType.entries
+                            .map { fab.context.getString(it.stringRes) }
+                            .toList(),
+                        DataStoreHelper.getResultWatchState(id).ordinal,
+                        fab.context.getString(R.string.action_add_to_bookmarks),
+                        showApply = false,
+                        {}) {
+                        val newValue = WatchType.entries[it]
+
+                        val owner = fab.context.getActivity() as? ViewModelStoreOwner
+                        val resultViewModel = owner?.let { ViewModelProvider(it)[ResultViewModel2::class.java] }
+                            ?: ResultViewModel2()
+
+                        resultViewModel.updateWatchStatus(
+                            newValue,
+                            fab.context,
+                            item
+                        ) { statusChanged: Boolean ->
+                            if (!statusChanged) return@updateWatchStatus
+
+                            homePreviewBookmark.setCompoundDrawablesWithIntrinsicBounds(
+                                null,
+                                ContextCompat.getDrawable(
+                                    homePreviewBookmark.context,
+                                    newValue.iconRes
+                                ),
+                                null,
+                                null
+                            )
+                            homePreviewBookmark.setText(newValue.buttonLabelRes())
+                        }
+                    }
                 }
             }
         }

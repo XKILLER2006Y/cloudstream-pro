@@ -529,9 +529,9 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                             child?.isSelected = isSel
                             if (isLayout(TV)) {
                                 if (isSel) {
-                                    child?.animate()?.withLayer()?.scaleX(1.02f)?.scaleY(1.02f)?.setDuration(100)?.start()
+                                    child?.animate()?.scaleX(1.02f)?.scaleY(1.02f)?.setDuration(100)?.start()
                                 } else {
-                                    child?.animate()?.withLayer()?.scaleX(1.0f)?.scaleY(1.0f)?.setDuration(100)?.start()
+                                    child?.animate()?.scaleX(1.0f)?.scaleY(1.0f)?.setDuration(100)?.start()
                                 }
                             }
                         }

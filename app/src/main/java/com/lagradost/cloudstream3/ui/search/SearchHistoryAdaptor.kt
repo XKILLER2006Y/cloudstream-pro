@@ -3,6 +3,7 @@ package com.lagradost.cloudstream3.ui.search
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isGone
 import androidx.core.widget.TextViewCompat
@@ -39,14 +40,65 @@ const val SEARCH_HISTORY_OPEN = 0
 const val SEARCH_HISTORY_REMOVE = 1
 const val SEARCH_HISTORY_CLEAR = 2
 
+private class SearchHistoryViewHolder(val binding: SearchHistoryItemBinding) :
+    ViewHolderState<Any>(binding) {
+    var boundItem: SearchHistoryItem? = null
+    var boundCallback: ((SearchHistoryCallback) -> Unit)? = null
+    var appliedLightGlass: Boolean = false
+
+    val clickListener = View.OnClickListener {
+        val item = boundItem ?: return@OnClickListener
+        boundCallback?.invoke(SearchHistoryCallback(item, SEARCH_HISTORY_OPEN))
+    }
+
+    val longClickListener = View.OnLongClickListener {
+        val item = boundItem ?: return@OnLongClickListener true
+        boundCallback?.invoke(SearchHistoryCallback(item, SEARCH_HISTORY_REMOVE))
+        true
+    }
+
+    val removeClickListener = View.OnClickListener {
+        val item = boundItem ?: return@OnClickListener
+        boundCallback?.invoke(SearchHistoryCallback(item, SEARCH_HISTORY_REMOVE))
+    }
+
+    val tabFocusListener = View.OnFocusChangeListener { v, hasFocus ->
+        if (hasFocus) {
+            v.animate().scaleX(1.02f).scaleY(1.02f).translationZ(6f).setDuration(120).start()
+        } else {
+            v.animate().scaleX(1.0f).scaleY(1.0f).translationZ(0f).setDuration(120).start()
+        }
+    }
+
+    val removeFocusListener = View.OnFocusChangeListener { v, hasFocus ->
+        if (hasFocus) {
+            v.animate().scaleX(1.15f).scaleY(1.15f).translationZ(8f).setDuration(120).start()
+        } else {
+            v.animate().scaleX(1.0f).scaleY(1.0f).translationZ(0f).setDuration(120).start()
+        }
+    }
+}
+
 class SearchHistoryAdaptor(
     private val clickCallback: (SearchHistoryCallback) -> Unit,
-) : NoStateAdapter<SearchHistoryItem>(diffCallback = BaseDiffCallback(itemSame = { a,b ->
+) : NoStateAdapter<SearchHistoryItem>(diffCallback = BaseDiffCallback(itemSame = { a, b ->
     a.searchedAt == b.searchedAt && a.searchText == b.searchText
 })) {
 
     // Add footer for all layouts
     override val footers = 1
+
+    private val clearClickListener = View.OnClickListener {
+        clickCallback.invoke(SearchHistoryCallback(null, SEARCH_HISTORY_CLEAR))
+    }
+
+    private val footerFocusListener = View.OnFocusChangeListener { v, hasFocus ->
+        if (hasFocus) {
+            v.animate().scaleX(1.03f).scaleY(1.03f).translationZ(6f).setDuration(120).start()
+        } else {
+            v.animate().scaleX(1.0f).scaleY(1.0f).translationZ(0f).setDuration(120).start()
+        }
+    }
 
     override fun submitList(list: Collection<SearchHistoryItem>?, commitCallback: Runnable?) {
         super.submitList(list) {
@@ -58,9 +110,27 @@ class SearchHistoryAdaptor(
     }
 
     override fun onCreateContent(parent: ViewGroup): ViewHolderState<Any> {
-        return ViewHolderState(
-            SearchHistoryItemBinding.inflate(LayoutInflater.from(parent.context), parent, false),
+        val binding = SearchHistoryItemBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
         )
+        val holder = SearchHistoryViewHolder(binding)
+        binding.homeHistoryTab.setOnClickListener(holder.clickListener)
+        binding.homeHistoryTab.setOnLongClickListener(holder.longClickListener)
+        binding.homeHistoryRemove.setOnClickListener(holder.removeClickListener)
+        if (isLayout(TV or EMULATOR)) {
+            binding.homeHistoryTab.setOnFocusChangeListener(holder.tabFocusListener)
+            binding.homeHistoryRemove.setOnFocusChangeListener(holder.removeFocusListener)
+        }
+        return holder
+    }
+
+    override fun onClearView(holder: ViewHolderState<Any>) {
+        (holder as? SearchHistoryViewHolder)?.apply {
+            boundItem = null
+            boundCallback = null
+        }
     }
 
     override fun onBindContent(
@@ -68,51 +138,29 @@ class SearchHistoryAdaptor(
         item: SearchHistoryItem,
         position: Int
     ) {
-        val binding = holder.view as? SearchHistoryItemBinding ?: return
+        val historyHolder = holder as? SearchHistoryViewHolder ?: return
+        historyHolder.boundItem = item
+        historyHolder.boundCallback = clickCallback
+        val binding = historyHolder.binding
         binding.apply {
             homeHistoryTitle.text = item.searchText
             val ctx = homeHistoryTab.context
             if (GlassHelper.isLiquidGlassEnabled(ctx) && GlassHelper.isLightTheme(ctx)) {
-                homeHistoryTab.setBackgroundResource(R.drawable.search_history_item_glass_light)
-                val ink = "#0F1117".toColorInt()
-                val slate = ColorStateList.valueOf("#474E5C".toColorInt())
-                homeHistoryTitle.setTextColor(ink)
-                TextViewCompat.setCompoundDrawableTintList(homeHistoryTitle, slate)
-                homeHistoryRemove.imageTintList = slate
+                if (!historyHolder.appliedLightGlass) {
+                    historyHolder.appliedLightGlass = true
+                    homeHistoryTab.setBackgroundResource(R.drawable.search_history_item_glass_light)
+                    val ink = "#0F1117".toColorInt()
+                    val slate = ColorStateList.valueOf("#474E5C".toColorInt())
+                    homeHistoryTitle.setTextColor(ink)
+                    TextViewCompat.setCompoundDrawableTintList(homeHistoryTitle, slate)
+                    homeHistoryRemove.imageTintList = slate
+                }
             }
 
             if (isLayout(TV or EMULATOR)) {
                 holder.itemView.isFocusable = false
                 homeHistoryTab.isFocusable = true
                 homeHistoryRemove.isFocusable = true
-
-                homeHistoryTab.setOnFocusChangeListener { v, hasFocus ->
-                    if (hasFocus) {
-                        v.animate().withLayer().scaleX(1.02f).scaleY(1.02f).translationZ(6f).setDuration(120).start()
-                    } else {
-                        v.animate().withLayer().scaleX(1.0f).scaleY(1.0f).translationZ(0f).setDuration(120).start()
-                    }
-                }
-
-                homeHistoryRemove.setOnFocusChangeListener { v, hasFocus ->
-                    if (hasFocus) {
-                        v.animate().withLayer().scaleX(1.15f).scaleY(1.15f).translationZ(8f).setDuration(120).start()
-                    } else {
-                        v.animate().withLayer().scaleX(1.0f).scaleY(1.0f).translationZ(0f).setDuration(120).start()
-                    }
-                }
-            }
-
-            homeHistoryTab.setOnLongClickListener {
-                clickCallback.invoke(SearchHistoryCallback(item, SEARCH_HISTORY_REMOVE))
-                true
-            }
-
-            homeHistoryRemove.setOnClickListener {
-                clickCallback.invoke(SearchHistoryCallback(item, SEARCH_HISTORY_REMOVE))
-            }
-            homeHistoryTab.setOnClickListener {
-                clickCallback.invoke(SearchHistoryCallback(item, SEARCH_HISTORY_OPEN))
             }
         }
     }
@@ -136,17 +184,9 @@ class SearchHistoryAdaptor(
             }
             if (isLayout(TV or EMULATOR)) {
                 isFocusable = true
-                setOnFocusChangeListener { v, hasFocus ->
-                    if (hasFocus) {
-                        v.animate().withLayer().scaleX(1.03f).scaleY(1.03f).translationZ(6f).setDuration(120).start()
-                    } else {
-                        v.animate().withLayer().scaleX(1.0f).scaleY(1.0f).translationZ(0f).setDuration(120).start()
-                    }
-                }
+                setOnFocusChangeListener(footerFocusListener)
             }
-            setOnClickListener {
-                clickCallback.invoke(SearchHistoryCallback(null, SEARCH_HISTORY_CLEAR))
-            }
+            setOnClickListener(clearClickListener)
         }
     }
 }

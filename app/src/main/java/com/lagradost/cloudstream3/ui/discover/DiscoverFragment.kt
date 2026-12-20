@@ -48,6 +48,7 @@ class DiscoverFragment : BaseFragment<FragmentDiscoverBinding>(
 
     private val repository = DiscoverRepository()
     private val items = mutableListOf<SearchResponse>()
+    private val knownKeys = HashSet<Any>()
     private var filters = DiscoverFilters.DEFAULT
     private var currentPage = 0
     private var hasNext = false
@@ -180,6 +181,7 @@ class DiscoverFragment : BaseFragment<FragmentDiscoverBinding>(
         loadFailed = false
         hasLoaded = false
         items.clear()
+        knownKeys.clear()
         currentPage = 0
         hasNext = false
         (binding?.discoverResults?.adapter as? SearchAdapter)?.submitList(emptyList())
@@ -209,10 +211,12 @@ class DiscoverFragment : BaseFragment<FragmentDiscoverBinding>(
             try {
                 val page = withContext(Dispatchers.IO) { repository.load(filters, nextPage) }
                 if (binding == null) return@launch
-                if (reset) items.clear()
-                val known = items.mapTo(HashSet()) { it.id ?: it.url }
+                if (reset) {
+                    items.clear()
+                    knownKeys.clear()
+                }
                 page.items.forEach { card ->
-                    if (known.add(card.id ?: card.url)) items += card
+                    if (knownKeys.add(card.id ?: card.url)) items += card
                 }
                 currentPage = nextPage
                 hasNext = page.hasNext
