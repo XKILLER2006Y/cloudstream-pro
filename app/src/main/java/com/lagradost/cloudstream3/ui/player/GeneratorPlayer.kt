@@ -1274,10 +1274,22 @@ class GeneratorPlayer : FullScreenPlayer() {
                 var currentHiddenFooter: View? = null
                 var filteredLinks: List<DisplayLink> = emptyList()
                 var pendingSourceRefreshRunnable: Runnable? = null
+                var sourceRefreshGeneration = 0L
+                var sourceRefreshInProgress = false
+                var triggerSourceRefresh: (() -> Unit)? = null
+
+                binding.sourceRefreshBtt.setOnClickListener {
+                    triggerSourceRefresh?.invoke()
+                }
 
                 fun refreshLinks(qualityProfile: Int) {
                     pendingSourceRefreshRunnable?.let { providerList.removeCallbacks(it) }
                     pendingSourceRefreshRunnable = null
+                    val refreshGeneration = ++sourceRefreshGeneration
+                    sourceRefreshInProgress = false
+                    triggerSourceRefresh = null
+                    binding.sourceRefreshProgress.isVisible = false
+                    binding.sourceRefreshBtt.isVisible = true
                     val currentLinkUsed = currentSelectedLink
                     // Always display current linkFooter
                     val sortedLinks = viewModel.state.sortLinks(qualityProfile)
@@ -1310,24 +1322,73 @@ class GeneratorPlayer : FullScreenPlayer() {
                             providerList.postDelayed(runnable, 120L)
                         }
 
+                        fun probeSourceLink(
+                            extractorLink: ExtractorLink,
+                            forceRefresh: Boolean,
+                            onComplete: (() -> Unit)? = null,
+                        ) {
+                            val apiName = (viewModel.generator as? RepoLinkGenerator)?.page?.apiName
+                                ?: extractorLink.source
+                            com.lagradost.cloudstream3.network.GhostScanner.probeLinkAsync(
+                                extractorLink,
+                                forceRefresh = forceRefresh,
+                            ) { probeResult ->
+                                if (sourceRefreshGeneration != refreshGeneration) return@probeLinkAsync
+                                com.lagradost.cloudstream3.network.GhostScanner.recordStreamProbeSample(
+                                    providerName = apiName,
+                                    streamRttMs = probeResult.rttMs,
+                                    qualityHeight = extractorLink.quality,
+                                    isLive = !probeResult.isDead && probeResult.httpCode in 200..399
+                                )
+                                viewModel.clearSortedLinksCache()
+                                runOnMainThread {
+                                    if (sourceRefreshGeneration != refreshGeneration) {
+                                        return@runOnMainThread
+                                    }
+                                    scheduleSourceItemsUpdate()
+                                    onComplete?.invoke()
+                                }
+                            }
+                        }
+
                         sourcesAdapter.updateItems(filteredLinks.map { it.link })
 
                         // Dispatch background probes for any unprobed links and refresh live
                         filteredLinks.forEach { displayLink ->
                             displayLink.link.first?.let { extractorLink ->
                                 if (com.lagradost.cloudstream3.network.GhostScanner.getProbeResult(extractorLink.url) == null) {
-                                    com.lagradost.cloudstream3.network.GhostScanner.probeLinkAsync(extractorLink) { probeResult ->
-                                        val apiName = (viewModel.generator as? RepoLinkGenerator)?.page?.apiName
-                                            ?: extractorLink.source
-                                        com.lagradost.cloudstream3.network.GhostScanner.recordStreamProbeSample(
-                                            providerName = apiName,
-                                            streamRttMs = probeResult.rttMs,
-                                            qualityHeight = extractorLink.quality,
-                                            isLive = !probeResult.isDead && probeResult.httpCode in 200..399
-                                        )
-                                        viewModel.clearSortedLinksCache()
-                                        runOnMainThread {
-                                            scheduleSourceItemsUpdate()
+                                    probeSourceLink(extractorLink, forceRefresh = false)
+                                }
+                            }
+                        }
+
+                        triggerSourceRefresh = {
+                            if (!sourceRefreshInProgress) {
+                                val targets = filteredLinks
+                                    .mapNotNull { it.link.first }
+                                    .filter { it.url.isNotBlank() }
+                                if (targets.isNotEmpty()) {
+                                    sourceRefreshInProgress = true
+                                    binding.sourceRefreshBtt.isVisible = false
+                                    binding.sourceRefreshProgress.isVisible = true
+
+                                    // Clear the visible latency pills so every row shows its
+                                    // probing state, then re-probe each listed source fresh.
+                                    targets.forEach { extractorLink ->
+                                        com.lagradost.cloudstream3.network.GhostScanner
+                                            .clearProbeResult(extractorLink.url)
+                                    }
+                                    viewModel.clearSortedLinksCache()
+                                    updateSourceItems()
+                                    var remaining = targets.size
+                                    targets.forEach { extractorLink ->
+                                        probeSourceLink(extractorLink, forceRefresh = true) {
+                                            remaining -= 1
+                                            if (remaining <= 0) {
+                                                sourceRefreshInProgress = false
+                                                binding.sourceRefreshProgress.isVisible = false
+                                                binding.sourceRefreshBtt.isVisible = true
+                                            }
                                         }
                                     }
                                 }

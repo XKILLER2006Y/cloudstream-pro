@@ -77,6 +77,13 @@ object CastCodecs {
         return chromecastSupport(ext, mime)
     }
 
+    /**
+     * Combines a live probe result with the link metadata. The sniffed bytes are authoritative
+     * for extensionless/redirected URLs, with the URL/name declaration as fallback.
+     */
+    fun probedSupport(link: ExtractorLink, probe: CastProxyServer.StreamProbeResult): Boolean? =
+        chromecastSupport(probe.extension, probe.mimeType) ?: linkSupport(link)
+
     private val KNOWN_EXTENSIONS = listOf(
         "mkv", "avi", "wmv", "flv", "mpg", "mpeg", "vob", "rmvb", "divx",
         "mp4", "m4v", "mov", "webm", "ts", "m3u8", "mpd",

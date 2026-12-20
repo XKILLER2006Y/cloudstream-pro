@@ -117,6 +117,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.lagradost.cloudstream3.PROVIDER_STATUS_DOWN
 import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.plugins.PluginManager
@@ -441,6 +442,7 @@ object ExtensionsScreen : Screen {
         val derivedRepositoryState = state.derivedRepositoryState
         val activeRepository = state.pluginFilter.repository
         var batchDownloadPending by remember(activeRepository) { mutableStateOf(false) }
+        var ghostScanning by remember { mutableStateOf(false) }
 
         val allDownloadedText = stringResource(R.string.all_extensions_downloaded)
         val batchDownloadStartFormat = stringResource(R.string.batch_download_start_format)
@@ -487,23 +489,40 @@ object ExtensionsScreen : Screen {
         }
 
         if (state.searchPlugins && activeRepository != null) {
-            WhiteIconButton(onClick = {
-                scope.launch(Dispatchers.IO) {
-                    val apis = APIHolder.allProviders.withLock { APIHolder.allProviders.toList() }
-                    withContext(Dispatchers.Main) {
-                        showToast(activity, "⚡ Ghost Scanning provider latency...", Toast.LENGTH_SHORT)
-                    }
-                    GhostScanner.scanAll(apis)
-                    withContext(Dispatchers.Main) {
-                        showToast(activity, "✓ Ghost Scan Complete!", Toast.LENGTH_SHORT)
+            WhiteIconButton(enabled = !ghostScanning, onClick = {
+                if (!ghostScanning) {
+                    ghostScanning = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.Main) {
+                                showToast(activity, "⚡ Ghost Scanning provider latency...", Toast.LENGTH_SHORT)
+                            }
+                            withContext(Dispatchers.IO) {
+                                val apis = APIHolder.allProviders.withLock { APIHolder.allProviders.toList() }
+                                GhostScanner.scanAll(apis)
+                            }
+                            withContext(Dispatchers.Main) {
+                                showToast(activity, "✓ Ghost Scan Complete!", Toast.LENGTH_SHORT)
+                            }
+                        } finally {
+                            ghostScanning = false
+                        }
                     }
                 }
             }) {
-                Icon(
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    painter = painterResource(R.drawable.ic_baseline_speed_24),
-                    contentDescription = stringResource(R.string.ghost_scan_all)
-                )
+                if (ghostScanning) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                } else {
+                    Icon(
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        painter = painterResource(R.drawable.ic_baseline_speed_24),
+                        contentDescription = stringResource(R.string.ghost_scan_all)
+                    )
+                }
             }
         }
 
@@ -1111,6 +1130,23 @@ object ExtensionsScreen : Screen {
             })
     }
 
+    /** Providers registered by an installed extension, used for its latency HUD badge. */
+    fun providersForPlugin(plugin: Plugin): List<MainAPI> {
+        val location = plugin.downloadLocation ?: return emptyList()
+        val providers = APIHolder.allProviders.withLock { APIHolder.allProviders.toList() }
+        val owned = providers.filter { it.sourcePlugin == location }
+        if (owned.isNotEmpty()) return owned
+        val internalName = plugin.info.internalName.trim().lowercase()
+        val displayName = plugin.info.name.trim().lowercase()
+        val normalizedInternal = internalName.replace("provider", "").trim()
+        return providers.filter { api ->
+            val name = api.name.trim().lowercase()
+            name == displayName ||
+                name == internalName ||
+                name.replace("provider", "").trim() == normalizedInternal
+        }
+    }
+
     @Composable
     fun Plugin(
         plugin: Plugin,
@@ -1122,6 +1158,16 @@ object ExtensionsScreen : Screen {
         var extendedDialog by remember { mutableStateOf(false) }
         val isTv = isLayout(TV)
         val isPluginDisabledByAuthor = plugin.info.status == PROVIDER_STATUS_DOWN
+        val healthRevision by GhostScanner.healthRevision.collectAsState()
+        var refreshingProviders by remember(plugin.uuid) { mutableStateOf(false) }
+        val pluginProviders = providersForPlugin(plugin)
+        val providerHealth = remember(pluginProviders, plugin.info.name, healthRevision) {
+            pluginProviders
+                .asSequence()
+                .mapNotNull { GhostScanner.getHealth(it.name) }
+                .firstOrNull()
+                ?: GhostScanner.getHealth(plugin.info.name)
+        }
 
         if (extendedDialog) {
             val dismissFocusRequester = remember { FocusRequester() }
@@ -1346,7 +1392,7 @@ object ExtensionsScreen : Screen {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            val health = GhostScanner.getHealth(plugin.info.name)
+                            val health = providerHealth
                             if (health != null) {
                                 val (dotColor, badgeLabel) = when (health.statusTier) {
                                     ProviderStatusTier.FAST, ProviderStatusTier.MEDIUM ->
@@ -1376,6 +1422,45 @@ object ExtensionsScreen : Screen {
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = dotColor,
+                                        )
+                                    }
+                                }
+                            }
+                            if (pluginProviders.isNotEmpty()) {
+                                if (refreshingProviders) {
+                                    Box(
+                                        modifier = Modifier.size(22.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(13.dp),
+                                            strokeWidth = 2.dp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .clickable {
+                                                refreshingProviders = true
+                                                com.lagradost.cloudstream3.utils.ProviderHealthHelper
+                                                    .probeViewportProviders(
+                                                        apis = pluginProviders,
+                                                        limit = pluginProviders.size.coerceAtLeast(1),
+                                                        forceRefresh = true,
+                                                        onComplete = { refreshingProviders = false },
+                                                    )
+                                            }
+                                            .focusOutline(shape = CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_refresh),
+                                            contentDescription = stringResource(R.string.refresh_provider_latency),
+                                            modifier = Modifier.size(14.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }

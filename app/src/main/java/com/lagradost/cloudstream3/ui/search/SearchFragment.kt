@@ -500,12 +500,17 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         }
 
         ProviderHealthHelper.probeViewportProviders(validAPIs, limit = 18) {
-            val group = this.binding?.providerChipsGroup ?: return@probeViewportProviders
-            for (i in 0 until group.childCount) {
-                val c = group.getChildAt(i) as? Chip ?: continue
-                val name = (c.tag as? String) ?: continue
-                c.text = ProviderHealthHelper.formatProviderLabel(name, detailed = true)
-            }
+            refreshProviderChipLabels()
+        }
+    }
+
+    /** Re-reads live latency labels for Search provider chips without rebuilding the row. */
+    private fun refreshProviderChipLabels() {
+        val group = binding?.providerChipsGroup ?: return
+        for (i in 0 until group.childCount) {
+            val chip = group.getChildAt(i) as? Chip ?: continue
+            val name = (chip.tag as? String) ?: continue
+            chip.text = ProviderHealthHelper.formatProviderLabel(name, detailed = true)
         }
     }
 
@@ -1037,8 +1042,12 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                             apis = targets,
                             limit = targets.size.coerceAtLeast(1),
                             forceRefresh = true,
-                            onUpdate = { refreshVisibleLabels() },
+                            onUpdate = {
+                                refreshVisibleLabels()
+                                refreshProviderChipLabels()
+                            },
                             onComplete = {
+                                refreshProviderChipLabels()
                                 if (dialog.isShowing) {
                                     selectMainpageBinding.providerPingProgress.visibility = View.GONE
                                     selectMainpageBinding.providerPingRefreshBtt.visibility = View.VISIBLE

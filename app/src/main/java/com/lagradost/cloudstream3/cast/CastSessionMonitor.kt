@@ -2,6 +2,7 @@ package com.lagradost.cloudstream3.cast
 
 import android.content.Context
 import android.util.Log
+import com.google.android.gms.cast.MediaInfo
 import com.google.android.gms.cast.MediaMetadata
 import com.google.android.gms.cast.MediaQueueItem
 import com.google.android.gms.cast.MediaStatus
@@ -40,6 +41,7 @@ object CastSessionMonitor {
     private var client: RemoteMediaClient? = null
     private var onPatch: ((CastUiPatch) -> Unit)? = null
     private var onItemChanged: ((MetadataHolder) -> Unit)? = null
+    private var onLoadError: (() -> Boolean)? = null
     private var scope: CoroutineScope? = null
     private var lastItemId: Int? = null
     private var lastSaveMs = 0L
@@ -50,10 +52,12 @@ object CastSessionMonitor {
     @Volatile private var queuedItemId: Int? = null
     private var enqueueJob: Job? = null
     private var tickerJob: Job? = null
+    private var graceRecheckJob: Job? = null
     @Volatile private var failedQueueEpisodeId: Int? = null
     @Volatile private var queueFailures = 0
     @Volatile private var queueAllowedAtMs = 0L
-    private var errorEmitted = false
+    private var lastFailedMediaKey: String? = null
+    private var lastLoadRequestedAtMs = 0L
 
     private val listener = object : RemoteMediaClient.Callback() {
         override fun onStatusUpdated() = dispatchStatus()
@@ -69,6 +73,7 @@ object CastSessionMonitor {
         session: CastSession,
         onPatch: (CastUiPatch) -> Unit,
         onItemChanged: ((MetadataHolder) -> Unit)? = null,
+        onLoadError: (() -> Boolean)? = null,
     ) {
         val remote = session.remoteMediaClient
         if (remote == null) {
@@ -80,6 +85,7 @@ object CastSessionMonitor {
         if (client === remote && scope != null) {
             this.onPatch = onPatch
             this.onItemChanged = onItemChanged
+            this.onLoadError = onLoadError
             return
         }
         stop()
@@ -87,6 +93,7 @@ object CastSessionMonitor {
         client = remote
         this.onPatch = onPatch
         this.onItemChanged = onItemChanged
+        this.onLoadError = onLoadError
         val monitorScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         scope = monitorScope
         lastItemId = null
@@ -97,7 +104,8 @@ object CastSessionMonitor {
         failedQueueEpisodeId = null
         queueFailures = 0
         queueAllowedAtMs = 0L
-        errorEmitted = false
+        lastFailedMediaKey = null
+        lastLoadRequestedAtMs = 0L
         main { remote.registerCallback(listener) }
         // A resumed session may already be playing; ask for one fresh status so the UI is not
         // stranded on an empty patch until the receiver happens to push an update.
@@ -126,11 +134,14 @@ object CastSessionMonitor {
         enqueueJob = null
         tickerJob?.cancel()
         tickerJob = null
+        graceRecheckJob?.cancel()
+        graceRecheckJob = null
         scope?.cancel()
         scope = null
         client = null
         onPatch = null
         onItemChanged = null
+        onLoadError = null
         appContext = null
         lastItemId = null
         queuedEpisodeId = null
@@ -138,7 +149,8 @@ object CastSessionMonitor {
         failedQueueEpisodeId = null
         queueFailures = 0
         queueAllowedAtMs = 0L
-        errorEmitted = false
+        lastFailedMediaKey = null
+        lastLoadRequestedAtMs = 0L
         lastSavedPositionMs = -1L
     }
 
@@ -152,14 +164,27 @@ object CastSessionMonitor {
 
     /** Forces the next status update to be treated as a new error window. */
     fun resetErrorState() {
-        errorEmitted = false
+        lastFailedMediaKey = null
+        graceRecheckJob?.cancel()
+        graceRecheckJob = null
     }
 
     /**
      * The current media is being replaced by a new load. A Cast LOAD discards the receiver
      * queue, so any tracked next-episode item (and its failure backoff) no longer applies.
+     *
+     * When the new [mediaInfo] is the exact media that just failed, its failed key is cleared so
+     * a deliberate retry can report failure again. When the media differs (mirror/proxy failover),
+     * the old key stays so stale IDLE_ERROR statuses from the previous media keep being ignored.
      */
-    fun onNewCastLoad() {
+    fun onNewCastLoad(mediaInfo: MediaInfo? = null) {
+        val nextKey = mediaKeyFromInfo(mediaInfo)
+        if (nextKey != null && nextKey == lastFailedMediaKey) {
+            lastFailedMediaKey = null
+        }
+        lastLoadRequestedAtMs = System.currentTimeMillis()
+        graceRecheckJob?.cancel()
+        graceRecheckJob = null
         lastItemId = null
         queuedEpisodeId = null
         queuedItemId = null
@@ -168,6 +193,28 @@ object CastSessionMonitor {
         queueAllowedAtMs = 0L
         enqueueJob?.cancel()
         enqueueJob = null
+    }
+
+    private fun mediaKeyFromInfo(mediaInfo: MediaInfo?): String? = mediaInfo?.let { info ->
+        buildString {
+            append(info.contentId.orEmpty())
+            append('|')
+            append(info.metadata?.getString(MediaMetadata.KEY_SUBTITLE).orEmpty())
+        }.takeIf { it != "|" }
+    }
+
+    private fun scheduleGraceRecheck() {
+        if (graceRecheckJob?.isActive == true) return
+        val monitorScope = scope ?: return
+        val delayMs = CastReceiverErrorPolicy.recheckDelayMs(
+            nowMs = System.currentTimeMillis(),
+            loadRequestedAtMs = lastLoadRequestedAtMs,
+        )
+        graceRecheckJob = monitorScope.launch(Dispatchers.Main) {
+            delay(delayMs)
+            graceRecheckJob = null
+            if (client != null) dispatchStatus()
+        }
     }
 
     private fun dispatchStatus() {
@@ -218,14 +265,31 @@ object CastSessionMonitor {
             episodeId = currentEpisode?.id,
         )
 
-        if (base.errorMessage != null) {
-            if (!errorEmitted) {
-                errorEmitted = true
+        val mediaKey = mediaKeyFromInfo(remote.mediaInfo) ?: "item:${status.currentItemId}"
+
+        val errorAction = CastReceiverErrorPolicy.action(
+            isError = base.errorMessage != null,
+            mediaKey = mediaKey,
+            lastFailedMediaKey = lastFailedMediaKey,
+            nowMs = System.currentTimeMillis(),
+            loadRequestedAtMs = lastLoadRequestedAtMs,
+        )
+        when (errorAction) {
+            CastReceiverErrorAction.NONE -> {
+                lastFailedMediaKey = null
+                graceRecheckJob?.cancel()
+                graceRecheckJob = null
                 onPatch?.invoke(patch)
             }
-        } else {
-            errorEmitted = false
-            onPatch?.invoke(patch)
+            CastReceiverErrorAction.IGNORE_GRACE -> scheduleGraceRecheck()
+            CastReceiverErrorAction.IGNORE_DUPLICATE -> Unit
+            CastReceiverErrorAction.HANDLE -> {
+                graceRecheckJob?.cancel()
+                graceRecheckJob = null
+                lastFailedMediaKey = mediaKey
+                val handled = onLoadError?.invoke() == true
+                if (!handled) onPatch?.invoke(patch)
+            }
         }
 
         saveProgress(remote, force = false)

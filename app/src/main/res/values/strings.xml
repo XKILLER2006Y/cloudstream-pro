@@ -826,6 +826,8 @@
     <string name="player_exit_confirmation_desc">Require pressing Back twice within 2 seconds to leave playback</string>
     <string name="player_exit_press_again_toast">Press back again to exit player</string>
 <string name="ghost_scan_all">Scan Provider Latency &amp; Health</string>
+<string name="refresh_source_latency">Refresh source latency</string>
+<string name="refresh_provider_latency">Refresh provider latency</string>
     <string name="clipboard_too_large">Too much text. Unable to save to clipboard.</string>
     <string name="clipboard_permission_error">Error accessing Clipboard, Please try again.</string>
     <string name="clipboard_unknown_error">Error copying, Please copy logcat and contact app support.</string>
