@@ -57,11 +57,70 @@ data class SearchResultItem<T>(
     val navigation: T,
 )
 
+/**
+ * Filters a prebuilt settings search index. Kept free of Compose state so callers can cache the
+ * expensive [SettingsData] construction and only re-filter on each query.
+ */
+fun <T> filterSettingsSearch(
+    items: List<SettingsData<T>>,
+    searchKey: String,
+    isLtr: Boolean,
+    limit: Int = 10,
+): List<SearchResultItem<T>> {
+    if (searchKey.isEmpty()) return emptyList()
+    return items.asSequence()
+        .flatMap { settingsData ->
+            settingsData.contents.asSequence()
+                // Only search from enabled prefs and one with valid title
+                .filter { it.enabled && it.title.isNotBlank() }
+                // Flatten items contained inside *enabled* PreferenceGroup
+                .flatMap { p ->
+                    when (p) {
+                        is Preference.PreferenceGroup -> {
+                            if (p.enabled) {
+                                p.preferenceItems.asSequence()
+                                    .filter { it.enabled && it.title.isNotBlank() }
+                                    .map { p.title to it }
+                            } else {
+                                emptySequence()
+                            }
+                        }
+
+                        is Preference.PreferenceItem<*, *> -> sequenceOf(null to p)
+                    }
+                }
+                // Don't show info preference
+                .filterNot { it.second is Preference.PreferenceItem.InfoPreference }
+                // Filter by search query
+                .filter { (_, p) ->
+                    val inTitle = p.title.contains(searchKey, true)
+                    val inSummary =
+                        p.subtitle?.replace("%s", "")?.trim()?.contains(searchKey, true) ?: false
+                    inTitle || inSummary
+                }
+                // Map result data
+                .map { (categoryTitle, p) ->
+                    SearchResultItem(
+                        navigation = settingsData.navigation,
+                        title = p.title,
+                        breadcrumbs = getLocalizedBreadcrumb(
+                            path = settingsData.title,
+                            node = categoryTitle,
+                            isLtr = isLtr,
+                        ),
+                        highlightKey = p.title,
+                    )
+                }
+        }
+        .take(limit) // Just take top results for quicker result
+        .toList()
+}
+
 @Composable
 fun <T> SettingSearchResults(
     searchKey: String,
     onItemClick: (SearchResultItem<T>) -> Unit,
-    deferredItems: @Composable () -> ImmutableList<SettingsData<T>>,
+    items: ImmutableList<SettingsData<T>>,
     nestedScrollConnection: NestedScrollConnection,
     empty: @Composable () -> Unit
 ) {
@@ -72,63 +131,12 @@ fun <T> SettingSearchResults(
         mutableStateOf(null)
     }
 
-    var hasLoadedItems by remember { mutableStateOf(false) }
-    var items by remember { mutableStateOf<ImmutableList<SettingsData<T>>>(persistentListOf()) }
-    if (!hasLoadedItems && searchKey.isNotEmpty()) {
-        items = deferredItems()
-        hasLoadedItems = true
-    }
-
     LaunchedEffect(searchKey, items) {
         if (searchKey.isEmpty()) {
             result = null
             return@LaunchedEffect
         }
-        result = items.asSequence()
-            .flatMap { settingsData ->
-                settingsData.contents.asSequence()
-                    // Only search from enabled prefs and one with valid title
-                    .filter { it.enabled && it.title.isNotBlank() }
-                    // Flatten items contained inside *enabled* PreferenceGroup
-                    .flatMap { p ->
-                        when (p) {
-                            is Preference.PreferenceGroup -> {
-                                if (p.enabled) {
-                                    p.preferenceItems.asSequence()
-                                        .filter { it.enabled && it.title.isNotBlank() }
-                                        .map { p.title to it }
-                                } else {
-                                    emptySequence()
-                                }
-                            }
-
-                            is Preference.PreferenceItem<*, *> -> sequenceOf(null to p)
-                        }
-                    }
-                    // Don't show info preference
-                    .filterNot { it.second is Preference.PreferenceItem.InfoPreference }
-                    // Filter by search query
-                    .filter { (_, p) ->
-                        val inTitle = p.title.contains(searchKey, true)
-                        val inSummary = p.subtitle?.replace("%s", "")?.trim()?.contains(searchKey, true) ?: false
-                        inTitle || inSummary
-                    }
-                    // Map result data
-                    .map { (categoryTitle, p) ->
-                        SearchResultItem(
-                            navigation = settingsData.navigation,
-                            title = p.title,
-                            breadcrumbs = getLocalizedBreadcrumb(
-                                path = settingsData.title,
-                                node = categoryTitle,
-                                isLtr = isLtr,
-                            ),
-                            highlightKey = p.title,
-                        )
-                    }
-            }
-            .take(10) // Just take top 10 result for quicker result
-            .toPersistentList()
+        result = filterSettingsSearch(items, searchKey, isLtr).toPersistentList()
     }
 
     Crossfade(

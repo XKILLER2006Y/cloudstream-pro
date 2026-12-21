@@ -22,9 +22,15 @@ expect fun rememberAppSettings(): AppSettings
  * initalizer
  * */
 class AppSettings internal constructor(
-    preferences: PreferenceStore,
+    private val preferences: PreferenceStore,
     // Todo add database key-value interface here, possibly using the same PreferenceStore interface
 ) {
+    /**
+     * Cheap revision signal for caches that depend on settings. It changes whenever any stored
+     * preference value changes.
+     */
+    fun settingsRevision(): Int = preferences.getAll().hashCode()
+
     val general = GeneralPreferences(preferences)
     val player = PlayerPreferences(preferences)
     val provider = ProviderPreferences(preferences)

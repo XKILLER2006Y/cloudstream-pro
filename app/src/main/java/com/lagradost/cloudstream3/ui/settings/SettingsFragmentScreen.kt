@@ -40,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -111,6 +110,7 @@ import com.mihon.presentation.settings.SearchableSettings
 import com.mihon.presentation.settings.SettingSearchResults
 import com.mihon.presentation.settings.SettingsData
 import com.mihon.presentation.settings.widget.TextPreferenceWidget
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -224,6 +224,32 @@ object SettingsFragmentScreen : Screen {
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     override fun Content() {
         val textFieldState = rememberTextFieldState()
+        val searchKey = textFieldState.text.toString()
+        val settingsRevision = rememberAppSettings().settingsRevision()
+        val screenTitles = screens.map { stringResource(it.title) }
+        val searchIndexCache = remember { SettingsSearchIndexCache<Int>() }
+        // The searchable index is expensive to build (it constructs every preference and collects
+        // their flows), so build it at most once per settings revision and only while searching.
+        val searchItems: ImmutableList<SettingsData<Int>> =
+            if (searchKey.isEmpty()) {
+                persistentListOf()
+            } else {
+                if (searchIndexCache.needsRebuild(settingsRevision)) {
+                    searchIndexCache.update(
+                        settingsRevision,
+                        screens.mapIndexedNotNull { index, item ->
+                            val contents =
+                                item.screen?.getPreferences() ?: return@mapIndexedNotNull null
+                            SettingsData(
+                                title = screenTitles[index],
+                                navigation = item.navigation,
+                                contents = contents,
+                            )
+                        }.toPersistentList()
+                    )
+                }
+                searchIndexCache.current()
+            }
 
         val outerListState = rememberScrollState()
 
@@ -318,8 +344,8 @@ object SettingsFragmentScreen : Screen {
 
                 SettingSearchResults(
                     nestedScrollConnection = parentFirstScrollConnection,
-                    searchKey = textFieldState.text.toString(),
-                    deferredItems = ::generateSearchItems,
+                    searchKey = searchKey,
+                    items = searchItems,
                     onItemClick = { item ->
                         SearchableSettings.highlightKey = item.highlightKey
                         activity?.navigate(item.navigation)
@@ -423,18 +449,6 @@ object SettingsFragmentScreen : Screen {
         }
         }
     }
-
-    @Composable
-    @NonRestartableComposable
-    fun generateSearchItems() =
-        screens.mapNotNull { item ->
-            val contents = item.screen?.getPreferences() ?: return@mapNotNull null
-            SettingsData(
-                title = stringResource(item.title),
-                navigation = item.navigation,
-                contents = contents
-            )
-        }.toPersistentList()
 
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
     @Composable
