@@ -16,23 +16,22 @@ import androidx.preference.PreferenceManager
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.BuildConfig
 import com.lagradost.cloudstream3.CommonActivity.showToast
-import com.lagradost.cloudstream3.MainActivity.Companion.deleteFileOnExit
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.cloudstream3.services.PackageInstallerService
+import com.lagradost.cloudstream3.ui.settings.ApkUpdater
 import com.lagradost.cloudstream3.utils.AppContextUtils.setDefaultFocus
 import com.lagradost.cloudstream3.utils.AppUtils.tryParseJson
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
 import com.lagradost.cloudstream3.utils.GitInfo.currentCommitHash
+import com.lagradost.cloudstream4.viewmodels.DigestPair
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import okio.buffer
-import okio.sink
 import java.io.BufferedReader
 import java.io.File
 import java.io.IOException
@@ -70,6 +69,7 @@ object InAppUpdater {
         @JsonProperty("size") @SerialName("size") val size: Int, // Size in bytes
         @JsonProperty("browser_download_url") @SerialName("browser_download_url") val browserDownloadUrl: String,
         @JsonProperty("content_type") @SerialName("content_type") val contentType: String, // application/vnd.android.package-archive
+        @JsonProperty("digest") @SerialName("digest") val digest: String? = null, // sha256:..., may be null
     )
 
     @Serializable
@@ -101,6 +101,7 @@ object InAppUpdater {
         @JsonProperty("updateVersion") @SerialName("updateVersion") val updateVersion: String?,
         @JsonProperty("changelog") @SerialName("changelog") val changelog: String?,
         @JsonProperty("updateNodeId") @SerialName("updateNodeId") val updateNodeId: String?,
+        @JsonProperty("updateDigest") @SerialName("updateDigest") val updateDigest: String? = null,
     )
 
     private suspend fun Activity.getAppUpdate(installPrerelease: Boolean): Update {
@@ -179,7 +180,8 @@ object InAppUpdater {
             foundAsset.browserDownloadUrl,
             foundVersion.groupValues.getOrNull(2) ?: "",
             found.body,
-            found.nodeId
+            found.nodeId,
+            foundAsset.digest,
         )
     }
 
@@ -223,7 +225,8 @@ object InAppUpdater {
             foundAsset.browserDownloadUrl,
             updateCommitHash,
             found.body,
-            found.nodeId
+            found.nodeId,
+            foundAsset.digest,
         )
     }
 
@@ -231,43 +234,52 @@ object InAppUpdater {
 
     private suspend fun Activity.downloadUpdate(
         url: String,
-        expectedPackageName: String = packageName
+        expectedPackageName: String = packageName,
+        digestHex: String,
     ): Boolean {
         var downloadedFile: File? = null
         try {
-            Log.d(LOG_TAG, "Downloading update: $url")
+            val secureUrl = UpdateVerification.requireHttps(url)
+            val expectedDigest = UpdateVerification.parseSha256Hex(digestHex)
+            Log.d(LOG_TAG, "Downloading update: $secureUrl")
             val appUpdateName = "CloudStream"
             val appUpdateSuffix = "apk"
 
             // Delete all old updates
-            this.cacheDir.listFiles()?.filter {
-                it.name.startsWith(appUpdateName) && it.extension == appUpdateSuffix
-            }?.forEach { deleteFileOnExit(it) }
+            AppFileLocations.updatesDir(this).listFiles()?.forEach { stale ->
+                stale.delete()
+            }
 
-            val targetFile = File.createTempFile(appUpdateName, ".$appUpdateSuffix", this.cacheDir)
+            val targetFile = File.createTempFile(
+                appUpdateName,
+                ".$appUpdateSuffix",
+                AppFileLocations.updatesDir(this)
+            )
             downloadedFile = targetFile
 
             updateLock.withLock {
-                val response = app.get(url)
+                val response = app.get(secureUrl)
+                if (!response.isSuccessful) {
+                    response.okhttpResponse.close()
+                    targetFile.delete()
+                    Log.e(LOG_TAG, "Download update failed with HTTP ${response.code}")
+                    return false
+                }
                 response.body.use { body ->
-                    if (!response.isSuccessful) {
-                        targetFile.delete()
-                        Log.e(LOG_TAG, "Download update failed with HTTP ${response.code}")
-                        return false
-                    }
-                    body.source().use { source ->
-                        targetFile.sink().buffer().use { sink ->
-                            sink.writeAll(source)
-                        }
+                    targetFile.outputStream().use { outputStream ->
+                        ApkUpdater.transfer(
+                            writeStream = outputStream,
+                            readStream = body.byteStream(),
+                            length = response.size ?: body.contentLength(),
+                            downloadProgress = { _, _ -> },
+                            digest = DigestPair("sha256", expectedDigest),
+                        )
                     }
                 }
 
-                val archiveInfo = packageManager.getPackageArchiveInfo(targetFile.absolutePath, 0)
-                if (archiveInfo == null || archiveInfo.packageName != expectedPackageName) {
-                    targetFile.delete()
-                    Log.e(LOG_TAG, "Downloaded update verification failed: package mismatch or invalid APK (${archiveInfo?.packageName} vs $expectedPackageName)")
-                    return false
-                }
+                // Digest is verified by transfer; package name and signer are
+                // checked before the APK is handed to the system installer.
+                ApkVerification.requireValidUpdate(this, targetFile, expectedPackageName)
 
                 openApk(this, Uri.fromFile(targetFile))
             }
@@ -342,6 +354,13 @@ object InAppUpdater {
         if (!update.shouldUpdate || update.updateURL == null) {
             return false
         }
+        val updateDigest = update.updateDigest?.takeIf { it.isNotBlank() }
+        if (updateDigest == null) {
+            // Fail closed: without a digest an updater cannot distinguish the
+            // signed release from a tampered download.
+            Log.e(LOG_TAG, "Refusing update without a verification digest")
+            return false
+        }
 
         // Check if update should be skipped
         val updateNodeId = settingsManager.getString(
@@ -413,7 +432,10 @@ object InAppUpdater {
                             // New method
                             0 -> {
                                 val intent = PackageInstallerService.Companion.getIntent(
-                                    this@runAutoUpdate, update.updateURL
+                                    this@runAutoUpdate,
+                                    update.updateURL,
+                                    updateDigest,
+                                    expectedPackageName,
                                 )
                                 try {
                                     ContextCompat.startForegroundService(
@@ -422,7 +444,12 @@ object InAppUpdater {
                                 } catch (e: Exception) {
                                     logError(e)
                                     ioSafe {
-                                        if (!downloadUpdate(update.updateURL, expectedPackageName)) {
+                                        if (!downloadUpdate(
+                                                update.updateURL,
+                                                expectedPackageName,
+                                                updateDigest,
+                                            )
+                                        ) {
                                             runOnUiThread {
                                                 showToast(
                                                     R.string.download_failed, Toast.LENGTH_LONG
@@ -435,7 +462,12 @@ object InAppUpdater {
                             // Legacy
                             1 -> {
                                 ioSafe {
-                                    if (!downloadUpdate(update.updateURL, expectedPackageName)) {
+                                    if (!downloadUpdate(
+                                            update.updateURL,
+                                            expectedPackageName,
+                                            updateDigest,
+                                        )
+                                    ) {
                                         runOnUiThread {
                                             showToast(
                                                 R.string.download_failed, Toast.LENGTH_LONG

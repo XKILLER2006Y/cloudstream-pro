@@ -206,7 +206,18 @@ object PluginManager {
     private val CLOUD_STREAM_FOLDER =
         Environment.getExternalStorageDirectory().absolutePath + "/Cloudstream3/"
 
-    private val LOCAL_PLUGINS_PATH = CLOUD_STREAM_FOLDER + "plugins"
+    /** App-specific external storage; no MANAGE_EXTERNAL_STORAGE permission is needed. */
+    private fun localPluginsDirectory(context: Context): File =
+        File(context.getExternalFilesDir(null), "plugins")
+
+    /**
+     * Legacy public folder used by older builds and adb deploys. It is read as
+     * a migration source only; the app no longer requires all-files access.
+     */
+    private fun legacyLocalPluginsDirectory(): File =
+        File(CLOUD_STREAM_FOLDER, "plugins")
+
+    private const val MIRRORED_LOCAL_PLUGINS_KEY = "MIRRORED_LOCAL_PLUGINS"
 
     var currentlyLoading: String? = null
 
@@ -227,13 +238,19 @@ object PluginManager {
     var loadedOnlinePlugins = false
         private set
 
-    private suspend fun maybeLoadPlugin(context: Context, file: File) {
+    private suspend fun maybeLoadPlugin(context: Context, file: File, sourceFile: File? = null) {
         val name = file.name
         if (file.extension == "zip" || file.extension == "cs3") {
             loadPlugin(
                 context,
                 file,
-                PluginData(name, null, false, file.absolutePath, PLUGIN_VERSION_NOT_SET)
+                PluginData(
+                    name,
+                    sourceFile?.absolutePath,
+                    false,
+                    file.absolutePath,
+                    PLUGIN_VERSION_NOT_SET
+                )
             )
         } else {
             Log.i(TAG, "Skipping invalid plugin file: $file")
@@ -524,51 +541,61 @@ object PluginManager {
     suspend fun ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllLocalPlugins(context: Context, forceReload: Boolean) {
         assertNonRecursiveCallstack()
 
-        val dir = File(LOCAL_PLUGINS_PATH)
+        // App-specific external storage is the primary location. The public
+        // Cloudstream3/plugins folder is only a migration source now, so the
+        // app no longer needs MANAGE_EXTERNAL_STORAGE.
+        val pluginDirectory = localPluginsDirectory(context).apply { mkdirs() }
+        val legacyDirectory = legacyLocalPluginsDirectory()
+        // Unreadable (for example scoped storage) is kept distinct from absent:
+        // an unreadable directory must never prune previously mirrored plugins.
+        val legacyListing = when (
+            val listing = LocalPluginSync.readLegacyDirectory(
+                legacyDirectory,
+                legacyPublicStorageRestricted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
+            )
+        ) {
+            is LocalPluginSync.LegacyListing.Readable -> LocalPluginSync.LegacyListing.Readable(
+                listing.files.filter { it.isFile && (it.extension == "zip" || it.extension == "cs3") }
+            )
+            else -> listing
+        }
+        val legacyFiles = (legacyListing as? LocalPluginSync.LegacyListing.Readable)?.files.orEmpty()
 
-        if (!dir.exists()) {
-            val res = dir.mkdirs()
-            if (!res) {
-                Log.w(TAG, "Failed to create local directories: $LOCAL_PLUGINS_PATH")
+        val previouslyMirrored = getKey<Array<String>>(MIRRORED_LOCAL_PLUGINS_KEY)
+            ?.toSet()
+            .orEmpty()
+        val plan = LocalPluginSync.plan(pluginDirectory, legacyListing, previouslyMirrored)
+
+        plan.copies.forEach { (source, destination) ->
+            try {
+                source.copyTo(destination, overwrite = true)
+                destination.setLastModified(source.lastModified())
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to sync local plugin ${source.name}", t)
             }
         }
-
-        val sortedPlugins = if (dir.exists()) dir.listFiles() else null
-        // Always sort plugins alphabetically for reproducible results
-
-        Log.d(TAG, "Files in '${LOCAL_PLUGINS_PATH}' folder: ${sortedPlugins?.size}")
-
-        // Use app-specific external files directory and copy the file there.
-        // We have to do this because on Android 14+, it otherwise gives SecurityException
-        // due to dex files and setReadOnly seems to have no effect unless it it here.
-        val pluginDirectory = File(context.getExternalFilesDir(null), "plugins")
-        if (!pluginDirectory.exists()) {
-            pluginDirectory.mkdirs() // Ensure the plugins directory exists
+        plan.prunes.forEach { stale ->
+            if (stale.delete()) {
+                Log.i(TAG, "Pruned stale local plugin copy: ${stale.name}")
+            }
         }
+        setKey(MIRRORED_LOCAL_PLUGINS_KEY, plan.mirroredNames.toTypedArray())
+
+        // Always sort plugins alphabetically for reproducible results
+        val sortedPlugins = pluginDirectory.listFiles()
+            ?.filter { it.isFile && (it.extension == "zip" || it.extension == "cs3") }
+            .orEmpty()
+        Log.d(TAG, "Files in '${pluginDirectory.absolutePath}' folder: ${sortedPlugins.size}")
 
         // Make sure all local plugins are fully refreshed.
         removeKey(PLUGINS_KEY_LOCAL)
 
-        val allCandidateFiles: List<File> = (dir.listFiles()?.toList().orEmpty() + pluginDirectory.listFiles()?.toList().orEmpty()).distinctBy { it.name }
-        Log.d(TAG, "Local plugin candidates count: ${allCandidateFiles.size}")
-
-        allCandidateFiles.sortedBy { it.name }.amap { file ->
+        val legacyByName = legacyFiles.associateBy { it.name }
+        sortedPlugins.sortedBy { it.name }.amap { file ->
             try {
-                val destinationFile = if (file.parentFile?.absolutePath == pluginDirectory.absolutePath) {
-                    file
-                } else {
-                    val dest = File(pluginDirectory, file.name)
-                    if (!dest.exists() || dest.length() != file.length()) {
-                        if (dest.exists()) {
-                            dest.setWritable(true)
-                        }
-                        file.copyTo(dest, overwrite = true)
-                    }
-                    dest
-                }
-
-                // Load the plugin after it has been prepared
-                maybeLoadPlugin(context, destinationFile)
+                // The source is tracked so deleting the loaded copy can also
+                // remove the user's file and not resurrect it on restart.
+                maybeLoadPlugin(context, file, legacyByName[file.name])
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (t: Throwable) {
@@ -594,14 +621,16 @@ object PluginManager {
      * @return true if safe mode file is present
      **/
     fun checkSafeModeFile(): Boolean {
-        return safe {
-            val folder = File(CLOUD_STREAM_FOLDER)
-            if (!folder.exists()) return@safe false
-            val files = folder.listFiles { _, name ->
-                name.equals("safe", ignoreCase = true)
-            }
-            files?.any()
-        } ?: false
+        val appContext = safe { com.lagradost.cloudstream3.CloudStreamApp.context }
+        val appExternalFolder = safe { appContext?.getExternalFilesDir(null) }
+        val appInternalFolder = safe { appContext?.filesDir }
+        return SafeModeDetection.hasSafeFile(
+            SafeModeDetection.candidateDirectories(
+                publicFolder = File(CLOUD_STREAM_FOLDER),
+                appExternalFolder = appExternalFolder,
+                appInternalFolder = appInternalFolder,
+            )
+        )
     }
 
     /**
@@ -889,28 +918,50 @@ object PluginManager {
 
     private val isProvisioningEssentialPlugins = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    /** Reads the explicit opt-in. Missing/false is the default and performs no work. */
+    fun isEssentialPluginProvisioningEnabled(): Boolean =
+        EssentialPluginPolicy.isOptedIn(
+            getKey<Boolean>(EssentialPluginPolicy.OPT_IN_KEY)
+        )
+
     /**
-     * Ensures top-tier verified providers (SuperStream, 4K HDHub, UHDmovies, Ultima, ShowBox, MovieBox, etc.)
-     * are auto-provisioned in the background so users never suffer from lack of high-quality streaming providers.
+     * Startup entry point. Automatic provisioning is disabled unless the user
+     * explicitly opted in; see [EssentialPluginPolicy] for the product decision.
+     */
+    suspend fun ensureEssentialPluginsIfEnabled(context: Context) {
+        if (!isEssentialPluginProvisioningEnabled()) return
+        ensureEssentialPlugins(context)
+    }
+
+    private fun recordDeletedEssentialPlugins(names: Collection<String>) {
+        val targets = names.filter { EssentialPluginPolicy.isEssential(it) }
+        if (targets.isEmpty()) return
+        val deleted = getKey<Array<String>>(EssentialPluginPolicy.DELETED_PLUGINS_KEY)
+            ?.toMutableSet()
+            ?: mutableSetOf()
+        deleted.addAll(targets)
+        setKey(EssentialPluginPolicy.DELETED_PLUGINS_KEY, deleted.toTypedArray())
+    }
+
+    /**
+     * Ensures the hard-coded convenience providers are installed, but only
+     * after an explicit opt-in. Deleted targets stay deleted.
      */
     suspend fun ensureEssentialPlugins(context: Context) = withContext(Dispatchers.IO) {
+        if (!isEssentialPluginProvisioningEnabled()) return@withContext
         if (!isProvisioningEssentialPlugins.compareAndSet(false, true)) return@withContext
         try {
-            val installedPlugins = (getPluginsOnline() + getPluginsLocal()).map { it.internalName }.toSet()
-            val essentialTargets = listOf(
-                "SuperStream",
-                "FourKHDHub",
-                "UHDmoviesProvider",
-                "Ultima",
-                "ShowBox",
-                "MovieBoxProvider",
-                "AllWish",
-                "AllMovieLandProvider",
-                "AniKoto",
-                "YTS"
+            val installedPlugins = (getPluginsOnline() + getPluginsLocal())
+                .map { it.internalName }
+                .toSet()
+            val deletedPlugins = getKey<Array<String>>(
+                EssentialPluginPolicy.DELETED_PLUGINS_KEY
+            )?.toSet().orEmpty()
+            val missing = EssentialPluginPolicy.selectMissing(
+                installed = installedPlugins,
+                deleted = deletedPlugins,
+                optedIn = true,
             )
-
-            val missing = essentialTargets.filter { !installedPlugins.contains(it) }
             if (missing.isEmpty()) return@withContext
 
             Log.i(TAG, "Ensuring essential plugins: missing=$missing")
@@ -949,18 +1000,40 @@ object PluginManager {
         val list =
             (getPluginsLocal() + getPluginsOnline()).filter { it.filePath == file.absolutePath }
 
-        var registeredPlugin = false
         return try {
-            if (File(file.absolutePath).delete()) {
-                unloadPlugin(file.absolutePath)
-                list.forEach { deletePluginData(it) }
-                return true
+            val localSource = list
+                .asSequence()
+                .filter { !it.isOnline }
+                .mapNotNull { it.url }
+                .map(::File)
+                .firstOrNull { it.absolutePath != file.absolutePath }
+            if (!LocalPluginSync.deleteBoth(file, localSource)) {
+                return false
             }
-            false
+
+            unloadPlugin(file.absolutePath)
+            list.forEach { deletePluginData(it) }
+            recordDeletedEssentialPlugins(list.map { it.internalName })
+            removeMirroredLocalName(file.name)
+            // The dynamic loader keeps a read-only copy in internal storage;
+            // remove it as well so a deleted plugin cannot linger on disk.
+            safe {
+                com.lagradost.cloudstream3.CloudStreamApp.context?.let { appContext ->
+                    File(appContext.noBackupFilesDir, "secure_plugins/${file.name}").delete()
+                }
+            }
+            true
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             false
+        }
+    }
+
+    private fun removeMirroredLocalName(name: String) {
+        val mirrored = getKey<Array<String>>(MIRRORED_LOCAL_PLUGINS_KEY)?.toSet().orEmpty()
+        if (mirrored.contains(name)) {
+            setKey(MIRRORED_LOCAL_PLUGINS_KEY, (mirrored - name).toTypedArray())
         }
     }
 

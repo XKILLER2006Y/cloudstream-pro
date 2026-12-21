@@ -1492,7 +1492,8 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 }
 
                 ioSafe {
-                    PluginManager.ensureEssentialPlugins(this@MainActivity)
+                    // DS-02: startup provisioning is opt-in; the default path installs nothing.
+                    PluginManager.ensureEssentialPluginsIfEnabled(this@MainActivity)
                 }
 
 // Add your channel creation here

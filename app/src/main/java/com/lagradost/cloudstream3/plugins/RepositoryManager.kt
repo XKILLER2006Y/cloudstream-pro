@@ -257,8 +257,11 @@ object RepositoryManager {
         // Strip custom deep link schemes first
         cleanUrl = cleanUrl.replace(REPO_SCHEME_REGEX, "")
 
+        // Cleartext repository downloads are rejected: plugins are executable.
+        if (cleanUrl.startsWith("http://", ignoreCase = true)) return null
+
         // If it looks like a domain or URL path but lacks protocol, prepend https://
-        if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
+        if (!cleanUrl.startsWith("https://", ignoreCase = true)) {
             if (cleanUrl.contains('/') || cleanUrl.contains('.')) {
                 cleanUrl = "https://$cleanUrl"
             }
@@ -269,8 +272,8 @@ object RepositoryManager {
             cleanUrl = cleanUrl.replace("github.com", "raw.githubusercontent.com").replace("/blob/", "/")
         }
 
-        return if (cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://")) {
-            cleanUrl
+        return if (cleanUrl.startsWith("https://", ignoreCase = true)) {
+            runCatching { PluginDownloadSecurity.requireHttpsUrl(cleanUrl) }.getOrNull()
         } else if (cleanUrl.matches(REPO_SHORTCODE_REGEX)) {
             safeAsync {
                 if (cleanUrl.startsWith("!")) {
@@ -278,7 +281,7 @@ object RepositoryManager {
                     val locUrl = response.okhttpResponse.use { response.headers["Location"] } ?: return@safeAsync null
                     if (locUrl.startsWith("https://py.md/404")) return@safeAsync null
                     if (locUrl.removeSuffix("/") == "https://py.md") return@safeAsync null
-                    return@safeAsync locUrl
+                    return@safeAsync PluginDownloadSecurity.requireHttpsUrl(locUrl)
                 } else {
                     val locUrl = try {
                         val response = app.get("https://cutt.ly/${cleanUrl}", allowRedirects = false)
@@ -292,7 +295,7 @@ object RepositoryManager {
 
                     if (locUrl.startsWith("https://cutt.ly/404")) return@safeAsync null
                     if (locUrl.removeSuffix("/") == "https://cutt.ly") return@safeAsync null
-                    return@safeAsync locUrl
+                    return@safeAsync PluginDownloadSecurity.requireHttpsUrl(locUrl)
                 }
             }
         } else null
@@ -300,17 +303,24 @@ object RepositoryManager {
 
     suspend fun parseRepository(url: String): Repository? {
         return safeAsync {
+            val secureUrl = PluginDownloadSecurity.requireHttpsUrl(convertRawGitUrl(url))
             // Take manifestVersion and such into account later
-            app.get(convertRawGitUrl(url), cacheTime = 15, cacheUnit = TimeUnit.MINUTES)
-                .parsedSafe<Repository>()
+            val response = app.get(secureUrl, cacheTime = 15, cacheUnit = TimeUnit.MINUTES)
+            // A redirect must not downgrade the manifest fetch to cleartext.
+            PluginDownloadSecurity.requireHttpsUrl(response.url)
+            response.parsedSafe<Repository>()
         }
     }
 
     private suspend fun parsePlugins(pluginUrls: String): List<SitePlugin> {
         // Take manifestVersion and such into account later
         return try {
-            app.get(convertRawGitUrl(pluginUrls), cacheTime = 15, cacheUnit = TimeUnit.MINUTES)
-                .parsed<Array<SitePlugin>>().toList()
+            val secureUrl = PluginDownloadSecurity.requireHttpsUrl(
+                convertRawGitUrl(pluginUrls)
+            )
+            val response = app.get(secureUrl, cacheTime = 15, cacheUnit = TimeUnit.MINUTES)
+            PluginDownloadSecurity.requireHttpsUrl(response.url)
+            response.parsed<Array<SitePlugin>>().toList()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (t: Throwable) {
@@ -339,6 +349,10 @@ object RepositoryManager {
         expectedFileHash: String?
     ): File? {
         return safeAsync {
+            // Plugins execute in-process: cleartext or unhashed downloads are a
+            // code-execution boundary. Validate before any network work.
+            val secureUrl = PluginDownloadSecurity.requireHttpsUrl(convertRawGitUrl(pluginUrl))
+            val expectedHash = PluginDownloadSecurity.requireSha256(expectedFileHash)
             val parentDir = file.parentFile ?: return@safeAsync null
             parentDir.mkdirs()
 
@@ -346,12 +360,14 @@ object RepositoryManager {
             val tempFile = File.createTempFile(file.name, ".tmp", context.cacheDir)
 
             try {
-                val response = app.get(convertRawGitUrl(pluginUrl))
+                val response = app.get(secureUrl)
                 if (!response.isSuccessful) {
                     val code = response.code
                     response.okhttpResponse.close()
                     throw IllegalStateException("Failed to download plugin from '$pluginUrl': HTTP $code")
                 }
+                // Reject a redirect that downgraded the executable download to cleartext.
+                PluginDownloadSecurity.requireHttpsUrl(response.url)
                 val body = response.okhttpResponse.body
 
                 body.byteStream().use { bodyStream ->
@@ -360,11 +376,9 @@ object RepositoryManager {
                     }
                 }
 
-                if (expectedFileHash != null) {
-                    val downloadHash = sha256(tempFile)
-                    if (expectedFileHash != downloadHash) {
-                        throw IllegalStateException("Extension hash mismatch when validating '${file.name}'! Expected: '$expectedFileHash', got: '$downloadHash'.")
-                    }
+                val downloadHash = sha256(tempFile)
+                if (!PluginDownloadSecurity.matches(expectedHash, downloadHash)) {
+                    throw IllegalStateException("Extension hash mismatch when validating '${file.name}'! Expected: '$expectedHash', got: '$downloadHash'.")
                 }
 
                 if (file.exists() && !file.canWrite()) {

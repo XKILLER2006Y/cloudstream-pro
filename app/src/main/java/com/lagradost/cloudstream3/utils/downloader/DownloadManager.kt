@@ -2238,10 +2238,18 @@ object VideoDownloadManager {
          */
         private val startLock = Any()
 
+        /**
+         * Claim/cancel handshake for the popQueue -> startDownload window.
+         * The queue registers this instance first, so a cancel either wins
+         * before the start is claimed or is observed by the post-claim checks.
+         */
+        private val startGate = DownloadStartGate()
+
         /** Cancels all active jobs and sets instance to failed. */
         fun cancelDownload() {
             val cause = "Cancel call from cancelDownload"
             isExplicitlyCancelled = true
+            startGate.cancel()
             this.subtitleDownloadJob?.cancel(cause)
             this.linkLoadingJob?.cancel(cause)
 
@@ -2315,6 +2323,7 @@ object VideoDownloadManager {
         ) {
             val item = downloadResumePackage.item
             val id = item.ep.id
+            if (isCancelled || isExplicitlyCancelled) return
             if (currentDownloads.value.contains(id)) { // IF IT IS ALREADY DOWNLOADING, RESUME IT
                 downloadEvent.invoke(id to DownloadActionType.Resume)
                 isCompleted = true
@@ -2323,6 +2332,12 @@ object VideoDownloadManager {
 
             _currentDownloads.update { downloads ->
                 downloads + id
+            }
+            // A cancel may have landed between the check above and the state
+            // write. Do not create a file or emit failure telemetry for it.
+            if (isCancelled || isExplicitlyCancelled) {
+                _currentDownloads.update { downloads -> downloads - id }
+                return
             }
 
             try {
@@ -2448,16 +2463,18 @@ object VideoDownloadManager {
         fun startDownload() {
             Log.d(TAG, "Starting download ${downloadQueueWrapper.id}")
             // The queue registers the instance before calling this, so a cancel
-            // can arrive at any point. Check and publish the resume key under the
-            // same lock cancelDownload uses; either the cancel wins and the key is
-            // never written, or the key is written first and the cancel removes it.
+            // can arrive at any point. The gate makes the claim atomic with
+            // cancelDownload: either the cancel wins and no resume key is
+            // written, or the start is claimed and the checks below observe a
+            // cancel before any file/network work.
+            if (!startGate.tryStart()) return
             synchronized(startLock) {
-                if (isCancelled) return
+                if (isCancelled || startGate.isCancelled) return
                 setKey(KEY_RESUME_IN_QUEUE, downloadQueueWrapper.id.toString(), downloadQueueWrapper)
             }
 
             ioSafe {
-                if (isCancelled) return@ioSafe
+                if (isCancelled || startGate.isCancelled) return@ioSafe
                 if (downloadQueueWrapper.resumePackage != null) {
                     downloadFromResume()
                     // Load links if they are not already loaded
@@ -2476,6 +2493,7 @@ object VideoDownloadManager {
             links: List<ExtractorLink>,
             subs: List<SubtitleData>?
         ) {
+            if (isCancelled || isExplicitlyCancelled || startGate.isCancelled) return
             val downloadItem = downloadQueueWrapper.downloadItem ?: run {
                 isFailed = true
                 return
@@ -2584,6 +2602,7 @@ object VideoDownloadManager {
         }
 
         private suspend fun downloadEpisodeWithoutLinks() {
+            if (isCancelled || isExplicitlyCancelled || startGate.isCancelled) return
             val downloadItem = downloadQueueWrapper.downloadItem ?: run {
                 isFailed = true
                 return

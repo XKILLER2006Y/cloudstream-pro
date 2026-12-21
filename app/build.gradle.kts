@@ -224,6 +224,15 @@ android {
 
         manifestPlaceholders["target_sdk_version"] = libs.versions.targetSdk.get()
 
+        // BUILD-03: values come from environment/local.properties and must not be able
+        // to break out of the generated Java string literal.
+        fun buildConfigString(value: String): String =
+            "\"" + value
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\r", "\\r")
+                .replace("\n", "\\n") + "\""
+
         buildConfigField(
             "long",
             "BUILD_DATE",
@@ -233,37 +242,44 @@ android {
         buildConfigField(
             "String",
             "SIMKL_CLIENT_ID",
-            "\"$simklId\""
+            buildConfigString(simklId)
         )
-        val simklSecret = (System.getenv("SIMKL_CLIENT_SECRET") ?: localProperties["simkl.secret"] ?: "").toString()
-        buildConfigField(
-            "String",
-            "SIMKL_CLIENT_SECRET",
-            "\"$simklSecret\""
-        )
+        // SEC-02: SIMKL_CLIENT_SECRET is deliberately not emitted. The APK is not
+        // minified, so a compiled secret is trivially extractable; the device/PIN
+        // flow is a public client and must not depend on one. Reject stale local
+        // configurations instead of silently compiling a secret again later.
+        val legacySimklSecret =
+            (System.getenv("SIMKL_CLIENT_SECRET") ?: localProperties["simkl.secret"] ?: "").toString()
+        if (legacySimklSecret.isNotBlank()) {
+            throw GradleException(
+                "SIMKL_CLIENT_SECRET/simkl.secret is no longer supported: client builds must not " +
+                    "embed the Simkl OAuth secret. Remove it from the environment/local.properties " +
+                    "and rotate the previously exposed secret."
+            )
+        }
         val malKey = (System.getenv("MAL_KEY") ?: localProperties["mal.key"] ?: "").toString()
         buildConfigField(
             "String",
             "MAL_KEY",
-            "\"$malKey\""
+            buildConfigString(malKey)
         )
         val anilistKey = (System.getenv("ANILIST_KEY") ?: localProperties["anilist.key"] ?: "").toString()
         buildConfigField(
             "String",
             "ANILIST_KEY",
-            "\"$anilistKey\""
+            buildConfigString(anilistKey)
         )
         val opensubtitlesKey = (System.getenv("OPENSUBTITLES_KEY") ?: localProperties["opensubtitles.key"] ?: "").toString()
         buildConfigField(
             "String",
             "OPEN_SUBTITLES_KEY",
-            "\"$opensubtitlesKey\""
+            buildConfigString(opensubtitlesKey)
         )
         val tmdbKey = (System.getenv("TMDB_API_KEY") ?: localProperties["tmdb.key"] ?: "").toString()
         buildConfigField(
             "String",
             "TMDB_API_KEY",
-            "\"$tmdbKey\""
+            buildConfigString(tmdbKey)
         )
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

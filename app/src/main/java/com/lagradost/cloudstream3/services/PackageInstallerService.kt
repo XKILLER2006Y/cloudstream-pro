@@ -13,13 +13,16 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.PendingIntentCompat
 import androidx.core.content.ContextCompat
 import com.lagradost.cloudstream3.MainActivity
-import com.lagradost.cloudstream3.MainActivity.Companion.deleteFileOnExit
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.mvvm.logError
+import com.lagradost.cloudstream3.ui.settings.ApkUpdater
 import com.lagradost.cloudstream3.utils.ApkInstaller
+import com.lagradost.cloudstream3.utils.ApkVerification
 import com.lagradost.cloudstream3.utils.AppContextUtils.createNotificationChannel
-import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
+import com.lagradost.cloudstream3.utils.AppFileLocations
+import com.lagradost.cloudstream3.utils.UpdateVerification
+import com.lagradost.cloudstream4.viewmodels.DigestPair
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
 import kotlin.math.roundToInt
 
 class PackageInstallerService : Service() {
@@ -72,20 +76,18 @@ class PackageInstallerService : Service() {
 
     private val updateLock = Mutex()
 
-    private suspend fun downloadUpdate(url: String): Boolean {
+    private suspend fun downloadUpdate(
+        url: String,
+        expectedDigest: ByteArray,
+        expectedPackageName: String,
+    ): Boolean {
         try {
-            Log.d("PackageInstallerService", "Downloading update: $url")
+            val secureUrl = UpdateVerification.requireHttps(url)
+            Log.d("PackageInstallerService", "Downloading update: $secureUrl")
 
             // Delete all old updates
-            ioSafe {
-                val appUpdateName = "CloudStream"
-                val appUpdateSuffix = "apk"
-
-                this@PackageInstallerService.cacheDir.listFiles()?.filter {
-                    it.name.startsWith(appUpdateName) && it.extension == appUpdateSuffix
-                }?.forEach {
-                    deleteFileOnExit(it)
-                }
+            AppFileLocations.updatesDir(this).listFiles()?.forEach { stale ->
+                stale.delete()
             }
 
             updateLock.withLock {
@@ -94,7 +96,7 @@ class PackageInstallerService : Service() {
                     ApkInstaller.InstallProgressStatus.Downloading
                 )
 
-                val response = app.get(url)
+                val response = app.get(secureUrl)
                 if (!response.isSuccessful) {
                     val code = response.code
                     response.okhttpResponse.close()
@@ -102,39 +104,62 @@ class PackageInstallerService : Service() {
                     updateNotificationProgress(0f, ApkInstaller.InstallProgressStatus.Failed)
                     return false
                 }
-                val body = response.body
-                var installSucceeded = false
-                body.use { responseBody ->
-                    responseBody.byteStream().use { inputStream ->
-                        installer?.unregisterInstallActionReceiver()
-                        installer = ApkInstaller(this)
-                        val totalSize = responseBody.contentLength()
-                        var currentSize = 0L
-                        var lastNotifyTime = 0L
 
-                        installer?.installApk(this, inputStream, totalSize, {
-                            currentSize += it
-                            // Prevent div 0 or negative progress when contentLength is -1
-                            if (totalSize <= 0L) return@installApk
-
-                            val now = android.os.SystemClock.elapsedRealtime()
-                            if (now - lastNotifyTime >= 250L || currentSize >= totalSize) {
-                                lastNotifyTime = now
-                                val percentage = (currentSize / totalSize.toFloat()).coerceIn(0f, 1f)
-                                updateNotificationProgress(
-                                    percentage,
-                                    ApkInstaller.InstallProgressStatus.Downloading
+                val targetFile = File(
+                    AppFileLocations.updatesDir(this),
+                    "CloudStream-update.apk"
+                )
+                try {
+                    val body = response.body
+                    val totalSize = response.size ?: body.contentLength()
+                    var lastNotifyTime = 0L
+                    body.use { responseBody ->
+                        responseBody.byteStream().use { inputStream ->
+                            targetFile.outputStream().use { outputStream ->
+                                ApkUpdater.transfer(
+                                    writeStream = outputStream,
+                                    readStream = inputStream,
+                                    length = totalSize.takeIf { it > 0 },
+                                    downloadProgress = { currentSize, total ->
+                                        val size = total ?: totalSize
+                                        if (size > 0L) {
+                                            val now = android.os.SystemClock.elapsedRealtime()
+                                            if (now - lastNotifyTime >= 250L || currentSize >= size) {
+                                                lastNotifyTime = now
+                                                val percentage =
+                                                    (currentSize / size.toFloat()).coerceIn(0f, 1f)
+                                                updateNotificationProgress(
+                                                    percentage,
+                                                    ApkInstaller.InstallProgressStatus.Downloading
+                                                )
+                                            }
+                                        }
+                                    },
+                                    digest = DigestPair("sha256", expectedDigest),
                                 )
                             }
-                        }) { status ->
+                        }
+                    }
+
+                    // Package name and signer are checked before the bytes reach
+                    // a PackageInstaller session.
+                    ApkVerification.requireValidUpdate(this, targetFile, expectedPackageName)
+
+                    var installSucceeded = false
+                    installer?.unregisterInstallActionReceiver()
+                    installer = ApkInstaller(this)
+                    targetFile.inputStream().use { inputStream ->
+                        installer?.installApk(this, inputStream, targetFile.length(), { _ -> }) { status ->
                             if (status == ApkInstaller.InstallProgressStatus.Installing) {
                                 installSucceeded = true
                             }
                             updateNotificationProgress(0f, status)
                         }
                     }
+                    return installSucceeded
+                } finally {
+                    targetFile.delete()
                 }
-                return installSucceeded
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -195,13 +220,24 @@ class PackageInstallerService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val url = intent?.getStringExtra(EXTRA_URL)
-        if (url.isNullOrBlank()) {
+        val digest = intent?.getStringExtra(EXTRA_DIGEST)
+        val expectedPackage = intent?.getStringExtra(EXTRA_PACKAGE)
+        if (url.isNullOrBlank() || digest.isNullOrBlank() || expectedPackage.isNullOrBlank()) {
             stopSelf()
             return START_NOT_STICKY
         }
+        val expectedDigest = try {
+            UpdateVerification.parseSha256Hex(digest)
+        } catch (t: Throwable) {
+            Log.e("PackageInstallerService", "Rejecting update without a valid digest", t)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        // Release a stale session left by a previous process before opening a new one.
+        ApkInstaller.releaseExpiredDelayedInstaller()
         downloadJob?.cancel()
         val job = serviceScope.launch {
-            downloadUpdate(url)
+            downloadUpdate(url, expectedDigest, expectedPackage)
             // Close the service after the update is done
             // If no sleep then the install prompt may not appear and the notification
             // will disappear instantly
@@ -217,6 +253,9 @@ class PackageInstallerService : Service() {
         serviceScope.cancel()
         installer?.unregisterInstallActionReceiver()
         installer = null
+        // Delayed installs intentionally outlive the service (the user taps the
+        // prompt later), but an expired session must not stay open forever.
+        ApkInstaller.releaseExpiredDelayedInstaller(this)
         super.onDestroy()
     }
 
@@ -230,6 +269,8 @@ class PackageInstallerService : Service() {
 
     companion object {
         private const val EXTRA_URL = "EXTRA_URL"
+        private const val EXTRA_DIGEST = "EXTRA_DIGEST"
+        private const val EXTRA_PACKAGE = "EXTRA_PACKAGE"
 
         const val UPDATE_CHANNEL_ID = "cloudstream3.updates"
         const val UPDATE_CHANNEL_NAME = "App Updates"
@@ -239,9 +280,13 @@ class PackageInstallerService : Service() {
         fun getIntent(
             context: Context,
             url: String,
+            digest: String? = null,
+            expectedPackageName: String? = null,
         ): Intent {
             return Intent(context, PackageInstallerService::class.java)
                 .putExtra(EXTRA_URL, url)
+                .putExtra(EXTRA_DIGEST, digest)
+                .putExtra(EXTRA_PACKAGE, expectedPackageName)
         }
     }
 }

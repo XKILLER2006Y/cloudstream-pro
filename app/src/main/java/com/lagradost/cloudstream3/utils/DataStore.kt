@@ -177,7 +177,10 @@ object DataStore {
             if (!key.startsWith(fixedFolder)) continue
             try {
                 val raw = value as? String ?: continue
-                val json = if (isSensitivePath(key)) SecureStore.decrypt(raw) else raw
+                val json = if (isSensitivePath(key)) {
+                    // Corrupt ciphertext must not be parsed as if it were JSON.
+                    SecureStore.decryptOrNull(raw) ?: continue
+                } else raw
                 entries[key.removePrefix(fixedFolder)] = parseJson<T>(json)
             } catch (_: Exception) {
             }
@@ -237,9 +240,15 @@ object DataStore {
 
     fun <T> Context.setKey(path: String, value: T) {
         try {
+            val raw = value?.toJsonLiteral()
+            val serialized = if (isSensitivePath(path) && raw != null) {
+                // Fail closed: never fall back to persisting a secret in plaintext.
+                SecureStore.encryptOrNull(raw) ?: run {
+                    logError(IllegalStateException("Refusing to store sensitive value without encryption: $path"))
+                    return
+                }
+            } else raw
             getSharedPrefs().edit {
-                val raw = value?.toJsonLiteral()
-                val serialized = if (isSensitivePath(path) && raw != null) SecureStore.encrypt(raw) else raw
                 putString(path, serialized)
             }
             invalidateKeyCache()
@@ -251,7 +260,7 @@ object DataStore {
     fun <T : Any> Context.getKey(path: String, valueType: Class<T>): T? {
         return try {
             val raw: String = getSharedPrefs().getString(path, null) ?: return null
-            val json = if (isSensitivePath(path)) SecureStore.decrypt(raw) else raw
+            val json = if (isSensitivePath(path)) SecureStore.decryptOrNull(raw) ?: return null else raw
             parseJson(json, valueType.kotlin)
         } catch (_: Exception) {
             null
@@ -290,7 +299,7 @@ object DataStore {
     inline fun <reified T : Any> Context.getKey(path: String, defVal: T?): T? {
         return try {
             val raw: String = getSharedPrefs().getString(path, null) ?: return defVal
-            val json = if (isSensitivePath(path)) SecureStore.decrypt(raw) else raw
+            val json = if (isSensitivePath(path)) SecureStore.decryptOrNull(raw) ?: return defVal else raw
             parseJson<T>(json)
         } catch (_: Exception) {
             defVal

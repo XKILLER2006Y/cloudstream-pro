@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
 import android.os.Build.VERSION.SDK_INT
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.PendingIntentCompat
 import androidx.core.content.ContextCompat
@@ -41,6 +42,8 @@ const val SUBSCRIPTION_NOTIFICATION_ID = 938712897 // Random unique
 class SubscriptionWorkManager(val context: Context, workerParams: WorkerParameters) :
     CoroutineWorker(context, workerParams) {
     companion object {
+        private const val TAG = "SubscriptionWorkManager"
+
         fun enqueuePeriodicWork(context: Context?) {
             if (context == null) return
 
@@ -123,6 +126,17 @@ class SubscriptionWorkManager(val context: Context, workerParams: WorkerParamete
 
     override suspend fun doWork(): Result {
         try {
+            // A bad plugin that crashes at startup must not be retried from the
+            // background, where the user cannot reach the safe-mode dialog.
+            if (SubscriptionWorkerPolicy.shouldSkipPluginWork(
+                    lastError = MainActivity.lastError,
+                    safeModeFilePresent = PluginManager.checkSafeModeFile(),
+                )
+            ) {
+                Log.w(TAG, "Skipping subscription work: safe mode is active")
+                return Result.success()
+            }
+
             val subscriptions = getAllSubscriptions()
             if (subscriptions.isEmpty()) {
                 return Result.success()
