@@ -189,6 +189,7 @@ class CS3IPlayer : IPlayer {
     private var lastMuteVolume: Float = 1.0f
 
     private var currentLink: ExtractorLink? = null
+    private var formatRecoveryTriedDash: Boolean = false
     private var currentDownloadedFile: ExtractorUri? = null
     @Volatile
     private var isCurrentStreamLive: Boolean = false
@@ -576,7 +577,11 @@ class CS3IPlayer : IPlayer {
      * @return True if the player should be reloaded
      * */
     override fun setPreferredSubtitles(subtitle: SubtitleData?): Boolean {
-        Log.i(TAG, "setPreferredSubtitles init $subtitle")
+        Log.i(
+            TAG,
+            "setPreferredSubtitles init " +
+                PlayerLogRedaction.describeLink(subtitle?.originalName, subtitle?.languageCode, null)
+        )
         currentSubtitles = subtitle
         val trackSelector = exoPlayer?.trackSelector as? DefaultTrackSelector ?: return false
         // Disable subtitles if null
@@ -1812,20 +1817,34 @@ class CS3IPlayer : IPlayer {
                     // Self-healing for format misclassification:
                     // When ExoPlayer's progressive extractors fail to parse a stream (UnrecognizedInputFormatException),
                     // the stream is usually an HLS m3u8 playlist or DASH manifest served under an opaque URL.
-                    // Automatically re-attempt with M3U8 to avoid dropping a healthy stream mirror.
+                    // Automatically re-attempt with a copied link (M3U8 first, then DASH once) so the
+                    // shared ExtractorLink stays untouched and a healthy mirror is not dropped.
                     val isUnrecognizedFormat = error.cause is androidx.media3.exoplayer.source.UnrecognizedInputFormatException ||
                             error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
                     if (isUnrecognizedFormat && currentLink != null && ctx != null) {
                         val activeLink = currentLink!!
-                        if (activeLink.type == ExtractorLinkType.VIDEO) {
-                            Log.w(TAG, "UnrecognizedInputFormatException on VIDEO link, auto-recovering as M3U8: ${activeLink.url}")
-                            activeLink.type = ExtractorLinkType.M3U8
+                        val recoveryType = when {
+                            activeLink.type == ExtractorLinkType.VIDEO -> ExtractorLinkType.M3U8
+                            activeLink.type == ExtractorLinkType.M3U8 && !formatRecoveryTriedDash -> {
+                                formatRecoveryTriedDash = true
+                                ExtractorLinkType.DASH
+                            }
+                            else -> null
+                        }
+                        if (recoveryType != null) {
+                            Log.w(
+                                TAG,
+                                "UnrecognizedInputFormatException on ${activeLink.type} link, " +
+                                    "auto-recovering as $recoveryType: " +
+                                    PlayerLogRedaction.redactUrl(activeLink.url)
+                            )
+                            val recoveryLink = activeLink.copyWithPlaybackType(recoveryType)
                             val resumePos = exoPlayer?.currentPosition?.takeIf { it > 0 }
                             releasePlayer(saveTime = false)
                             if (resumePos != null) {
                                 playbackPosition = resumePos
                             }
-                            loadOnlinePlayer(ctx, activeLink, retry = true)
+                            loadOnlinePlayer(ctx, recoveryLink, retry = true)
                             return
                         }
                     }
@@ -2116,36 +2135,30 @@ class CS3IPlayer : IPlayer {
 
     @SuppressLint("UnsafeOptInUsageError")
     @MainThread
-    private fun loadOnlinePlayer(context: Context, link: ExtractorLink, retry: Boolean = false) {
-        Log.i(TAG, "loadOnlinePlayer $link")
+    private fun promoteLinkType(link: ExtractorLink): ExtractorLink {
+        val promotedType = PlayerLinkTypePolicy.promotedType(link.type, link.url)
+        if (promotedType == link.type) return link
+        Log.i(
+            TAG,
+            "Auto-promoting VIDEO link to $promotedType: " + PlayerLogRedaction.redactUrl(link.url)
+        )
+        return link.copyWithPlaybackType(promotedType)
+    }
+
+    private fun loadOnlinePlayer(context: Context, sourceLink: ExtractorLink, retry: Boolean = false) {
+        val link = promoteLinkType(sourceLink)
+        Log.i(TAG, "loadOnlinePlayer ${PlayerLogRedaction.describeLink(link.source, link.name, link.type.name)}")
         currentContext = context
         isCurrentStreamLive = false
+        if (!retry) {
+            formatRecoveryTriedDash = false
+        }
         try {
             // An online load always supersedes a downloaded file. Set the active source before
             // any torrent work: loadTorrent()/the consent dialog verify that the link they are
             // about to load still owns the player.
             currentDownloadedFile = null
             currentLink = link
-
-            // Dynamic stream protocol sniffing: if marked as generic VIDEO, inspect the URL and path
-            // to promote HLS or DASH manifests properly so ExoPlayer creates the appropriate MediaSource.
-            if (link.type == ExtractorLinkType.VIDEO) {
-                val urlLower = link.url.lowercase()
-                val pathLower = try {
-                    link.url.toUri().path?.lowercase() ?: ""
-                } catch (_: Throwable) {
-                    ""
-                }
-                if (urlLower.contains(".m3u8") || urlLower.contains("m3u8") ||
-                    urlLower.contains("/hls/") || urlLower.contains("getm3u8") || pathLower.contains("m3u8")
-                ) {
-                    Log.i(TAG, "Auto-promoting VIDEO link to M3U8 (HLS): ${link.url}")
-                    link.type = ExtractorLinkType.M3U8
-                } else if (urlLower.contains(".mpd") || urlLower.contains("/dash/") || pathLower.contains("mpd")) {
-                    Log.i(TAG, "Auto-promoting VIDEO link to DASH: ${link.url}")
-                    link.type = ExtractorLinkType.DASH
-                }
-            }
 
             val mime = when (link.type) {
                 ExtractorLinkType.M3U8 -> MimeTypes.APPLICATION_M3U8

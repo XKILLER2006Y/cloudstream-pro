@@ -208,7 +208,11 @@ class PreviewGenerator : IPreviewGenerator {
             }
 
             else -> {
-                Log.i("PreviewImg", "unsupported format for $link")
+                Log.i(
+                    "PreviewImg",
+                    "unsupported format for " +
+                        PlayerLogRedaction.describeLink(link.source, link.name, link.type.name)
+                )
             }
         }
     }
@@ -304,7 +308,11 @@ private class M3u8PreviewGenerator(override var params: ImageParams) : IPreviewG
         currentJob?.cancel()
         currentJob = ioSafe {
             withContext(Dispatchers.IO) {
-                Log.i(TAG, "Loading with url = $url headerKeys = ${headers.keys}")
+                Log.i(
+                    TAG,
+                    "Loading with url = ${PlayerLogRedaction.redactUrl(url)} " +
+                        "headerKeys = ${PlayerLogRedaction.headerNames(headers)}"
+                )
                 val retriever = MediaMetadataRetriever()
                 try {
                     val hsl = M3u8Helper2.hslLazy(
@@ -466,7 +474,11 @@ private class Mp4PreviewGenerator(override var params: ImageParams) : IPreviewGe
     fun load(url: String, headers: Map<String, String>) {
         currentJob?.cancel()
         currentJob = ioSafe {
-            Log.i(TAG, "Loading with url = $url headers = $headers")
+            Log.i(
+                TAG,
+                "Loading with url = ${PlayerLogRedaction.redactUrl(url)} " +
+                    "headerNames = ${PlayerLogRedaction.headerNames(headers)}"
+            )
             clear(true)
             val newRetriever = MediaMetadataRetriever()
             try {
@@ -485,7 +497,7 @@ private class Mp4PreviewGenerator(override var params: ImageParams) : IPreviewGe
     fun load(keepCache: Boolean, context: Context, uri: Uri) {
         currentJob?.cancel()
         currentJob = ioSafe {
-            Log.i(TAG, "Loading with uri = $uri")
+            Log.i(TAG, "Loading with uri = ${uri.scheme}://${uri.authority}")
             clear(keepCache)
             val newRetriever = MediaMetadataRetriever()
             try {

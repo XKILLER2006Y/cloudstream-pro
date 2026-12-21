@@ -55,6 +55,7 @@ internal object PlayerDataSourceFactory {
     /** Single shared Cronet engine reused across sessions to save CPU, memory, and disk cache. */
     private var cronetEngine: CronetEngine? = null
     private var sharedCache: SimpleCache? = null
+    private var sharedCacheSize: Long = -1L
 
     /** Unique monotonically increasing id to keep track of the last release call. */
     private val cronetReleasedId = java.util.concurrent.atomic.AtomicInteger(0)
@@ -181,10 +182,10 @@ internal object PlayerDataSourceFactory {
 
         val source = if (interceptor == null) {
             if (engine == null) {
-                Log.d(TAG, "Using DefaultHttpDataSource for $link")
+                Log.d(TAG, "Using DefaultHttpDataSource for ${PlayerLogRedaction.describeLink(link.source, link.name, link.type.name)}")
                 OkHttpDataSource.Factory(app.baseClient).setUserAgent(userAgent)
             } else {
-                Log.d(TAG, "Using CronetDataSource for $link")
+                Log.d(TAG, "Using CronetDataSource for ${PlayerLogRedaction.describeLink(link.source, link.name, link.type.name)}")
                 CronetDataSource.Factory(engine, cronetExecutor)
                     .setUserAgent(userAgent)
                     .setConnectionTimeoutMs(CRONET_TIMEOUT_MS)
@@ -193,7 +194,7 @@ internal object PlayerDataSourceFactory {
                     .setHandleSetCookieRequests(true)
             }
         } else {
-            Log.d(TAG, "Using OkHttpDataSource for $link")
+            Log.d(TAG, "Using OkHttpDataSource for ${PlayerLogRedaction.describeLink(link.source, link.name, link.type.name)}")
             val client = app.baseClient.newBuilder()
                 .addInterceptor(interceptor)
                 .build()
@@ -216,21 +217,40 @@ internal object PlayerDataSourceFactory {
     }
 
     fun getCache(context: Context, cacheSize: Long): SimpleCache? {
-        if (cacheSize <= 0L) return null
         return synchronized(cacheLock) {
-            sharedCache?.let { return@synchronized it }
+            if (cacheSize <= 0L) {
+                releaseSharedCacheLocked()
+                return@synchronized null
+            }
+            if (sharedCache != null && sharedCacheSize == cacheSize) {
+                return@synchronized sharedCache
+            }
+            // The configured size changed (or caching was toggled): release the old cache
+            // before opening a new one so the new size takes effect in this process.
+            releaseSharedCacheLocked()
             try {
                 val databaseProvider = StandaloneDatabaseProvider(context.applicationContext)
                 SimpleCache(
                     File(context.cacheDir, "exoplayer").also { deleteFileOnExit(it) },
                     LeastRecentlyUsedCacheEvictor(cacheSize),
                     databaseProvider
-                ).also { sharedCache = it }
+                ).also {
+                    sharedCache = it
+                    sharedCacheSize = cacheSize
+                }
             } catch (e: Exception) {
                 logError(e)
                 null
             }
         }
+    }
+
+    private fun releaseSharedCacheLocked() {
+        sharedCache?.let { cache ->
+            runCatching { cache.release() }.onFailure { logError(it) }
+        }
+        sharedCache = null
+        sharedCacheSize = -1L
     }
 
     fun getMediaItemBuilder(mimeType: String): MediaItem.Builder {
@@ -325,7 +345,7 @@ internal object PlayerDataSourceFactory {
                 val dataSourceFactory = createOnlineSource(audio.headers, interceptor)
                 DefaultMediaSourceFactory(dataSourceFactory).createMediaSource(mediaItem)
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to create audio source for ${audio.url}: ${e.message}")
+                Log.e(TAG, "Failed to create audio source for ${PlayerLogRedaction.redactUrl(audio.url)}: ${e.message}")
                 null
             }
         }

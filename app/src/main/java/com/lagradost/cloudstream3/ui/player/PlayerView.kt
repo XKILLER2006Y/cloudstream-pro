@@ -483,7 +483,8 @@ class PlayerView @JvmOverloads constructor(
             setupKeyEventListener()
 
             // Apply duration-mode display (remaining time vs elapsed); TV always shows remaining
-            setRemainingTimeCounter(durationMode || isLayout(TV))
+            // without overwriting the persisted phone/tablet preference.
+            setRemainingTimeCounter(durationMode || isLayout(TV), persist = false)
         }
     }
 
@@ -994,8 +995,8 @@ class PlayerView @JvmOverloads constructor(
 
     /** Duration display */
 
-    fun setRemainingTimeCounter(showRemaining: Boolean) {
-        durationMode = showRemaining
+    fun setRemainingTimeCounter(showRemaining: Boolean, persist: Boolean = true) {
+        if (persist) durationMode = showRemaining
         exoDuration?.isInvisible = showRemaining
         timeLeft?.isVisible = showRemaining
         if (showRemaining) updateRemainingTime()

@@ -141,6 +141,7 @@ import com.lagradost.cloudstream3.utils.videoskip.SkipType
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream3.CommonActivity
 import com.lagradost.safefile.SafeFile
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -148,6 +149,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import java.io.Serializable
 import java.util.Calendar
 import java.util.UUID
@@ -1881,46 +1883,59 @@ class GeneratorPlayer : FullScreenPlayer() {
     }
 
     override fun playerError(exception: Throwable) {
-        currentSelectedLink?.let { link ->
-            viewModel.modifyState { this.addError(link) }
-            link.first?.url?.let { url ->
-                com.lagradost.cloudstream3.network.GhostScanner.putProbeResult(
-                    url,
-                    com.lagradost.cloudstream3.network.StreamProbeResult(
-                        url = url,
-                        rttMs = 1500L,
-                        httpCode = 500,
-                        isDead = true, // Playback error occurred - mark link dead for session
-                        failurePenalty = com.lagradost.cloudstream3.network.GhostScanner.HTTP_FAILURE_PENALTY,
-                        score = -100_000
+        val deviceSideError = PlaybackErrorClassifier.isDeviceSideError(exception)
+        if (!deviceSideError) {
+            currentSelectedLink?.let { link ->
+                viewModel.modifyState { this.addError(link) }
+                link.first?.url?.let { url ->
+                    com.lagradost.cloudstream3.network.GhostScanner.putProbeResult(
+                        url,
+                        com.lagradost.cloudstream3.network.StreamProbeResult(
+                            url = url,
+                            rttMs = 1500L,
+                            httpCode = 500,
+                            isDead = true, // Playback error occurred - mark link dead for session
+                            failurePenalty = com.lagradost.cloudstream3.network.GhostScanner.HTTP_FAILURE_PENALTY,
+                            score = -100_000
+                        )
                     )
+                }
+            }
+
+            // Penalize provider health on actual playback failure only. Decoder, audio-sink and
+            // DRM errors are device-side and must not blacklist a healthy mirror or provider.
+            val apiName = (viewModel.generator as? RepoLinkGenerator)?.page?.apiName
+                ?: currentSelectedLink?.first?.source
+            if (!apiName.isNullOrBlank()) {
+                com.lagradost.cloudstream3.utils.ProviderHealthHelper.recordResult(apiName, success = false, isPlayback = true)
+                com.lagradost.cloudstream3.network.GhostScanner.recordPlaybackTelemetry(
+                    providerName = apiName,
+                    ttffMs = 15_000L,
+                    resolvedHeight = 0,
+                    success = false,
                 )
             }
         }
 
-        // Penalize provider health on actual playback failure
-        val apiName = (viewModel.generator as? RepoLinkGenerator)?.page?.apiName
-            ?: currentSelectedLink?.first?.source
-        if (!apiName.isNullOrBlank()) {
-            com.lagradost.cloudstream3.utils.ProviderHealthHelper.recordResult(apiName, success = false, isPlayback = true)
-            com.lagradost.cloudstream3.network.GhostScanner.recordPlaybackTelemetry(
-                providerName = apiName,
-                ttffMs = 15_000L,
-                resolvedHeight = 0,
-                success = false,
-            )
-        }
-
-        val currentUrl =
-            currentSelectedLink?.let { it.first?.url ?: it.second?.uri?.toString() } ?: "unknown"
-        val headers = currentSelectedLink?.first?.headers?.toString() ?: "none"
-        val referer = currentSelectedLink?.first?.referer ?: "none"
+        val rawUrl = currentSelectedLink?.let { it.first?.url ?: it.second?.uri?.toString() }
+        val currentUrl = if (rawUrl == null) "unknown" else PlayerLogRedaction.redactUrl(rawUrl)
+        val headers = PlayerLogRedaction.headerNames(currentSelectedLink?.first?.headers)
+        val referer = PlayerLogRedaction.redactUrl(currentSelectedLink?.first?.referer)
+        val linkInfo = currentSelectedLink?.let { pair ->
+            val link = pair.first
+            if (link != null) {
+                PlayerLogRedaction.describeLink(link.source, link.name, link.type.name)
+            } else {
+                PlayerLogRedaction.describeLink("uri", pair.second?.name, null)
+            }
+        } ?: "none"
         Log.e(
             TAG,
-            "playerError: $currentSelectedLink, " +
+            "playerError: link=$linkInfo, deviceSide=$deviceSideError, " +
                     "type=${exception::class.qualifiedName}, " +
-                    "message=${exception.message}, url=$currentUrl, headers=$headers, " +
-                    "referer=$referer, position=${player.getPosition() ?: "unknown"}, " +
+                    "message=${exception.message?.take(256)}, url=$currentUrl, " +
+                    "headerNames=$headers, referer=$referer, " +
+                    "position=${player.getPosition() ?: "unknown"}, " +
                     "duration=${player.getDuration() ?: "unknown"}, " +
                     "isPlaying=${player.getIsPlaying()}", exception
         )
@@ -3678,22 +3693,31 @@ class GeneratorPlayer : FullScreenPlayer() {
             val onBrowserPlay: (() -> Unit)? = when {
                 browserLocalUri != null -> {
                     {
-                        val entry = com.lagradost.cloudstream3.cast.CastProxyServer.registerLocalStream(
-                            act,
-                            browserLocalUri,
-                            subs,
-                        )
-                        if (entry == null) {
-                            val isPlaylist = com.lagradost.cloudstream3.cast.CastProxyServer
-                                .describeLocalMedia(act, browserLocalUri)
-                                ?.let { com.lagradost.cloudstream3.cast.CastProxyServer.isLocalPlaylist(it.extension) } == true
-                            showToast(
-                                if (isPlaylist) R.string.cast_error_local_playlist
-                                else R.string.cast_browser_unavailable,
-                                Toast.LENGTH_LONG,
-                            )
-                        } else {
-                            showBrowserPlay(entry, localTitle)
+                        val localUri = browserLocalUri
+                        // ContentResolver queries for SAF content:// files must not run on the UI
+                        // thread; describe once, register off-main, then show the QR on main.
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            val media = com.lagradost.cloudstream3.cast.CastProxyServer
+                                .describeLocalMedia(act, localUri)
+                            val entry = media?.let {
+                                withContext(Dispatchers.IO) {
+                                    com.lagradost.cloudstream3.cast.CastProxyServer
+                                        .registerLocalStream(act, localUri, subs, it)
+                                }
+                            }
+                            if (entry == null) {
+                                val isPlaylist = media?.let {
+                                    com.lagradost.cloudstream3.cast.CastProxyServer
+                                        .isLocalPlaylist(it.extension)
+                                } == true
+                                showToast(
+                                    if (isPlaylist) R.string.cast_error_local_playlist
+                                    else R.string.cast_browser_unavailable,
+                                    Toast.LENGTH_LONG,
+                                )
+                            } else {
+                                showBrowserPlay(entry, localTitle)
+                            }
                         }
                     }
                 }
