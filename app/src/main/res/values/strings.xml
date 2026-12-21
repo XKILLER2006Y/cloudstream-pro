@@ -1135,6 +1135,7 @@
     <string name="cast_error_local_playlist">This is an HLS/DASH playlist. Casting playlists from local storage isn\'t supported - download the video file itself or cast the online source.</string>
     <string name="cast_error_next_no_sources">Next episode has no playable source. Open the show and pick a source.</string>
     <string name="cast_error_local_unsupported">Chromecast can\'t play this format. Use an MP4 version or another source.</string>
+    <string name="cast_error_local_network_permission">Local network permission is required to cast. Allow it for CloudStream in system settings and try again.</string>
     <string name="cast_rewind_10">Rewind 10 seconds</string>
     <string name="cast_forward_10">Forward 10 seconds</string>
     <string name="cast_tv_remote_hint">You can also pause/play and seek directly using your TV remote.</string>

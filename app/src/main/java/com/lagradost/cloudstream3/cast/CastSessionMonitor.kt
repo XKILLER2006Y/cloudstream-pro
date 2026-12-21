@@ -14,6 +14,7 @@ import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.CastHelper
 import com.lagradost.cloudstream3.utils.Coroutines.main
 import com.lagradost.cloudstream3.utils.DataStoreHelper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,6 +59,14 @@ object CastSessionMonitor {
     @Volatile private var queueAllowedAtMs = 0L
     private var lastFailedMediaKey: String? = null
     private var lastLoadRequestedAtMs = 0L
+    // Incremented whenever the loaded media changes so cancelled/old queue jobs cannot write state.
+    @Volatile private var loadGeneration = 0L
+    // Last known playback snapshot: stop()/session-end must still save progress after the
+    // receiver has already cleared mediaInfo/mediaStatus.
+    private var lastKnownHolder: MetadataHolder? = null
+    private var lastKnownPositionMs = 0L
+    private var lastKnownDurationMs = 0L
+    private var lastKnownIsLive = false
 
     private val listener = object : RemoteMediaClient.Callback() {
         override fun onStatusUpdated() = dispatchStatus()
@@ -99,6 +108,11 @@ object CastSessionMonitor {
         lastItemId = null
         lastSaveMs = 0L
         lastSavedPositionMs = -1L
+        loadGeneration += 1
+        lastKnownHolder = null
+        lastKnownPositionMs = 0L
+        lastKnownDurationMs = 0L
+        lastKnownIsLive = false
         queuedEpisodeId = null
         queuedItemId = null
         failedQueueEpisodeId = null
@@ -125,6 +139,7 @@ object CastSessionMonitor {
     }
 
     fun stop() {
+        loadGeneration += 1
         val remote = client
         if (remote != null) {
             saveProgress(remote, force = true)
@@ -152,6 +167,10 @@ object CastSessionMonitor {
         lastFailedMediaKey = null
         lastLoadRequestedAtMs = 0L
         lastSavedPositionMs = -1L
+        lastKnownHolder = null
+        lastKnownPositionMs = 0L
+        lastKnownDurationMs = 0L
+        lastKnownIsLive = false
     }
 
     fun isMonitoring(): Boolean = client != null
@@ -183,6 +202,11 @@ object CastSessionMonitor {
             lastFailedMediaKey = null
         }
         lastLoadRequestedAtMs = System.currentTimeMillis()
+        loadGeneration += 1
+        lastKnownHolder = null
+        lastKnownPositionMs = 0L
+        lastKnownDurationMs = 0L
+        lastKnownIsLive = false
         graceRecheckJob?.cancel()
         graceRecheckJob = null
         lastItemId = null
@@ -255,6 +279,18 @@ object CastSessionMonitor {
             activeTrackIds = status.activeTrackIds?.toList().orEmpty(),
         )
         val base = CastStateMapper.toUiPatch(snapshot, trackPlan, hasNext)
+
+        lastKnownIsLive = isLive
+        if (holder != null) {
+            lastKnownHolder = holder
+            holder.episodes.getOrNull(holder.currentEpisodeIndex)?.duration?.let { epDuration ->
+                if (epDuration > 0L) lastKnownDurationMs = epDuration
+            }
+        }
+        if (!isLive) {
+            if (snapshot.durationMs > 0L) lastKnownDurationMs = snapshot.durationMs
+            if (snapshot.positionMs > 0L) lastKnownPositionMs = snapshot.positionMs
+        }
 
         val metadata = remote.mediaInfo?.metadata
         val currentEpisode = holder?.episodes?.getOrNull(holder.currentEpisodeIndex)
@@ -332,17 +368,22 @@ object CastSessionMonitor {
     private fun saveProgress(remote: RemoteMediaClient, force: Boolean) {
         // Live streams have no resume point; saving one would make the next open seek into a
         // window that no longer exists.
-        if (remote.mediaInfo?.streamType == com.google.android.gms.cast.MediaInfo.STREAM_TYPE_LIVE) return
-        val holder = parseHolder(remote) ?: return
-        val status = remote.mediaStatus ?: return
-        val position = remote.approximateStreamPosition
+        val mediaInfo = remote.mediaInfo
+        if (mediaInfo?.streamType == com.google.android.gms.cast.MediaInfo.STREAM_TYPE_LIVE) return
+        if (mediaInfo == null && lastKnownIsLive) return
+        // The receiver clears mediaInfo/mediaStatus on session end; fall back to the last
+        // snapshot so a TV-initiated disconnect does not lose the resume position.
+        val holder = parseHolder(remote) ?: lastKnownHolder ?: return
+        val status = remote.mediaStatus
+        val position = remote.approximateStreamPosition.takeIf { it > 0L } ?: lastKnownPositionMs
         if (position <= 0L) return
         val duration = remote.streamDuration.takeIf { it > 0L }
             ?: holder.episodes.getOrNull(holder.currentEpisodeIndex)?.duration?.takeIf { it > 0L }
+            ?: lastKnownDurationMs.takeIf { it > 0L }
             ?: return
 
         val now = System.currentTimeMillis()
-        val playing = status.playerState == MediaStatus.PLAYER_STATE_PLAYING
+        val playing = status?.playerState == MediaStatus.PLAYER_STATE_PLAYING
         val due = if (playing) {
             CastAdvancePolicy.shouldSaveProgress(now, lastSaveMs, true, position)
         } else {
@@ -373,16 +414,20 @@ object CastSessionMonitor {
         nextEpisode: com.lagradost.cloudstream3.ui.result.ResultEpisode,
     ) {
         val monitorScope = scope ?: return
+        val generation = loadGeneration
         enqueueJob?.cancel()
         enqueueJob = monitorScope.launch(Dispatchers.IO) {
             try {
                 val resolved = CastLinkResolver.resolve(nextEpisode) ?: run {
-                    queuedEpisodeId = null
-                    queuedItemId = null
-                    noteQueueFailure(nextEpisode.id)
+                    if (generation == loadGeneration) {
+                        queuedEpisodeId = null
+                        queuedItemId = null
+                        noteQueueFailure(nextEpisode.id)
+                    }
                     return@launch
                 }
                 val (links, subtitles) = resolved
+                if (generation != loadGeneration) return@launch
                 val nextHolder = holder.copy(
                     currentEpisodeIndex = holder.currentEpisodeIndex + 1,
                     currentLinks = links,
@@ -400,6 +445,7 @@ object CastSessionMonitor {
                 )
 
                 withContext(Dispatchers.Main) {
+                    if (generation != loadGeneration) return@withContext
                     val active = client ?: return@withContext
                     // The item may have changed while links were resolving; never append a stale next.
                     if (!stillPlaying(active, holder, nextEpisode)) {
@@ -423,7 +469,7 @@ object CastSessionMonitor {
                             val landed = runCatching {
                                 active.mediaQueue.itemIds.contains(itemId)
                             }.getOrDefault(false)
-                            if (!landed) {
+                            if (!landed && generation == loadGeneration) {
                                 queuedEpisodeId = null
                                 queuedItemId = null
                                 noteQueueFailure(nextEpisode.id)
@@ -432,10 +478,15 @@ object CastSessionMonitor {
                         }
                     }
                 }
+            } catch (e: CancellationException) {
+                // Cancellation is normal (new load / newer enqueue); never count it as a failure.
+                throw e
             } catch (e: Exception) {
-                queuedEpisodeId = null
-                queuedItemId = null
-                noteQueueFailure(nextEpisode.id)
+                if (generation == loadGeneration) {
+                    queuedEpisodeId = null
+                    queuedItemId = null
+                    noteQueueFailure(nextEpisode.id)
+                }
                 Log.w(TAG, "Next-episode preparation failed: ${e.message}")
             }
         }

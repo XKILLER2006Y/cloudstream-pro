@@ -172,13 +172,6 @@ data class VideoState(
             runCatching { Regex(joined, RegexOption.IGNORE_CASE) }.getOrNull()
         }
 
-        // Cache key includes regex + priority + max file size to avoid stale results.
-        val cacheKey = if (regex != null) "$qualityProfile|${sourceRegex.trim()}|$regexPriority|$maxFileSizeMb" else "$qualityProfile|$maxFileSizeMb"
-        sortedLinks[cacheKey]?.let { return it }
-
-        val displayLinks = links.map { link ->
-            link.toDisplayLink(qualityProfile, hideNegativeSources, hideErrorSources, maxFileSizeMb)
-        }
         val preferredLangs = buildSet {
             generatorState?.response?.apiName
                 ?.let { com.lagradost.cloudstream3.APIHolder.getApiFromNameNull(it)?.lang?.lowercase() }
@@ -189,6 +182,19 @@ data class VideoState(
                 ?.lowercase()
                 ?.takeIf { it.isNotBlank() }
                 ?.let { add(it) }
+        }
+
+        // Cache key includes regex + priority + max file size + preferred languages so
+        // changing the audio language or provider re-ranks mirrors.
+        val preferredLangsKey = preferredLangs.sorted().joinToString(",")
+        val cacheKey = buildString {
+            append(qualityProfile).append('|').append(maxFileSizeMb).append('|').append(preferredLangsKey)
+            if (regex != null) append('|').append(sourceRegex.trim()).append('|').append(regexPriority)
+        }
+        sortedLinks[cacheKey]?.let { return it }
+
+        val displayLinks = links.map { link ->
+            link.toDisplayLink(qualityProfile, hideNegativeSources, hideErrorSources, maxFileSizeMb)
         }
 
         fun scoreDisplayLink(link: DisplayLink): Int {

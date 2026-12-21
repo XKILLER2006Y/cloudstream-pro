@@ -22,7 +22,11 @@ data class Cache(
     var lastCachedTimestamp: Long = unixTime,
     /** If it has fully loaded */
     var saturated: Boolean,
-)
+) {
+    /** Bumped whenever the cache is cleared/expired; older in-flight extractions must not write. */
+    @Volatile
+    var generation: Long = 0L
+}
 
 class RepoLinkGenerator(
     episodes: List<ResultEpisode>,
@@ -45,6 +49,7 @@ class RepoLinkGenerator(
         val cache = RepoCache(CACHE_SIZE)
 
         private class InFlightExtraction(
+            val generation: Long = 0L,
             val completion: CompletableDeferred<Boolean> = CompletableDeferred(),
             val linkListeners: CopyOnWriteArrayList<(ExtractorLink) -> Unit> = CopyOnWriteArrayList(),
             val subListeners: CopyOnWriteArrayList<(SubtitleData) -> Unit> = CopyOnWriteArrayList(),
@@ -125,9 +130,14 @@ class RepoLinkGenerator(
             java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
         // Use atomics as otherwise we get race conditions when incrementing, while rare it did actually happen!
         val lastCountedSuffix = ConcurrentHashMap<String, AtomicInteger>()
+        val maxExtractedQuality = AtomicInteger(0)
 
         if (!clearCache) {
             inFlight[cacheKey]?.let { existing ->
+                val isCurrentGeneration = synchronized(currentCache) {
+                    existing.generation == currentCache.generation
+                }
+                if (!isCurrentGeneration) return@let
                 return joinInFlightExtraction(
                     existing,
                     currentCache,
@@ -140,14 +150,20 @@ class RepoLinkGenerator(
             }
         }
 
+        var flightToJoin: InFlightExtraction? = null
+        var newFlight: InFlightExtraction? = null
         synchronized(currentCache) {
             val outdatedCache =
                 unixTime - currentCache.lastCachedTimestamp > 60 * 20 // 20 minutes
 
             if (outdatedCache || clearCache) {
+                currentCache.generation += 1
                 currentCache.linkCache.clear()
                 currentCache.subtitleCache.clear()
                 currentCache.saturated = false
+                // Any flight registered under the previous generation can no longer write
+                // cache state; supersede it so the next caller starts a fresh extraction.
+                inFlight.remove(cacheKey)
             } else if (currentCache.linkCache.isNotEmpty()) {
                 Log.d(
                     TAG,
@@ -174,23 +190,30 @@ class RepoLinkGenerator(
             if (currentCache.saturated) {
                 return true
             }
-        }
 
-        val mine = InFlightExtraction()
-        if (!clearCache) {
-            val existing = inFlight.putIfAbsent(cacheKey, mine)
-            if (existing != null) {
-                return joinInFlightExtraction(
-                    existing,
-                    currentCache,
-                    sourceTypes,
-                    currentLinksUrls,
-                    currentSubsUrls,
-                    callback,
-                    subtitleCallback,
-                )
+            // Register the flight under the same lock that owns the generation bump, so two
+            // concurrent refresh/clear calls cannot install an older-generation owner.
+            val candidate = InFlightExtraction(generation = currentCache.generation)
+            val existingFlight = inFlight.putIfAbsent(cacheKey, candidate)
+            if (existingFlight != null) {
+                flightToJoin = existingFlight
+            } else {
+                newFlight = candidate
             }
         }
+        flightToJoin?.let { existing ->
+            return joinInFlightExtraction(
+                existing,
+                currentCache,
+                sourceTypes,
+                currentLinksUrls,
+                currentSubsUrls,
+                callback,
+                subtitleCallback,
+            )
+        }
+        val mine = newFlight
+            ?: throw IllegalStateException("No in-flight extraction was registered")
 
         var extractionResult = false
         try {
@@ -200,7 +223,7 @@ class RepoLinkGenerator(
                 current.data,
                 isCasting = isCasting,
                 subtitleCallback = { file ->
-                    Log.d(TAG, "Loaded SubtitleFile: $file")
+                    Log.d(TAG, "Loaded SubtitleFile")
                     val correctFile = PlayerSubtitleHelper.getSubtitleData(file)
                     if (correctFile.url.isBlank() || !currentSubsUrls.add(correctFile.url)) {
                         return@loadLinks
@@ -215,31 +238,61 @@ class RepoLinkGenerator(
                     val updatedFile =
                         correctFile.copy(originalName = nameDecoded, nameSuffix = "$suffixCount")
 
+                    var staleGeneration = false
                     val addedSub = synchronized(currentCache) {
-                        if (currentCache.subtitleCache.add(updatedFile)) {
+                        if (currentCache.generation != mine.generation) {
+                            staleGeneration = true
+                            false
+                        } else if (currentCache.subtitleCache.add(updatedFile)) {
                             subtitleCallback(updatedFile)
                             currentCache.lastCachedTimestamp = unixTime
                             true
                         } else false
+                    }
+                    if (staleGeneration) {
+                        // Cache was cleared/expired while extracting: deliver to the caller that
+                        // started this extraction and to anyone already joined to it, but never
+                        // repopulate the new cache.
+                        subtitleCallback(updatedFile)
+                        mine.subListeners.forEach { listener -> listener(updatedFile) }
+                        return@loadLinks
                     }
                     if (addedSub) {
                         mine.subListeners.forEach { listener -> listener(updatedFile) }
                     }
                 },
                 callback = { link ->
-                    Log.d(TAG, "Loaded ExtractorLink: $link")
+                    Log.d(
+                        TAG,
+                        "Loaded ExtractorLink: " +
+                            PlayerLogRedaction.describeLink(link.source, link.name, link.type.name)
+                    )
                     if (link.url.isBlank() || !currentLinksUrls.add(link.url)) {
                         return@loadLinks
                     }
+                    maxExtractedQuality.accumulateAndGet(link.quality) { current, next ->
+                        maxOf(current, next)
+                    }
 
+                    var staleGeneration = false
                     val addedLink = synchronized(currentCache) {
-                        if (currentCache.linkCache.add(link)) {
+                        if (currentCache.generation != mine.generation) {
+                            staleGeneration = true
+                            false
+                        } else if (currentCache.linkCache.add(link)) {
                             if (sourceTypes.contains(link.type)) {
                                 callback(Pair(link, null))
                             }
                             currentCache.lastCachedTimestamp = unixTime
                             true
                         } else false
+                    }
+                    if (staleGeneration) {
+                        if (sourceTypes.contains(link.type)) {
+                            callback(Pair(link, null))
+                            mine.linkListeners.forEach { listener -> listener(link) }
+                        }
+                        return@loadLinks
                     }
                     if (addedLink) {
                         mine.linkListeners.forEach { listener -> listener(link) }
@@ -248,13 +301,23 @@ class RepoLinkGenerator(
             )
 
             val (hasWorkingLinks, extractedCount, maxQualityHeight) = synchronized(currentCache) {
-                currentCache.saturated = currentCache.linkCache.isNotEmpty()
-                currentCache.lastCachedTimestamp = unixTime
-                Triple(
-                    currentCache.linkCache.isNotEmpty(),
-                    currentCache.linkCache.size,
-                    currentCache.linkCache.maxOfOrNull { it.quality } ?: 0
-                )
+                if (currentCache.generation == mine.generation) {
+                    currentCache.saturated = currentCache.linkCache.isNotEmpty()
+                    currentCache.lastCachedTimestamp = unixTime
+                    Triple(
+                        currentCache.linkCache.isNotEmpty(),
+                        currentCache.linkCache.size,
+                        currentCache.linkCache.maxOfOrNull { it.quality } ?: 0
+                    )
+                } else {
+                    // A newer clearCache superseded this extraction; report what it produced
+                    // without writing stale state back into the new cache.
+                    Triple(
+                        currentLinksUrls.isNotEmpty(),
+                        currentLinksUrls.size,
+                        maxExtractedQuality.get()
+                    )
+                }
             }
 
             // Real stream extraction feedback into provider health (extraction vitality only, isPlayback = false)
@@ -270,9 +333,8 @@ class RepoLinkGenerator(
             extractionResult = result
             return result
         } finally {
-            if (!clearCache) {
-                inFlight.remove(cacheKey, mine)
-            }
+            // Only remove our own flight: a newer generation may already have replaced it.
+            inFlight.remove(cacheKey, mine)
             mine.completion.complete(extractionResult)
         }
     }

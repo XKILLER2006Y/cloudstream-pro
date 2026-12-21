@@ -29,15 +29,19 @@ object LocalLibraryScanner {
 
             val entries = ArrayList<LocalVideoEntry>()
             var truncated = false
+            var visitedEntries = 0
 
             fun walk(directory: SafeFile, folderPath: String, depth: Int) {
                 if (truncated) return
                 val files = directory.listFiles() ?: return
                 for (file in files) {
-                    if (entries.size >= MAX_FILES) {
+                    // Count every visited entry, not only videos: a folder with thousands of
+                    // non-video files or nested directories must not scan unbounded.
+                    if (visitedEntries >= MAX_FILES) {
                         truncated = true
                         return
                     }
+                    visitedEntries++
                     val name = file.name() ?: continue
                     if (name.startsWith(".")) continue
                     if (file.isDirectory() == true) {

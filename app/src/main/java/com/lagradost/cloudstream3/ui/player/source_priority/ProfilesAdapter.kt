@@ -62,12 +62,12 @@ class ProfilesAdapter(
             if (adapterPos == androidx.recyclerview.widget.RecyclerView.NO_POSITION) {
                 return@OnClickListener
             }
-            val prevIndex = currentItem
+            val prevIndex = selectedIndex()
             // Prevent UI bug when re-selecting the item quickly
             if (prevIndex == adapterPos) {
                 return@OnClickListener
             }
-            currentItem = adapterPos
+            userSelectedIndex = adapterPos
             clickCallback.invoke(prevIndex, adapterPos)
         }
     }
@@ -114,7 +114,7 @@ class ProfilesAdapter(
         wifiText.isVisible = item.types.contains(QualityDataHelper.QualityProfileType.WiFi)
         downloadText.isVisible = item.types.contains(QualityDataHelper.QualityProfileType.Download)
 
-        outline.isVisible = currentItem == position
+        outline.isVisible = selectedIndex() == position
         val drawableResId = art[position % art.size]
         profileBg.loadImage(drawableResId)
 
@@ -166,9 +166,19 @@ class ProfilesAdapter(
         }
     }
 
-    private var currentItem: Int? = null
+    private var userSelectedIndex: Int? = null
+
+    /** Selected adapter index, falling back to the profile that is currently in use. */
+    private fun selectedIndex(): Int? {
+        val list = immutableCurrentList
+        val selected = userSelectedIndex
+        if (selected != null && selected in list.indices) return selected
+        val usedId = usedProfile ?: return null
+        return list.indexOfFirst { it.id == usedId }.takeIf { it >= 0 }
+    }
 
     fun getCurrentProfile(): QualityDataHelper.QualityProfile? {
-        return currentItem?.let { index -> immutableCurrentList.getOrNull(index) }
+        val index = selectedIndex() ?: return null
+        return immutableCurrentList.getOrNull(index)
     }
 }

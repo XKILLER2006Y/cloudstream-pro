@@ -177,13 +177,14 @@ object HlsPlaylistParser {
         return Regex("$attribute=($BOOLEAN_FALSE|$BOOLEAN_TRUE)")
     }
 
-    @Throws(ParserException::class)
     private fun parseIntAttr(line: String, pattern: Regex): Int {
-        return parseStringAttr(line, pattern, emptyMap()).toInt()
+        val raw = pattern.find(line)?.groupValues?.getOrNull(1) ?: return Format.NO_VALUE
+        return raw.toIntOrNull()?.takeIf { it >= 0 } ?: Format.NO_VALUE
     }
 
     private fun parseOptionalIntAttr(line: String, pattern: Regex, defaultValue: Int): Int =
-        pattern.find(line)?.groupValues?.get(1)?.toInt() ?: defaultValue
+        pattern.find(line)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            ?.takeIf { it >= 0 } ?: defaultValue
 
     data class SchemeData(
         /**
@@ -1823,9 +1824,14 @@ object HlsPlaylistParser {
                 var height: Int
                 if (resolutionString != null) {
                     val widthAndHeight: Array<String> = Util.split(resolutionString, "x")
-                    width = widthAndHeight[0].toInt()
-                    height = widthAndHeight[1].toInt()
-                    if (width <= 0 || height <= 0) {
+                    val parsedWidth = widthAndHeight.getOrNull(0)?.toIntOrNull()
+                    val parsedHeight = widthAndHeight.getOrNull(1)?.toIntOrNull()
+                    if (widthAndHeight.size == 2 && parsedWidth != null && parsedHeight != null &&
+                        parsedWidth > 0 && parsedHeight > 0
+                    ) {
+                        width = parsedWidth
+                        height = parsedHeight
+                    } else {
                         // Resolution string is invalid.
                         width = Format.NO_VALUE
                         height = Format.NO_VALUE

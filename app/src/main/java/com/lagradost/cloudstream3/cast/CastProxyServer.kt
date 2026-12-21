@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -70,6 +71,7 @@ object CastProxyServer {
     private const val MAX_PLAYLIST_BYTES = 4L * 1024 * 1024
     private const val MAX_SUBTITLE_BYTES = 8L * 1024 * 1024
     private const val MAX_TAIL_BYTES = 256L * 1024
+    private const val TAIL_WARM_RETRY_MS = 60_000L
 
     data class StreamEntry(
         val token: String,
@@ -97,6 +99,9 @@ object CastProxyServer {
         internal val allowedHlsHosts: MutableSet<String> = java.util.Collections.newSetFromMap(
             ConcurrentHashMap<String, Boolean>()
         )
+        internal val tailWarmInFlight: java.util.concurrent.atomic.AtomicBoolean =
+            java.util.concurrent.atomic.AtomicBoolean(false)
+        @Volatile var tailWarmFailedAtMs: Long = 0L
     }
 
     data class LocalMedia(
@@ -305,7 +310,9 @@ object CastProxyServer {
             }
         } catch (e: Exception) {
             Log.w(TAG, "Stream probe failed for ${link.name}: ${e.message}")
-            StreamProbeResult(true, false, defaultExt, defaultMime)
+            // Fail closed: a DNS/timeout/TLS error must skip this mirror instead of being cached
+            // as playable and loaded on the TV.
+            StreamProbeResult(false, false, defaultExt, defaultMime)
         }
     }
 
@@ -448,7 +455,10 @@ object CastProxyServer {
      * Resolves a downloaded/local file (content:// or file://) into the pieces the HTTP proxy
      * needs: a display name, a MIME type, an extension and a byte length for Range requests.
      */
-    fun describeLocalMedia(context: Context, uri: Uri): LocalMedia? {
+    suspend fun describeLocalMedia(context: Context, uri: Uri): LocalMedia? =
+        withContext(Dispatchers.IO) { describeLocalMediaBlocking(context, uri) }
+
+    private fun describeLocalMediaBlocking(context: Context, uri: Uri): LocalMedia? {
         if (uri == Uri.EMPTY) return null
         val resolver = context.applicationContext.contentResolver
         var displayName = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
@@ -515,8 +525,8 @@ object CastProxyServer {
         context: Context,
         uri: Uri,
         subtitles: List<SubtitleData>,
+        media: LocalMedia,
     ): StreamEntry? {
-        val media = describeLocalMedia(context, uri) ?: return null
         // Local HLS/DASH playlists point at sibling segment files the HTTP proxy cannot resolve
         // from a content:// URI. Reject them up front instead of serving a broken 502 to the TV.
         if (isLocalPlaylist(media.extension)) return null
@@ -1144,11 +1154,21 @@ object CastProxyServer {
     }
 
     private fun warmTailCache(entry: StreamEntry, totalLen: Long, windowSize: Long) {
-        synchronized(entry) {
-            if (entry.tailBytes != null) return
+        if (entry.tailBytes != null) return
+        val now = System.currentTimeMillis()
+        val lastFailure = entry.tailWarmFailedAtMs
+        if (lastFailure > 0L && now - lastFailure < TAIL_WARM_RETRY_MS) return
+        // Claim the warm-up with AtomicBoolean and perform the network fetch outside any lock:
+        // holding an entry monitor across the 8-second call serialized concurrent tail requests
+        // and could exhaust the fixed client thread pool.
+        if (!entry.tailWarmInFlight.compareAndSet(false, true)) return
+        try {
             val tailStart = (totalLen - windowSize).coerceAtLeast(0L)
             val target = entry.resolvedUrl ?: entry.link.url
-            val httpUrl = target.toHttpUrlOrNull() ?: return
+            val httpUrl = target.toHttpUrlOrNull() ?: run {
+                entry.tailWarmFailedAtMs = System.currentTimeMillis()
+                return
+            }
             val req = Request.Builder()
                 .url(httpUrl)
                 .headers(buildUpstreamHeaders(entry.link))
@@ -1157,18 +1177,32 @@ object CastProxyServer {
                 .build()
             try {
                 probeClient.newCall(req).execute().use { resp ->
-                    if (resp.code != 206) return
+                    if (resp.code != 206) {
+                        entry.tailWarmFailedAtMs = System.currentTimeMillis()
+                        return
+                    }
                     val declared = resp.body.contentLength()
-                    if (declared > MAX_TAIL_BYTES) return
+                    if (declared > MAX_TAIL_BYTES) {
+                        entry.tailWarmFailedAtMs = System.currentTimeMillis()
+                        return
+                    }
                     val data = resp.peekBody(MAX_TAIL_BYTES + 1L).bytes()
-                    if (data.size.toLong() > MAX_TAIL_BYTES) return
+                    if (data.size.toLong() > MAX_TAIL_BYTES) {
+                        entry.tailWarmFailedAtMs = System.currentTimeMillis()
+                        return
+                    }
                     if (data.isNotEmpty() && tailStart + data.size == totalLen) {
                         entry.tailStartOffset = tailStart
                         entry.tailBytes = data
+                    } else {
+                        entry.tailWarmFailedAtMs = System.currentTimeMillis()
                     }
                 }
             } catch (_: Exception) {
+                entry.tailWarmFailedAtMs = System.currentTimeMillis()
             }
+        } finally {
+            entry.tailWarmInFlight.set(false)
         }
     }
 

@@ -77,6 +77,8 @@ object TvCastManager {
         val attemptToken: Long = 0L,
         val localUri: Uri? = null,
         val localName: String? = null,
+        val localMedia: CastProxyServer.LocalMedia? = null,
+        val localEntry: CastProxyServer.StreamEntry? = null,
     )
 
     sealed class TvDevice {
@@ -301,6 +303,12 @@ object TvCastManager {
     }
 
     fun onChromecastSessionEnded(context: Context?) {
+        val ui = _state.value
+        if (ui.episodeId != null && ui.positionMs > 0L) {
+            // Save from the last snapshot before clearing: the receiver may already have dropped
+            // mediaInfo/mediaStatus by the time session end fires.
+            saveWatchProgress(ui.episodeId, ui.positionMs, ui.durationMs)
+        }
         pendingCastWatchdogJob?.cancel()
         pendingCastWatchdogJob = null
         pendingChromecastConnectUntilMs = 0L
@@ -507,7 +515,15 @@ object TvCastManager {
         ) {
             // The proxy the receiver streams from needs ACCESS_LOCAL_NETWORK on API 37, and the
             // scan is the first user action that leads to it. Ask once, here.
-            LocalNetworkPermission.ensure(host) { performScan(appCtx) }
+            LocalNetworkPermission.ensure(host) { granted ->
+                if (granted) {
+                    performScan(appCtx)
+                } else {
+                    val msg = appCtx.getString(R.string.cast_error_local_network_permission)
+                    _state.update { it.copy(isScanning = false, errorMessage = msg) }
+                    showToast(msg, Toast.LENGTH_LONG)
+                }
+            }
             return
         }
         performScan(appCtx)
@@ -791,8 +807,13 @@ object TvCastManager {
         if (host != null && LocalNetworkPermission.isRequiredNow(ctx) &&
             !LocalNetworkPermission.isGranted(ctx)
         ) {
-            LocalNetworkPermission.ensure(host) {
-                dispatchOrQueue(ctx, request)
+            LocalNetworkPermission.ensure(host) { granted ->
+                if (granted) {
+                    dispatchOrQueue(ctx, request)
+                } else {
+                    if (lastCastRequest === request) lastCastRequest = null
+                    reportUnplayable(ctx, R.string.cast_error_local_network_permission)
+                }
             }
             return true
         }
@@ -838,16 +859,42 @@ object TvCastManager {
             localName = title?.takeIf { it.isNotBlank() } ?: "Local video",
         )
         lastCastRequest = request
+        // ContentResolver queries for SAF/content:// URIs can block; resolve and register the
+        // local file off the main thread, then dispatch to the Cast SDK on main.
+        fun prepareAndDispatch() {
+            scope.launch {
+                val media = CastProxyServer.describeLocalMedia(ctx, uri)
+                val entry = media?.let {
+                    CastProxyServer.registerLocalStream(ctx, uri, subtitles, it)
+                }
+                withContext(Dispatchers.Main.immediate) {
+                    // A newer cast request superseded this async local preparation.
+                    if (lastCastRequest !== request) return@withContext
+                    val prepared = request.copy(
+                        localMedia = media,
+                        localEntry = entry,
+                    )
+                    lastCastRequest = prepared
+                    dispatchOrQueue(ctx, prepared)
+                }
+            }
+        }
         val host = activity ?: (ctx as? Activity)
         if (host != null && LocalNetworkPermission.isRequiredNow(ctx) &&
             !LocalNetworkPermission.isGranted(ctx)
         ) {
-            LocalNetworkPermission.ensure(host) {
-                dispatchOrQueue(ctx, request)
+            LocalNetworkPermission.ensure(host) { granted ->
+                if (granted) {
+                    prepareAndDispatch()
+                } else {
+                    if (lastCastRequest === request) lastCastRequest = null
+                    reportUnplayable(ctx, R.string.cast_error_local_network_permission)
+                }
             }
             return true
         }
-        return dispatchOrQueue(ctx, request)
+        prepareAndDispatch()
+        return true
     }
 
     private fun dispatchOrQueue(
@@ -947,9 +994,10 @@ object TvCastManager {
         // proxy/service that is still feeding the previous stream.
         val hadMedia = session.remoteMediaClient?.mediaInfo != null
 
-        // Validate and register local media before any side effect. A rejected file must not
-        // reset the queue, start a foreground service or blank the current cast UI.
-        val localMedia = localUri?.let { CastProxyServer.describeLocalMedia(ctx, it) }
+        // Local media was resolved and registered off the main thread before dispatch. Validate
+        // before any side effect: a rejected file must not reset the queue, start a foreground
+        // service or blank the current cast UI.
+        val localMedia = req.localMedia
         if (localUri != null && localMedia == null) {
             reportUnplayable(ctx, R.string.cast_error_local_unreadable)
             return false
@@ -962,9 +1010,7 @@ object TvCastManager {
             reportUnplayable(ctx, R.string.cast_error_local_unsupported)
             return false
         }
-        val localEntry = localUri?.let {
-            CastProxyServer.registerLocalStream(ctx, it, req.subtitles)
-        }
+        val localEntry = req.localEntry
         if (localUri != null && localEntry == null) {
             val message = if (localMedia != null && CastProxyServer.isLocalPlaylist(localMedia.extension)) {
                 R.string.cast_error_local_playlist
@@ -1296,25 +1342,31 @@ object TvCastManager {
                     return@launch
                 }
                 val (sortedLinks, sortedSubs) = resolved
-                if (lastCastRequest != req) return@launch
-                if (!isChromecastActive()) return@launch
+                withContext(Dispatchers.Main.immediate) {
+                    if (lastCastRequest != req) return@withContext
+                    if (!isChromecastActive()) return@withContext
 
-                val nextRequest = req.copy(
-                    currentEpisodeIndex = nextIndex,
-                    links = sortedLinks,
-                    subtitles = sortedSubs,
-                    startIndex = 0,
-                    startTimeMs = 0L,
-                    knownDurationMs = nextEpisode.duration.takeIf { it > 0L },
-                    selectedSubtitleIndex = -1,
-                    openRemoteUi = false,
-                    localUri = null,
-                    localName = null,
-                    attemptToken = castAttemptToken.incrementAndGet(),
-                )
-                lastCastRequest = nextRequest
-                _state.update { it.copy(errorMessage = null) }
-                dispatchOrQueue(ctx, nextRequest)
+                    val nextRequest = req.copy(
+                        currentEpisodeIndex = nextIndex,
+                        links = sortedLinks,
+                        subtitles = sortedSubs,
+                        startIndex = 0,
+                        startTimeMs = 0L,
+                        knownDurationMs = nextEpisode.duration.takeIf { it > 0L },
+                        selectedSubtitleIndex = -1,
+                        openRemoteUi = false,
+                        localUri = null,
+                        localName = null,
+                        localMedia = null,
+                        localEntry = null,
+                        attemptToken = castAttemptToken.incrementAndGet(),
+                    )
+                    lastCastRequest = nextRequest
+                    _state.update { it.copy(errorMessage = null) }
+                    dispatchOrQueue(ctx, nextRequest)
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Next-episode auto-advance failed: ${e.message}")
             } finally {
