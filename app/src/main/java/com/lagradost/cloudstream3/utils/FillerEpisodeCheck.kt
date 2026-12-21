@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.utils
 
+import android.util.Log
 import androidx.annotation.WorkerThread
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.LoadResponse
@@ -73,6 +74,9 @@ object FillerEpisodeCheck {
         val name: HashMap<String, CombinedMedia> = hashMapOf(),
     )
 
+    private const val TAG = "FillerEpisodeCheck"
+    internal const val LOAD_CACHE_LIMIT = 64
+
     private var database: Database? = null
 
     private val strip = Regex("[ :\\-.!]")
@@ -81,19 +85,24 @@ object FillerEpisodeCheck {
     fun stripName(name: String): String =
         name.replace(strip, "").lowercase()
 
-    @Synchronized
-    @Throws
-    @WorkerThread
-    fun loadJson(): Database {
-        database?.let {
-            return it
+    /**
+     * Parses the bundled filler database. A missing stream is treated as an empty database so
+     * filler skipping safely disables instead of crashing.
+     */
+    internal fun parseDatabase(stream: InputStream?): Database {
+        if (stream == null) {
+            Log.w(TAG, "Anime filler database asset is unavailable; filler skipping disabled")
+            return Database()
         }
 
         /** The entire "database" is stored as a json file we can parse */
-        val stream: InputStream = com.lagradost.AnimeDB.getDatabaseStream()!!
         val text = stream.bufferedReader().use { it.readText() }
-
-        val allMedia = parseJson<Array<CombinedMedia>>(text)
+        val allMedia = try {
+            parseJson<Array<CombinedMedia>>(text)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to parse anime filler database", t)
+            return Database()
+        }
         val pending = Database()
         for (media in allMedia) {
             val lowercase = stripName(media.show.title)
@@ -106,11 +115,30 @@ object FillerEpisodeCheck {
             map.kitsuId?.let { id -> pending.kitsu[id] = media }
             map.season?.tmdb?.let { id -> pending.tmdb[id] = media }
         }
+        return pending
+    }
+
+    @Synchronized
+    @WorkerThread
+    fun loadJson(): Database {
+        database?.let {
+            return it
+        }
+
+        val pending = parseDatabase(com.lagradost.AnimeDB.getDatabaseStream())
         database = pending
         return pending
     }
 
-    val loadCache: HashMap<Int, HashSet<Int>?> = hashMapOf()
+    /** Bounded LRU cache: `true` access order evicts the least recently used entry at capacity. */
+    val loadCache: LinkedHashMap<Int, HashSet<Int>?> =
+        object : LinkedHashMap<Int, HashSet<Int>?>(16, 0.75f, true) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<Int, HashSet<Int>?>?
+            ): Boolean {
+                return size > LOAD_CACHE_LIMIT
+            }
+        }
 
     @Synchronized
     @Throws
