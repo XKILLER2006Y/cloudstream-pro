@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-    <external-path
-            name="downloads"
-            path="Download" />
-    <external-path
-            name="movies"
-            path="Movies" />
-    <external-files-path
-            name="external_files"
-            path="." />
+    <!--
+        Only dedicated temp directories are shareable. Exposing cache-path "."
+        or external-files-path "." let any getUriForFile caller read unrelated
+        app data. Update APKs live in cache/updates, generated playlists in
+        cache/playlists and explicit shares in files/shared (AppFileLocations).
+    -->
     <cache-path
-            name="cache"
-            path="." />
-    <external-cache-path
-            name="external_cache"
-            path="." />
+            name="updates"
+            path="updates/" />
+    <cache-path
+            name="playlists"
+            path="playlists/" />
+    <files-path
+            name="shared"
+            path="shared/" />
 </paths>

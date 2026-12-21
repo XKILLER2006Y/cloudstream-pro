@@ -16,6 +16,11 @@ import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.services.PackageInstallerService
 import com.lagradost.cloudstream3.utils.Coroutines.main
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.io.InputStream
 
 const val INSTALL_ACTION = "ApkInstaller.INSTALL_ACTION"
@@ -28,15 +33,46 @@ class ApkInstaller(private val service: PackageInstallerService) {
          **/
         var delayedInstaller: DelayedInstaller? = null
         private const val TAG = "ApkInstaller"
+
+        /** Closes the pending session if it is owned by [owner] (or any owner when null). */
+        fun closeDelayedInstaller(owner: Any? = null) {
+            val current = delayedInstaller ?: return
+            if (owner != null && current.owner !== owner) return
+            current.close()
+        }
+
+        /** Releases a pending session only once its lifecycle timeout has elapsed. */
+        fun releaseExpiredDelayedInstaller(owner: Any? = null) {
+            val current = delayedInstaller ?: return
+            if (owner != null && current.owner !== owner) return
+            if (current.isExpired()) current.close()
+        }
+
+        private val expiryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+        /** Closes an abandoned session even if no service survives to clean it up. */
+        private fun scheduleExpiry(installer: DelayedInstaller) {
+            expiryScope.launch {
+                delay(DelayedInstallLifetime.DEFAULT_MAX_AGE_MS)
+                if (delayedInstaller === installer) installer.close()
+            }
+        }
     }
 
     private var isReceiverRegistered = false
 
     class DelayedInstaller(
         private val session: PackageInstaller.Session,
-        private val intent: IntentSender
+        private val intent: IntentSender,
+        val owner: Any? = null,
+        private val lifetime: DelayedInstallLifetime? = null,
     ) {
         fun startInstallation(): Boolean {
+            // An abandoned session must not be committed minutes later.
+            if (lifetime?.isExpired() == true) {
+                close()
+                return false
+            }
             return try {
                 session.commit(intent)
                 true
@@ -47,6 +83,9 @@ class ApkInstaller(private val service: PackageInstallerService) {
                 close()
             }
         }
+
+        fun isExpired(nowMs: Long = System.currentTimeMillis()): Boolean =
+            lifetime?.isExpired(nowMs) == true
 
         fun close() {
             try {
@@ -105,7 +144,7 @@ class ApkInstaller(private val service: PackageInstallerService) {
                 PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                installParams.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                installParams.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
             }
             if (size > 0) {
                 installParams.setSize(size)
@@ -154,7 +193,13 @@ class ApkInstaller(private val service: PackageInstallerService) {
             ) {
                 // Save for later installation since it's more jarring to have the app exit abruptly
                 delayedInstaller?.close()
-                delayedInstaller = DelayedInstaller(openedSession, intentSender)
+                delayedInstaller = DelayedInstaller(
+                    session = openedSession,
+                    intent = intentSender,
+                    owner = service,
+                    lifetime = DelayedInstallLifetime(service),
+                )
+                delayedInstaller?.let(::scheduleExpiry)
                 main {
                     // Use real toast since it should show even if app is exited
                     Toast.makeText(context, R.string.delayed_update_notice, Toast.LENGTH_LONG)

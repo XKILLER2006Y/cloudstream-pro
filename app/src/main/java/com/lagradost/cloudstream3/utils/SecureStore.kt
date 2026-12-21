@@ -6,18 +6,25 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.lagradost.cloudstream3.mvvm.logError
 import java.security.KeyStore
-import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 
+/**
+ * Android Keystore backed encryption for sensitive preference values.
+ *
+ * The audit found that a Keystore/cipher failure silently stored secrets as
+ * plaintext and that a decryption failure returned raw ciphertext. Both are
+ * fail-closed now:
+ *
+ * - [encrypt] returns null when the key or cipher is unavailable, and the
+ *   caller must skip the write instead of persisting plaintext;
+ * - [decrypt] returns null for corrupt `enc::` payloads instead of returning
+ *   the ciphertext, while legacy values without the prefix are still readable
+ *   so the next write can migrate them.
+ */
 object SecureStore {
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     private const val KEY_ALIAS = "CloudStreamSecureAuthKey"
-    private const val TRANSFORMATION = "AES/GCM/NoPadding"
-    private const val PREFIX = "enc::"
-    private const val IV_LENGTH = 12
-    private const val TAG_LENGTH_BIT = 128
 
     @Synchronized
     private fun getSecretKey(): SecretKey? {
@@ -47,42 +54,46 @@ object SecureStore {
         }
     }
 
-    fun encrypt(plainText: String): String {
-        val secretKey = getSecretKey() ?: return plainText
+    /** @return the `enc::` payload, or null if it must not be persisted. */
+    fun encryptOrNull(plainText: String): String? {
         return try {
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey)
-            val iv = cipher.iv
-            val cipherBytes = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
-            val combined = ByteArray(iv.size + cipherBytes.size)
-            System.arraycopy(iv, 0, combined, 0, iv.size)
-            System.arraycopy(cipherBytes, 0, combined, iv.size, cipherBytes.size)
-            PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP)
+            SecureStoreCipher.encrypt(
+                plainText = plainText,
+                keyProvider = ::getSecretKey,
+                encode = { Base64.encodeToString(it, Base64.NO_WRAP) },
+            )
         } catch (t: Throwable) {
             logError(t)
-            plainText
+            null
         }
     }
 
-    fun decrypt(cipherText: String): String {
-        if (!cipherText.startsWith(PREFIX)) return cipherText
-        val secretKey = getSecretKey() ?: return cipherText
+    /** @return the plaintext, legacy plaintext, or null for corrupt ciphertext. */
+    fun decryptOrNull(cipherText: String): String? {
         return try {
-            val base64Data = cipherText.removePrefix(PREFIX)
-            val combined = Base64.decode(base64Data, Base64.NO_WRAP)
-            if (combined.size <= IV_LENGTH) return cipherText
-            val iv = ByteArray(IV_LENGTH)
-            val cipherBytes = ByteArray(combined.size - IV_LENGTH)
-            System.arraycopy(combined, 0, iv, 0, IV_LENGTH)
-            System.arraycopy(combined, IV_LENGTH, cipherBytes, 0, cipherBytes.size)
-
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            val spec = GCMParameterSpec(TAG_LENGTH_BIT, iv)
-            cipher.init(Cipher.DECRYPT_MODE, secretKey, spec)
-            String(cipher.doFinal(cipherBytes), Charsets.UTF_8)
+            SecureStoreCipher.decrypt(
+                cipherText = cipherText,
+                keyProvider = ::getSecretKey,
+                decode = { raw ->
+                    try {
+                        Base64.decode(raw, Base64.NO_WRAP)
+                    } catch (t: Throwable) {
+                        null
+                    }
+                },
+            )
         } catch (t: Throwable) {
             logError(t)
-            cipherText
+            null
         }
     }
+
+    /**
+     * Legacy non-null wrappers for older call sites. A failure yields an empty
+     * string rather than the plaintext or raw ciphertext, so secrets are never
+     * silently persisted or surfaced unencrypted.
+     */
+    fun encrypt(plainText: String): String = encryptOrNull(plainText).orEmpty()
+
+    fun decrypt(cipherText: String): String = decryptOrNull(cipherText).orEmpty()
 }

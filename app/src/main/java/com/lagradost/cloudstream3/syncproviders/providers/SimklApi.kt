@@ -179,7 +179,6 @@ class SimklApi : SyncAPI() {
 
     companion object {
         private const val CLIENT_ID: String = BuildConfig.SIMKL_CLIENT_ID
-        private const val CLIENT_SECRET: String = BuildConfig.SIMKL_CLIENT_SECRET
         const val SIMKL_CACHED_LIST: String = "simkl_cached_list"
         const val SIMKL_CACHED_LIST_TIME: String = "simkl_cached_time"
 
@@ -252,7 +251,6 @@ class SimklApi : SyncAPI() {
         data class TokenRequest(
             @JsonProperty("code") @SerialName("code") val code: String,
             @JsonProperty("client_id") @SerialName("client_id") val clientId: String = CLIENT_ID,
-            @JsonProperty("client_secret") @SerialName("client_secret") val clientSecret: String = CLIENT_SECRET,
             @JsonProperty("redirect_uri") @SerialName("redirect_uri") val redirectUri: String = "$APP_STRING://simkl",
             @JsonProperty("grant_type") @SerialName("grant_type") val grantType: String = "authorization_code",
         ) {
@@ -996,6 +994,7 @@ class SimklApi : SyncAPI() {
     }
 
     override fun loginRequest(): AuthLoginPage? {
+        if (CLIENT_ID.isBlank()) return null
         val lastLoginState = BigInteger(130, SecureRandom()).toString(32)
         val url = "https://simkl.com/oauth/authorize?response_type=code&client_id=$CLIENT_ID&redirect_uri=$APP_STRING://$redirectUrlIdentifier&state=$lastLoginState"
         return AuthLoginPage(
@@ -1112,6 +1111,7 @@ class SimklApi : SyncAPI() {
     }
 
     override suspend fun pinRequest(): AuthPinData? {
+        if (CLIENT_ID.isBlank()) return null
         val pinAuthResp = app.get(
             "$mainUrl/oauth/pin?client_id=$CLIENT_ID&redirect_uri=$APP_STRING://$redirectUrlIdentifier"
         ).parsedSafe<PinAuthResponse>() ?: return null
@@ -1125,6 +1125,7 @@ class SimklApi : SyncAPI() {
     }
 
     override suspend fun login(payload: AuthPinData): AuthToken? {
+        if (CLIENT_ID.isBlank()) return null
         val pinAuthResp = app.get(
             "$mainUrl/oauth/pin/${payload.userCode}?client_id=$CLIENT_ID"
         ).parsedSafe<PinExchangeResponse>() ?: return null
@@ -1134,6 +1135,7 @@ class SimklApi : SyncAPI() {
     }
 
     override suspend fun login(redirectUrl: String, payload: String?): AuthToken? {
+        if (CLIENT_ID.isBlank()) return null
         if (payload.isNullOrBlank()) return null
         if (!isValidRedirectUrl(redirectUrl)) return null
         val uri = redirectUrl.toUri()

@@ -24,12 +24,7 @@ private fun makeDisplayNames(locale: String, options: JsAny): IntlDisplayNames =
 actual fun localizedLanguageName(ietfTag: String, localizedTo: String): String? =
     try {
         val dn = makeDisplayNames(localizedTo, buildOptions())
-        val name = dn.of(ietfTag)
-        val langPrefix = "${ietfTag.substringBefore('-')} ("
-        if (name.isNullOrBlank() ||
-            name.equals(ietfTag, ignoreCase = true) ||
-            name.contains(langPrefix, ignoreCase = true)
-        ) null else name
+        dn.of(ietfTag).takeIf { isUsableLanguageDisplayName(ietfTag, it) }
     } catch (_: Throwable) {
         null
     }
