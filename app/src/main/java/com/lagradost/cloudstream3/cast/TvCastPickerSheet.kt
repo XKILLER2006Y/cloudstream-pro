@@ -75,9 +75,10 @@ object TvCastPickerSheet {
         val emptyText = view.findViewById<TextView>(R.id.cast_picker_empty)
 
         val adapter = DeviceAdapter { device ->
-            TvCastManager.connectDevice(activity, device)
-            dialog.dismissSafe(activity)
-            onDeviceSelected?.invoke(device)
+            if (TvCastManager.connectDevice(activity, device)) {
+                dialog.dismissSafe(activity)
+                onDeviceSelected?.invoke(device)
+            }
         }
 
         recycler.layoutManager = LinearLayoutManager(activity)

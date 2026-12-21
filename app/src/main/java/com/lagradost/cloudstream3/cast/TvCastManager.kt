@@ -23,7 +23,6 @@ import com.lagradost.cloudstream3.ui.MetadataHolder
 import com.lagradost.cloudstream3.ui.player.SubtitleData
 import com.lagradost.cloudstream3.ui.result.ResultEpisode
 import com.lagradost.cloudstream3.utils.AppContextUtils.isCastApiAvailable
-import com.lagradost.cloudstream3.utils.AppContextUtils.isConnectedToChromecast
 import com.lagradost.cloudstream3.utils.CastHelper
 import com.lagradost.cloudstream3.utils.CastHelper.startCast
 import com.lagradost.cloudstream3.utils.CastHelper.startLocalCast
@@ -132,6 +131,8 @@ object TvCastManager {
     private var appContext: Context? = null
     private var scanJob: Job? = null
     private val scanGeneration = AtomicLong(0L)
+
+    @Volatile
     private var pendingCastWatchdogJob: Job? = null
     private var lastSavedPosMs: Long = 0L
     private var lastSavedAtMs: Long = 0L
@@ -187,6 +188,17 @@ object TvCastManager {
     private fun getCurrentCastSession(context: Context?): CastSession? {
         val session = getActiveCastContext(context)?.sessionManager?.currentCastSession
         return session?.takeIf { it.isConnected }
+    }
+
+    /** True once CastContext initialization has completed, so a missing session is authoritative. */
+    private fun isCastContextInitialized(context: Context?): Boolean {
+        val ctx = context?.applicationContext ?: appContext ?: return false
+        if (!ctx.isCastApiAvailable()) return false
+        return try {
+            CastContext.getSharedInstance(ctx) { it.run() }.isComplete
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun currentCastClient(): RemoteMediaClient? =
@@ -470,8 +482,13 @@ object TvCastManager {
         }
     }
 
+    /**
+     * True only while a real, connected Cast session is attached. `CastState.CONNECTED` on its
+     * own can outlive the session; treating it as connected reroutes Play taps into a cast
+     * request that has no session to dispatch to and fails.
+     */
     fun isAnyCastConnected(context: Context?): Boolean =
-        getCurrentCastSession(context) != null || context?.isConnectedToChromecast() == true
+        getCurrentCastSession(context) != null
 
     fun getConnectedDeviceName(context: Context?): String? {
         val session = getCurrentCastSession(context)
@@ -678,34 +695,48 @@ object TvCastManager {
             isRecent = isRecent,
         )
 
-    fun connectDevice(context: Context, device: TvDevice) {
+    fun connectDevice(context: Context, device: TvDevice): Boolean {
         val appCtx = context.applicationContext
         appContext = appCtx
-        when (device) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            main { connectDevice(appCtx, device) }
+            return true
+        }
+        return when (device) {
             is TvDevice.Chromecast -> {
-                pendingChromecastConnectUntilMs = System.currentTimeMillis() + 8_000L
-                runOnMain {
-                    try {
-                        val router = MediaRouter.getInstance(appCtx)
-                        val route = router.routes.firstOrNull { it.id == device.routeId }
-                        if (route != null) {
-                            if (route.isSelected && getCurrentCastSession(appCtx) != null) {
-                                // Already connected to this Cast TV
-                                pendingChromecastConnectUntilMs = 0L
-                                onChromecastSessionStarted()
-                            } else {
-                                router.selectRoute(route)
-                                showToast("Connecting to ${device.name}...", Toast.LENGTH_SHORT)
-                            }
-                        } else {
-                            pendingChromecastConnectUntilMs = 0L
-                            showToast("TV route no longer available, refresh scan", Toast.LENGTH_SHORT)
-                        }
-                    } catch (e: Exception) {
+                pendingChromecastConnectUntilMs =
+                    CastConnectionPolicy.connectDeadlineMs(System.currentTimeMillis())
+                try {
+                    val router = MediaRouter.getInstance(appCtx)
+                    val route = router.routes.firstOrNull { it.id == device.routeId }
+                    if (route == null) {
                         pendingChromecastConnectUntilMs = 0L
-                        Log.w(TAG, "selectRoute failed: ${e.message}")
-                        showToast("Failed to connect to ${device.name}", Toast.LENGTH_SHORT)
+                        showToast("TV route no longer available, refresh scan", Toast.LENGTH_SHORT)
+                        return false
                     }
+                    val currentSession = getCurrentCastSession(appCtx)
+                    if (route.isSelected && currentSession != null) {
+                        // Already connected to this Cast TV.
+                        pendingChromecastConnectUntilMs = 0L
+                        onChromecastSessionStarted()
+                        return true
+                    }
+                    if (route.isSelected && isCastContextInitialized(appCtx)) {
+                        // The Cast SDK is ready, this route is selected, yet no session is
+                        // attached: the selection is stale. selectRoute() on an already
+                        // selected route is a no-op, so reset it before reconnecting. Skip
+                        // this while CastContext is still initializing so an active session
+                        // is not torn down merely because initialization finished late.
+                        runCatching { router.unselect(MediaRouter.UNSELECT_REASON_UNKNOWN) }
+                    }
+                    router.selectRoute(route)
+                    showToast("Connecting to ${device.name}...", Toast.LENGTH_SHORT)
+                    true
+                } catch (e: Exception) {
+                    pendingChromecastConnectUntilMs = 0L
+                    Log.w(TAG, "selectRoute failed: ${e.message}")
+                    showToast("Failed to connect to ${device.name}", Toast.LENGTH_SHORT)
+                    false
                 }
             }
         }
@@ -731,6 +762,9 @@ object TvCastManager {
         openRemoteUi: Boolean = true,
         isLive: Boolean = false,
     ): Boolean {
+        // Clear any previous attempt's error so callers can tell an early rejection apart from
+        // a specific failure reported by the dispatch path below.
+        _state.update { it.copy(errorMessage = null) }
         val ctx = activity?.applicationContext ?: appContext ?: return false
         appContext = ctx
         if (links.isEmpty()) return false
@@ -780,6 +814,7 @@ object TvCastManager {
         openRemoteUi: Boolean = true,
         selectedSubtitleIndex: Int = -1,
     ): Boolean {
+        _state.update { it.copy(errorMessage = null) }
         val ctx = activity?.applicationContext ?: appContext ?: return false
         appContext = ctx
         if (uri == Uri.EMPTY) return false
@@ -826,43 +861,79 @@ object TvCastManager {
         }
 
         // Connecting asynchronously after the picker tap: park the request and fire it when the
-        // session actually comes up. The watchdog turns a silent failure into a message.
+        // session actually comes up. The watchdog shares the same deadline as the connection
+        // window so slow TVs are not cut off early, and turns a silent failure into a message.
+        if (!ctx.isCastApiAvailable()) return false
         val castState = getActiveCastContext(ctx)?.castState
-        val isConnecting = castState == CastState.CONNECTING ||
-            System.currentTimeMillis() < pendingChromecastConnectUntilMs
-        if (ctx.isCastApiAvailable() && isConnecting) {
-            synchronized(pendingActionLock) {
-                pendingCastAction = {
-                    val liveSession = getCurrentCastSession(ctx)
-                    if (liveSession != null) {
-                        dispatchChromecastRequest(ctx, liveSession, request)
-                    } else {
-                        showToast(
-                            "Could not open a Cast session. Reconnect to the TV and try again.",
-                            Toast.LENGTH_LONG,
-                        )
-                    }
+        val now = System.currentTimeMillis()
+        val deadline = CastConnectionPolicy.queueDeadlineMs(
+            nowMs = now,
+            connectDeadlineMs = pendingChromecastConnectUntilMs,
+            castStateConnecting = castState == CastState.CONNECTING,
+        ) ?: return false
+
+        val action: () -> Unit = {
+            val liveSession = getCurrentCastSession(ctx)
+            if (liveSession != null) {
+                dispatchChromecastRequest(ctx, liveSession, request)
+            } else {
+                showToast(
+                    "Could not open a Cast session. Reconnect to the TV and try again.",
+                    Toast.LENGTH_LONG,
+                )
+            }
+        }
+        synchronized(pendingActionLock) {
+            pendingCastAction = action
+        }
+        // Close the race where the session comes up between the check above and parking the
+        // action: onChromecastSessionStarted may already have fired, so accept it here.
+        val sessionAfterPark = getCurrentCastSession(ctx)
+        if (sessionAfterPark != null) {
+            val dispatchNow = synchronized(pendingActionLock) {
+                if (pendingCastAction === action) {
+                    pendingCastAction = null
+                    true
+                } else {
+                    false
                 }
             }
-            pendingCastWatchdogJob?.cancel()
-            pendingCastWatchdogJob = scope.launch {
-                delay(7_000L)
-                val neverConnected = synchronized(pendingActionLock) {
-                    (pendingCastAction != null).also { pendingCastAction = null }
-                }
-                if (neverConnected) {
-                    pendingChromecastConnectUntilMs = 0L
-                    Log.w(TAG, "Cast session did not come up within 7s")
-                    showToast(
-                        "The TV did not accept the connection. Check it is on and on the same Wi-Fi.",
-                        Toast.LENGTH_LONG,
-                    )
-                }
+            if (dispatchNow) {
+                pendingCastWatchdogJob?.cancel()
+                pendingCastWatchdogJob = null
+                pendingChromecastConnectUntilMs = 0L
+                return dispatchChromecastRequest(ctx, sessionAfterPark, request)
             }
+            // onChromecastSessionStarted already took this action; nothing left to watch.
             return true
         }
-
-        return false
+        pendingCastWatchdogJob?.cancel()
+        pendingCastWatchdogJob = scope.launch {
+            delay(CastConnectionPolicy.watchdogDelayMs(System.currentTimeMillis(), deadline))
+            val stillPending = synchronized(pendingActionLock) {
+                if (pendingCastAction === action) {
+                    pendingCastAction = null
+                    true
+                } else {
+                    false
+                }
+            }
+            if (!stillPending) return@launch
+            // A session may have come up without the listener callback (for example the
+            // activity was paused during the transition). Dispatch it instead of failing.
+            if (getCurrentCastSession(ctx) != null) {
+                pendingChromecastConnectUntilMs = 0L
+                main { action.invoke() }
+                return@launch
+            }
+            pendingChromecastConnectUntilMs = 0L
+            Log.w(TAG, "Cast session did not come up within the connection window")
+            showToast(
+                "The TV did not accept the connection. Check it is on and on the same Wi-Fi.",
+                Toast.LENGTH_LONG,
+            )
+        }
+        return true
     }
 
     private fun dispatchChromecastRequest(
