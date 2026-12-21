@@ -62,11 +62,13 @@ object CloudSyncMerge {
             "Unsupported remote sync schema ${remote.schemaVersion}"
         }
 
-        val keys = local.records.keys + remote.records.keys
+        val safeLocal = CloudSyncPolicy.sanitizeDocument(local)
+        val safeRemote = CloudSyncPolicy.sanitizeDocument(remote)
+        val keys = safeLocal.records.keys + safeRemote.records.keys
         return CloudSyncDocument(
             initialized = true,
             records = keys.associateWith { key ->
-                newest(local.records[key], remote.records[key], preferRemoteOnTie)
+                newest(safeLocal.records[key], safeRemote.records[key], preferRemoteOnTie)
                     ?: error("A merged key must exist in at least one document")
             },
         )

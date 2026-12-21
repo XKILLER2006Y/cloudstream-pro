@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.lagradost.cloudstream3.mvvm.logError
-import com.lagradost.cloudstream3.utils.BackupUtils.isTransferable
 import com.lagradost.cloudstream3.utils.DataStore
 import com.lagradost.cloudstream3.utils.DataStore.getSharedPrefs
 import kotlinx.coroutines.Dispatchers
@@ -18,8 +17,9 @@ private const val CLOUD_SYNC_JOURNAL_PREFERENCES = "cloud_sync_journal"
 /**
  * Bridges the app's `rebuild_preference` datastore to the sync engine.
  *
- * Only user data is synced: tokens, passwords, download bookkeeping, plugins and device-local
- * account selection are filtered out.
+ * Only user data is synced: tokens, passwords, download bookkeeping, plugins, device-local
+ * account selection and caches like home_cache are filtered out through [CloudSyncPolicy], both
+ * for the local snapshot and for anything arriving from a remote document.
  */
 class DataStoreCloudSyncLocalStore(
     context: Context,
@@ -41,7 +41,7 @@ class DataStoreCloudSyncLocalStore(
             if (document.schemaVersion != CLOUD_SYNC_SCHEMA_VERSION) {
                 throw IOException("Unsupported local sync journal version ${document.schemaVersion}")
             }
-            document
+            CloudSyncPolicy.sanitizeDocument(document)
         } catch (error: Throwable) {
             // Keep the unreadable journal for diagnosis, then start over. The engine treats a
             // missing journal as a first snapshot, which prefers the remote document on ties.
@@ -59,7 +59,15 @@ class DataStoreCloudSyncLocalStore(
     // Unit and cannot report that failure.
     @Suppress("UseKtx")
     override suspend fun saveJournal(document: CloudSyncDocument) = withContext(Dispatchers.IO) {
+        try {
+            CloudSyncPolicy.validateDocumentLimits(document)
+        } catch (error: IllegalArgumentException) {
+            throw IOException(error.message ?: "Invalid sync journal", error)
+        }
         val encoded = CloudSyncJson.encodeToString(document)
+        if (encoded.encodeToByteArray().size > CloudSyncPolicy.MAX_DOCUMENT_BYTES) {
+            throw IOException("Cloud sync journal exceeds ${CloudSyncPolicy.MAX_DOCUMENT_BYTES} bytes")
+        }
         if (!journalPreferences.edit().putString(KEY_JOURNAL, encoded).commit()) {
             throw IOException("Could not persist the cloud sync journal")
         }
@@ -69,64 +77,65 @@ class DataStoreCloudSyncLocalStore(
         document: CloudSyncDocument,
         expectedCurrentValues: Map<String, CloudSyncValue>,
     ): Int = withContext(Dispatchers.IO) {
-        val currentValues = snapshot()
-        val desiredValues = document.records.mapValues { (_, record) -> record.value }
-        val keysToApply = CloudSyncMerge.keysToApply(
-            currentValues = currentValues,
+        CloudSyncLocalApply.apply(
+            document = document,
             expectedCurrentValues = expectedCurrentValues,
-            desiredValues = desiredValues,
+            readCurrentValues = { snapshot() },
+            commit = { changes -> commitChanges(changes) },
         )
-        if (keysToApply.isEmpty()) return@withContext 0
+    }
 
-        val editor = DataStore.editor(appContext)
-        var changed = 0
-        for (key in keysToApply) {
-            val record = document.records[key] ?: continue
-            val value = record.value
+    /**
+     * Writes synced preferences synchronously and checks the result. The caller records the
+     * merged journal only after this returns, so a crash cannot leave the journal ahead of disk.
+     */
+    @Suppress("UseKtx")
+    private fun commitChanges(changes: Map<String, Any?>) {
+        val editor = appContext.getSharedPrefs().edit()
+        var writes = 0
+        for ((key, value) in changes) {
+            if (!CloudSyncPolicy.isSyncableKey(key)) continue
             if (value == null) {
-                editor.removeKeyRaw(key)
-                changed++
+                editor.remove(key)
             } else {
-                val decoded = value.decode() ?: continue
-                editor.setKeyRaw(key, decoded)
-                changed++
+                putRawPreference(editor, key, value)
             }
+            writes++
         }
-        if (changed > 0) {
-            editor.apply()
+        if (writes == 0) return
+        if (!editor.commit()) {
+            throw IOException("Could not persist synced preferences")
         }
-        changed
+        DataStore.invalidateKeyCache()
+    }
+
+    private fun putRawPreference(editor: SharedPreferences.Editor, key: String, value: Any) {
+        when (value) {
+            is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+            is Collection<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+            is Boolean -> editor.putBoolean(key, value)
+            is Int -> editor.putInt(key, value)
+            is String -> editor.putString(key, value)
+            is Float -> editor.putFloat(key, value)
+            is Long -> editor.putLong(key, value)
+            is Double -> editor.putFloat(key, value.toFloat())
+            is Number -> editor.putLong(key, value.toLong())
+        }
     }
 
     private fun snapshot(): Map<String, CloudSyncValue> {
         return appContext.getSharedPrefs().all.asSequence()
-            .filter { (key, _) -> key.isCloudSyncable() }
+            .filter { (key, _) -> CloudSyncPolicy.isSyncableKey(key) }
             .mapNotNull { (key, raw) ->
-                CloudSyncValue.fromPreference(raw)?.let { value -> key to value }
+                CloudSyncValue.fromPreference(raw)
+                    ?.takeIf { CloudSyncPolicy.isValidValue(it) }
+                    ?.let { value -> key to value }
             }
             .toMap()
-    }
-
-    private fun String.isCloudSyncable(): Boolean {
-        return !DataStore.isSensitivePath(this) &&
-            isTransferable() &&
-            this !in LOCAL_ONLY_KEYS
     }
 
     companion object {
         private const val KEY_JOURNAL = "journal"
         private const val KEY_CORRUPT_JOURNAL = "journal_corrupt"
-
-        /**
-         * Device-local keys:
-         * - the active profile must not change on other devices mid-sync
-         * - the profile list itself holds lock PINs, so it never leaves the device
-         * - sync bookkeeping keys are not user data
-         */
-        private val LOCAL_ONLY_KEYS = setOf(
-            "data_store_helper/account",
-            "data_store_helper/account_key_index",
-            "cloud_sync_device_id",
-        )
     }
 }

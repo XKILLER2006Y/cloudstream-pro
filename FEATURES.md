@@ -24,7 +24,7 @@ flowchart TD
     UI --> U2[Android TV & Remote D-Pad Navigation]
     UI --> U3[Compose UI Settings & Dynamic Theming]
 
-    PE --> P1[Media3 / ExoPlayer Core & VLC / mpv Engine]
+    PE --> P1[Media3 / ExoPlayer Core & Custom Subtitle Engine]
     PE --> P2[Live TV / IPTV, Channel Switcher & Zapping]
     PE --> P3[Custom Subtitle Decoder & VideoSkip Engine]
 
@@ -49,7 +49,7 @@ flowchart TD
 
 ### 2.1 Multi-Engine Video Player Core
 - **Primary Player Engine (`CS3IPlayer.kt`, `GeneratorPlayer.kt`)**: Built on Google AndroidX Media3 / ExoPlayer with hardware-accelerated video decoding (AVC/H.264, HEVC/H.265, VP9, AV1).
-- **Secondary / Fallback Engines**: Integrated LibVLC and MPV bindings for exotic containers, legacy MPEG-2 transport streams, and unstandardized audio codecs.
+- **Playback Engine**: Media3 / ExoPlayer is the only in-app video engine. External player intents are delegated to installed apps; no secondary native engine bindings are bundled.
 - **Audio Dynamic Range Compression (`DynamicRangeCompressor.kt`)**: Night-mode audio processing that boosts quiet actor dialogue while compressing explosive sound effects and loud action sequences.
 - **Auto Frame Rate (AFR) & Display Synchronization (`AutoFrameRateHelper.kt`)**: Automatically queries display hardware on Android TV / HDMI and switches refresh rates to match media stream rates (23.976 fps, 24.0 fps, 25.0 fps, 50.0 fps, 59.94 fps, 60.0 fps) eliminating motion judder.
 - **Speed Pitch Correction & Variable Playback**: Granular playback speed adjustment from 0.25x to 3.0x with real-time audio pitch preservation.

@@ -18,7 +18,10 @@ class CloudSyncEngine(
 ) {
     suspend fun sync(): CloudSyncResult = syncMutex.withLock {
         try {
-            val initialJournal = localStore.readJournal()
+            val initialJournal = CloudSyncPolicy.sanitizeDocument(localStore.readJournal())
+            // Computed once: a write-conflict retry must keep preferring the remote baseline on
+            // equal timestamps, otherwise the deviceId tie-break can overwrite the remote.
+            val isFirstSync = !initialJournal.initialized
             var pending = CloudSyncMerge.reconcileLocal(
                 currentValues = localStore.readCurrentValues(),
                 journal = initialJournal,
@@ -44,11 +47,14 @@ class CloudSyncEngine(
                 )
                 localStore.saveJournal(latestLocal)
 
-                val merged = remote?.let {
+                val remoteDocument = remote?.let {
+                    CloudSyncPolicy.sanitizeDocument(it.document, currentValues)
+                }
+                val merged = remoteDocument?.let {
                     CloudSyncMerge.merge(
                         local = latestLocal,
-                        remote = it.document,
-                        preferRemoteOnTie = !initialJournal.initialized && attempt == 0,
+                        remote = it,
+                        preferRemoteOnTie = isFirstSync,
                     )
                 } ?: latestLocal
 
@@ -91,5 +97,29 @@ class CloudSyncEngine(
     companion object {
         private const val MAX_CONFLICT_ATTEMPTS = 3
         private val syncMutex = Mutex()
+
+        /**
+         * Snapshots the local datastore as the journal baseline, serialized with [sync] through
+         * the same mutex so priming cannot overwrite an in-flight sync journal.
+         */
+        suspend fun primeJournal(
+            localStore: CloudSyncLocalStore,
+            deviceId: String,
+            now: Long = System.currentTimeMillis(),
+        ) {
+            syncMutex.withLock {
+                val journal = CloudSyncPolicy.sanitizeDocument(localStore.readJournal())
+                if (!journal.initialized) {
+                    localStore.saveJournal(
+                        CloudSyncMerge.reconcileLocal(
+                            currentValues = localStore.readCurrentValues(),
+                            journal = journal,
+                            now = now,
+                            deviceId = deviceId,
+                        )
+                    )
+                }
+            }
+        }
     }
 }

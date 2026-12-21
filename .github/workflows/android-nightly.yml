@@ -24,6 +24,12 @@ on:
       - '.github/workflows/android-nightly.yml'
       - 'app/build.gradle.kts'
       - 'app/src/androidTest/**'
+      - 'app/src/main/**'
+      - 'library/**'
+      - 'shared/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
       - 'testplugin/**'
 
 concurrency:
@@ -39,10 +45,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: 17
@@ -51,7 +57,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       - name: Enable KVM
         run: |
@@ -62,7 +68,7 @@ jobs:
       # The action parses `script` line by line and runs each line in its own
       # `sh -c`, so keep the command on one line.
       - name: Run nightly instrumentation tests
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         env:
           TEST_CLASSES: "com.lagradost.cloudstream3.SerializationClassTester,com.lagradost.cloudstream3.ExampleInstrumentedTest#layoutTest,com.lagradost.cloudstream3.utils.serializers.UriSerializerTest,com.lagradost.cloudstream3.utils.PlayerDeepLinkTest,com.lagradost.cloudstream3.ui.player.OfflinePlaybackExtrasTest,com.lagradost.cloudstream3.ui.settings.NsfwProviderPreferenceTest,com.lagradost.cloudstream3.plugins.ExtensionLoadTest"
         with:
@@ -77,7 +83,7 @@ jobs:
 
       - name: Upload nightly reports
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: android-nightly-reports
           path: |

@@ -31,7 +31,11 @@ data class CloudSyncValue(
 ) {
     fun decode(): Any? = when (type) {
         CloudSyncValueType.STRING -> value
-        CloudSyncValueType.BOOLEAN -> value == "true"
+        CloudSyncValueType.BOOLEAN -> when (value) {
+            "true" -> true
+            "false" -> false
+            else -> null
+        }
         CloudSyncValueType.INT -> value.toIntOrNull()
         CloudSyncValueType.LONG -> value.toLongOrNull()
         CloudSyncValueType.FLOAT -> value.toIntOrNull()?.let { Float.fromBits(it) }

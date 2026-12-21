@@ -161,7 +161,7 @@ dokka {
 
             sourceLink {
                 localDirectory = file("..")
-                remoteUrl("https://github.com/recloudstream/cloudstream/tree/master")
+                remoteUrl("https://github.com/XKILLER2006Y/cloudstream-pro/tree/main")
                 remoteLineSuffix = "#L"
             }
         }

@@ -1,15 +1,15 @@
 # Verification baseline
 
 What CI actually proves, what it does not, and where the known holes are.
-Last verified: commit `9b1b02244`, push run 49262633713; device lane run
-49262633740; CodeQL run 49262633742; dependency review run 49261152972 (PR #94).
-Nightly lane: last green run 49243590006 at `c3e10a9be`; it runs at 03:00 UTC, so
-the next scheduled run is the first to cover this tree. That commit carries
-#92-#94 - Cast-only casting, the DLNA engine deletion, and the minSdk-24 lint
-cleanup - on top of Compose 1.13.0 / Coil 3.7.0 and `compileSdk 37.1`, which is
-the largest dependency move in this file's history and the reason the minSdk
-section below is now a record rather than a constraint. This file is
-documentation only; its own commits do not change the verified tree.
+Baseline snapshot: base commit `495c2cae1` for the batch-5 audit changes.
+Run IDs below are historical references for the trees named with them; current
+verification is the latest green `build` run on `main`. Test counts in older
+milestone notes are frozen to their pinned commit; current totals are printed by
+the CI summary rather than hard-coded here. This update covers the cloud-sync
+policy/limits work, release workflow hardening, action SHA pinning, docs
+consistency checks and fastlane metadata.
+The repo history's earlier lines about `#92-#94` describe the tree at that
+commit; review the current workflow files for the authoritative gate.
 
 No local compile is expected or permitted on the operator machine. Gradle,
 Kotlin and NDK work is CPU/thermal/SSD-expensive and is treated as hardware
@@ -42,11 +42,12 @@ push. Leave it alone.
 
 | Step | Covers |
 | --- | --- |
-| Verify plugin ABI contract | `:library:checkKotlinAbi` — the extension binary surface |
+| Verify workflow action pins | Every action `uses:` line in `.github/workflows/*.yml` is a full commit SHA with a `# vN` comment (Dependabot updates the pins) |
+| Verify plugin ABI contract | `:library:checkKotlinAbi` - the extension binary surface |
 | Compile all modules | `:library:compileAndroidMain`, `:library:compileKotlinJvm`, `:shared:compileAndroidMain`, `:desktopApp:compileKotlinJvm`, `:app:compilePrereleaseDebugKotlin`, `:app:compilePrereleaseDebugAndroidTestKotlin`, `:app:compileStableReleaseKotlin` |
-| Unit tests | `:app:testPrereleaseDebugUnitTest` (564) + `:library:jvmTest` (581) |
-| Android Lint | `:app:lintPrereleaseDebug` — fails on errors, reports warnings |
-| Assemble | `:app:assemblePrereleaseDebug`, uploaded as an artifact |
+| Unit tests | `:app:testPrereleaseDebugUnitTest` + `:library:jvmTest` (counts are printed by the CI summary). Stable-release unit tests are not in the merge gate; the release workflow's `verify` job runs release gates before build/publish |
+| Android Lint | `:app:lintPrereleaseDebug` and `:app:lintStableRelease` - fails on errors, reports warnings across both reports |
+| Assemble | `:app:assemblePrereleaseDebug` and `:testplugin:assembleDebug`, uploaded as artifacts |
 
 `:desktopApp` is a 97-line Compose desktop demo, not a shipping app. It is
 compiled only so it cannot rot unnoticed. `:docs` is a Dokka aggregator with
@@ -89,9 +90,12 @@ navigation (the parser is covered, the Activity path is not).
 
 Workflow: `.github/workflows/android-nightly.yml`, job **`nightly`**. It runs on
 the same API 34 emulator at 03:00 UTC, on dispatch, and on pull requests that
-touch the workflow or `app/src/androidTest/**` - a workflow that only exists on
-a PR cannot be dispatched, and androidTest sources only execute here. It is not
-a required check.
+touch the workflow, `app/build.gradle.kts`, `app/src/main/**`,
+`app/src/androidTest/**`, `library/**`, `shared/**`, `gradle/**`,
+`build.gradle.kts`, `settings.gradle.kts` or `testplugin/**` - a workflow that
+only exists on a PR cannot be dispatched, and the serialization/extension-load
+checks need to run for PRs that change app code, the library or Gradle
+configuration. It is not a required check.
 
 The run is `SerializationClassTester`, the 18 deterministic tests above and the
 3 `ExtensionLoadTest` tests: 23 tests.
@@ -144,12 +148,21 @@ comments on the existing one); a green run closes it. Pull-request validation
 never touches issues. The issue path was exercised on `d0eb53adf`: the recovery
 step ran, found no open issue and succeeded.
 
-Cloud sync adds 36 app tests: `CloudSyncMergeTest` (15) for value encoding and
-the merge/tombstone/tie-break rules, `CloudSyncEngineTest` (9) for conflict and
-concurrent-edit behavior, and `CloudSyncWebDavTest` (12) for the HTTP adapter
-against a loopback `com.sun.net.httpserver`. The contract is documented in
+Cloud sync adds 58 app tests: `CloudSyncMergeTest` (15) for value encoding and
+the merge/tombstone/tie-break rules, `CloudSyncEngineTest` (14) for conflict and
+concurrent-edit behavior including malicious-remote sanitization and
+first-sync conflict retries, `CloudSyncPolicyTest` (8) for the sync allowlist,
+type validation and document limits, `CloudSyncLocalApplyTest` (3) for the
+shared re-read/commit lock, and `CloudSyncWebDavTest` (18) for the HTTP adapter
+against a loopback `com.sun.net.httpserver` including Content-Length and streamed
+size caps. `DataStoreCloudSyncLocalStore` commits synced preferences
+synchronously (checked `commit()`) before writing the journal, excludes
+`home_cache` alongside other non-transferable keys, and `CloudSyncManager`
+primes the journal through the engine mutex. The contract is documented in
 `docs/cloud-sync.md`. CI proves the JVM behavior only: a real WebDAV server,
-WorkManager scheduling and the settings UI still need a device.
+WorkManager scheduling and the settings UI still need a device. `DataStore.setKey`/`removeKey`/`removeKeys` and `Editor.apply` acquire the same
+`CloudSyncLocalWriteLock` as `CloudSyncLocalApply`, so a normal local edit cannot
+interleave with the sync re-read/commit.
 
 Discovery adds 36 app tests: `ActorFilmographyRepositoryTest` (8) and
 `TmdbCatalogTest` (9) cover person resolution, credit mapping and the
@@ -405,10 +418,12 @@ rerun was not enough: Central's CDN answered 404 for `compose 1.13.0` and
 `coil 3.7.0` twice while both `.module` and `.pom` returned 200 from a normal
 client. `settings.gradle.kts` now declares `https://plugins.gradle.org/m2` as a
 last dependency repository - it mirrors Maven Central, so a warm edge on either
-one is enough and nothing about what gets resolved changes. That is cheaper than
-retrying a build until a CDN warms up, and it does not weaken any check: there is
-no dependency verification metadata in this repo, and the same coordinates have
-to pass the same compile and test lanes either way.
+one is enough and nothing about what gets resolved changes. Since that note was
+written, `gradle/verification-metadata.xml` now pins SHA-256 checksums for the
+resolved artifacts, and repository content filters restrict JitPack to
+`com.github.*`/`io.github.*` coordinates and keep `plugins.gradle.org/m2` off
+Android/Google groups. The same coordinates still have to pass the same compile
+and test lanes, now with checksum verification.
 
 A bisect commit is the cheap way to tell a CDN problem from a code problem: with
 the compose bump reverted and the platform change kept, resolution passed and
@@ -599,7 +614,8 @@ same pass. CI never lints `:library`, so it never appeared in the count, but
 picker's `"Google Cast • Built-in"` literal is now `cast_mode_built_in`.
 
 Nothing was silenced to get there. Every removal deleted a branch that could not
-be taken on API 24+, so no test asserted on one and the count stays at 564.
+be taken on API 24+, so no test asserted on one and the asserted test count is
+unchanged (current totals are printed by the CI summary).
 
 ### Informational: 27
 
@@ -632,7 +648,7 @@ warning count in the first place.
 | `SourceLockedOrientationActivity` | 1 | `PlayerView.exitFullscreen()` restores the player's own orientation; Android 16 ignores the lock on large screens rather than failing |
 | `DiscouragedApi` | 1 | the cast controller keeps its `fullSensor` lock for the same reason |
 | `SetJavaScriptEnabled` | 1 | the plugin WebView runs Cloudflare and login pages; file and content access are disabled |
-| `InsecureBaseConfiguration` | 1 | cleartext is allowed only in the base config - extensions and IPTV playlists are routinely plain HTTP, while the 13 auth and metadata domains are pinned to TLS |
+| `InsecureBaseConfiguration` | 1 | cleartext is allowed only in the base config - extensions and IPTV playlists are routinely plain HTTP, while the 18 auth and metadata domains are pinned to TLS |
 | `PictureInPictureIssue` | 1 | `setAutoEnterEnabled` / `setSourceRectHint` needs a device to validate the transition; the ignore sits on `<application>`, which is where the detector reports |
 | `NestedScrolling` | 1 | `result_sync_check` is the checked status list the sync code drives with `setItemChecked`; it sits in the sync dialog's `ScrollView` because the dialog scrolls as one page |
 
@@ -669,12 +685,12 @@ assuming it:
 
 | Variant | Artifact | Signature | Signer |
 | --- | --- | --- | --- |
-| stable | `app-stable-release.apk` | valid | `CN=CloudStream Local Release` |
+| stable | `cloudstream-pro-${VERSION_NAME}.apk` (currently `cloudstream-pro-4.9.17.apk`) | valid | `CN=CloudStream Local Release` |
 | prerelease | `app-prerelease-release.apk` | valid | `CN=CloudStream Local Release` |
 
 Re-verified on 2026-12-09 against the bumped action majors
 (`checkout@v7`, `setup-java@v6`, `setup-gradle@v6`,
-`attest-build-provenance@v4`), both variants:
+`attest-build-provenance@v4`), both variants (historical run IDs below):
 
 | Variant | Run | Steps |
 | --- | --- | --- |
@@ -690,10 +706,18 @@ Cert SHA-256 `ed88fbb000fd5faa56c9e0ad1e566ef88152c8f79d99c26a531e4d90b92cb0b4`
 update to a CI-built release. The `SIGNING_KEYSTORE_BASE64` secret holds that
 keystore.
 
-`release.yml` verifies this before attesting or publishing anything, and fails
-on an unsigned APK or an unexpected signer. The check is gated on
-`HAS_SIGNING == 'true'` so the deliberate secrets-less debug fallback still
-works.
+`release.yml` always verifies signing secrets and the APK signer before
+attesting or publishing anything, and fails on missing secrets, an unsigned APK
+or an unexpected signer. There is no `HAS_SIGNING` gate and no unsigned
+fallback. The workflow validates that `v${VERSION_NAME}` matches the tag,
+derives prerelease status from `alpha`/`beta`/`rc`/`pre` tag suffixes (or the
+rolling `pre-release` tag), requires tag pushes to be reachable from
+`origin/main`, and compares `versionCode` with the latest stable release.
+`verify` runs ABI, JVM tests and stable-release lint before `build`; `build`
+has read-only contents and no persisted credentials, while `publish` (protected
+by the `release` environment) is the only job with `contents: write`,
+`id-token: write` and `attestations: write`. Assets are uploaded and verified
+before the rolling tag moves or a release is published, without `--clobber`.
 
 One piece of dead code stays, deliberately documented: the `prerelease`
 signing config in `app/build.gradle.kts` is unreachable in CI - no workflow
@@ -795,8 +819,13 @@ their current majors in one verified PR: `checkout@v7`, `upload-artifact@v7`,
 `dependency-review-action@v5`, `configure-pages@v6`, `upload-pages-artifact@v5`,
 `deploy-pages@v5`. The Node 20 warnings are gone - 0 occurrences in run
 48237225805. `github/codeql-action` is a composite action that runs its own
-binary, not JavaScript on a Node runtime; `codeql.yml` pins its current majors
-(`init@v4` and `analyze@v4`).
+binary, not JavaScript on a Node runtime.
+
+Every `uses:` entry in `.github/workflows/*.yml` is now pinned to a full commit
+SHA with the major version in a trailing comment, and the required `build` job
+runs a pin-check step that fails if an action is added or edited back to a
+mutable tag. Dependabot updates the pinned SHAs. `codeql.yml` uses the pinned
+`v4` commit for `init` and `analyze`.
 
 The same PR also repaired `PR Labeler`, which had been in `startup_failure`
 since 2026-12-02. See "Labeler trigger" above.

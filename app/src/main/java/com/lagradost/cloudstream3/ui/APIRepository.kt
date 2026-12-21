@@ -135,10 +135,42 @@ class APIRepository(val api: MainAPI) {
             val cacheTtl = getEffectiveHomepageCacheTtl(maxHomepageCacheTimeMs)
             if (cacheTtl <= 0L) return false
             val lookingForHash = Pair(apiName, Pair(page, nameIndex))
-            return homeCache.withLock {
-                homeCache.any { it.hash == lookingForHash && unixTime - it.unixTime < cacheTtl }
-            } || CloudStreamApp.getKey<SavedHomePageResponse>(HOME_CACHE_FOLDER, "${apiName}_${page}_${nameIndex}")
-                ?.let { unixTime - it.unixTime < cacheTtl } == true
+            if (homeCache.withLock {
+                    homeCache.any { it.hash == lookingForHash && unixTime - it.unixTime < cacheTtl }
+                }
+            ) return true
+            val diskKey = "${apiName}_${page}_${nameIndex}"
+            val cachedOnDisk = CloudStreamApp.getKey<SavedHomePageResponse>(HOME_CACHE_FOLDER, diskKey)
+            if (cachedOnDisk == null) return false
+            if (unixTime - cachedOnDisk.unixTime < cacheTtl) return true
+            // Drop the expired entry instead of leaving it on disk forever.
+            CloudStreamApp.removeKey(HOME_CACHE_FOLDER, diskKey)
+            return false
+        }
+
+        /**
+         * Prunes expired and excess homepage cache entries from disk. Homepage cache entries are
+         * device-local and unbounded across providers/pages, so they are also excluded from
+         * backups and cloud sync (see `BackupUtils.isTransferable`).
+         */
+        fun pruneHomeCache(
+            nowSeconds: Long = unixTime,
+            ttlSeconds: Long = DataStoreHelper.cacheTimeSeconds,
+        ) {
+            val keys = CloudStreamApp.getKeys(HOME_CACHE_FOLDER) ?: return
+            if (keys.isEmpty()) return
+            val entries = ArrayList<Pair<String, Long>>(keys.size)
+            val unreadable = ArrayList<String>()
+            for (key in keys) {
+                val entry = CloudStreamApp.getKey<SavedHomePageResponse>(key)
+                if (entry != null) {
+                    entries.add(key to entry.unixTime)
+                } else {
+                    unreadable.add(key)
+                }
+            }
+            val prune = HomeCachePolicy.keysToPrune(entries, nowSeconds, ttlSeconds)
+            (unreadable + prune).distinct().forEach { key -> CloudStreamApp.removeKey(key) }
         }
     }
 
@@ -236,6 +268,10 @@ class APIRepository(val api: MainAPI) {
                 }
                 return Resource.Success(cachedOnDisk.response)
             }
+            if (cachedOnDisk != null) {
+                // Expired on disk: remove it so a large stale homepage payload does not linger.
+                CloudStreamApp.removeKey(HOME_CACHE_FOLDER, diskKey)
+            }
         }
 
         return safeApiCall {
@@ -300,6 +336,7 @@ class APIRepository(val api: MainAPI) {
                         }
                     }
                     CloudStreamApp.setKey(HOME_CACHE_FOLDER, diskKey, add)
+                    pruneHomeCache()
                 }
 
                 res

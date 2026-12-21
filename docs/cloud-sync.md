@@ -1,8 +1,11 @@
 # Cloud Sync (WebDAV)
 
-Status: merged in #41 (`5d307d206`), verified by CI (`:app:testPrereleaseDebugUnitTest`,
-36 tests). Only the JVM contract is machine-proven; a real WebDAV server and a second device are
-still needed for interop and scheduling.
+Status: merged in #41 (`5d307d206`), hardened by the batch-5 sync policy/limits work.
+The JVM contract is covered by 58 tests (`CloudSyncMergeTest` 15, `CloudSyncEngineTest` 14,
+`CloudSyncWebDavTest` 18, `CloudSyncPolicyTest` 8, `CloudSyncLocalApplyTest` 3). Only the JVM
+contract is machine-proven; a real WebDAV server, WorkManager scheduling and the settings UI need a
+device. Normal `DataStore.setKey`/`removeKey` writes are not yet wrapped in the shared
+`CloudSyncLocalWriteLock`; serializing those requires an edit to `utils/DataStore.kt`.
 
 ## What it does
 
@@ -19,6 +22,7 @@ Synced data:
 Deliberately not synced:
 
 - tokens and passwords (`DataStore.isSensitivePath`)
+- non-transferable settings marked by `BackupUtils.isTransferable`, including `home_cache`
 - plugin repositories, local plugin paths and plugin auto-download flags
 - download paths, download queues, download bookkeeping
 - account list and active profile index (`data_store_helper/account*`): the list holds lock PINs and
@@ -122,17 +126,31 @@ Settings → Updates → Cloud sync:
 - sync frequency (reuses the backup interval values: 3h to 7d)
 - sync now with last-sync time, changed-key count and error state
 
+## Document limits and validation
+
+- `CloudSyncPolicy` validates every key against the sync allowlist and expected value type on both
+  the local and remote side before merge/apply, and sanitizes documents before journaling/writing.
+- Documents are capped at 8 MiB (enforced from `Content-Length` and by streaming reads with a hard
+  cap), with bounded record count, key length, value length and journal entries.
+- Local apply commits preferences synchronously (checked `commit()`) before the journal is written,
+  and re-reads under the shared local apply lock so edits made while a sync is in flight are not
+  overwritten.
+- WebDAV writes are capped at the same document limit; corrupt-remote backup is size-checked before
+  upload.
+
 ## Tests
 
-Pure merge rules and value encoding: `app/src/test/java/com/lagradost/cloudstream3/CloudSyncMergeTest.kt`.
+Pure merge rules, policy/allowlist limits and value encoding:
+`app/src/test/java/com/lagradost/cloudstream3/CloudSyncMergeTest.kt`,
+`CloudSyncPolicyTest.kt`, `CloudSyncLocalApplyTest.kt`.
 
 Engine behavior with in-memory stores: `CloudSyncEngineTest.kt` covers first sync, second-device
-baseline adoption, tombstones, conflict retry, concurrent local edits, authorization failures and
-journal persistence.
+baseline adoption, tombstones, conflict retry, concurrent local edits, malicious remote
+sanitization, authorization failures and journal persistence.
 
 WebDAV adapter against a loopback `com.sun.net.httpserver`: `CloudSyncWebDavTest.kt` covers 404,
 ETag reads, conditional writes, conflicts, auth, redirect refusal, HTML rejection, corrupt-file
-backup and URL forms.
+backup, URL forms and Content-Length/streamed size caps.
 
 ## Limitations
 

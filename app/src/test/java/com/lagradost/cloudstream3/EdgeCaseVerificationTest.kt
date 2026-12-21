@@ -3,16 +3,18 @@ package com.lagradost.cloudstream3
 import androidx.media3.common.MimeTypes
 import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.cloudstream3.mvvm.safeAsync
+import com.lagradost.cloudstream3.ui.player.PlaybackWarmupPolicy
 import com.lagradost.cloudstream3.ui.player.PlayerSubtitleHelper.Companion.toSubtitleMimeType
+import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper
 import com.lagradost.cloudstream3.utils.DataStoreHelper.PosDur
 import com.lagradost.cloudstream3.utils.DataStoreHelper.fixVisual
 import com.lagradost.cloudstream3.utils.HlsPlaylistParser
 import com.lagradost.cloudstream3.utils.Qualities
+import com.lagradost.cloudstream3.utils.downloader.DownloadRangePolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
-import kotlin.math.abs
 
 /**
  * Comprehensive Edge-Case Verification Suite:
@@ -25,65 +27,56 @@ class EdgeCaseVerificationTest {
     // 1. Downloader HTTP Range Boundary Mathematics
     // =========================================================================
 
-    private fun computeRangeHeader(startByte: Long, endByte: Long?): String {
-        return "bytes=$startByte-${endByte?.minus(1)?.toString() ?: ""}"
-    }
-
     @Test
     fun downloader_range_boundary_open_ended_stream() {
-        assertEquals("bytes=0-", computeRangeHeader(0L, null))
-        assertEquals("bytes=1048576-", computeRangeHeader(1048576L, null))
-        assertEquals("bytes=50000000-", computeRangeHeader(50000000L, null))
+        assertEquals("bytes=0-", DownloadRangePolicy.rangeHeader(0L, null))
+        assertEquals("bytes=1048576-", DownloadRangePolicy.rangeHeader(1048576L, null))
+        assertEquals("bytes=50000000-", DownloadRangePolicy.rangeHeader(50000000L, null))
     }
 
     @Test
     fun downloader_range_boundary_single_byte_chunk() {
         // [0, 1) byte -> exactly 1 byte requested at index 0
-        assertEquals("bytes=0-0", computeRangeHeader(0L, 1L))
+        assertEquals("bytes=0-0", DownloadRangePolicy.rangeHeader(0L, 1L))
         // [100, 101) byte -> exactly 1 byte requested at index 100
-        assertEquals("bytes=100-100", computeRangeHeader(100L, 101L))
+        assertEquals("bytes=100-100", DownloadRangePolicy.rangeHeader(100L, 101L))
     }
 
     @Test
     fun downloader_range_boundary_standard_chunks() {
         // 1MB chunk: [0, 1048576) -> bytes 0 to 1048575
-        assertEquals("bytes=0-1048575", computeRangeHeader(0L, 1048576L))
+        assertEquals("bytes=0-1048575", DownloadRangePolicy.rangeHeader(0L, 1048576L))
         // Next 1MB chunk: [1048576, 2097152) -> bytes 1048576 to 2097151
-        assertEquals("bytes=1048576-2097151", computeRangeHeader(1048576L, 2097152L))
+        assertEquals("bytes=1048576-2097151", DownloadRangePolicy.rangeHeader(1048576L, 2097152L))
         // Arbitrary boundary
-        assertEquals("bytes=500-999", computeRangeHeader(500L, 1000L))
+        assertEquals("bytes=500-999", DownloadRangePolicy.rangeHeader(500L, 1000L))
     }
 
     @Test
     fun downloader_range_stop_at_guard_prevents_request_when_exhausted() {
-        fun shouldDispatch(currentByte: Long, endByte: Long?): Boolean {
-            val stopAt = endByte ?: Long.MAX_VALUE
-            return currentByte < stopAt
-        }
-
-        // Exhausted chunks must return false
-        assertFalse(shouldDispatch(1000L, 1000L))
-        assertFalse(shouldDispatch(1050L, 1000L))
-        // Active chunks must return true
-        assertTrue(shouldDispatch(999L, 1000L))
-        assertTrue(shouldDispatch(0L, 1000L))
-        assertTrue(shouldDispatch(5000L, null))
+        // Exhausted chunks must not dispatch
+        assertFalse(DownloadRangePolicy.shouldDispatch(1000L, 1000L))
+        assertFalse(DownloadRangePolicy.shouldDispatch(1050L, 1000L))
+        // Active chunks must dispatch
+        assertTrue(DownloadRangePolicy.shouldDispatch(999L, 1000L))
+        assertTrue(DownloadRangePolicy.shouldDispatch(0L, 1000L))
+        assertTrue(DownloadRangePolicy.shouldDispatch(5000L, null))
+        // Open-ended range stops only at Long.MAX_VALUE
+        assertEquals(Long.MAX_VALUE, DownloadRangePolicy.stopAt(null))
+        assertFalse(DownloadRangePolicy.shouldDispatch(Long.MAX_VALUE, null))
     }
 
     // =========================================================================
     // 2. Next-Episode Pre-Buffer Stream Warmup Trigger Math & Idempotency
     // =========================================================================
 
-    private fun calculatePercentage(position: Long, duration: Long): Long {
-        if (duration <= 0L) return 0L
-        return position * 100L / duration
-    }
-
     @Test
     fun next_episode_warmup_percentage_calculation_handles_zero_and_negative_duration() {
-        assertEquals(0L, calculatePercentage(0L, 0L))
-        assertEquals(0L, calculatePercentage(5000L, 0L))
-        assertEquals(0L, calculatePercentage(5000L, -1000L))
+        assertEquals(0L, PlaybackWarmupPolicy.percentage(0L, 0L))
+        assertEquals(0L, PlaybackWarmupPolicy.percentage(5000L, 0L))
+        assertEquals(0L, PlaybackWarmupPolicy.percentage(5000L, -1000L))
+        assertFalse(PlaybackWarmupPolicy.shouldWarmup(5000L, 0L, isTv = false))
+        assertFalse(PlaybackWarmupPolicy.shouldWarmup(5000L, -1000L, isTv = true))
     }
 
     @Test
@@ -92,27 +85,44 @@ class EdgeCaseVerificationTest {
 
         // 84.999% -> 84% -> does NOT trigger
         val pos849 = 84_999L
-        assertTrue(calculatePercentage(pos849, duration) < 85L)
+        assertTrue(PlaybackWarmupPolicy.percentage(pos849, duration) < 85L)
+        assertFalse(PlaybackWarmupPolicy.shouldWarmup(pos849, duration, isTv = false))
 
         // Exactly 85.000% -> 85% -> TRIGGERS
         val pos850 = 85_000L
-        assertTrue(calculatePercentage(pos850, duration) >= 85L)
+        assertTrue(PlaybackWarmupPolicy.percentage(pos850, duration) >= 85L)
+        assertTrue(PlaybackWarmupPolicy.shouldWarmup(pos850, duration, isTv = false))
 
         // 85.001% -> 85% -> TRIGGERS
         val pos851 = 85_001L
-        assertTrue(calculatePercentage(pos851, duration) >= 85L)
+        assertTrue(PlaybackWarmupPolicy.shouldWarmup(pos851, duration, isTv = false))
 
         // 99.999% -> 99% -> TRIGGERS
         val pos999 = 99_999L
-        assertTrue(calculatePercentage(pos999, duration) >= 85L)
+        assertTrue(PlaybackWarmupPolicy.shouldWarmup(pos999, duration, isTv = false))
 
         // 100.000% -> 100% -> TRIGGERS
         val pos1000 = 100_000L
-        assertTrue(calculatePercentage(pos1000, duration) >= 85L)
+        assertTrue(PlaybackWarmupPolicy.shouldWarmup(pos1000, duration, isTv = false))
 
         // Overseek past duration
         val pos1200 = 120_000L
-        assertTrue(calculatePercentage(pos1200, duration) >= 85L)
+        assertTrue(PlaybackWarmupPolicy.shouldWarmup(pos1200, duration, isTv = false))
+    }
+
+    @Test
+    fun next_episode_warmup_tv_thresholds_use_early_window() {
+        val duration = 100_000L
+        // 94% with 6s remaining: TV early-window triggers because >=80% and <=90s left.
+        assertTrue(PlaybackWarmupPolicy.shouldWarmup(94_000L, duration, isTv = true))
+        // 94% with >90s remaining (long episode): TV requires 95%.
+        val longDuration = 1_000_000L
+        assertFalse(PlaybackWarmupPolicy.shouldWarmup(500_000L, longDuration, isTv = true))
+        assertTrue(PlaybackWarmupPolicy.shouldWarmup(950_000L, longDuration, isTv = true))
+        // 79% at the very end still does not trigger on TV.
+        assertFalse(PlaybackWarmupPolicy.shouldWarmup(79_900L, duration, isTv = true))
+        // Mobile ignores the TV early window and requires 85%.
+        assertFalse(PlaybackWarmupPolicy.shouldWarmup(84_000L, duration, isTv = false))
     }
 
     @Test
@@ -124,8 +134,18 @@ class EdgeCaseVerificationTest {
         val duration = 100_000L
 
         fun onPlaybackTick(position: Long) {
-            val percentage = calculatePercentage(position, duration)
-            if (prebufferEnabled && percentage >= 85L && !hasPreloadedNextEpisode && hasNextEpisode) {
+            val shouldWarmup = PlaybackWarmupPolicy.shouldWarmup(
+                position = position,
+                duration = duration,
+                isTv = false,
+            )
+            if (PlaybackWarmupPolicy.shouldTrigger(
+                    prebufferEnabled = prebufferEnabled,
+                    shouldWarmup = shouldWarmup,
+                    hasPreloadedNextEpisode = hasPreloadedNextEpisode,
+                    hasNextEpisode = hasNextEpisode,
+                )
+            ) {
                 hasPreloadedNextEpisode = true
                 preloadedCount++
             }
@@ -167,8 +187,14 @@ class EdgeCaseVerificationTest {
         val duration = 100_000L
 
         fun onPlaybackTick(position: Long) {
-            val percentage = calculatePercentage(position, duration)
-            if (percentage >= 85L && !hasPreloadedNextEpisode && hasNextEpisode) {
+            val shouldWarmup = PlaybackWarmupPolicy.shouldWarmup(position, duration, isTv = false)
+            if (PlaybackWarmupPolicy.shouldTrigger(
+                    prebufferEnabled = true,
+                    shouldWarmup = shouldWarmup,
+                    hasPreloadedNextEpisode = hasPreloadedNextEpisode,
+                    hasNextEpisode = hasNextEpisode,
+                )
+            ) {
                 hasPreloadedNextEpisode = true
                 preloadedCount++
             }
@@ -176,6 +202,14 @@ class EdgeCaseVerificationTest {
 
         onPlaybackTick(90_000L)
         assertEquals(0, preloadedCount)
+        assertFalse(
+            PlaybackWarmupPolicy.shouldTrigger(
+                prebufferEnabled = false,
+                shouldWarmup = true,
+                hasPreloadedNextEpisode = false,
+                hasNextEpisode = true,
+            )
+        )
     }
 
     // =========================================================================
@@ -341,31 +375,26 @@ class EdgeCaseVerificationTest {
 
     @Test
     fun closestQuality_boundary_resolution_matching() {
-        fun closestQuality(target: Int?): Qualities {
-            if (target == null) return Qualities.Unknown
-            return Qualities.entries.minBy { abs(it.value - target) }
-        }
-
         // Null target
-        assertEquals(Qualities.Unknown, closestQuality(null))
+        assertEquals(Qualities.Unknown, QualityDataHelper.closestQuality(null))
 
         // Exact matches
-        assertEquals(Qualities.P1080, closestQuality(1080))
-        assertEquals(Qualities.P720, closestQuality(720))
-        assertEquals(Qualities.P2160, closestQuality(2160))
+        assertEquals(Qualities.P1080, QualityDataHelper.closestQuality(1080))
+        assertEquals(Qualities.P720, QualityDataHelper.closestQuality(720))
+        assertEquals(Qualities.P2160, QualityDataHelper.closestQuality(2160))
 
         // Slightly off targets (e.g. 1072p, 1088p anamorphic)
-        assertEquals(Qualities.P1080, closestQuality(1072))
-        assertEquals(Qualities.P1080, closestQuality(1088))
+        assertEquals(Qualities.P1080, QualityDataHelper.closestQuality(1072))
+        assertEquals(Qualities.P1080, QualityDataHelper.closestQuality(1088))
 
         // 800p is closer to 720p (diff 80) than 1080p (diff 280)
-        assertEquals(Qualities.P720, closestQuality(800))
+        assertEquals(Qualities.P720, QualityDataHelper.closestQuality(800))
 
         // 950p is closer to 1080p (diff 130) than 720p (diff 230)
-        assertEquals(Qualities.P1080, closestQuality(950))
+        assertEquals(Qualities.P1080, QualityDataHelper.closestQuality(950))
 
         // Extreme 8K target snaps to P2160
-        assertEquals(Qualities.P2160, closestQuality(4320))
+        assertEquals(Qualities.P2160, QualityDataHelper.closestQuality(4320))
     }
 
     // =========================================================================

@@ -1,0 +1,3 @@
+- WebDAV cloud sync, auto-skip, DASH downloads and Discover improvements
+- Liquid Glass UI polish and playback reliability fixes
+- Security, backup and release hardening

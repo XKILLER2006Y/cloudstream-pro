@@ -21,17 +21,10 @@ object CloudSyncManager {
         withContext(Dispatchers.IO) {
             runCleanupSafely(onError = { logError(it) }) {
                 val localStore = DataStoreCloudSyncLocalStore(appContext)
-                val journal = localStore.readJournal()
-                if (!journal.initialized) {
-                    localStore.saveJournal(
-                        CloudSyncMerge.reconcileLocal(
-                            currentValues = localStore.readCurrentValues(),
-                            journal = journal,
-                            now = System.currentTimeMillis(),
-                            deviceId = CloudSyncSettings.deviceId(appContext),
-                        )
-                    )
-                }
+                CloudSyncEngine.primeJournal(
+                    localStore = localStore,
+                    deviceId = CloudSyncSettings.deviceId(appContext),
+                )
             }
         }
     }

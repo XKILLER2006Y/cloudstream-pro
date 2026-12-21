@@ -2,6 +2,12 @@
 
 This document records the comprehensive architectural enhancements, hardware engine optimizations, upstream PR backports, security hardening, shared element transitions, obsidian shimmer suite, Next-Episode Pre-Buffer Stream Warmup, and 100% Apple Human Interface Guidelines (HIG) / iOS Liquid Glass design system implemented across CloudStream v4.
 
+> **Historical engineering record.** Sections below describe earlier milestones and keep their
+> milestone-era test counts and artifact notes. For current versions, test counts, signing,
+> release artifacts and CI gates use `gradle/libs.versions.toml`, `.github/workflows/*.yml`,
+> `docs/verification-baseline.md` and the latest `CloudStream Pro CI` summary. The current release
+> is `cloudstream-pro-4.9.17.apk` (versionCode 84) and `app-prerelease-release.apk`.
+
 ---
 
 ## 1. Executive Summary & Verification Matrix
@@ -347,11 +353,15 @@ Full interactive UI, navigation, network streaming, and player test execution pe
 .\gradlew.bat :app:assembleStableRelease
 ```
 
-Release signing is configured by `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD` (or the matching `release.storeFile`, `release.storePassword`, `release.keyAlias`, `release.keyPassword` keys in an untracked `local.properties`). CI does not fall back to unsigned debug builds: `.github/workflows/release.yml` decodes `SIGNING_KEYSTORE_BASE64` into a temporary keystore, fails if any signing secret is missing, verifies the APK signer certificate before publishing, and gates uploads/attestations/releases behind the `dry_run` input. Local verification is driven by `.github/workflows/ci.yml` (see `CONTRIBUTING.md`).
+Release signing is configured by `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD` (or the matching `release.storeFile`, `release.storePassword`, `release.keyAlias`, `release.keyPassword` keys in an untracked `local.properties`). CI does not fall back to unsigned debug builds: `.github/workflows/release.yml` decodes `SIGNING_KEYSTORE_BASE64` into a temporary keystore, fails if any signing secret is missing, verifies the APK signer certificate before publishing, and gates uploads/attestations/releases behind the `dry_run` input. It also passes the configured provider API key secrets (`SIMKL_CLIENT_ID`, `MAL_KEY`, `ANILIST_KEY`, `TMDB_API_KEY`, `OPENSUBTITLES_KEY`, `MDL_API_KEY`, `TRAKT_CLIENT_ID`) to the release build, runs verification tests/ABI/lint before building, and pins actions to full commit SHAs. `SIMKL_CLIENT_SECRET` is deliberately not compiled into the client (the build guard rejects it); use the public PIN/device flow and rotate any previously exposed secret. Local verification is driven by `.github/workflows/ci.yml` (see `CONTRIBUTING.md`).
 
 ---
 
-## 6. Complete Git Commit History (Current Master Branch)
+## 6. Historical Git Commit Log (superseded - use `git log` for current history)
+
+> The stale "Current Master Branch" snapshot that used to live here was removed during the
+> docs-consistency pass (DOC-03). It predated current main; run `git log --oneline` for the
+> authoritative history.
 
 ```
 8f1155d test(core): add comprehensive 24-vector edge-case verification test suite
@@ -469,11 +479,19 @@ Following a comprehensive 112,387 LOC audit across all 530 source files (`AUDIT.
 
 ---
 
-## 11. Exhaustive Edge-Case Verification Matrix (Commit `8f1155d`)
+## 11. Exhaustive Edge-Case Verification Matrix (Historical Milestone Snapshot)
 
-To guarantee zero regression across low-end and high-end hardware, an exhaustive 24-vector edge-case test suite (`EdgeCaseVerificationTest.kt`) was authored, executed, and validated alongside the existing suite, achieving **604 passing tests** across `:app` and `:library`:
+> Historical counts below are frozen to the `8f1155d` milestone. Current test totals are produced
+> by CI (`:app:testPrereleaseDebugUnitTest` + `:library:jvmTest`). The range/warmup/quality
+> boundary tests now call the production helpers (`DownloadRangePolicy`, `PlaybackWarmupPolicy`,
+> `QualityDataHelper.closestQuality`) instead of local reimplementations.
 
-### 11.1 Test Suite Matrix (604 Passing Tests, 0 Failures)
+To guarantee zero regression across low-end and high-end hardware at that milestone, an
+exhaustive 24-vector edge-case test suite (`EdgeCaseVerificationTest.kt`) was authored, executed,
+and validated alongside the existing suite, achieving **604 passing tests** across `:app` and
+`:library` at the pinned commit:
+
+### 11.1 Historical Test Suite Matrix (604 Passing Tests at That Commit, 0 Failures)
 
 | Scope | Suite Name | Vectors Tested | Results |
 |---|---|---|---|
@@ -515,7 +533,7 @@ The navigation interface was engineered to transcend conventional flat glassmorp
 ### 12.2 Android Native Layering & Universal Binary
 - **Active Indicator**: Added `app/src/main/res/drawable/ios_liquid_glass_indicator.xml` with layered obsidian core and top specular catch.
 - **Indicator Dimensions**: Synchronized `CustomBottomNavIndicator` in `app/src/main/res/values/styles.xml` to $62 \times 46$ dp with 23dp corner radius.
-- **Universal Production Binary**: Assembled, aligned (4-byte boundary via `zipalign`), signed with Android SDK 35.0.0 `apksigner`, and verified at `C:\Users\himanshu yadav\Desktop\CloudStream-v4-Universal.apk` (76,159,783 bytes).
+- **Universal Production Binary (historical local build)**: Assembled, aligned (4-byte boundary via `zipalign`), and signed with the SDK `apksigner` available on that machine; local build paths are intentionally omitted. Current CI artifacts and signing are documented in `docs/verification-baseline.md`.
 
 ---
 
@@ -540,7 +558,7 @@ During a deep forensic audit evaluating real-world usage patterns (rapid tab swi
    - *Fault*: Search suggestions (`suggestionJob`) and search history updates (`updateHistory()`) were executing on standalone `ioSafe` scopes, causing debounced API calls to fire even after the user left the search view.
    - *Fix*: Bound `suggestionJob` and `updateHistory()` to `viewModelScope.launchSafe { ioWorkSafe { ... } }`.
 
-### 13.2 Universal Verification Matrix (All 604 Tests Passing)
+### 13.2 Historical Verification Matrix (604 Tests Passing at That Milestone)
 - Ran complete test suite across `:app` and `:library`:
   - `EdgeCaseVerificationTest`: 24 / 24 Passed
   - `UserExperienceResilienceTest`: 21 / 21 Passed
@@ -557,7 +575,7 @@ During a deep forensic audit evaluating real-world usage patterns (rapid tab swi
   - `M3u8HelperTest`: 2 / 2 Passed
   - `ArchComponentExtTest`: 1 / 1 Passed
   - **Total**: **604 Passed, 0 Failed, 0 Errors**.
-- Production binary rebuilt, 4-byte aligned, signed (v1, v2, v3), and verified at `C:\Users\himanshu yadav\Desktop\CloudStream-v4-Universal.apk` (76,160,028 bytes).
+- Production binary rebuilt, 4-byte aligned, signed (v1, v2, v3), and verified locally (historical build path omitted; 76,160,028 bytes).
 
 ## 14. Comprehensive Codebase Audit & Deep Remediation (Teamwork Multi-Agent Verification)
 
@@ -593,14 +611,14 @@ Certified via a 3-stage independent verification gate (`reviewer_1`, `reviewer_2
 21. **[ISSUE-BLD-01] Gradle Metaspace Exhaustion**: Increased JVM memory in `gradle.properties` (`-Xmx4096m -XX:MaxMetaspaceSize=1024m`).
 22. **[ISSUE-BLD-02] Android Lint NewApi Guard**: Added `Build.VERSION.SDK_INT >= Build.VERSION_CODES.O` guard in `WebViewResolver.android.kt`.
 23. **[ISSUE-BLD-03] Android Lint StringFormatInvalid**: Added `formatted="false"` to percent-bearing description strings in `strings.xml`.
-24. **[ISSUE-BLD-04] GitHub Actions Versions**: Replaced non-existent action tags (`checkout@v6`, `setup-java@v5`, `setup-gradle@v5`, `upload-artifact@v7`, `github-script@v9`) across all 6 workflow YAML files with valid stable releases (`v4` and `v7`).
+24. **[ISSUE-BLD-04] GitHub Actions Versions (historical)**: That pass replaced non-existent action tags with valid stable releases. Current workflows pin every action to a full commit SHA with a version comment; see `docs/verification-baseline.md`.
 25. **[ISSUE-BLD-07] Dokka Project Syntax**: Cleaned trailing colons in `docs/build.gradle.kts`.
 26. **[ISSUE-BLD-09] Locales Automation Resilience**: Added exception handling to `requests.get` in `.github/locales.py`.
 
-### 14.3 Full Test & Binary Verification
-- **Unit Test Suite**: `:library:jvmTest` and `:app:testPrereleaseDebugUnitTest` completed with **604 passed, 0 failed, 0 errors**.
+### 14.3 Historical Test & Binary Verification (milestone snapshot)
+- **Unit Test Suite**: `:library:jvmTest` and `:app:testPrereleaseDebugUnitTest` completed with **604 passed, 0 failed, 0 errors** at that milestone.
 - **Release Compilation**: `:app:assemblePrereleaseRelease` completed cleanly in 3m 59s.
-- **Universal Package**: Signed and zipaligned at `C:\Users\himanshu yadav\Desktop\CloudStream-v4-Universal.apk` (76,163,879 bytes, v1/v2/v3 verified).
+- **Universal Package**: Signed and zipaligned historical local build (local path omitted; v1/v2/v3 verified).
 
 ---
 
@@ -730,7 +748,7 @@ To address all visual defects, navigation collisions, player gesture latency, an
 2. **Universal Release Compilation, Alignment & Signing**:
    - Rebuilt offline release APK: `./gradlew.bat :app:assemblePrereleaseRelease --offline`.
    - Optimized, aligned (4-byte boundary), and signed with `apksigner` using v1, v2, and v3 signature schemes:
-     - **Binary Target**: `C:\Users\himanshu yadav\Desktop\CloudStream-v4-Universal.apk`
+     - **Binary Target**: historical local build artifact (local path omitted)
      - **Binary Size**: `76,172,183 bytes`
      - **Verification**: `apksigner verify --verbose` -> `Verified using v1, v2, v3 schemes: true`.
 3. **Physical BlueStacks 5 Emulator Live Deployment & Inspection**:
@@ -749,7 +767,7 @@ To address all visual defects, navigation collisions, player gesture latency, an
 
 | Historical Deliverable | Location | Status at Milestone | Checksum / Size |
 |---|---|---|---|
-| **Signed Universal Release APK** | `C:\Users\himanshu yadav\Desktop\CloudStream-v4-Universal.apk` | **VERIFIED & SIGNED** | `76,172,183 bytes` (v1/v2/v3 signatures active) |
+| **Signed Universal Release APK** | Historical local build artifact (path omitted) | **VERIFIED & SIGNED** | `76,172,183 bytes` (v1/v2/v3 signatures active) |
 | **Complete Technical Specification** | `DOCUMENTATION.md` | **FINALIZED** | Complete multiplatform spec, Apple Liquid Glass architecture, BlueStacks 5 sign-off |
 | **Comprehensive Master Audit Report** | `ISSUES.md` | **VERIFIED & CERTIFIED** | 51 issues cataloged, 42 UI/UX defects fully remediated |
 | **Automated Unit Test Suite** | `:library:jvmTest` + `:app:testPrereleaseDebugUnitTest` | **100% PASS** | 623 passing tests (86 app unit tests, 537 library unit tests), 0 failures |
@@ -815,12 +833,17 @@ To address all visual defects, navigation collisions, player gesture latency, an
 
 ---
 
-## 20. Updated Release Artifact Verification
+## 20. Current Release Artifact Verification
 
 | Metric | Specification |
 |---|---|
-| **Universal Release APK** | `C:\Users\himanshu yadav\Desktop\CloudStream-v4-Universal.apk` |
-| **File Size** | `76,143,511 bytes` |
-| **Signatures** | v1 (JAR), v2 (APK Signature Scheme v2), v3 (APK Signature Scheme v3) |
-| **Unit Test Suite** | 100% Pass (`:library:jvmTest` + `:app:testPrereleaseDebugUnitTest --offline`) |
-| **Status** | Production Ready, Signed, and Verified |
+| **Stable Release APK** | `cloudstream-pro-${VERSION_NAME}.apk` (currently `cloudstream-pro-4.9.17.apk`; versionCode 84, versionName 4.9.17) |
+| **Rolling Pre-Release APK** | `app-prerelease-release.apk` (from the `pre-release` tag) |
+| **Checksums** | `SHA256SUMS.txt` generated beside each APK and published with the release |
+| **Signatures** | Signed by the release keystore; CI verifies the APK signer SHA-256 `ed88fbb0...cb0b4` before upload |
+| **Provenance** | Attested by `actions/attest-build-provenance`; verify with `gh attestation verify <apk> --owner XKILLER2006Y` |
+| **Build / Tests** | Produced by `.github/workflows/release.yml` (`verify` -> `build` -> `publish`); test counts are in the latest CI summary |
+| **Status** | Produced and verified by CI; local SDK build paths are not part of this document |
+
+The earlier local APK verification table (historical test counts, local file path and local signing
+log) is historical and intentionally not kept as current state.
