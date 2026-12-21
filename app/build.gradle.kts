@@ -1,4 +1,5 @@
 import com.android.build.gradle.internal.cxx.configure.gradleLocalProperties
+import java.util.zip.ZipFile
 import org.gradle.api.tasks.Optional
 import org.jetbrains.dokka.gradle.engine.parameters.KotlinPlatform
 import org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier
@@ -97,6 +98,41 @@ val generateGitHash = tasks.register<GenerateGitHashTask>("generateGitHash") {
     outputDir.set(layout.buildDirectory.dir("generated/git"))
 }
 
+abstract class CopyFixturePluginTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val fixtureApk: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copyFixture() {
+        val source = fixtureApk.get().asFile
+        val hasRootManifest = ZipFile(source).use { zip ->
+            zip.entries().asSequence().any { it.name == "manifest.json" }
+        }
+        if (!hasRootManifest) {
+            throw GradleException(
+                "Fixture plugin APK is missing manifest.json at its root: ${source.absolutePath}"
+            )
+        }
+        val outDir = outputDir.get().asFile
+        outDir.mkdirs()
+        source.copyTo(File(outDir, "fixture-plugin.apk"), overwrite = true)
+    }
+}
+
+val copyFixturePlugin = tasks.register<CopyFixturePluginTask>("copyFixturePlugin") {
+    fixtureApk.set(
+        rootProject.layout.projectDirectory.file(
+            "testplugin/build/outputs/apk/debug/testplugin-debug.apk"
+        )
+    )
+    outputDir.set(layout.buildDirectory.dir("generated/fixturePluginAssets"))
+    dependsOn(":testplugin:assembleDebug")
+}
+
 android {
     @Suppress("UnstableApiUsage")
     testOptions {
@@ -116,6 +152,10 @@ android {
             variant.sources.assets?.addGeneratedSourceDirectory(
                 generateGitHash,
                 GenerateGitHashTask::outputDir
+            )
+            variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(
+                copyFixturePlugin,
+                CopyFixturePluginTask::outputDir
             )
         }
     }

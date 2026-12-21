@@ -136,8 +136,13 @@ class M3u8HelperTest {
                 "/a/b/index.m3u8" -> playlist(key = null).encodeToByteArray()
                 "/a/b/encrypted.m3u8" -> playlist(key = "/keys/k.bin").encodeToByteArray()
                 "/a/b/sample-aes.m3u8" -> playlist(key = "/keys/k.bin", method = "SAMPLE-AES").encodeToByteArray()
+                "/comma-key/index.m3u8" -> playlist(key = "/keys/k,comma.bin").encodeToByteArray()
+                "/comma-key/seg0.ts" -> segment
+                "/comma-map/index.m3u8" -> fmp4Playlist(uri = "init,comma.mp4").encodeToByteArray()
+                "/comma-map/init,comma.mp4" -> initSegment
+                "/comma-map/seg0.m4s", "/comma-map/seg1.m4s" -> segment
                 "/a/b/seg0.ts", "/root/seg1.ts", "/proto/seg2.ts" -> segment
-                "/keys/k.bin" -> ByteArray(16)
+                "/keys/k.bin", "/keys/k,comma.bin" -> ByteArray(16)
                 "/fmp4/index.m3u8" -> fmp4Playlist(uri = "init.mp4").encodeToByteArray()
                 "/fmp4-ranged/index.m3u8" -> fmp4Playlist(uri = "init.mp4", byteRange = "64@32").encodeToByteArray()
                 "/fmp4/init.mp4", "/fmp4-ranged/init.mp4", "/fmp4-ranged-206/init.mp4" -> initSegment
@@ -924,6 +929,23 @@ class M3u8HelperTest {
         // The concatenation of the fragments is not a file until this header is
         // in front of it; without it the download opens nowhere.
         assertContentEquals(initSegment, data.resolveInitialization())
+    }
+
+    @Test
+    fun hslLazyKeepsCommasInsideQuotedKeyAndMapUris() = runBlocking {
+        val encrypted = hsl("/comma-key/index.m3u8")
+        // The served media bytes are plaintext, so decryption is expected to
+        // fail; the request log still proves the comma-containing key URI was
+        // fetched intact.
+        runCatching { encrypted.resolveLink(0) }
+        assertTrue(
+            "/keys/k,comma.bin" in requestedPaths,
+            "comma key URI was truncated; requested: $requestedPaths",
+        )
+
+        val fmp4 = hsl("/comma-map/index.m3u8")
+        assertEquals("http://$host/comma-map/init,comma.mp4", fmp4.initializationSegment()?.url)
+        assertContentEquals(initSegment, fmp4.resolveInitialization())
     }
 
     @Test

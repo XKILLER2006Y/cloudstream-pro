@@ -3,9 +3,10 @@ package com.lagradost.cloudstream3.utils.downloader
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.core.graphics.drawable.toBitmap
-import coil3.Extras
 import coil3.SingletonImageLoader
 import coil3.asDrawable
+import coil3.network.NetworkHeaders
+import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.lagradost.cloudstream3.R
@@ -28,11 +29,42 @@ object DownloadUtils {
             return (value.allocationByteCount / 1024).coerceAtLeast(1)
         }
     }
+
+    /** Canonical, order-independent header map used for request building and cache keys. */
+    internal fun normalizeImageHeaders(headers: Map<String, String>?): Map<String, String> {
+        if (headers.isNullOrEmpty()) return emptyMap()
+        val normalized = LinkedHashMap<String, String>()
+        headers.forEach { (key, value) ->
+            val normalizedKey = key.trim().lowercase()
+            if (normalizedKey.isNotEmpty()) {
+                normalized[normalizedKey] = value.trim()
+            }
+        }
+        return normalized.toSortedMap()
+    }
+
+    internal fun buildImageNetworkHeaders(headers: Map<String, String>?): NetworkHeaders {
+        val builder = NetworkHeaders.Builder()
+        normalizeImageHeaders(headers).forEach { (key, value) ->
+            builder[key] = value
+        }
+        return builder.build()
+    }
+
+    internal fun imageRequestCacheKey(url: String, headers: Map<String, String>?): String {
+        val normalized = normalizeImageHeaders(headers)
+        val fingerprint = normalized.entries.joinToString("\u001f") { (key, value) ->
+            "$key\u001e$value"
+        }
+        return "$url\u0000$fingerprint"
+    }
+
     internal suspend fun Context.getImageBitmapFromUrl(
         url: String,
         headers: Map<String, String>? = null
     ): Bitmap? = try {
-        cachedBitmaps.get(url)?.let {
+        val cacheKey = imageRequestCacheKey(url, headers)
+        cachedBitmaps.get(cacheKey)?.let {
             return it
         }
 
@@ -40,11 +72,7 @@ object DownloadUtils {
 
         val request = ImageRequest.Builder(this)
             .data(url)
-            .apply {
-                headers?.forEach { (key, value) ->
-                    extras[Extras.Key<String>(key)] = value
-                }
-            }
+            .httpHeaders(buildImageNetworkHeaders(headers))
             .build()
 
         val result = imageLoader.execute(request)
@@ -52,7 +80,7 @@ object DownloadUtils {
             ?.toBitmap()
 
         bitmap?.let {
-            cachedBitmaps.put(url, it)
+            cachedBitmaps.put(cacheKey, it)
         }
 
         bitmap

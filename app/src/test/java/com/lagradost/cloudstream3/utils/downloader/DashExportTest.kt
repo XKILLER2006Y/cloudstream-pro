@@ -119,4 +119,60 @@ class DashExportTest {
             )
         )
     }
+
+    @Test
+    fun cancellationBeforeTransformerStartSkipsStart() {
+        val gate = DashExportCancellation<String>()
+
+        gate.markCancelled()
+        assertFalse(gate.completeStart("late"))
+        assertTrue(gate.isCancelled())
+        assertNull(gate.takeActiveForCancel())
+    }
+
+    @Test
+    fun cancellationAfterStartHandsTheActiveTransformerToCancelOnce() {
+        val gate = DashExportCancellation<String>()
+
+        assertTrue(gate.completeStart("active"))
+        assertFalse(gate.isCancelled())
+        assertTrue(gate.markCancelled())
+        assertEquals("active", gate.takeActiveForCancel())
+        assertNull(gate.takeActiveForCancel())
+    }
+
+    @Test
+    fun cancelledExportCancelsTransformerBeforeCompletingResult() {
+        val order = mutableListOf<String>()
+
+        finishCancelledDashExport(
+            transformer = "transformer",
+            cancel = { order += "cancel:$it" },
+        ) {
+            order += "complete"
+        }
+
+        assertEquals(listOf("cancel:transformer", "complete"), order)
+    }
+
+    @Test
+    fun failingTransformerCancelStillCompletesResultAndNullTransformerIsAllowed() {
+        var completed = false
+        finishCancelledDashExport(
+            transformer = "transformer",
+            cancel = { throw IllegalStateException("cancel failed") },
+        ) {
+            completed = true
+        }
+        assertTrue(completed)
+
+        val order = mutableListOf<String>()
+        finishCancelledDashExport(
+            transformer = null,
+            cancel = { order += "unexpected" },
+        ) {
+            order += "complete"
+        }
+        assertEquals(listOf("complete"), order)
+    }
 }

@@ -12,7 +12,6 @@ import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.cloudstream3.utils.Coroutines.atomicListOf
 import com.lagradost.cloudstream3.utils.Coroutines.main
-import com.lagradost.cloudstream3.utils.Coroutines.runOnMainThread
 import com.lagradost.nicehttp.requestCreator
 import io.ktor.http.Url
 import io.ktor.http.decodeURLPart
@@ -140,6 +139,7 @@ actual class WebViewResolver actual constructor(
 
         var fixedRequest: Request? = null
         val extraRequestList = atomicListOf<Request>()
+        val scriptGate = WebViewScriptGate()
 
         main {
             if (destroyed.get()) return@main
@@ -176,15 +176,6 @@ actual class WebViewResolver actual constructor(
                         if (destroyed.get()) return null
                         val webViewUrl = request.url.toString()
                         Log.i(TAG, "Loading WebView URL: $webViewUrl")
-
-                        if (script != null) {
-                            runOnMainThread {
-                                if (destroyed.get()) return@runOnMainThread
-                                try {
-                                    view.evaluateJavascript(script) { scriptCallback?.invoke(it) }
-                                } catch (_: Exception) {}
-                            }
-                        }
 
                         if (interceptUrl.containsMatchIn(webViewUrl)) {
                             val req = request.toRequest()?.also {
@@ -264,21 +255,8 @@ actual class WebViewResolver actual constructor(
                                     request
                                 )
 
-                                useOkhttp && request.method == "GET" -> runBlocking(Dispatchers.IO) {
+                                shouldProxyWebViewRequestWithOkHttp(useOkhttp, request.method) -> runBlocking(Dispatchers.IO) {
                                     app.get(
-                                        webViewUrl,
-                                        headers = request.requestHeaders
-                                    ).okhttpResponse.let { resp ->
-                                        if (resp.isSuccessful) resp.toWebResourceResponse()
-                                        else {
-                                            resp.close()
-                                            null
-                                        }
-                                    }
-                                }
-
-                                useOkhttp && request.method == "POST" -> runBlocking(Dispatchers.IO) {
-                                    app.post(
                                         webViewUrl,
                                         headers = request.requestHeaders
                                     ).okhttpResponse.let { resp ->
@@ -297,6 +275,26 @@ actual class WebViewResolver actual constructor(
                             }
                         } catch (_: Exception) {
                             null
+                        }
+                    }
+
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        super.onPageFinished(view, url)
+                        if (destroyed.get()) return
+                        val customScript = script ?: return
+                        val target = view ?: webView ?: return
+                        if (!scriptGate.claimExecution()) return
+                        val callback = scriptCallback
+                        try {
+                            target.evaluateJavascript(customScript) { result ->
+                                if (callback != null) {
+                                    scriptGate.deliverResultOnce(result) { value ->
+                                        callback(value)
+                                    }
+                                }
+                            }
+                        } catch (e: Exception) {
+                            logError(e)
                         }
                     }
 
@@ -390,9 +388,7 @@ fun WebResourceRequest.toRequest(): Request? {
 }
 
 fun Response.toWebResourceResponse(): WebResourceResponse {
-    val contentTypeValue = this.header("Content-Type")
-    // 1. contentType. 2. charset
-    val typeRegex = Regex("""(.*);(?:.*charset=(.*)(?:|;)|)""")
+    val parsedContentType = parseWebResourceContentType(this.header("Content-Type"))
     val rawStream = this.body.byteStream()
     val trackingStream = object : java.io.FilterInputStream(rawStream) {
         override fun close() {
@@ -403,12 +399,9 @@ fun Response.toWebResourceResponse(): WebResourceResponse {
             }
         }
     }
-    return if (contentTypeValue != null) {
-        val found = typeRegex.find(contentTypeValue)
-        val contentType = found?.groupValues?.getOrNull(1)?.ifBlank { null } ?: contentTypeValue
-        val charset = found?.groupValues?.getOrNull(2)?.ifBlank { null }
-        WebResourceResponse(contentType, charset, trackingStream)
-    } else {
-        WebResourceResponse("application/octet-stream", null, trackingStream)
-    }
+    return WebResourceResponse(
+        parsedContentType.mimeType,
+        parsedContentType.charset,
+        trackingStream,
+    )
 }

@@ -141,9 +141,52 @@ object GhostScanner {
         "example.com", "example.org", "example.net", "none", "random"
     )
 
-    private val streamProbeCache = ConcurrentHashMap<String, CachedStreamProbe>()
+    private data class StreamProbeCacheKey(
+        val url: String,
+        val headerFingerprint: String,
+        val quality: Int?,
+    )
+
+    private val streamProbeCache = ConcurrentHashMap<StreamProbeCacheKey, CachedStreamProbe>()
     private val probeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val probeSemaphore = Semaphore(6)
+
+    private fun probeHeaderFingerprint(
+        headers: Map<String, String>?,
+        referer: String?,
+    ): String {
+        val normalized = LinkedHashMap<String, String>()
+        headers?.forEach { (rawKey, value) ->
+            val key = rawKey.trim().lowercase()
+            if (key.isNotEmpty()) normalized[key] = value.trim()
+        }
+        if (!referer.isNullOrBlank() && !normalized.containsKey("referer")) {
+            normalized["referer"] = referer.trim()
+        }
+        return normalized.entries
+            .sortedBy { it.key }
+            .joinToString("\u001f") { (key, value) -> "$key\u001e$value" }
+    }
+
+    private fun probeCacheKey(
+        url: String,
+        headers: Map<String, String>?,
+        referer: String?,
+        quality: Int?,
+    ): StreamProbeCacheKey = StreamProbeCacheKey(
+        url = url,
+        headerFingerprint = probeHeaderFingerprint(headers, referer),
+        quality = quality,
+    )
+
+    private fun lookupProbeCache(key: StreamProbeCacheKey): StreamProbeResult? {
+        val cached = streamProbeCache[key] ?: return null
+        if (System.currentTimeMillis() - cached.timestampMs > PROBE_CACHE_TTL_MS) {
+            streamProbeCache.remove(key, cached)
+            return null
+        }
+        return cached.result
+    }
 
     init {
         loadPersistedHealth()
@@ -744,41 +787,99 @@ object GhostScanner {
         return (resolutionWeight * 1000) - safeRtt - penalty
     }
 
-    fun getProbeResult(url: String?): StreamProbeResult? {
+    fun getProbeResult(
+        url: String?,
+        headers: Map<String, String>? = null,
+        referer: String? = null,
+        quality: Int? = null,
+    ): StreamProbeResult? {
         if (url.isNullOrBlank()) return null
-        val cached = streamProbeCache[url] ?: return null
-        if (System.currentTimeMillis() - cached.timestampMs > PROBE_CACHE_TTL_MS) {
-            streamProbeCache.remove(url)
-            return null
+        val key = probeCacheKey(url, headers, referer, quality)
+        lookupProbeCache(key)?.let { return it }
+        // Backwards-compatible quality-less entries (seeded by URL-only callers)
+        // only match when URL, headers and referer already agree.
+        if (quality != null) {
+            lookupProbeCache(probeCacheKey(url, headers, referer, null))?.let { return it }
         }
-        return cached.result
+        // Legacy callers used putProbeResult(url, result) and expect URL-only
+        // entries to be visible for headerless links, even when the link carries
+        // an automatic referer. Header-bearing requests must never inherit them.
+        if (headers.isNullOrEmpty()) {
+            lookupProbeCache(StreamProbeCacheKey(url, headerFingerprint = "", quality = null))
+                ?.let { return it }
+        }
+        return null
     }
 
-    fun isDead(url: String?): Boolean {
+    fun getProbeResult(link: ExtractorLink?): StreamProbeResult? {
+        if (link == null || link.url.isBlank()) return null
+        return getProbeResult(link.url, link.headers, link.referer, link.quality)
+    }
+
+    fun isDead(
+        url: String?,
+        headers: Map<String, String>? = null,
+        referer: String? = null,
+        quality: Int? = null,
+    ): Boolean {
         if (url.isNullOrBlank()) return false
-        return getProbeResult(url)?.isDead == true
+        return getProbeResult(url, headers, referer, quality)?.isDead == true
+    }
+
+    fun isDead(link: ExtractorLink?): Boolean {
+        if (link == null) return false
+        return getProbeResult(link)?.isDead == true
     }
 
     fun getProbeScore(link: ExtractorLink?): Int {
         if (link == null) return calculateScore(null, 0L, false, 200)
-        val cached = getProbeResult(link.url)
+        val cached = getProbeResult(link)
         return cached?.score ?: calculateScore(link.quality, 500L, false, 200)
     }
 
-    fun putProbeResult(url: String, result: StreamProbeResult, timestampMs: Long = System.currentTimeMillis()) {
+    fun putProbeResult(
+        url: String,
+        result: StreamProbeResult,
+        timestampMs: Long = System.currentTimeMillis(),
+        headers: Map<String, String>? = null,
+        referer: String? = null,
+        quality: Int? = null,
+    ) {
+        val key = probeCacheKey(url, headers, referer, quality)
         if (streamProbeCache.size >= MAX_PROBE_CACHE_SIZE) {
             val now = System.currentTimeMillis()
             streamProbeCache.entries.removeIf { now - it.value.timestampMs > PROBE_CACHE_TTL_MS }
             if (streamProbeCache.size >= MAX_PROBE_CACHE_SIZE) {
-                val oldestKey = streamProbeCache.keys().asSequence().firstOrNull()
+                val oldestKey = streamProbeCache.keys.asSequence().firstOrNull()
                 if (oldestKey != null) streamProbeCache.remove(oldestKey)
             }
         }
-        streamProbeCache[url] = CachedStreamProbe(result, timestampMs)
+        streamProbeCache[key] = CachedStreamProbe(result, timestampMs)
     }
 
+    fun putProbeResult(
+        link: ExtractorLink,
+        result: StreamProbeResult,
+        timestampMs: Long = System.currentTimeMillis(),
+    ) = putProbeResult(
+        url = link.url,
+        result = result,
+        timestampMs = timestampMs,
+        headers = link.headers,
+        referer = link.referer,
+        quality = link.quality,
+    )
+
     fun clearProbeResult(url: String?) {
-        if (!url.isNullOrBlank()) streamProbeCache.remove(url)
+        if (url.isNullOrBlank()) return
+        streamProbeCache.keys
+            .filter { it.url == url }
+            .forEach { streamProbeCache.remove(it) }
+    }
+
+    fun clearProbeResult(link: ExtractorLink?) {
+        if (link == null || link.url.isBlank()) return
+        streamProbeCache.remove(probeCacheKey(link.url, link.headers, link.referer, link.quality))
     }
 
     fun clearProbeCache() {
@@ -1063,7 +1164,7 @@ object GhostScanner {
         }
 
         if (!forceRefresh) {
-            val cached = getProbeResult(url)
+            val cached = getProbeResult(url, headers, referer, quality)
             if (cached != null) return@withContext cached
         }
 
@@ -1226,7 +1327,13 @@ object GhostScanner {
             )
         }
 
-        putProbeResult(url, probeResult)
+        putProbeResult(
+            url = url,
+            result = probeResult,
+            headers = headers,
+            referer = referer,
+            quality = quality,
+        )
         probeResult
     }
 
@@ -1253,7 +1360,7 @@ object GhostScanner {
 
     fun rankExtractorLinks(links: List<ExtractorLink>): List<ExtractorLink> {
         val snapshots = links.associateWith { link ->
-            val probe = getProbeResult(link.url)
+            val probe = getProbeResult(link)
             val primary = if (probe?.isDead == true) {
                 -1_000_000 + probe.score
             } else if (probe != null && probe.httpCode in 200..399) {
@@ -1333,7 +1440,7 @@ object GhostScanner {
         }
         val cleanTitle = cleaned.ifBlank { baseTitle }
 
-        val probe = getProbeResult(link?.url)
+        val probe = getProbeResult(link)
         val (healthTier, latencyMs) = when {
             link?.url.isNullOrBlank() -> SourceHealthTier.UNKNOWN to null
             probe == null -> SourceHealthTier.PROBING to null

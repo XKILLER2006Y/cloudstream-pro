@@ -454,4 +454,210 @@ class StreamProberTest {
             ProviderHealthHelper.isHealthy(provider)
         )
     }
+
+    @Test
+    fun probeCacheSeparatesHeaderAndRefererContexts() {
+        val url = "https://cdn.context-cache.test/stream.mp4"
+        val anonymous = StreamProbeResult(url, 120L, 200, false, 0, 5880)
+        val authorized = StreamProbeResult(url, 240L, 200, false, 0, 5760)
+        val referred = StreamProbeResult(url, 360L, 200, false, 0, 5640)
+
+        GhostScanner.putProbeResult(url, anonymous, headers = emptyMap(), quality = Qualities.P1080.value)
+        GhostScanner.putProbeResult(
+            url,
+            authorized,
+            headers = mapOf("Authorization" to " Bearer token "),
+            quality = Qualities.P1080.value,
+        )
+        GhostScanner.putProbeResult(
+            url,
+            referred,
+            headers = mapOf("Referer" to "https://referrer.example/watch"),
+            quality = Qualities.P1080.value,
+        )
+
+        assertEquals(
+            anonymous,
+            GhostScanner.getProbeResult(url, emptyMap(), null, Qualities.P1080.value),
+        )
+        assertEquals(
+            authorized,
+            GhostScanner.getProbeResult(
+                url,
+                mapOf("authorization" to "Bearer token"),
+                null,
+                Qualities.P1080.value,
+            ),
+        )
+        assertEquals(
+            referred,
+            GhostScanner.getProbeResult(
+                url,
+                mapOf("referer" to "https://referrer.example/watch"),
+                null,
+                Qualities.P1080.value,
+            ),
+        )
+        assertEquals(
+            referred,
+            GhostScanner.getProbeResult(
+                url,
+                emptyMap(),
+                "https://referrer.example/watch",
+                Qualities.P1080.value,
+            ),
+        )
+        assertNull(
+            GhostScanner.getProbeResult(
+                url,
+                mapOf("authorization" to "Bearer other"),
+                null,
+                Qualities.P1080.value,
+            ),
+        )
+        assertNull(
+            GhostScanner.getProbeResult(
+                url,
+                emptyMap(),
+                "https://other-referrer.example/watch",
+                Qualities.P1080.value,
+            ),
+        )
+    }
+
+    @Test
+    fun probeCacheNormalizesHeaderOrderCaseAndWhitespace() {
+        val url = "https://cdn.header-normalize.test/stream.mp4"
+        val result = StreamProbeResult(url, 100L, 200, false, 0, 5900)
+
+        GhostScanner.putProbeResult(
+            url,
+            result,
+            headers = mapOf(
+                "Authorization" to " Bearer token ",
+                "X-Trace" to " abc ",
+                "Referer" to " https://site.example/page ",
+            ),
+            quality = Qualities.P1080.value,
+        )
+
+        assertEquals(
+            result,
+            GhostScanner.getProbeResult(
+                url,
+                headers = mapOf(
+                    "x-trace" to "abc",
+                    "referer" to "https://site.example/page",
+                    "authorization" to "Bearer token",
+                ),
+                quality = Qualities.P1080.value,
+            ),
+        )
+    }
+
+    @Test
+    fun probeCacheSeparatesQueriesByQuality() {
+        val url = "https://cdn.quality-cache.test/stream.mp4"
+        val result480 = StreamProbeResult(url, 180L, 200, false, 0, 3820)
+        val result1080 = StreamProbeResult(url, 180L, 200, false, 0, 5820)
+
+        GhostScanner.putProbeResult(url, result480, quality = Qualities.P480.value)
+        GhostScanner.putProbeResult(url, result1080, quality = Qualities.P1080.value)
+
+        assertEquals(result480, GhostScanner.getProbeResult(url, quality = Qualities.P480.value))
+        assertEquals(result1080, GhostScanner.getProbeResult(url, quality = Qualities.P1080.value))
+        assertNull(GhostScanner.getProbeResult(url, quality = Qualities.P2160.value))
+    }
+
+    @Test
+    fun qualitylessLegacyEntryFallsBackOnlyForHeaderlessRequests() {
+        val url = "https://cdn.legacy-cache.test/stream.mp4"
+        val legacy = StreamProbeResult(url, 110L, 200, false, 0, 5890)
+
+        GhostScanner.putProbeResult(url, legacy)
+
+        assertEquals(legacy, GhostScanner.getProbeResult(url))
+        assertEquals(legacy, GhostScanner.getProbeResult(url, quality = Qualities.P1080.value))
+        assertEquals(
+            legacy,
+            GhostScanner.getProbeResult(
+                url,
+                referer = "https://different.example/",
+                quality = Qualities.P1080.value,
+            ),
+        )
+        assertNull(
+            GhostScanner.getProbeResult(
+                url,
+                headers = mapOf("Authorization" to "Bearer token"),
+                quality = Qualities.P1080.value,
+            ),
+        )
+
+        // Context-keyed referer entries remain isolated from other referers.
+        val referredUrl = "https://cdn.referer-isolation.test/stream.mp4"
+        val referred = StreamProbeResult(referredUrl, 130L, 200, false, 0, 5870)
+        GhostScanner.putProbeResult(
+            referredUrl,
+            referred,
+            referer = "https://ref-a.example/",
+            quality = Qualities.P1080.value,
+        )
+        assertEquals(
+            referred,
+            GhostScanner.getProbeResult(
+                referredUrl,
+                referer = "https://ref-a.example/",
+                quality = Qualities.P1080.value,
+            ),
+        )
+        assertNull(
+            GhostScanner.getProbeResult(
+                referredUrl,
+                referer = "https://ref-b.example/",
+                quality = Qualities.P1080.value,
+            ),
+        )
+    }
+
+    @Test
+    fun linkHealthAndScoreUseTheLinkContextAndClearUrlEvictsAllContexts() {
+        val baseLink = createDummyLink(
+            "ContextHost",
+            "Context 1080p",
+            "https://cdn.link-context.test/stream.mp4",
+            Qualities.P1080.value,
+        )
+        val authLink = createDummyLink(
+            "ContextHost",
+            "Context 1080p auth",
+            baseLink.url,
+            Qualities.P1080.value,
+        ).apply {
+            headers = mapOf("Authorization" to "Bearer token")
+            referer = "https://referrer.example/watch"
+        }
+        val publicLink = createDummyLink(
+            "ContextHost",
+            "Context 1080p public",
+            baseLink.url,
+            Qualities.P1080.value,
+        )
+
+        val dead = StreamProbeResult(baseLink.url, 1200L, 403, true, GhostScanner.HTTP_FAILURE_PENALTY, -95_000)
+        val healthy = StreamProbeResult(baseLink.url, 90L, 200, false, 0, 5910)
+
+        GhostScanner.putProbeResult(authLink, dead)
+        GhostScanner.putProbeResult(publicLink, healthy)
+
+        assertTrue(GhostScanner.isDead(authLink))
+        assertFalse(GhostScanner.isDead(publicLink))
+        assertEquals(dead.score, GhostScanner.getProbeScore(authLink))
+        assertEquals(healthy.score, GhostScanner.getProbeScore(publicLink))
+
+        GhostScanner.clearProbeResult(baseLink.url)
+        assertNull(GhostScanner.getProbeResult(authLink))
+        assertNull(GhostScanner.getProbeResult(publicLink))
+        assertFalse(GhostScanner.isDead(authLink))
+    }
 }
