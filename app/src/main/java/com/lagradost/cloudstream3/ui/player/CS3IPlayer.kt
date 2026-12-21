@@ -394,31 +394,39 @@ class CS3IPlayer : IPlayer {
     }
 
     override fun setMaxVideoSize(width: Int, height: Int, id: String?) {
-        if (id != null) {
-            val videoTrack =
-                exoPlayer?.currentTracks?.groups?.filter { it.type == TRACK_TYPE_VIDEO }
-                    ?.getTrack(id)
+        val videoTrack = if (id != null) {
+            exoPlayer?.currentTracks?.groups?.filter { it.type == TRACK_TYPE_VIDEO }?.getTrack(id)
+        } else {
+            null
+        }
 
-            if (videoTrack != null) {
+        when (VideoTrackSelectionPolicy.modeFor(id, videoTrack != null)) {
+            VideoTrackSelectionMode.APPLY_EXPLICIT_TRACK -> {
+                val track = videoTrack ?: return
                 exoPlayer?.trackSelectionParameters = exoPlayer?.trackSelectionParameters
                     ?.buildUpon()
                     ?.setOverrideForType(
                         TrackSelectionOverride(
-                            videoTrack.first,
-                            videoTrack.second
+                            track.first,
+                            track.second
                         )
                     )
                     ?.build()
                     ?: return
-                return
+            }
+
+            // A missing explicit track must keep the current selection instead of silently
+            // falling through to a different track via the max-size cap.
+            VideoTrackSelectionMode.KEEP_CURRENT_SELECTION -> return
+
+            VideoTrackSelectionMode.APPLY_SIZE_CAP -> {
+                exoPlayer?.trackSelectionParameters = exoPlayer?.trackSelectionParameters
+                    ?.buildUpon()
+                    ?.setMaxVideoSize(width, height)
+                    ?.build()
+                    ?: return
             }
         }
-
-        exoPlayer?.trackSelectionParameters = exoPlayer?.trackSelectionParameters
-            ?.buildUpon()
-            ?.setMaxVideoSize(width, height)
-            ?.build()
-            ?: return
     }
 
     override fun setPreferredAudioTrack(

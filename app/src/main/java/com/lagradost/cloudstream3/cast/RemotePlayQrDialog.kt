@@ -34,11 +34,17 @@ import qrcode.QRCode
  * but TV browsers are often opened by older scanner apps that expect the standard polarity.
  */
 object RemotePlayQrDialog {
-    fun show(activity: Activity, url: String, title: String) {
+    fun show(
+        activity: Activity,
+        url: String,
+        title: String,
+        onDismissWithoutRequest: (() -> Unit)? = null,
+    ) {
         val view = LayoutInflater.from(activity)
             .inflate(R.layout.dialog_remote_play_qr, android.widget.FrameLayout(activity), false)
         val dialog = BottomSheetDialog(activity)
         dialog.setContentView(view)
+        dialog.setOnDismissListener { onDismissWithoutRequest?.invoke() }
 
         val surfaceBase = activity.colorFromAttribute(R.attr.primaryGrayBackground)
         val cornerRadius = 24.toPx.toFloat()

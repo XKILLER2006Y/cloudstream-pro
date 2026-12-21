@@ -6,6 +6,7 @@ import android.net.wifi.WifiManager
 import android.provider.OpenableColumns
 import android.util.Log
 import androidx.core.net.toUri
+import com.lagradost.cloudstream3.BuildConfig
 import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.context as appContext
@@ -38,7 +39,9 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.net.URLDecoder
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
@@ -72,6 +75,10 @@ object CastProxyServer {
     private const val MAX_SUBTITLE_BYTES = 8L * 1024 * 1024
     private const val MAX_TAIL_BYTES = 256L * 1024
     private const val TAIL_WARM_RETRY_MS = 60_000L
+    private const val HEADER_READ_TIMEOUT_MS = 5_000
+    private const val HEADER_DEADLINE_MS = 10_000L
+    private const val MAX_UPSTREAM_REDIRECTS = 5
+    private const val DEBUG_SECRET_HEADER = "x-cast-debug-secret"
 
     data class StreamEntry(
         val token: String,
@@ -89,14 +96,15 @@ object CastProxyServer {
         val createdAtMs: Long = System.currentTimeMillis(),
         @Volatile var lastClientActivityMs: Long = 0L,
         @Volatile var lastGetActivityMs: Long = 0L,
+        val browser: Boolean = false,
     ) {
         /**
-         * Hosts the proxy may contact for rewritten playlist/segment routes. Seeded from the
+         * Origins the proxy may contact for rewritten playlist/segment routes. Seeded from the
          * registered source and extended only by URLs parsed out of playlists this session fetched.
-         * The routed `?u=` target is untrusted query input, so an unknown host must be rejected
-         * rather than used as an open request/credential-forwarding endpoint.
+         * Pinning the full scheme/host/port prevents an untrusted `?u=` target from becoming an
+         * open request or credential-forwarding endpoint for another host or scheme.
          */
-        internal val allowedHlsHosts: MutableSet<String> = java.util.Collections.newSetFromMap(
+        internal val allowedHlsOrigins: MutableSet<String> = java.util.Collections.newSetFromMap(
             ConcurrentHashMap<String, Boolean>()
         )
         internal val tailWarmInFlight: java.util.concurrent.atomic.AtomicBoolean =
@@ -127,6 +135,8 @@ object CastProxyServer {
     private val streamClient: OkHttpClient by lazy {
         app.baseClient.newBuilder()
             .cache(null)
+            .followRedirects(false)
+            .followSslRedirects(false)
             .connectTimeout(12, TimeUnit.SECONDS)
             .readTimeout(120, TimeUnit.SECONDS)
             .writeTimeout(120, TimeUnit.SECONDS)
@@ -137,6 +147,8 @@ object CastProxyServer {
     private val probeClient: OkHttpClient by lazy {
         app.baseClient.newBuilder()
             .cache(null)
+            .followRedirects(false)
+            .followSslRedirects(false)
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(7, TimeUnit.SECONDS)
             .callTimeout(8, TimeUnit.SECONDS)
@@ -150,11 +162,18 @@ object CastProxyServer {
         java.util.concurrent.ConcurrentHashMap<Socket, Boolean>()
     )
     private val traceLog = java.util.concurrent.ConcurrentLinkedDeque<String>()
+    private val debugAuthSecret: String by lazy {
+        UUID.randomUUID().toString().replace("-", "") +
+            UUID.randomUUID().toString().replace("-", "")
+    }
     private var serverSocket: ServerSocket? = null
     private var acceptThread: Thread? = null
     private var clientExecutor: ExecutorService? = null
 
+    internal fun debugSecretForTests(): String = debugAuthSecret
+
     private fun recordTrace(msg: String) {
+        if (!BuildConfig.DEBUG) return
         val line = "${System.currentTimeMillis()} $msg"
         traceLog.addLast(line)
         while (traceLog.size > 120) {
@@ -191,7 +210,7 @@ object CastProxyServer {
             while (!sock.isClosed) {
                 try {
                     val client = sock.accept()
-                    client.soTimeout = 60_000
+                    client.soTimeout = HEADER_READ_TIMEOUT_MS
                     client.tcpNoDelay = true
                     activeSockets.add(client)
                     val exec = clientExecutor
@@ -251,13 +270,15 @@ object CastProxyServer {
             val startNs = System.nanoTime()
             val httpUrl = link.url.toHttpUrlOrNull()
                 ?: return StreamProbeResult(false, false, defaultExt, defaultMime)
-            val req = Request.Builder()
-                .url(httpUrl)
-                .headers(buildUpstreamHeaders(link))
-                .header("Range", "bytes=0-65535")
-                .get()
-                .build()
-            probeClient.newCall(req).execute().use { resp ->
+            val resp = executeUpstreamRequest(
+                client = probeClient,
+                link = link,
+                initialUrl = httpUrl.toString(),
+                method = "GET",
+                extraHeaders = mapOf("Range" to "bytes=0-65535"),
+                allowedOrigins = null,
+            )
+            resp.use { resp ->
                 if (!resp.isSuccessful && resp.code != 206) {
                     return StreamProbeResult(false, false, defaultExt, defaultMime)
                 }
@@ -377,6 +398,7 @@ object CastProxyServer {
         link: ExtractorLink,
         subtitles: List<SubtitleData>,
         probe: StreamProbeResult? = null,
+        browser: Boolean = false,
     ): StreamEntry {
         ensureStarted()
         val token = UUID.randomUUID().toString().replace("-", "").take(16)
@@ -393,6 +415,7 @@ object CastProxyServer {
             resolvedUrl = probe?.resolvedUrl,
             totalLength = probe?.contentLengthBytes ?: -1L,
             headerBytes = probe?.headerBytes,
+            browser = browser,
         )
         entry.allowHlsUrl(link.url)
         entry.allowHlsUrl(probe?.resolvedUrl)
@@ -402,13 +425,13 @@ object CastProxyServer {
     }
 
     private fun StreamEntry.allowHlsUrl(url: String?) {
-        val host = url?.toHttpUrlOrNull()?.host?.lowercase() ?: return
-        allowedHlsHosts.add(host)
+        val origin = CastProxyUpstreamPolicy.originOf(url) ?: return
+        allowedHlsOrigins.add(origin)
     }
 
     private fun StreamEntry.isHlsTargetAllowed(url: String): Boolean {
-        val host = url.toHttpUrlOrNull()?.host?.lowercase() ?: return false
-        return allowedHlsHosts.contains(host)
+        val origin = CastProxyUpstreamPolicy.originOf(url) ?: return false
+        return allowedHlsOrigins.contains(origin)
     }
 
     @Synchronized
@@ -428,6 +451,29 @@ object CastProxyServer {
     /** Drops a registration that failed before the receiver could start fetching it. */
     internal fun removeSession(token: String) {
         sessions.remove(token)
+    }
+
+    /** Removes a session and stops the listener when nothing is left to serve. */
+    @Synchronized
+    internal fun discardSession(token: String) {
+        sessions.remove(token)
+        if (sessions.isEmpty()) stop()
+    }
+
+    internal fun sessionCount(): Int = sessions.size
+
+    @Synchronized
+    internal fun expireIdleBrowserSessions(nowMs: Long = System.currentTimeMillis()): Int {
+        val expired = sessions.entries.filter { (_, entry) ->
+            entry.browser && CastProxySessionPolicy.isBrowserSessionExpired(
+                createdAtMs = entry.createdAtMs,
+                lastClientActivityMs = entry.lastClientActivityMs,
+                nowMs = nowMs,
+            )
+        }
+        expired.forEach { sessions.remove(it.key) }
+        if (sessions.isEmpty()) stop()
+        return expired.size
     }
 
     /**
@@ -526,6 +572,7 @@ object CastProxyServer {
         uri: Uri,
         subtitles: List<SubtitleData>,
         media: LocalMedia,
+        browser: Boolean = false,
     ): StreamEntry? {
         // Local HLS/DASH playlists point at sibling segment files the HTTP proxy cannot resolve
         // from a content:// URI. Reject them up front instead of serving a broken 502 to the TV.
@@ -550,6 +597,7 @@ object CastProxyServer {
             supportsRange = media.supportsRange,
             localUri = media.uri,
             totalLength = media.length,
+            browser = browser,
         )
         storeSession(entry)
         return entry
@@ -707,15 +755,27 @@ object CastProxyServer {
                 try {
                     val input = BufferedInputStream(client.getInputStream())
                     val output = BufferedOutputStream(client.getOutputStream())
+                    val headerBudget = HeaderReadBudget(
+                        deadlineMs = System.currentTimeMillis() + HEADER_DEADLINE_MS,
+                        perReadTimeoutMs = HEADER_READ_TIMEOUT_MS,
+                    )
 
                     val requestLine = try {
-                        readLine(input)
+                        readLine(input, client, headerBudget)
                     } catch (_: LineTooLongException) {
                         writeSimpleResponse(
                             output,
                             431,
                             "Request Header Fields Too Large",
                             "Request line too long",
+                        )
+                        return
+                    } catch (_: HeaderTimeoutException) {
+                        writeSimpleResponse(
+                            output,
+                            408,
+                            "Request Timeout",
+                            "Request header deadline exceeded",
                         )
                         return
                     } ?: return
@@ -729,13 +789,21 @@ object CastProxyServer {
                     var headerBytes = 0
                     while (true) {
                         val line = try {
-                            readLine(input)
+                            readLine(input, client, headerBudget)
                         } catch (_: LineTooLongException) {
                             writeSimpleResponse(
                                 output,
                                 431,
                                 "Request Header Fields Too Large",
                                 "Header line too long",
+                            )
+                            return
+                        } catch (_: HeaderTimeoutException) {
+                            writeSimpleResponse(
+                                output,
+                                408,
+                                "Request Timeout",
+                                "Request header deadline exceeded",
                             )
                             return
                         } ?: break
@@ -759,137 +827,170 @@ object CastProxyServer {
                         }
                     }
 
+                    val normalizedTarget = if (rawTarget.startsWith("http://", ignoreCase = true) ||
+                        rawTarget.startsWith("https://", ignoreCase = true)
+                    ) {
+                        val slashAfterHost = rawTarget.indexOf('/', rawTarget.indexOf("://") + 3)
+                        if (slashAfterHost >= 0) rawTarget.substring(slashAfterHost) else "/"
+                    } else {
+                        rawTarget
+                    }
+                    val pathOnly = normalizedTarget.substringBefore('?')
+                    val query = normalizedTarget.substringAfter('?', "")
+
                     if (method == "OPTIONS") {
-                        writeCorsPreflight(output)
+                        if (pathOnly == "/debug") {
+                            writeSimpleResponse(
+                                output,
+                                404,
+                                "Not Found",
+                                "Unknown route",
+                                includeCors = false,
+                            )
+                        } else {
+                            writeCorsPreflight(output)
+                        }
                         return
                     }
 
-                val normalizedTarget = if (rawTarget.startsWith("http://", ignoreCase = true) ||
-                    rawTarget.startsWith("https://", ignoreCase = true)
-                ) {
-                    val slashAfterHost = rawTarget.indexOf('/', rawTarget.indexOf("://") + 3)
-                    if (slashAfterHost >= 0) rawTarget.substring(slashAfterHost) else "/"
-                } else {
-                    rawTarget
-                }
-                val pathOnly = normalizedTarget.substringBefore('?')
-                val query = normalizedTarget.substringAfter('?', "")
-                if (pathOnly != "/debug") {
-                    recordTrace("REQ $method $pathOnly range=${reqHeaders["range"]} ua=${reqHeaders["user-agent"]?.take(40)}")
-                }
-
-                when {
-                    pathOnly == "/debug" -> {
-                        if (!socket.inetAddress.isLoopbackAddress) {
-                            writeSimpleResponse(output, 404, "Not Found", "Unknown route")
-                            return
-                        }
-                        val dump = traceLog.joinToString("\n")
-                        writeSimpleResponse(output, 200, "OK", dump.ifBlank { "(empty)" })
+                    if (pathOnly != "/debug") {
+                        recordTrace(
+                            "REQ $method ${CastProxyUpstreamPolicy.redactProxyPath(pathOnly)} " +
+                                "range=${reqHeaders["range"]} ua=${reqHeaders["user-agent"]?.take(40)}"
+                        )
                     }
 
-                    pathOnly.startsWith("/play/") -> {
-                        if (method != "GET" && method != "HEAD") {
-                            writeSimpleResponse(output, 405, "Method Not Allowed", "Only GET and HEAD are supported")
-                            return
-                        }
-                        val token = pathOnly.removePrefix("/play/").substringBefore('/')
-                        val entry = sessions[token]
-                        if (entry == null) {
-                            writeSimpleResponse(output, 404, "Not Found", "Stream session expired")
-                            return
-                        }
-                        entry.lastClientActivityMs = System.currentTimeMillis()
-                        recordTrace("PAGE $token")
-                        writeHtmlResponse(output, method, buildPlayPage(entry))
-                    }
-
-                    pathOnly.startsWith("/stream/") -> {
-                        val segments = pathOnly.removePrefix("/stream/").split("/")
-                        val token = segments.firstOrNull().orEmpty()
-                        val entry = sessions[token]
-                        if (entry == null) {
-                            writeSimpleResponse(output, 404, "Not Found", "Stream session expired")
-                            return
-                        }
-                        val now = System.currentTimeMillis()
-                        entry.lastClientActivityMs = now
-                        if (method == "GET") entry.lastGetActivityMs = now
-                        proxyDirectStream(method, entry, reqHeaders, output)
-                    }
-
-                    pathOnly.startsWith("/hls/") -> {
-                        val segments = pathOnly.removePrefix("/hls/").split("/")
-                        val token = segments.firstOrNull().orEmpty()
-                        val subPath = segments.drop(1).joinToString("/")
-                        val entry = sessions[token]
-                        if (entry == null) {
-                            writeSimpleResponse(output, 404, "Not Found", "HLS session expired")
-                            return
-                        }
-                        val now = System.currentTimeMillis()
-                        entry.lastClientActivityMs = now
-                        if (method == "GET") entry.lastGetActivityMs = now
-                        if (subPath == "seg") {
-                            val encodedUrl = parseQueryParam(query, "u")
-                            val targetUrl = encodedUrl?.let { decodeBase64Url(it) }
-                            if (targetUrl.isNullOrBlank()) {
-                                writeSimpleResponse(output, 400, "Bad Request", "Missing segment URL")
+                    when {
+                        pathOnly == "/debug" -> {
+                            val allowed = BuildConfig.DEBUG &&
+                                socket.inetAddress.isLoopbackAddress &&
+                                constantTimeEquals(
+                                    reqHeaders[DEBUG_SECRET_HEADER].orEmpty(),
+                                    debugAuthSecret,
+                                )
+                            if (!allowed) {
+                                writeSimpleResponse(
+                                    output,
+                                    404,
+                                    "Not Found",
+                                    "Unknown route",
+                                    includeCors = false,
+                                )
                                 return
                             }
-                            if (!entry.isHlsTargetAllowed(targetUrl)) {
-                                writeSimpleResponse(output, 403, "Forbidden", "HLS target host is not allowed")
-                                return
-                            }
-                            proxyUpstreamBytes(
-                                method = method,
-                                targetUrl = targetUrl,
-                                link = entry.link,
-                                reqHeaders = reqHeaders,
-                                overrideContentType = null,
-                                supportsRangeHint = true,
-                                output = output,
-                                allowOriginalRetry = false,
+                            val dump = traceLog.joinToString("\n")
+                            writeSimpleResponse(
+                                output,
+                                200,
+                                "OK",
+                                dump.ifBlank { "(empty)" },
+                                includeCors = false,
                             )
-                        } else {
-                            val targetUrl = parseQueryParam(query, "u")?.let { decodeBase64Url(it) }
-                                ?: entry.link.url
-                            if (!entry.isHlsTargetAllowed(targetUrl)) {
-                                writeSimpleResponse(output, 403, "Forbidden", "HLS target host is not allowed")
+                        }
+
+                        pathOnly.startsWith("/play/") -> {
+                            if (method != "GET" && method != "HEAD") {
+                                writeSimpleResponse(output, 405, "Method Not Allowed", "Only GET and HEAD are supported")
                                 return
                             }
-                            proxyHlsPlaylist(method, targetUrl, entry, output)
+                            val token = pathOnly.removePrefix("/play/").substringBefore('/')
+                            val entry = sessions[token]
+                            if (entry == null) {
+                                writeSimpleResponse(output, 404, "Not Found", "Stream session expired")
+                                return
+                            }
+                            entry.lastClientActivityMs = System.currentTimeMillis()
+                            recordTrace("PAGE ${CastProxyUpstreamPolicy.redactToken(token)}")
+                            writeHtmlResponse(output, method, buildPlayPage(entry))
+                        }
+
+                        pathOnly.startsWith("/stream/") -> {
+                            val segments = pathOnly.removePrefix("/stream/").split("/")
+                            val token = segments.firstOrNull().orEmpty()
+                            val entry = sessions[token]
+                            if (entry == null) {
+                                writeSimpleResponse(output, 404, "Not Found", "Stream session expired")
+                                return
+                            }
+                            val now = System.currentTimeMillis()
+                            entry.lastClientActivityMs = now
+                            if (method == "GET") entry.lastGetActivityMs = now
+                            proxyDirectStream(method, entry, reqHeaders, output)
+                        }
+
+                        pathOnly.startsWith("/hls/") -> {
+                            val segments = pathOnly.removePrefix("/hls/").split("/")
+                            val token = segments.firstOrNull().orEmpty()
+                            val subPath = segments.drop(1).joinToString("/")
+                            val entry = sessions[token]
+                            if (entry == null) {
+                                writeSimpleResponse(output, 404, "Not Found", "HLS session expired")
+                                return
+                            }
+                            val now = System.currentTimeMillis()
+                            entry.lastClientActivityMs = now
+                            if (method == "GET") entry.lastGetActivityMs = now
+                            if (subPath == "seg") {
+                                val encodedUrl = parseQueryParam(query, "u")
+                                val targetUrl = encodedUrl?.let { decodeBase64Url(it) }
+                                if (targetUrl.isNullOrBlank()) {
+                                    writeSimpleResponse(output, 400, "Bad Request", "Missing segment URL")
+                                    return
+                                }
+                                if (!entry.isHlsTargetAllowed(targetUrl)) {
+                                    writeSimpleResponse(output, 403, "Forbidden", "HLS target host is not allowed")
+                                    return
+                                }
+                                proxyUpstreamBytes(
+                                    method = method,
+                                    targetUrl = targetUrl,
+                                    link = entry.link,
+                                    reqHeaders = reqHeaders,
+                                    overrideContentType = null,
+                                    supportsRangeHint = true,
+                                    output = output,
+                                    allowOriginalRetry = false,
+                                    allowedOrigins = entry.allowedHlsOrigins,
+                                )
+                            } else {
+                                val targetUrl = parseQueryParam(query, "u")?.let { decodeBase64Url(it) }
+                                    ?: entry.link.url
+                                if (!entry.isHlsTargetAllowed(targetUrl)) {
+                                    writeSimpleResponse(output, 403, "Forbidden", "HLS target host is not allowed")
+                                    return
+                                }
+                                proxyHlsPlaylist(method, targetUrl, entry, output)
+                            }
+                        }
+
+                        pathOnly.startsWith("/sub/") -> {
+                            val segments = pathOnly.removePrefix("/sub/").split("/")
+                            val token = segments.getOrNull(0).orEmpty()
+                            val filePart = segments.getOrNull(1).orEmpty()
+                            val index = filePart.substringBefore('.').toIntOrNull()
+                            val targetFormat = filePart.substringAfter('.', "vtt").lowercase()
+                            val entry = sessions[token]
+                            val sub = if (entry != null && index != null) entry.subtitles.getOrNull(index) else null
+                            if (sub == null) {
+                                writeSimpleResponse(output, 404, "Not Found", "Subtitle not found")
+                                return
+                            }
+                            entry?.let { it.lastClientActivityMs = System.currentTimeMillis() }
+                            proxySubtitle(method, sub, targetFormat, output)
+                        }
+
+                        else -> {
+                            writeSimpleResponse(output, 404, "Not Found", "Unknown route")
                         }
                     }
-
-                    pathOnly.startsWith("/sub/") -> {
-                        val segments = pathOnly.removePrefix("/sub/").split("/")
-                        val token = segments.getOrNull(0).orEmpty()
-                        val filePart = segments.getOrNull(1).orEmpty()
-                        val index = filePart.substringBefore('.').toIntOrNull()
-                        val targetFormat = filePart.substringAfter('.', "vtt").lowercase()
-                        val entry = sessions[token]
-                        val sub = if (entry != null && index != null) entry.subtitles.getOrNull(index) else null
-                        if (sub == null) {
-                            writeSimpleResponse(output, 404, "Not Found", "Subtitle not found")
-                            return
-                        }
-                        entry?.let { it.lastClientActivityMs = System.currentTimeMillis() }
-                        proxySubtitle(method, sub, targetFormat, output)
-                    }
-
-                    else -> {
-                        writeSimpleResponse(output, 404, "Not Found", "Unknown route")
-                    }
+                } catch (_: EOFException) {
+                    recordTrace("EOF")
+                } catch (e: SocketException) {
+                    recordTrace("SOCK_END ${e.javaClass.simpleName}")
+                } catch (e: Exception) {
+                    recordTrace("ERR ${e.javaClass.simpleName}")
+                    Log.w(TAG, "Client handler error: ${e.javaClass.simpleName}")
                 }
-            } catch (_: EOFException) {
-                recordTrace("EOF")
-            } catch (e: SocketException) {
-                recordTrace("SOCK_END ${e.message}")
-            } catch (e: Exception) {
-                recordTrace("ERR ${e.message}")
-                Log.w(TAG, "Client handler error: ${e.message}")
-            }
             }
         } finally {
             activeSockets.remove(socket)
@@ -1169,14 +1270,16 @@ object CastProxyServer {
                 entry.tailWarmFailedAtMs = System.currentTimeMillis()
                 return
             }
-            val req = Request.Builder()
-                .url(httpUrl)
-                .headers(buildUpstreamHeaders(entry.link))
-                .header("Range", "bytes=$tailStart-${totalLen - 1L}")
-                .get()
-                .build()
             try {
-                probeClient.newCall(req).execute().use { resp ->
+                val resp = executeUpstreamRequest(
+                    client = probeClient,
+                    link = entry.link,
+                    initialUrl = httpUrl.toString(),
+                    method = "GET",
+                    extraHeaders = mapOf("Range" to "bytes=$tailStart-${totalLen - 1L}"),
+                    allowedOrigins = null,
+                )
+                resp.use { resp ->
                     if (resp.code != 206) {
                         entry.tailWarmFailedAtMs = System.currentTimeMillis()
                         return
@@ -1216,34 +1319,29 @@ object CastProxyServer {
         output: OutputStream,
         entryToPopulate: StreamEntry? = null,
         allowOriginalRetry: Boolean = true,
+        allowedOrigins: Set<String>? = null,
     ) {
         val httpUrl = targetUrl.toHttpUrlOrNull()
         if (httpUrl == null) {
             writeSimpleResponse(output, 400, "Bad Request", "Unsupported upstream URL")
             return
         }
-        val upstreamHeaders = buildUpstreamHeaders(link)
-        val reqBuilder = Request.Builder()
-            .url(httpUrl)
-            .headers(upstreamHeaders)
 
         val rangeHeader = reqHeaders["range"]
-        if (!rangeHeader.isNullOrBlank()) {
-            reqBuilder.header("Range", rangeHeader)
-        }
-
-        if (method == "HEAD") {
-            reqBuilder.head()
-        } else {
-            reqBuilder.get()
-        }
-
+        val extraHeaders = if (!rangeHeader.isNullOrBlank()) mapOf("Range" to rangeHeader) else emptyMap()
         val client = streamClient
         var activeUrl = targetUrl
         var response: Response = try {
-            client.newCall(reqBuilder.build()).execute()
+            executeUpstreamRequest(
+                client = client,
+                link = link,
+                initialUrl = activeUrl,
+                method = method,
+                extraHeaders = extraHeaders,
+                allowedOrigins = allowedOrigins,
+            )
         } catch (e: Exception) {
-            Log.e(TAG, "Upstream request failed for $activeUrl: ${e.message}")
+            Log.e(TAG, "Upstream request failed for ${CastProxyUpstreamPolicy.redactUrl(activeUrl)}: ${e.javaClass.simpleName}")
             writeSimpleResponse(output, 502, "Bad Gateway", e.message ?: "Upstream failure")
             return
         }
@@ -1255,13 +1353,15 @@ object CastProxyServer {
             response.close()
             entryToPopulate?.resolvedUrl = null
             activeUrl = link.url
-            val retryBuilder = Request.Builder()
-                .url(activeUrl)
-                .headers(upstreamHeaders)
-            if (!rangeHeader.isNullOrBlank()) retryBuilder.header("Range", rangeHeader)
-            if (method == "HEAD") retryBuilder.head() else retryBuilder.get()
             response = try {
-                client.newCall(retryBuilder.build()).execute()
+                executeUpstreamRequest(
+                    client = client,
+                    link = link,
+                    initialUrl = activeUrl,
+                    method = method,
+                    extraHeaders = extraHeaders,
+                    allowedOrigins = allowedOrigins,
+                )
             } catch (e: Exception) {
                 writeSimpleResponse(output, 502, "Bad Gateway", e.message ?: "Upstream retry failure")
                 return
@@ -1276,14 +1376,15 @@ object CastProxyServer {
             headTotalLength = parseTotalLengthFromResponse(response)
             if (headTotalLength <= 0L) {
                 response.close()
-                val probeReq = Request.Builder()
-                    .url(activeUrl)
-                    .headers(upstreamHeaders)
-                    .header("Range", "bytes=0-0")
-                    .get()
-                    .build()
                 response = try {
-                    client.newCall(probeReq).execute()
+                    executeUpstreamRequest(
+                        client = client,
+                        link = link,
+                        initialUrl = activeUrl,
+                        method = "GET",
+                        extraHeaders = mapOf("Range" to "bytes=0-0"),
+                        allowedOrigins = allowedOrigins,
+                    )
                 } catch (e: Exception) {
                     writeSimpleResponse(output, 502, "Bad Gateway", e.message ?: "Upstream probe failure")
                     return
@@ -1292,14 +1393,15 @@ object CastProxyServer {
                     response.close()
                     entryToPopulate?.resolvedUrl = null
                     activeUrl = link.url
-                    val retryProbeReq = Request.Builder()
-                        .url(activeUrl)
-                        .headers(upstreamHeaders)
-                        .header("Range", "bytes=0-0")
-                        .get()
-                        .build()
                     response = try {
-                        client.newCall(retryProbeReq).execute()
+                        executeUpstreamRequest(
+                            client = client,
+                            link = link,
+                            initialUrl = activeUrl,
+                            method = "GET",
+                            extraHeaders = mapOf("Range" to "bytes=0-0"),
+                            allowedOrigins = allowedOrigins,
+                        )
                     } catch (e: Exception) {
                         writeSimpleResponse(output, 502, "Bad Gateway", e.message ?: "Upstream probe retry failure")
                         return
@@ -1385,14 +1487,15 @@ object CastProxyServer {
             writeSimpleResponse(output, 502, "Bad Gateway", "Unsupported HLS playlist URL")
             return
         }
-        val req = Request.Builder()
-            .url(httpUrl)
-            .headers(buildUpstreamHeaders(entry.link))
-            .get()
-            .build()
 
         val resp = try {
-            streamClient.newCall(req).execute()
+            executeUpstreamRequest(
+                client = streamClient,
+                link = entry.link,
+                initialUrl = targetUrl,
+                method = "GET",
+                allowedOrigins = entry.allowedHlsOrigins,
+            )
         } catch (e: Exception) {
             writeSimpleResponse(output, 502, "Bad Gateway", e.message ?: "HLS fetch failed")
             return
@@ -1735,12 +1838,15 @@ object CastProxyServer {
         return out.toString().trimEnd().let { if (it.isEmpty()) "" else "$it\n" }
     }
 
-    private fun buildUpstreamHeaders(link: ExtractorLink): Headers {
+    private fun buildUpstreamHeaders(link: ExtractorLink, targetUrl: String? = null): Headers {
         val builder = Headers.Builder()
         val all = link.getAllHeaders()
+        val target = targetUrl ?: link.url
+        val stripCredentials = CastProxyUpstreamPolicy.shouldStripCredentials(link.url, target)
         var hasUa = false
         for ((k, v) in all) {
             if (k.equals("range", ignoreCase = true) || k.equals("host", ignoreCase = true)) continue
+            if (stripCredentials && CastProxyUpstreamPolicy.isCredentialHeader(k)) continue
             if (k.equals("user-agent", ignoreCase = true)) hasUa = true
             builder.add(k, v)
         }
@@ -1749,6 +1855,66 @@ object CastProxyServer {
         }
         return builder.build()
     }
+
+    /**
+     * Executes one upstream request and follows redirects manually so credentials can be
+     * stripped whenever a hop leaves the original link's origin, and so HLS routes can restrict
+     * redirects to the session's pinned origin allowlist.
+     */
+    private fun executeUpstreamRequest(
+        client: OkHttpClient,
+        link: ExtractorLink,
+        initialUrl: String,
+        method: String,
+        extraHeaders: Map<String, String> = emptyMap(),
+        allowedOrigins: Set<String>? = null,
+    ): Response {
+        var currentUrl = initialUrl
+        var redirects = 0
+        while (true) {
+            val httpUrl = currentUrl.toHttpUrlOrNull()
+                ?: throw java.io.IOException("Unsupported upstream URL")
+            if (allowedOrigins != null &&
+                CastProxyUpstreamPolicy.originOf(currentUrl) !in allowedOrigins
+            ) {
+                throw java.io.IOException("Upstream origin is not allowed")
+            }
+            val builder = Request.Builder()
+                .url(httpUrl)
+                .headers(buildUpstreamHeaders(link, currentUrl))
+            extraHeaders.forEach { (name, value) -> builder.header(name, value) }
+            if (method.equals("HEAD", ignoreCase = true)) {
+                builder.head()
+            } else {
+                builder.get()
+            }
+            val response = client.newCall(builder.build()).execute()
+            if (!CastProxyUpstreamPolicy.isRedirectCode(response.code)) {
+                return response
+            }
+            val location = response.header("Location")
+            if (location.isNullOrBlank()) return response
+            val nextUrl = httpUrl.resolve(location)?.toString()
+            if (nextUrl == null ||
+                !CastProxyUpstreamPolicy.isRedirectAllowed(nextUrl, allowedOrigins)
+            ) {
+                response.close()
+                throw java.io.IOException("Redirect target is not allowed")
+            }
+            response.close()
+            redirects += 1
+            if (redirects > MAX_UPSTREAM_REDIRECTS) {
+                throw java.io.IOException("Too many upstream redirects")
+            }
+            currentUrl = nextUrl
+        }
+    }
+
+    private fun constantTimeEquals(provided: String, expected: String): Boolean =
+        MessageDigest.isEqual(
+            provided.toByteArray(Charsets.UTF_8),
+            expected.toByteArray(Charsets.UTF_8),
+        )
 
     private fun StringBuilder.appendCommonCastHeaders(supportsRange: Boolean = true) {
         append("Access-Control-Allow-Origin: *\r\n")
@@ -1830,13 +1996,23 @@ object CastProxyServer {
         output.flush()
     }
 
-    private fun writeSimpleResponse(output: OutputStream, code: Int, reason: String, body: String) {
+    private fun writeSimpleResponse(
+        output: OutputStream,
+        code: Int,
+        reason: String,
+        body: String,
+        includeCors: Boolean = true,
+    ) {
         val bytes = body.toByteArray(Charsets.UTF_8)
         val headers = buildString {
             append("HTTP/1.1 $code $reason\r\n")
             append("Content-Type: text/plain; charset=utf-8\r\n")
             append("Content-Length: ${bytes.size}\r\n")
-            appendCommonCastHeaders()
+            if (includeCors) {
+                appendCommonCastHeaders()
+            } else {
+                append("Cache-Control: no-store\r\n")
+            }
             append("Connection: close\r\n")
             append("\r\n")
         }
@@ -1846,11 +2022,26 @@ object CastProxyServer {
     }
 
     private class LineTooLongException : Exception()
+    private class HeaderTimeoutException : Exception()
 
-    private fun readLine(input: InputStream): String? {
+    private fun readLine(
+        input: InputStream,
+        socket: Socket,
+        budget: HeaderReadBudget,
+    ): String? {
         val buf = ByteArrayOutputStream(128)
         while (true) {
-            val b = input.read()
+            val timeoutMs = budget.nextReadTimeoutMs() ?: throw HeaderTimeoutException()
+            try {
+                socket.soTimeout = timeoutMs
+            } catch (_: SocketException) {
+                throw HeaderTimeoutException()
+            }
+            val b = try {
+                input.read()
+            } catch (_: SocketTimeoutException) {
+                throw HeaderTimeoutException()
+            }
             if (b == -1) {
                 return if (buf.size() == 0) null else buf.toString("US-ASCII")
             }

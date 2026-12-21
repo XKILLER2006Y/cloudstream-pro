@@ -2,17 +2,16 @@ package com.lagradost.cloudstream3.network
 
 import androidx.annotation.AnyThread
 import com.lagradost.cloudstream3.app
-import com.lagradost.nicehttp.Requests
 import com.lagradost.nicehttp.cookies
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * @param alwaysBypass will pre-emptively fetch ddos guard cookies if true.
@@ -23,14 +22,24 @@ import java.util.concurrent.ConcurrentHashMap
 class DdosGuardKiller(private val alwaysBypass: Boolean) : Interceptor {
     val savedCookiesMap = ConcurrentHashMap<String, Map<String, String>>()
 
-    private val hostLocks = ConcurrentHashMap<String, Mutex>()
-    private val bypassPathLock = Mutex()
+    private class Flight(
+        val createdAtMs: Long,
+        @Volatile var lastUsedAtMs: Long,
+        val deferred: CompletableDeferred<Map<String, String>>,
+    )
+
+    private val flights = ConcurrentHashMap<String, Flight>()
+    private val flightsLock = Any()
+    private val bypassPathFlight = AtomicReference<CompletableDeferred<String?>?>(null)
+
     @Volatile
     private var ddosBypassPath: String? = null
 
-    override fun intercept(chain: Interceptor.Chain): Response = runBlocking(Dispatchers.IO) {
+    override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        if (alwaysBypass) return@runBlocking bypassDdosGuard(chain, request)
+        if (alwaysBypass) {
+            return runBlocking(Dispatchers.IO) { bypassDdosGuard(chain, request) }
+        }
 
         val host = request.url.host
         val cachedCookies = savedCookiesMap[host]
@@ -42,58 +51,19 @@ class DdosGuardKiller(private val alwaysBypass: Boolean) : Interceptor {
         }
 
         val response = chain.proceed(initialRequest)
-        return@runBlocking if (response.code == 403) {
-            response.close()
-            if (cachedCookies != null) {
-                savedCookiesMap.remove(host, cachedCookies)
-            } else {
-                savedCookiesMap.remove(host)
-            }
-            bypassDdosGuard(chain, request)
-        } else response
+        if (response.code != 403) return response
+        response.close()
+        if (cachedCookies != null) {
+            savedCookiesMap.remove(host, cachedCookies)
+        } else {
+            savedCookiesMap.remove(host)
+        }
+        return runBlocking(Dispatchers.IO) { bypassDdosGuard(chain, request) }
     }
 
     private suspend fun bypassDdosGuard(chain: Interceptor.Chain, request: Request): Response {
         val host = request.url.host
-        val lock = hostLocks.computeIfAbsent(host) { Mutex() }
-
-        val cookies = lock.withLock {
-            savedCookiesMap[host] ?: run {
-                val path = ddosBypassPath ?: bypassPathLock.withLock {
-                    ddosBypassPath ?: try {
-                        Regex("'(.*?)'").find(
-                            app.get(
-                                "https://check.ddos-guard.net/check.js"
-                            ).text
-                        )?.groupValues?.getOrNull(1)?.also { ddosBypassPath = it }
-                    } catch (ce: CancellationException) {
-                        throw ce
-                    } catch (_: Throwable) {
-                        null
-                    }
-                }
-
-                val bypassCookies = if (path != null) {
-                    val bypassUrl = request.url.scheme + "://" + host + path
-                    try {
-                        val resp = app.get(bypassUrl)
-                        resp.okhttpResponse.use {
-                            resp.cookies.also { fetchedCookies ->
-                                savedCookiesMap[host] = fetchedCookies
-                            }
-                        }
-                    } catch (ce: CancellationException) {
-                        throw ce
-                    } catch (_: Throwable) {
-                        null
-                    } ?: emptyMap()
-                } else {
-                    emptyMap()
-                }
-                bypassCookies
-            }
-        }
-
+        val cookies = savedCookiesMap[host] ?: fetchBypassCookiesSingleFlight(host, request)
         val headers = getHeaders(request.headers.toMap(), cookies + request.cookies)
         val res = chain.proceed(
             request.newBuilder()
@@ -104,5 +74,116 @@ class DdosGuardKiller(private val alwaysBypass: Boolean) : Interceptor {
             savedCookiesMap.remove(host)
         }
         return res
+    }
+
+    /**
+     * One network bypass per host at a time without holding a lock across the request: the first
+     * caller owns a [CompletableDeferred], concurrent callers await it, and the map entry expires
+     * and is evicted according to [DdosGuardFlightPolicy].
+     */
+    private suspend fun fetchBypassCookiesSingleFlight(
+        host: String,
+        request: Request,
+    ): Map<String, String> {
+        val now = System.currentTimeMillis()
+        val flight: Flight
+        val owner: Boolean
+        synchronized(flightsLock) {
+            pruneFlightsLocked(now)
+            val existing = flights[host]
+            if (existing != null &&
+                !DdosGuardFlightPolicy.isExpired(existing.createdAtMs, existing.lastUsedAtMs, now)
+            ) {
+                existing.lastUsedAtMs = now
+                flight = existing
+                owner = false
+            } else {
+                val created = Flight(now, now, CompletableDeferred())
+                flights[host] = created
+                flight = created
+                owner = true
+            }
+        }
+
+        if (!owner) return flight.deferred.await()
+
+        return try {
+            val result = try {
+                fetchBypassCookies(host, request)
+            } catch (ce: CancellationException) {
+                flight.deferred.completeExceptionally(ce)
+                throw ce
+            } catch (_: Throwable) {
+                emptyMap()
+            }
+            flight.deferred.complete(result)
+            result
+        } finally {
+            synchronized(flightsLock) {
+                if (flights[host] === flight) {
+                    flights.remove(host)
+                }
+            }
+        }
+    }
+
+    private fun pruneFlightsLocked(nowMs: Long) {
+        val victims = DdosGuardFlightPolicy.evictionVictims(
+            flights.map { (host, flight) ->
+                DdosGuardFlightPolicy.HostFlight(host, flight.createdAtMs, flight.lastUsedAtMs)
+            },
+            nowMs,
+        )
+        victims.forEach { flights.remove(it) }
+    }
+
+    private suspend fun fetchBypassCookies(host: String, request: Request): Map<String, String> {
+        val path = resolveBypassPath() ?: return emptyMap()
+        val bypassUrl = request.url.scheme + "://" + host + path
+        return try {
+            val resp = app.get(bypassUrl)
+            resp.okhttpResponse.use {
+                resp.cookies.also { fetchedCookies ->
+                    if (fetchedCookies.isNotEmpty()) {
+                        savedCookiesMap[host] = fetchedCookies
+                    }
+                }
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            emptyMap()
+        }
+    }
+
+    /** Single-flight check.js fetch; no lock is held while the network request runs. */
+    private suspend fun resolveBypassPath(): String? {
+        ddosBypassPath?.let { return it }
+        while (true) {
+            val existing = bypassPathFlight.get()
+            if (existing != null) return existing.await()
+            val flight = CompletableDeferred<String?>()
+            if (!bypassPathFlight.compareAndSet(null, flight)) continue
+            try {
+                val result = try {
+                    Regex("'(.*?)'").find(
+                        app.get(
+                            "https://check.ddos-guard.net/check.js"
+                        ).text
+                    )?.groupValues?.getOrNull(1)?.also { ddosBypassPath = it }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    null
+                }
+                flight.complete(result)
+                return result
+            } catch (ce: CancellationException) {
+                flight.completeExceptionally(ce)
+                throw ce
+            } finally {
+                bypassPathFlight.compareAndSet(flight, null)
+            }
+        }
     }
 }

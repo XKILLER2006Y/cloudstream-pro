@@ -25,8 +25,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Foreground service keeping [CastProxyServer] and the Wi-Fi socket alive while casting to a TV
@@ -35,6 +38,7 @@ import kotlinx.coroutines.launch
 class CastProxyService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var stateJob: Job? = null
+    private var maintenanceJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
 
@@ -60,6 +64,20 @@ class CastProxyService : Service() {
 
         fun stop(context: Context) {
             context.stopService(Intent(context, CastProxyService::class.java))
+        }
+
+        private fun castNeedsProxy(context: Context): Boolean =
+            TvCastManager.state.value.activeDevice != null ||
+                TvCastManager.isAnyCastConnected(context)
+
+        fun stopIfIdle(context: Context) {
+            if (CastProxySessionPolicy.shouldStopService(
+                    castNeedsProxy = castNeedsProxy(context),
+                    remainingSessions = CastProxyServer.sessionCount(),
+                )
+            ) {
+                stop(context)
+            }
         }
     }
 
@@ -119,6 +137,22 @@ class CastProxyService : Service() {
                 }
             }
         }
+        maintenanceJob = serviceScope.launch {
+            while (isActive) {
+                delay(CastProxySessionPolicy.SESSION_MAINTENANCE_INTERVAL_MS)
+                withContext(Dispatchers.IO) {
+                    CastProxyServer.expireIdleBrowserSessions()
+                }
+                if (CastProxySessionPolicy.shouldStopService(
+                        castNeedsProxy = castNeedsProxy(applicationContext),
+                        remainingSessions = CastProxyServer.sessionCount(),
+                    )
+                ) {
+                    stopSelf()
+                    return@launch
+                }
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -141,6 +175,8 @@ class CastProxyService : Service() {
 
     override fun onDestroy() {
         stateJob?.cancel()
+        maintenanceJob?.cancel()
+        maintenanceJob = null
         serviceScope.cancel()
         releaseLocks()
         // stopSelf()/stopService() does not reliably clear the foreground notification on all
@@ -149,6 +185,13 @@ class CastProxyService : Service() {
             @Suppress("DEPRECATION")
             stopForeground(true)
             NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
+        }
+        if (CastProxySessionPolicy.shouldStopServerOnServiceDestroyed(
+                castNeedsProxy = castNeedsProxy(applicationContext),
+                hasSessions = CastProxyServer.sessionCount() > 0,
+            )
+        ) {
+            CastProxyServer.stop()
         }
         super.onDestroy()
     }
