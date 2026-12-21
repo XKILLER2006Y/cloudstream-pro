@@ -892,6 +892,235 @@ class CastProtocolSimulationTest {
         assertNull(CastCodecs.chromecastSupport("weird", null))
     }
 
+    // ---------------------------------------------------------------------------------------
+    // Audit security and lifecycle fixes
+    // ---------------------------------------------------------------------------------------
+
+    @Test
+    fun `debug route requires per-process secret and has no wildcard CORS`() {
+        val denied = get("/debug")
+        assertEquals(404, denied.code)
+        assertNull(denied.header("Access-Control-Allow-Origin"))
+        assertNull(denied.header("Access-Control-Allow-Private-Network"))
+
+        val wrongSecret = get("/debug", mapOf("x-cast-debug-secret" to "wrong"))
+        assertEquals(404, wrongSecret.code)
+
+        val preflight = request("OPTIONS", "/debug")
+        assertEquals(404, preflight.code)
+        assertNull(preflight.header("Access-Control-Allow-Origin"))
+        assertNull(preflight.header("Access-Control-Allow-Private-Network"))
+
+        val liveToken = "supersecrettoken123456"
+        assertEquals(404, get("/play/$liveToken").code)
+
+        val allowed = get(
+            "/debug",
+            mapOf("x-cast-debug-secret" to CastProxyServer.debugSecretForTests()),
+        )
+        assertEquals(200, allowed.code)
+        val body = allowed.bodyAscii()
+        assertTrue(body.contains("/play/<redacted>"))
+        assertFalse(body.contains(liveToken))
+        assertNull(allowed.header("Access-Control-Allow-Origin"))
+        assertNull(allowed.header("Access-Control-Allow-Private-Network"))
+    }
+
+    @Test
+    fun `cross-origin redirect strips credentials while same-origin keeps them`() {
+        val targetHeaders = java.util.concurrent.atomic.AtomicReference<Map<String, String>>(emptyMap())
+        val target = FakeServer { exchange ->
+            targetHeaders.set(headersOf(exchange))
+            exchange.respondBytes(200, "redirected".toByteArray(), "video/mp4")
+        }
+        closeables += target
+
+        val finalHeaders = java.util.concurrent.atomic.AtomicReference<Map<String, String>>(emptyMap())
+        val upstream = FakeServer { exchange ->
+            when (exchange.requestURI.path) {
+                "/start.mp4" -> exchange.respondEmpty(302, mapOf("Location" to "/final.mp4"))
+                "/final.mp4" -> {
+                    finalHeaders.set(headersOf(exchange))
+                    exchange.respondBytes(200, "same-origin".toByteArray(), "video/mp4")
+                }
+                "/cross.mp4" -> exchange.respondEmpty(
+                    302,
+                    mapOf("Location" to "${target.baseUrl}/landing.mp4"),
+                )
+                else -> exchange.respondEmpty(404)
+            }
+        }
+        closeables += upstream
+
+        val sameOriginEntry = CastProxyServer.registerStream(
+            credentialLink("${upstream.baseUrl}/start.mp4"),
+            emptyList(),
+        )
+        val sameOrigin = get("/stream/${sameOriginEntry.token}/video.mp4")
+        assertEquals(200, sameOrigin.code)
+        assertEquals("same-origin", sameOrigin.bodyAscii())
+        val kept = finalHeaders.get()
+        assertEquals("sid=secret", kept["cookie"])
+        assertEquals("Bearer token", kept["authorization"])
+        assertEquals("1", kept["x-keep"])
+
+        val crossOriginEntry = CastProxyServer.registerStream(
+            credentialLink("${upstream.baseUrl}/cross.mp4"),
+            emptyList(),
+        )
+        val crossOrigin = get("/stream/${crossOriginEntry.token}/video.mp4")
+        assertEquals(200, crossOrigin.code)
+        assertEquals("redirected", crossOrigin.bodyAscii())
+        val stripped = targetHeaders.get()
+        assertEquals("1", stripped["x-keep"])
+        assertNull(stripped["cookie"])
+        assertNull(stripped["authorization"])
+        assertNull(stripped["proxy-authorization"])
+    }
+
+    @Test
+    fun `HLS cross-origin segments strip link credentials`() {
+        val segmentHeaders = java.util.concurrent.atomic.AtomicReference<Map<String, String>>(emptyMap())
+        val segmentBytes = byteArrayOf(0x47, 0x11, 0x22, 0x33)
+        val cdn = FakeServer { exchange ->
+            segmentHeaders.set(headersOf(exchange))
+            exchange.respondBytes(200, segmentBytes, "video/mp2t")
+        }
+        closeables += cdn
+
+        val playlistHeaders = java.util.concurrent.atomic.AtomicReference<Map<String, String>>(emptyMap())
+        val origin = FakeServer { exchange ->
+            playlistHeaders.set(headersOf(exchange))
+            exchange.respondText(
+                200,
+                "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4.0,\n${cdn.baseUrl}/seg1.ts\n#EXT-X-ENDLIST\n",
+                "application/vnd.apple.mpegurl",
+            )
+        }
+        closeables += origin
+
+        val entry = CastProxyServer.registerStream(
+            credentialLink("${origin.baseUrl}/master.m3u8", ExtractorLinkType.M3U8),
+            emptyList(),
+        )
+        val playlist = get("/hls/${entry.token}/playlist.m3u8")
+        assertEquals(200, playlist.code)
+        val originSeen = playlistHeaders.get()
+        assertEquals("sid=secret", originSeen["cookie"])
+        assertEquals("Bearer token", originSeen["authorization"])
+
+        val segmentRoute = playlist.bodyAscii().lines().first { it.contains("/seg?u=") }
+        val segment = get(segmentRoute)
+        assertEquals(200, segment.code)
+        assertArrayEquals(segmentBytes, segment.bodyBytes())
+        val cdnSeen = segmentHeaders.get()
+        assertEquals("1", cdnSeen["x-keep"])
+        assertNull(cdnSeen["cookie"])
+        assertNull(cdnSeen["authorization"])
+        assertNull(cdnSeen["proxy-authorization"])
+    }
+
+    @Test
+    fun `HLS playlist redirect to an origin outside the session is rejected`() {
+        val evilHits = AtomicInteger(0)
+        val evil = FakeServer { exchange ->
+            evilHits.incrementAndGet()
+            exchange.respondText(200, "#EXTM3U\n", "application/vnd.apple.mpegurl")
+        }
+        closeables += evil
+        val origin = FakeServer { exchange ->
+            exchange.respondEmpty(
+                302,
+                mapOf("Location" to "${evil.baseUrl}/master.m3u8"),
+            )
+        }
+        closeables += origin
+
+        val entry = CastProxyServer.registerStream(
+            videoLink("${origin.baseUrl}/master.m3u8"),
+            emptyList(),
+        )
+        val response = get("/hls/${entry.token}/playlist.m3u8")
+        assertEquals(502, response.code)
+        assertEquals(0, evilHits.get())
+    }
+
+    @Test
+    fun `idle browser sessions expire while cast sessions remain and empty server stops`() {
+        val browser = CastProxyServer.registerStream(
+            videoLink("https://cdn.example.com/browser.mp4"),
+            emptyList(),
+            browser = true,
+        )
+        val cast = CastProxyServer.registerStream(
+            videoLink("https://cdn.example.com/cast.mp4"),
+            emptyList(),
+        )
+        val registeredAt = System.currentTimeMillis()
+        assertEquals(0, CastProxyServer.expireIdleBrowserSessions(registeredAt + 60_000L))
+
+        browser.lastClientActivityMs = registeredAt
+        assertEquals(
+            0,
+            CastProxyServer.expireIdleBrowserSessions(
+                registeredAt + CastProxySessionPolicy.BROWSER_IDLE_TIMEOUT_MS - 1_000L
+            ),
+        )
+        assertEquals(
+            1,
+            CastProxyServer.expireIdleBrowserSessions(
+                registeredAt + CastProxySessionPolicy.BROWSER_IDLE_TIMEOUT_MS + 1_000L
+            ),
+        )
+        assertEquals(1, CastProxyServer.sessionCount())
+        assertTrue(CastProxyServer.port > 0)
+        assertEquals(404, get("/stream/${browser.token}/video.mp4").code)
+        assertEquals(200, get("/play/${cast.token}").code)
+
+        CastProxyServer.discardSession(cast.token)
+        assertEquals(0, CastProxyServer.sessionCount())
+        assertEquals(0, CastProxyServer.port)
+    }
+
+    @Test
+    fun `stalled partial request headers return 408 and close the connection`() {
+        Socket("127.0.0.1", CastProxyServer.port).use { socket ->
+            socket.soTimeout = 9_000
+            socket.getOutputStream().apply {
+                write("GET / HTTP/1.1\r\nHost: localhost\r\n".toByteArray(Charsets.US_ASCII))
+                flush()
+            }
+            val lines = socket.getInputStream()
+                .bufferedReader(Charsets.US_ASCII)
+                .readLines()
+            assertTrue(lines.firstOrNull().orEmpty().contains("408"))
+            assertTrue(lines.any { it.contains("Request header deadline exceeded") })
+        }
+    }
+
+    private fun credentialLink(
+        url: String,
+        type: ExtractorLinkType = ExtractorLinkType.VIDEO,
+    ) = ExtractorLink(
+        source = "test",
+        name = "Credentialed",
+        url = url,
+        referer = "",
+        quality = 1080,
+        headers = mapOf(
+            "Cookie" to "sid=secret",
+            "Authorization" to "Bearer token",
+            "Proxy-Authorization" to "Basic abc",
+            "X-Keep" to "1",
+        ),
+        type = type,
+    )
+
+    private fun headersOf(exchange: HttpExchange): Map<String, String> =
+        exchange.requestHeaders.entries.associate { (key, values) ->
+            key.lowercase() to values.firstOrNull().orEmpty()
+        }
+
 
     private fun videoLink(url: String) = ExtractorLink(
         source = "test",

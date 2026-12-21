@@ -36,3 +36,54 @@ internal suspend fun OkHttpClient.awaitCall(request: Request): Response =
             }
         })
     }
+
+/**
+ * Reads up to [maxBytes] from an enqueued response body and returns the sampled byte count.
+ * Keeping the whole response/body read inside the callback means cancelling the coroutine
+ * cancels the OkHttp call and unblocks a stalled body read instead of leaving a thread stuck.
+ */
+internal suspend fun OkHttpClient.awaitBodySample(
+    request: Request,
+    maxBytes: Int = 65_536,
+): Int = suspendCancellableCoroutine { continuation ->
+    val call = newCall(request)
+    continuation.invokeOnCancellation { call.cancel() }
+    call.enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            if (continuation.isActive) {
+                continuation.resumeWithException(e)
+            }
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            try {
+                response.use { resp ->
+                    if (!resp.isSuccessful && resp.code != 206) {
+                        if (continuation.isActive) continuation.resume(0)
+                        return
+                    }
+                    resp.body.byteStream().use { stream ->
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (total < maxBytes && continuation.isActive) {
+                            val read = stream.read(buffer, 0, minOf(buffer.size, maxBytes - total))
+                            if (read <= 0) break
+                            total += read
+                        }
+                        if (continuation.isActive) {
+                            continuation.resume(total)
+                        }
+                    }
+                }
+            } catch (e: IOException) {
+                if (continuation.isActive) {
+                    continuation.resumeWithException(e)
+                }
+            } catch (t: Throwable) {
+                if (continuation.isActive) {
+                    continuation.resumeWithException(t)
+                }
+            }
+        }
+    })
+}

@@ -144,7 +144,12 @@ class TvCastControllerActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             TvCastManager.state.collectLatest { ui ->
-                if (!ui.isMediaLoaded) {
+                val keepOpen = CastControllerPolicy.shouldKeepOpen(
+                    activeDevicePresent = ui.activeDevice != null,
+                    hasErrorMessage = ui.errorMessage != null,
+                    isBuffering = ui.isBuffering,
+                )
+                if (!keepOpen) {
                     finish()
                     return@collectLatest
                 }

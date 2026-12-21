@@ -28,6 +28,7 @@ import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
 import com.lagradost.cloudstream3.utils.Coroutines.ioWorkSafe
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import com.lagradost.cloudstream3.utils.awaitBodySample
 import com.lagradost.cloudstream3.utils.videoskip.SkipAPI
 import com.lagradost.cloudstream3.utils.videoskip.VideoSkipStamp
 import kotlinx.collections.immutable.PersistentList
@@ -36,10 +37,13 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentSet
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.Contract
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import androidx.core.net.toUri
@@ -445,43 +449,54 @@ class PlayerGeneratorViewModel : ViewModel() {
 
     private var preloadJob: Job? = null
 
-    fun preLoadNextLinks() {
+    fun preLoadNextLinks(qualityProfile: Int = 1) {
         val nextIndex = episodeIndex + 1
-        if (generator?.hasNext(episodeIndex) != true) return
-        val nextId = generator?.getId(nextIndex)
+        val gen = generator
+        if (gen?.hasNext(episodeIndex) != true) return
+        val nextId = gen.getId(nextIndex)
 
         Log.i(TAG, "preLoadNextLinks for index=$nextIndex id=$nextId")
         preloadJob?.cancel()
-        preloadJob = viewModelScope.launchSafe {
-            val preloadScope = this
+        preloadJob = null
+        val job = viewModelScope.launchSafe(start = CoroutineStart.LAZY) {
+            val selfJob = coroutineContext[Job]
+            val collected = Collections.synchronizedList(mutableListOf<ExtractorLink>())
             try {
                 safeApiCall {
-                    val warmed = AtomicBoolean(false)
-                    generator?.generateLinks(
+                    gen.generateLinks(
                         sourceTypes = LOADTYPE_INAPP,
                         clearCache = false,
                         isCasting = false,
                         callback = { videoLink ->
                             val extractorLink = videoLink.first
-                            if (extractorLink != null && extractorLink.url.isNotBlank() && warmed.compareAndSet(false, true)) {
-                                preloadScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                    warmNextEpisodeStream(extractorLink)
-                                }
+                            if (isActive && extractorLink != null && extractorLink.url.isNotBlank()) {
+                                collected.add(extractorLink)
                             }
                         },
                         subtitleCallback = {},
                         offset = nextIndex
                     )
                 }
-            } catch (ce: kotlinx.coroutines.CancellationException) {
+                if (!isActive || gen !== generator || episodeIndex + 1 != nextIndex) {
+                    return@launchSafe
+                }
+                val topRanked = NextEpisodePreloadPolicy.selectTopRankedLink(collected.toList()) { link ->
+                    getLinkPriority(qualityProfile, link)
+                } ?: return@launchSafe
+                warmNextEpisodeStream(topRanked)
+            } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
                 logError(t)
+            } finally {
+                if (preloadJob === selfJob) preloadJob = null
             }
         }
+        preloadJob = job
+        job.start()
     }
 
-    private fun warmNextEpisodeStream(link: ExtractorLink) {
+    private suspend fun warmNextEpisodeStream(link: ExtractorLink) {
         try {
             val sanitizedHost = try { link.url.toUri().host ?: link.name } catch (_: Throwable) { link.name }
             Log.d(TAG, "warmNextEpisodeStream: Warming CDN connection for ${link.name} ($sanitizedHost)")
@@ -495,20 +510,11 @@ class PlayerGeneratorViewModel : ViewModel() {
                 requestBuilder.header("Referer", link.referer)
             }
             val request = requestBuilder.build()
-            val call = app.baseClient.newCall(request)
-            call.execute().use { response ->
-                response.body.byteStream().use { stream ->
-                    val buf = ByteArray(8192)
-                    var bytesRead = 0
-                    while (bytesRead < 65536) {
-                        val r = stream.read(buf)
-                        if (r <= 0) break
-                        bytesRead += r
-                    }
-                    Log.d(TAG, "warmNextEpisodeStream: Pre-warmed $bytesRead bytes into connection pool")
-                }
-            }
-        } catch (ce: kotlinx.coroutines.CancellationException) {
+            // awaitBodySample enqueues the call and cancels it when the preload job is
+            // cancelled/replaced, including while the body sample is still being read.
+            val bytesRead = app.baseClient.awaitBodySample(request, 65_536)
+            Log.d(TAG, "warmNextEpisodeStream: Pre-warmed $bytesRead bytes into connection pool")
+        } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
             Log.d(TAG, "warmNextEpisodeStream non-fatal warmup exception: ${t.message}")
@@ -606,6 +612,8 @@ class PlayerGeneratorViewModel : ViewModel() {
 
     fun attachGenerator(newGenerator: VideoGenerator<*>, index: Int) {
         Log.i(TAG, "attachGenerator with generator=$newGenerator and index=$index")
+        preloadJob?.cancel()
+        preloadJob = null
         generator = newGenerator
         episodeIndex = index
     }
@@ -682,6 +690,8 @@ class PlayerGeneratorViewModel : ViewModel() {
         preserveSubtitles: Boolean = false,
     ) {
         Log.i(TAG, "loadLinks with generator=$generator and index=$episodeIndex")
+        preloadJob?.cancel()
+        preloadJob = null
         currentJob?.cancel()
         // Consume the one-shot request here, before the job can be cancelled or fail, so it can
         // never leak into a later unrelated load.
