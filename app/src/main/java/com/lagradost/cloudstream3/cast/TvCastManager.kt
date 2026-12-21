@@ -16,7 +16,11 @@ import com.google.android.gms.cast.CastMediaControlIntent
 import com.google.android.gms.cast.framework.CastContext
 import com.google.android.gms.cast.framework.CastSession
 import com.google.android.gms.cast.framework.CastState
+import com.google.android.gms.cast.framework.Session
+import com.google.android.gms.cast.framework.SessionManager
+import com.google.android.gms.cast.framework.SessionManagerListener
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
+import com.lagradost.cloudstream3.CommonActivity
 import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.ui.MetadataHolder
@@ -140,12 +144,50 @@ object TvCastManager {
     private var lastSavedAtMs: Long = 0L
     private val pendingActionLock = Any()
     private val castAttemptToken = AtomicLong(0L)
+    private val sessionListenerLock = Any()
 
     @Volatile
     private var autoAdvanceInFlight = false
 
     @Volatile
     private var pendingCastAction: (() -> Unit)? = null
+    private var pendingCastActionToken: Long = 0L
+    @Volatile
+    private var registeredSessionManager: SessionManager? = null
+
+    private val appSessionListener = object : SessionManagerListener<Session> {
+        override fun onSessionStarting(session: Session) = Unit
+
+        override fun onSessionStarted(session: Session, sessionId: String) {
+            main {
+                CommonActivity.activity?.invalidateOptionsMenu()
+                onChromecastSessionStarted()
+            }
+        }
+
+        override fun onSessionStartFailed(session: Session, error: Int) {
+            onChromecastSessionStartFailed()
+        }
+
+        override fun onSessionEnding(session: Session) = Unit
+
+        override fun onSessionResumed(session: Session, wasSuspended: Boolean) {
+            main {
+                CommonActivity.activity?.invalidateOptionsMenu()
+                onChromecastSessionStarted()
+            }
+        }
+
+        override fun onSessionResumeFailed(session: Session, error: Int) = Unit
+
+        override fun onSessionSuspended(session: Session, reason: Int) = Unit
+
+        override fun onSessionEnded(session: Session, error: Int) {
+            onChromecastSessionEnded(appContext)
+        }
+
+        override fun onSessionResuming(session: Session, sessionId: String) = Unit
+    }
 
     @Volatile
     private var lastCastRequest: PendingCastRequest? = null
@@ -206,8 +248,66 @@ object TvCastManager {
     private fun currentCastClient(): RemoteMediaClient? =
         getCurrentCastSession(appContext)?.remoteMediaClient
 
+    /** Current Cast session, exposed for app-wide callers that used to hold a SessionManager. */
+    fun currentCastSession(context: Context?): CastSession? = getCurrentCastSession(context)
+
+    /**
+     * Registers one app-scoped Cast session listener. The listener must outlive any single
+     * Activity so a TV disconnecting while the app is backgrounded still runs session-end cleanup.
+     */
+    fun ensureCastSessionListener(context: Context) {
+        val appCtx = context.applicationContext
+        appContext = appCtx
+        if (!appCtx.isCastApiAvailable()) return
+        try {
+            CastContext.getSharedInstance(appCtx) { it.run() }
+                .addOnSuccessListener { castCtx ->
+                    val sm = castCtx.sessionManager
+                    synchronized(sessionListenerLock) {
+                        if (registeredSessionManager === sm) return@addOnSuccessListener
+                        registeredSessionManager?.let { old ->
+                            runCatching { old.removeSessionManagerListener(appSessionListener) }
+                        }
+                        runCatching {
+                            sm.removeSessionManagerListener(appSessionListener)
+                            sm.addSessionManagerListener(appSessionListener)
+                        }
+                        registeredSessionManager = sm
+                    }
+                }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed registering Cast session listener: ${e.message}")
+        }
+    }
+
     private fun isChromecastActive(): Boolean =
         _state.value.activeDevice is TvDevice.Chromecast
+
+    private fun clearLastCastRequest(request: PendingCastRequest) {
+        if (lastCastRequest?.attemptToken == request.attemptToken) {
+            lastCastRequest = null
+        }
+    }
+
+    private fun supersedePendingCastAction() {
+        pendingCastWatchdogJob?.cancel()
+        pendingCastWatchdogJob = null
+        synchronized(pendingActionLock) {
+            pendingCastAction = null
+            pendingCastActionToken = 0L
+        }
+    }
+
+    private fun rejectCastRequest(ctx: Context, request: PendingCastRequest): Boolean {
+        if (!CastRequestPolicy.isCurrentRequest(request.attemptToken, castAttemptToken.get())) {
+            return false
+        }
+        clearLastCastRequest(request)
+        val message = "Could not open a Cast session. Reconnect to the TV and try again."
+        _state.update { it.copy(isBuffering = false, errorMessage = message) }
+        main { showToast(message, Toast.LENGTH_LONG) }
+        return false
+    }
 
     fun onChromecastSessionStarted() {
         pendingCastWatchdogJob?.cancel()
@@ -259,23 +359,47 @@ object TvCastManager {
             }
         }
         _state.update { it.copy(castStateVersion = it.castStateVersion + 1) }
-        val action = synchronized(pendingActionLock) {
-            pendingCastAction.also { pendingCastAction = null }
-        } ?: return
+        val (action, pendingToken) = synchronized(pendingActionLock) {
+            val pending = pendingCastAction.also { pendingCastAction = null }
+            val token = pendingCastActionToken
+            pendingCastActionToken = 0L
+            pending to token
+        }
+        if (action == null) return
+        if (!CastRequestPolicy.shouldDispatchPending(pendingToken, castAttemptToken.get())) {
+            return
+        }
         runOnMain { action.invoke() }
     }
 
     /**
      * Re-attaches the shared state when a Cast session already exists but the process or
-     * activity just came up. `onSessionResumed` is not replayed to listeners registered after
-     * the session was resumed, so the icon and remote state would otherwise stay empty.
+     * activity just came up, and reconciles a session that ended while the app was paused.
+     * `onSessionResumed` is not replayed to listeners registered after the session was resumed,
+     * so the icon and remote state would otherwise stay empty.
      */
     fun reattachChromecastSession(context: Context) {
         appContext = context.applicationContext
         if (!context.isCastApiAvailable()) return
-        val session = getCurrentCastSession(context) ?: return
-        if (CastSessionMonitor.isMonitoring(session)) return
-        onChromecastSessionStarted()
+        ensureCastSessionListener(context)
+        val session = getCurrentCastSession(context)
+        if (session == null) {
+            if (CastReconcilePolicy.shouldCleanupMissingSession(
+                    contextInitialized = isCastContextInitialized(context),
+                    stateThinksCastActive = isChromecastActive() || CastSessionMonitor.isMonitoring(),
+                )
+            ) {
+                onChromecastSessionEnded(context.applicationContext)
+            }
+            return
+        }
+        if (CastReconcilePolicy.shouldReattach(
+                sessionPresent = true,
+                alreadyMonitoring = CastSessionMonitor.isMonitoring(session),
+            )
+        ) {
+            onChromecastSessionStarted()
+        }
     }
 
     fun onChromecastSessionStartFailed() {
@@ -285,10 +409,15 @@ object TvCastManager {
         receiverFailover = null
         receiverRetryPending = false
         notifyChromecastStateChanged()
-        val hadPending = synchronized(pendingActionLock) {
-            (pendingCastAction != null).also { pendingCastAction = null }
+        val (pendingToken, hadPending) = synchronized(pendingActionLock) {
+            val token = pendingCastActionToken
+            pendingCastActionToken = 0L
+            val had = (pendingCastAction != null).also { pendingCastAction = null }
+            token to had
         }
         if (hadPending) {
+            if (!CastRequestPolicy.isCurrentRequest(pendingToken, castAttemptToken.get())) return
+            lastCastRequest = null
             _state.update {
                 it.copy(
                     isBuffering = false,
@@ -312,7 +441,10 @@ object TvCastManager {
         pendingCastWatchdogJob?.cancel()
         pendingCastWatchdogJob = null
         pendingChromecastConnectUntilMs = 0L
-        synchronized(pendingActionLock) { pendingCastAction = null }
+        synchronized(pendingActionLock) {
+            pendingCastAction = null
+            pendingCastActionToken = 0L
+        }
         // The session is gone, so the per-session request must not survive into a later
         // connection (manual next/source/subtitle actions would otherwise target old media).
         castAttemptToken.incrementAndGet()
@@ -783,6 +915,7 @@ object TvCastManager {
         _state.update { it.copy(errorMessage = null) }
         val ctx = activity?.applicationContext ?: appContext ?: return false
         appContext = ctx
+        ensureCastSessionListener(ctx)
         if (links.isEmpty()) return false
 
         val request = PendingCastRequest(
@@ -802,7 +935,7 @@ object TvCastManager {
             isLive = isLive,
             attemptToken = castAttemptToken.incrementAndGet(),
         )
-        lastCastRequest = request
+        supersedePendingCastAction()
         val host = activity ?: (ctx as? Activity)
         if (host != null && LocalNetworkPermission.isRequiredNow(ctx) &&
             !LocalNetworkPermission.isGranted(ctx)
@@ -811,8 +944,10 @@ object TvCastManager {
                 if (granted) {
                     dispatchOrQueue(ctx, request)
                 } else {
-                    if (lastCastRequest === request) lastCastRequest = null
-                    reportUnplayable(ctx, R.string.cast_error_local_network_permission)
+                    if (CastRequestPolicy.isCurrentRequest(request.attemptToken, castAttemptToken.get())) {
+                        clearLastCastRequest(request)
+                        reportUnplayable(ctx, R.string.cast_error_local_network_permission)
+                    }
                 }
             }
             return true
@@ -838,6 +973,7 @@ object TvCastManager {
         _state.update { it.copy(errorMessage = null) }
         val ctx = activity?.applicationContext ?: appContext ?: return false
         appContext = ctx
+        ensureCastSessionListener(ctx)
         if (uri == Uri.EMPTY) return false
 
         val request = PendingCastRequest(
@@ -858,23 +994,28 @@ object TvCastManager {
             localUri = uri,
             localName = title?.takeIf { it.isNotBlank() } ?: "Local video",
         )
-        lastCastRequest = request
+        supersedePendingCastAction()
         // ContentResolver queries for SAF/content:// URIs can block; resolve and register the
         // local file off the main thread, then dispatch to the Cast SDK on main.
         fun prepareAndDispatch() {
             scope.launch {
+                if (!CastRequestPolicy.isCurrentRequest(request.attemptToken, castAttemptToken.get())) {
+                    return@launch
+                }
                 val media = CastProxyServer.describeLocalMedia(ctx, uri)
                 val entry = media?.let {
                     CastProxyServer.registerLocalStream(ctx, uri, subtitles, it)
                 }
                 withContext(Dispatchers.Main.immediate) {
                     // A newer cast request superseded this async local preparation.
-                    if (lastCastRequest !== request) return@withContext
+                    if (!CastRequestPolicy.isCurrentRequest(request.attemptToken, castAttemptToken.get())) {
+                        entry?.let { CastProxyServer.removeSession(it.token) }
+                        return@withContext
+                    }
                     val prepared = request.copy(
                         localMedia = media,
                         localEntry = entry,
                     )
-                    lastCastRequest = prepared
                     dispatchOrQueue(ctx, prepared)
                 }
             }
@@ -887,8 +1028,10 @@ object TvCastManager {
                 if (granted) {
                     prepareAndDispatch()
                 } else {
-                    if (lastCastRequest === request) lastCastRequest = null
-                    reportUnplayable(ctx, R.string.cast_error_local_network_permission)
+                    if (CastRequestPolicy.isCurrentRequest(request.attemptToken, castAttemptToken.get())) {
+                        clearLastCastRequest(request)
+                        reportUnplayable(ctx, R.string.cast_error_local_network_permission)
+                    }
                 }
             }
             return true
@@ -901,6 +1044,9 @@ object TvCastManager {
         ctx: Context,
         request: PendingCastRequest,
     ): Boolean {
+        if (!CastRequestPolicy.isCurrentRequest(request.attemptToken, castAttemptToken.get())) {
+            return false
+        }
         val currentSession = getCurrentCastSession(ctx)
         if (currentSession != null) {
             pendingChromecastConnectUntilMs = 0L
@@ -910,27 +1056,28 @@ object TvCastManager {
         // Connecting asynchronously after the picker tap: park the request and fire it when the
         // session actually comes up. The watchdog shares the same deadline as the connection
         // window so slow TVs are not cut off early, and turns a silent failure into a message.
-        if (!ctx.isCastApiAvailable()) return false
+        if (!ctx.isCastApiAvailable()) return rejectCastRequest(ctx, request)
         val castState = getActiveCastContext(ctx)?.castState
         val now = System.currentTimeMillis()
         val deadline = CastConnectionPolicy.queueDeadlineMs(
             nowMs = now,
             connectDeadlineMs = pendingChromecastConnectUntilMs,
             castStateConnecting = castState == CastState.CONNECTING,
-        ) ?: return false
+        ) ?: return rejectCastRequest(ctx, request)
 
         val action: () -> Unit = {
-            val liveSession = getCurrentCastSession(ctx)
-            if (liveSession != null) {
-                dispatchChromecastRequest(ctx, liveSession, request)
-            } else {
-                showToast(
-                    "Could not open a Cast session. Reconnect to the TV and try again.",
-                    Toast.LENGTH_LONG,
-                )
+            if (CastRequestPolicy.isCurrentRequest(request.attemptToken, castAttemptToken.get())) {
+                val liveSession = getCurrentCastSession(ctx)
+                if (liveSession != null) {
+                    dispatchChromecastRequest(ctx, liveSession, request)
+                } else {
+                    rejectCastRequest(ctx, request)
+                }
             }
         }
+        supersedePendingCastAction()
         synchronized(pendingActionLock) {
+            pendingCastActionToken = request.attemptToken
             pendingCastAction = action
         }
         // Close the race where the session comes up between the check above and parking the
@@ -940,6 +1087,7 @@ object TvCastManager {
             val dispatchNow = synchronized(pendingActionLock) {
                 if (pendingCastAction === action) {
                     pendingCastAction = null
+                    pendingCastActionToken = 0L
                     true
                 } else {
                     false
@@ -957,28 +1105,49 @@ object TvCastManager {
         pendingCastWatchdogJob?.cancel()
         pendingCastWatchdogJob = scope.launch {
             delay(CastConnectionPolicy.watchdogDelayMs(System.currentTimeMillis(), deadline))
-            val stillPending = synchronized(pendingActionLock) {
-                if (pendingCastAction === action) {
-                    pendingCastAction = null
-                    true
-                } else {
-                    false
+            withContext(Dispatchers.Main.immediate) {
+                // A session may have come up without the listener callback (for example the
+                // activity was paused during the transition). Dispatch it instead of failing.
+                if (getCurrentCastSession(ctx) != null) {
+                    val stillPending = synchronized(pendingActionLock) {
+                        if (pendingCastAction === action) {
+                            pendingCastAction = null
+                            pendingCastActionToken = 0L
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    if (!stillPending) return@withContext
+                    pendingChromecastConnectUntilMs = 0L
+                    action.invoke()
+                    return@withContext
                 }
-            }
-            if (!stillPending) return@launch
-            // A session may have come up without the listener callback (for example the
-            // activity was paused during the transition). Dispatch it instead of failing.
-            if (getCurrentCastSession(ctx) != null) {
+                val failedToken = synchronized(pendingActionLock) {
+                    if (pendingCastAction === action) {
+                        pendingCastAction = null
+                        val token = pendingCastActionToken
+                        pendingCastActionToken = 0L
+                        token
+                    } else {
+                        -1L
+                    }
+                }
+                if (failedToken == -1L) return@withContext
+                val watchdogAction = CastRequestPolicy.watchdogAction(
+                    stillPending = true,
+                    pendingToken = failedToken,
+                    latestToken = castAttemptToken.get(),
+                    sessionAvailable = false,
+                )
+                if (watchdogAction != CastRequestPolicy.WatchdogAction.FAIL) return@withContext
                 pendingChromecastConnectUntilMs = 0L
-                main { action.invoke() }
-                return@launch
+                clearLastCastRequest(request)
+                val message = "The TV did not accept the connection. Check it is on and on the same Wi-Fi."
+                Log.w(TAG, "Cast session did not come up within the connection window")
+                _state.update { it.copy(isBuffering = false, errorMessage = message) }
+                showToast(message, Toast.LENGTH_LONG)
             }
-            pendingChromecastConnectUntilMs = 0L
-            Log.w(TAG, "Cast session did not come up within the connection window")
-            showToast(
-                "The TV did not accept the connection. Check it is on and on the same Wi-Fi.",
-                Toast.LENGTH_LONG,
-            )
         }
         return true
     }
@@ -988,6 +1157,9 @@ object TvCastManager {
         session: CastSession,
         req: PendingCastRequest,
     ): Boolean {
+        if (!CastRequestPolicy.isCurrentRequest(req.attemptToken, castAttemptToken.get())) {
+            return false
+        }
         val localUri = req.localUri
         val isLocalRequest = localUri != null
         // Whether the receiver already has media. A failed replacement must not tear down the
@@ -999,6 +1171,7 @@ object TvCastManager {
         // service or blank the current cast UI.
         val localMedia = req.localMedia
         if (localUri != null && localMedia == null) {
+            clearLastCastRequest(req)
             reportUnplayable(ctx, R.string.cast_error_local_unreadable)
             return false
         }
@@ -1007,11 +1180,14 @@ object TvCastManager {
         if (localMedia != null &&
             CastCodecs.chromecastSupport(localMedia.extension, localMedia.mimeType) == false
         ) {
+            clearLastCastRequest(req)
+            req.localEntry?.let { CastProxyServer.removeSession(it.token) }
             reportUnplayable(ctx, R.string.cast_error_local_unsupported)
             return false
         }
         val localEntry = req.localEntry
         if (localUri != null && localEntry == null) {
+            clearLastCastRequest(req)
             val message = if (localMedia != null && CastProxyServer.isLocalPlaylist(localMedia.extension)) {
                 R.string.cast_error_local_playlist
             } else {
@@ -1021,6 +1197,8 @@ object TvCastManager {
             return false
         }
 
+        // Validation passed: this request is now the accepted session target.
+        lastCastRequest = req
         CastSessionMonitor.onNewCastLoad()
         // One foreground notification for every Cast session: the SDK's own notification is
         // disabled in CastOptionsProvider, and this service also holds the Wi-Fi/wake locks the
@@ -1063,6 +1241,7 @@ object TvCastManager {
             if (Looper.myLooper() == Looper.getMainLooper()) {
                 if (!start()) {
                     if (castAttemptToken.get() == req.attemptToken) {
+                        clearLastCastRequest(req)
                         cleanupFailedCast(ctx, entry, hadMedia)
                         reportUnplayable(ctx, R.string.cast_error_no_format)
                     }
@@ -1072,6 +1251,7 @@ object TvCastManager {
             }
             main {
                 if (!start() && castAttemptToken.get() == req.attemptToken) {
+                    clearLastCastRequest(req)
                     cleanupFailedCast(ctx, entry, hadMedia)
                     reportUnplayable(ctx, R.string.cast_error_no_format)
                 }
@@ -1103,13 +1283,19 @@ object TvCastManager {
                     if (isCurrentAttempt()) receiverFailover = failover
                 },
                 onAllLinksFailed = {
-                    receiverFailover = null
-                    receiverRetryPending = false
-                    cleanupFailedCast(ctx, null, hadMedia)
-                    reportUnplayable(ctx, R.string.cast_error_no_more_sources)
+                    if (isCurrentAttempt()) {
+                        clearLastCastRequest(req)
+                        receiverFailover = null
+                        receiverRetryPending = false
+                        cleanupFailedCast(ctx, null, hadMedia)
+                        reportUnplayable(ctx, R.string.cast_error_no_more_sources)
+                    } else {
+                        false
+                    }
                 },
             )
             if (!ok && isCurrentAttempt()) {
+                clearLastCastRequest(req)
                 receiverFailover = null
                 receiverRetryPending = false
                 cleanupFailedCast(ctx, null, hadMedia)
@@ -1204,12 +1390,21 @@ object TvCastManager {
             openRemoteUi = false,
             attemptToken = castAttemptToken.incrementAndGet(),
         )
-        lastCastRequest = next
+        // The displayed link index is changing, so the previously accepted request no longer
+        // matches the UI; reject it here and only restore lastCastRequest after acceptance.
+        clearLastCastRequest(castRequest)
         _state.update {
             it.copy(currentLinkIndex = index, isBuffering = true, errorMessage = null)
         }
         main {
-            val session = getCurrentCastSession(ctx) ?: return@main
+            val session = getCurrentCastSession(ctx)
+            if (session == null) {
+                if (CastRequestPolicy.isCurrentRequest(next.attemptToken, castAttemptToken.get())) {
+                    clearLastCastRequest(next)
+                    reportUnplayable(ctx, R.string.cast_error_no_more_sources)
+                }
+                return@main
+            }
             dispatchChromecastRequest(ctx, session, next)
         }
     }
@@ -1259,7 +1454,10 @@ object TvCastManager {
         val ui = _state.value
         pendingCastWatchdogJob?.cancel()
         pendingCastWatchdogJob = null
-        synchronized(pendingActionLock) { pendingCastAction = null }
+        synchronized(pendingActionLock) {
+            pendingCastAction = null
+            pendingCastActionToken = 0L
+        }
         if (ui.episodeId != null && ui.positionMs > 0L) {
             // Save before clearing the request so the current/next episode pair is still known.
             saveWatchProgress(ui.episodeId, ui.positionMs, ui.durationMs)
@@ -1361,7 +1559,6 @@ object TvCastManager {
                         localEntry = null,
                         attemptToken = castAttemptToken.incrementAndGet(),
                     )
-                    lastCastRequest = nextRequest
                     _state.update { it.copy(errorMessage = null) }
                     dispatchOrQueue(ctx, nextRequest)
                 }

@@ -82,7 +82,7 @@ object CommonActivity {
 
     @MainThread
     fun Activity?.getCastSession(): CastSession? {
-        return (this as MainActivity?)?.mSessionManager?.currentCastSession
+        return com.lagradost.cloudstream3.cast.TvCastManager.currentCastSession(this)
     }
 
     val displayMetrics: DisplayMetrics = Resources.getSystem().displayMetrics

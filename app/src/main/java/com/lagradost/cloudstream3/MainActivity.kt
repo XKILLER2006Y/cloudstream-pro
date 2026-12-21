@@ -665,45 +665,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         }
     }
 
-    //private var mCastSession: CastSession? = null
-    var mSessionManager: SessionManager? = null
-    private val mSessionManagerListener: SessionManagerListener<Session> by lazy { SessionManagerListenerImpl() }
-
-    private inner class SessionManagerListenerImpl : SessionManagerListener<Session> {
-        override fun onSessionStarting(session: Session) {
-        }
-
-        override fun onSessionStarted(session: Session, sessionId: String) {
-            invalidateOptionsMenu()
-            com.lagradost.cloudstream3.cast.TvCastManager.onChromecastSessionStarted()
-        }
-
-        override fun onSessionStartFailed(session: Session, i: Int) {
-            com.lagradost.cloudstream3.cast.TvCastManager.onChromecastSessionStartFailed()
-        }
-
-        override fun onSessionEnding(session: Session) {
-        }
-
-        override fun onSessionResumed(session: Session, wasSuspended: Boolean) {
-            invalidateOptionsMenu()
-            com.lagradost.cloudstream3.cast.TvCastManager.onChromecastSessionStarted()
-        }
-
-        override fun onSessionResumeFailed(session: Session, i: Int) {
-        }
-
-        override fun onSessionSuspended(session: Session, i: Int) {
-        }
-
-        override fun onSessionEnded(session: Session, error: Int) {
-            com.lagradost.cloudstream3.cast.TvCastManager.onChromecastSessionEnded(applicationContext)
-        }
-
-        override fun onSessionResuming(session: Session, s: String) {
-        }
-    }
-
     private val onAllPluginsLoadedCallback: (Boolean) -> Unit = { onAllPluginsLoaded(it) }
 
     override fun onResume() {
@@ -712,8 +673,8 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         setActivityInstance(this)
         try {
             if (isCastApiAvailable()) {
-                mSessionManager?.addSessionManagerListener(mSessionManagerListener)
                 com.lagradost.cloudstream3.cast.TvCastManager.reattachChromecastSession(this)
+                invalidateOptionsMenu()
             }
         } catch (e: Exception) {
             logError(e)
@@ -727,14 +688,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         // Start any delayed updates
         if (ApkInstaller.delayedInstaller?.startInstallation() == true) {
             Toast.makeText(this, R.string.update_started, Toast.LENGTH_LONG).show()
-        }
-        try {
-            if (isCastApiAvailable()) {
-                mSessionManager?.removeSessionManagerListener(mSessionManagerListener)
-                //mCastSession = null
-            }
-        } catch (e: Exception) {
-            logError(e)
         }
     }
 
@@ -1278,15 +1231,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         enforceHighRefreshRate()
         try {
             if (isCastApiAvailable()) {
-                CastContext.getSharedInstance(this) { it.run() }
-                    .addOnSuccessListener { castCtx ->
-                        val sm = castCtx.sessionManager
-                        mSessionManager = sm
-                        runCatching {
-                            sm.removeSessionManagerListener(mSessionManagerListener)
-                            sm.addSessionManagerListener(mSessionManagerListener)
-                        }
-                    }
+                com.lagradost.cloudstream3.cast.TvCastManager.ensureCastSessionListener(this)
             }
         } catch (t: Throwable) {
             logError(t)
