@@ -82,8 +82,18 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
         popupDialog = null
         loadingDialog?.dismissSafe(activity)
         loadingDialog = null
+        synopsisDialog?.dismissSafe(activity)
+        synopsisDialog = null
+        descriptionDialog?.setOnDismissListener(null)
+        descriptionDialog?.dismissSafe(activity)
+        descriptionDialog = null
         updateUIEvent -= onUpdateUICallback
         if (::viewModel.isInitialized) viewModel.cancelSpeculativePrewarm()
+        if (::viewModel.isInitialized) {
+            // Dismissing the synopsis normally clears it; make sure a retained value cannot
+            // reopen the dialog when this view is recreated.
+            viewModel.releaseEpisodeSynopsis()
+        }
         activity?.detachBackPressedCallback(this@ResultFragmentTv.toString())
         super.onDestroyView()
     }
@@ -199,6 +209,31 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
 
     var loadingDialog: Dialog? = null
     var popupDialog: Dialog? = null
+    private var synopsisDialog: Dialog? = null
+    private var descriptionDialog: Dialog? = null
+
+    private fun isComingSoon(): Boolean {
+        return (viewModel.page.value as? Resource.Success)?.value?.comingSoon == true
+    }
+
+    private fun applyComingSoonVisibility(comingSoon: Boolean) {
+        binding?.apply {
+            resultTvComingSoon.isVisible = comingSoon
+            val visibility = ComingSoonUiPolicy.resolve(
+                comingSoon = comingSoon,
+                movieAvailable = viewModel.movie.value is Resource.Success,
+                episodesAvailable = (viewModel.episodes.value as? Resource.Success)
+                    ?.value?.isNotEmpty() == true,
+                resumeVisible = resultResumeSeries.isVisible,
+            )
+            visibility.playMovieVisible?.let { resultPlayMovie.isVisible = it }
+            visibility.playSeriesVisible?.let { resultPlaySeries.isVisible = it }
+            visibility.episodesVisible?.let { resultEpisodesShow.isVisible = it }
+            if (visibility.focusBookmark) {
+                resultBookmarkButton.requestFocus()
+            }
+        }
+    }
 
     private fun reloadViewModel(forceReload: Boolean) =
         reloadResultViewModel(viewModel, forceReload)
@@ -284,7 +319,8 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
         activity?.window?.decorView?.clearFocus()
         activity?.loadCache()
         hideKeyboard()
-        if (storedData.restart || !viewModel.hasLoaded())
+        val shouldRestart = viewModel.consumeRestartRequest(storedData.restart)
+        if (shouldRestart || !viewModel.hasLoaded()) {
             viewModel.load(
                 activity,
                 storedData.url,
@@ -293,8 +329,11 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
                 storedData.dubStatus,
                 storedData.start
             )
+        } else {
+            viewModel.reapplyPendingStartAction(activity)
+        }
         // ===== ===== =====
-        var comingSoon = false
+        applyComingSoonVisibility(isComingSoon())
 
         binding.apply {
             //episodesShadow.rotationX = 180.0f//if(episodesShadow.isRtl()) 180.0f else 0.0f
@@ -688,6 +727,7 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
 
             binding.apply {
                 (data as? Resource.Success)?.value?.let { (_, ep) ->
+                    val comingSoon = isComingSoon()
                     resultPlayMovieButton.setOnClickListener {
                         viewModel.handleAction(
                             EpisodeClickEvent(ACTION_CLICK_DEFAULT, ep)
@@ -749,11 +789,13 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
         if (isLayout(TV)) {
             observe(viewModel.episodeSynopsis) { description ->
                 context?.let { ctx ->
-                    val builder: AlertDialog.Builder =
-                        AlertDialog.Builder(ctx, R.style.AlertDialogCustom)
-                    builder.setMessage(description.html())
+                    synopsisDialog?.setOnDismissListener(null)
+                    synopsisDialog?.dismissSafe(activity)
+                    synopsisDialog = AlertDialog.Builder(ctx, R.style.AlertDialogCustom)
+                        .setMessage(description.html())
                         .setTitle(R.string.synopsis)
                         .setOnDismissListener {
+                            synopsisDialog = null
                             viewModel.releaseEpisodeSynopsis()
                         }
                         .show()
@@ -766,6 +808,7 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
         observeNullable(viewModel.episodes) { episodes ->
             if (episodes == null) return@observeNullable
             binding.apply {
+                val comingSoon = isComingSoon()
                 if (comingSoon) resultBookmarkButton.requestFocus()
 
                 //    resultEpisodeLoading.isVisible = episodes is Resource.Loading
@@ -806,8 +849,12 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
                         if (!hasLoadedEpisodesOnce) {
                             hasLoadedEpisodesOnce = true
                             resultPlaySeries.isVisible = resultResumeSeries.isGone && !comingSoon
-                            resultEpisodesShow.isVisible = true && !comingSoon
-                            resultPlaySeriesButton.requestFocus()
+                            resultEpisodesShow.isVisible = !comingSoon
+                            if (!comingSoon) resultPlaySeriesButton.requestFocus()
+                        } else {
+                            // Re-apply after a recreation with cached episodes.
+                            resultPlaySeries.isVisible = resultResumeSeries.isGone && !comingSoon
+                            resultEpisodesShow.isVisible = !comingSoon
                         }
                     }
 
@@ -852,10 +899,12 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
                                     } else 10
                                 } else {
                                     context?.let { ctx ->
-                                        val builder: AlertDialog.Builder =
-                                            AlertDialog.Builder(ctx, R.style.AlertDialogCustom)
-                                        builder.setMessage(d.plotText.asString(ctx).html())
+                                        descriptionDialog?.setOnDismissListener(null)
+                                        descriptionDialog?.dismissSafe(activity)
+                                        descriptionDialog = AlertDialog.Builder(ctx, R.style.AlertDialogCustom)
+                                            .setMessage(d.plotText.asString(ctx).html())
                                             .setTitle(d.plotHeaderText.asString(ctx))
+                                            .setOnDismissListener { descriptionDialog = null }
                                             .show()
                                     }
                                 }
@@ -883,8 +932,7 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
                             logoView = backgroundPosterWatermarkBadgeHolder
                         )
 
-                        comingSoon = d.comingSoon
-                        resultTvComingSoon.isVisible = d.comingSoon
+                        applyComingSoonVisibility(d.comingSoon)
 
                         populateChips(resultTag, d.tags)
                         val prefs =

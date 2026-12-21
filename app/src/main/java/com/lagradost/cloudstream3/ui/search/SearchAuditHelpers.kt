@@ -32,6 +32,21 @@ internal data class SuggestionRequest(
     val debounceMs: Long,
 )
 
+internal object SearchHistoryStylePolicy {
+    fun surface(liquidGlassEnabled: Boolean, lightTheme: Boolean): SearchHistorySurface {
+        return if (liquidGlassEnabled && lightTheme) {
+            SearchHistorySurface.LIGHT_GLASS
+        } else {
+            SearchHistorySurface.DEFAULT
+        }
+    }
+}
+
+internal enum class SearchHistorySurface {
+    LIGHT_GLASS,
+    DEFAULT,
+}
+
 internal object SearchSuggestionPolicy {
     const val DEBOUNCE_MS = 300L
 

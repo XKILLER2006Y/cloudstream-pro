@@ -18,6 +18,7 @@ import com.lagradost.cloudstream3.syncproviders.SyncAPI
 import com.lagradost.cloudstream3.ui.SyncWatchType
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
 import com.lagradost.cloudstream3.utils.SyncUtil
+import kotlinx.coroutines.Job
 import java.util.*
 
 
@@ -35,6 +36,9 @@ class SyncViewModel : ViewModel() {
     }
 
     private val repos = AccountManager.syncApis
+    private val updateGate = SyncUpdateGate()
+    private var metadataJob: Job? = null
+    private var userDataJob: Job? = null
 
     private val _metaResponse: MutableLiveData<Resource<SyncAPI.SyncResult>?> =
         MutableLiveData(null)
@@ -215,71 +219,83 @@ class SyncViewModel : ViewModel() {
             }
         }
 
-    fun updateUserData() = ioSafe {
-        Log.i(TAG, "updateUserData")
-        _userDataResponse.postValue(Resource.Loading())
+    fun updateUserData() {
+        val token = updateGate.beginUserData()
+        userDataJob?.cancel()
+        userDataJob = ioSafe {
+            Log.i(TAG, "updateUserData")
+            _userDataResponse.postValue(Resource.Loading())
 
-        val status = syncs.toMap().entries.firstNotNullOfOrNull { (prefix, id) ->
-            repos.firstOrNull { it.idPrefix == prefix }
-                ?.status(id)?.getOrNull()
-        }
+            val status = syncs.toMap().entries.firstNotNullOfOrNull { (prefix, id) ->
+                repos.firstOrNull { it.idPrefix == prefix }
+                    ?.status(id)?.getOrNull()
+            }
 
-        if (status == null) {
-            _userDataResponse.postValue(Resource.Failure(false, "No data"))
-        } else {
-            _userDataResponse.postValue(Resource.Success(status))
+            if (!updateGate.isUserDataCurrent(token)) return@ioSafe
+            if (status == null) {
+                _userDataResponse.postValue(Resource.Failure(false, "No data"))
+            } else {
+                _userDataResponse.postValue(Resource.Success(status))
+            }
         }
     }
 
-    private fun updateMetadata() = ioSafe {
-        Log.i(TAG, "updateMetadata")
+    private fun updateMetadata() {
+        val token = updateGate.beginMetadata()
+        metadataJob?.cancel()
+        metadataJob = ioSafe {
+            Log.i(TAG, "updateMetadata")
 
-        _metaResponse.postValue(Resource.Loading())
-        var lastError: Resource<SyncAPI.SyncResult> = Resource.Failure(false, "No data")
-        val current = ArrayList(syncs.toList())
+            _metaResponse.postValue(Resource.Loading())
+            var lastError: Resource<SyncAPI.SyncResult> = Resource.Failure(false, "No data")
+            val current = ArrayList(syncs.toList())
 
-        // shitty way to sort anilist first, as it has trailers while mal does not
-        if (syncs.containsKey(aniListApi.idPrefix)) {
-            try { // swap can throw error
-                Collections.swap(
-                    current,
-                    current.indexOfFirst { it.first == aniListApi.idPrefix },
-                    0
-                )
-            } catch (t: Throwable) {
-                logError(t)
-            }
-        }
-
-        current.forEach { (prefix, id) ->
-            repos.firstOrNull { it.idPrefix == prefix }?.let { repo ->
-                Log.i(TAG, "updateMetadata loading ${repo.idPrefix}")
-                val result = repo.load(id)
-                val resultValue = result.getOrNull()
-                val resultError = result.exceptionOrNull()
-                if (resultValue != null) {
-                    _metaResponse.postValue(Resource.Success(resultValue))
-                    val maxEpisodes = resultValue.totalEpisodes
-                    val user = userData.value
-                    if (maxEpisodes != null && user is Resource.Success) {
-                        val watched = user.value.watchedEpisodes
-                        if (watched != null && watched > maxEpisodes) {
-                            user.value.watchedEpisodes = maxEpisodes
-                            _userDataResponse.postValue(Resource.Success(user.value))
-                        }
-                    }
-                    return@ioSafe
-                } else if (resultError != null) {
-
-                    /*Log.e(
-                        TAG,
-                        "updateMetadata error $id at ${repo.idPrefix} ${result.errorString}"
-                    )*/
-                    lastError = throwAbleToResource(resultError)
+            // shitty way to sort anilist first, as it has trailers while mal does not
+            if (syncs.containsKey(aniListApi.idPrefix)) {
+                try { // swap can throw error
+                    Collections.swap(
+                        current,
+                        current.indexOfFirst { it.first == aniListApi.idPrefix },
+                        0
+                    )
+                } catch (t: Throwable) {
+                    logError(t)
                 }
             }
+
+            current.forEach { (prefix, id) ->
+                if (!updateGate.isMetadataCurrent(token)) return@ioSafe
+                repos.firstOrNull { it.idPrefix == prefix }?.let { repo ->
+                    Log.i(TAG, "updateMetadata loading ${repo.idPrefix}")
+                    val result = repo.load(id)
+                    val resultValue = result.getOrNull()
+                    val resultError = result.exceptionOrNull()
+                    if (resultValue != null) {
+                        if (!updateGate.isMetadataCurrent(token)) return@ioSafe
+                        _metaResponse.postValue(Resource.Success(resultValue))
+                        val maxEpisodes = resultValue.totalEpisodes
+                        val user = userData.value
+                        if (maxEpisodes != null && user is Resource.Success) {
+                            val watched = user.value.watchedEpisodes
+                            if (watched != null && watched > maxEpisodes) {
+                                user.value.watchedEpisodes = maxEpisodes
+                                _userDataResponse.postValue(Resource.Success(user.value))
+                            }
+                        }
+                        return@ioSafe
+                    } else if (resultError != null) {
+
+                        /*Log.e(
+                            TAG,
+                            "updateMetadata error $id at ${repo.idPrefix} ${result.errorString}"
+                        )*/
+                        lastError = throwAbleToResource(resultError)
+                    }
+                }
+            }
+            if (!updateGate.isMetadataCurrent(token)) return@ioSafe
+            _metaResponse.postValue(lastError)
         }
-        _metaResponse.postValue(lastError)
     }
 
     fun syncName(syncName: String): String? {
@@ -295,12 +311,22 @@ class SyncViewModel : ViewModel() {
     }
 
     fun setSync(syncName: String, syncId: String) {
+        updateGate.invalidate()
+        metadataJob?.cancel()
+        metadataJob = null
+        userDataJob?.cancel()
+        userDataJob = null
         syncs.clear()
         syncs[syncName] = syncId
         updateSynced()
     }
 
     fun clear() {
+        updateGate.invalidate()
+        metadataJob?.cancel()
+        metadataJob = null
+        userDataJob?.cancel()
+        userDataJob = null
         syncs.clear()
         _metaResponse.postValue(null)
         _currentSynced.postValue(getMissing())
