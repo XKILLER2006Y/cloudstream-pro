@@ -350,7 +350,7 @@ object AccountScreen {
         AlertDialog(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
             confirmButton = {
-                if (exists) {
+                if (AccountDeletionPolicy.shouldShowDeleteButton(account, exists)) {
                     WhiteButton(text = stringResource(R.string.delete)) {
                         pendingDialog = WaitForDialogType.DeleteAccount
                     }

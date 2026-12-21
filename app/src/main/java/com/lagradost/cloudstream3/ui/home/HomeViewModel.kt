@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import com.lagradost.cloudstream3.APIHolder.apis
 import com.lagradost.cloudstream3.APIHolder.getApiFromNameNull
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.context
+import com.lagradost.cloudstream3.CloudStreamApp.Companion.getAllInFolder
+import com.lagradost.cloudstream3.CloudStreamApp.Companion.getAllInFolderEntries
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKey
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import com.lagradost.cloudstream3.CommonActivity.activity
@@ -44,14 +46,13 @@ import com.lagradost.cloudstream3.utils.DOWNLOAD_HEADER_CACHE
 import com.lagradost.cloudstream3.utils.DOWNLOAD_HEADER_CACHE_BACKUP
 import com.lagradost.cloudstream3.utils.DataStoreHelper
 import com.lagradost.cloudstream3.utils.ProfilePluginVisibility
+import com.lagradost.cloudstream3.utils.RESULT_RESUME_WATCHING
+import com.lagradost.cloudstream3.utils.VIDEO_POS_DUR
 import com.lagradost.cloudstream3.utils.DataStoreHelper.deleteAllResumeStateIds
-import com.lagradost.cloudstream3.utils.DataStoreHelper.getAllResumeStateIds
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getAllWatchStateIds
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getBookmarkedData
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getCurrentAccount
-import com.lagradost.cloudstream3.utils.DataStoreHelper.getLastWatched
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getResultWatchState
-import com.lagradost.cloudstream3.utils.DataStoreHelper.getViewPos
 import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -68,52 +69,37 @@ class HomeViewModel : ViewModel() {
         private const val MAX_PREVIEW_ITEMS = 24
 
         suspend fun getResumeWatching(): List<DataStoreHelper.ResumeWatchingResult>? {
-            val resumeWatching = withContext(Dispatchers.IO) {
-                getAllResumeStateIds()?.mapNotNull { id ->
-                    getLastWatched(id)
-                }?.sortedBy { -it.updateTime }
-            }
-            val resumeWatchingResult = withContext(Dispatchers.IO) {
-                resumeWatching?.mapNotNull { resume ->
-                    val headerCache = getKey<DownloadObjects.DownloadHeaderCached>(
+            return withContext(Dispatchers.IO) {
+                val account = DataStoreHelper.currentAccount
+                val resumeWatching =
+                    getAllInFolder<DownloadObjects.ResumeWatching>("$account/$RESULT_RESUME_WATCHING")
+                if (resumeWatching.isEmpty()) return@withContext emptyList()
+
+                val headers = getAllInFolder<DownloadObjects.DownloadHeaderCached>(DOWNLOAD_HEADER_CACHE)
+                    .associateBy { it.id.toString() }
+                val backupHeaders =
+                    getAllInFolder<DownloadObjects.DownloadHeaderCached>(DOWNLOAD_HEADER_CACHE_BACKUP)
+                        .associateBy { it.id.toString() }
+                val viewPositions =
+                    getAllInFolderEntries<DataStoreHelper.PosDur>("$account/$VIDEO_POS_DUR")
+
+                val plan = ResumeWatchingPolicy.merge(
+                    resumeWatching = resumeWatching,
+                    headers = headers,
+                    backupHeaders = backupHeaders,
+                    viewPositions = viewPositions,
+                )
+                plan.headersToRestore.forEach { restore ->
+                    // We store resume watching data in download header cache because downloads
+                    // automatically prune outdated download headers. Restore missing entries.
+                    setKey(
                         DOWNLOAD_HEADER_CACHE,
-                        resume.parentId.toString()
-                    )
-
-                    val data = if (headerCache == null) {
-                        // We store resume watching data in download header cache
-                        // Because downloads automatically pruned outdated download headers we
-                        // removed resume watching data. We should restore the data for affected users.
-                        val oldData = getKey<DownloadObjects.DownloadHeaderCached>(
-                            DOWNLOAD_HEADER_CACHE_BACKUP,
-                            resume.parentId.toString()
-                        ) ?: return@mapNotNull null
-
-                        // Restore data
-                        setKey(DOWNLOAD_HEADER_CACHE, resume.parentId.toString(), oldData)
-                        oldData
-                    } else {
-                        headerCache
-                    }
-
-                    val watchPos = getViewPos(resume.episodeId)
-
-                    DataStoreHelper.ResumeWatchingResult(
-                        data.name,
-                        data.url,
-                        data.apiName,
-                        data.type,
-                        data.poster,
-                        watchPos,
-                        resume.episodeId,
-                        resume.parentId,
-                        resume.episode,
-                        resume.season,
-                        resume.isFromDownload
+                        restore.parentId.toString(),
+                        restore.header,
                     )
                 }
+                plan.results
             }
-            return resumeWatchingResult
         }
     }
 
@@ -138,7 +124,14 @@ class HomeViewModel : ViewModel() {
     private val _randomItems = MutableLiveData<List<SearchResponse>?>(null)
     val randomItems: LiveData<List<SearchResponse>?> = _randomItems
 
+    @Volatile
     private var currentShuffledList: List<SearchResponse> = listOf()
+    private val previewLoadGeneration = java.util.concurrent.atomic.AtomicLong(0L)
+
+    private fun beginPreviewGeneration(): Long = previewLoadGeneration.incrementAndGet()
+
+    private fun isCurrentPreviewGeneration(generation: Long): Boolean =
+        previewLoadGeneration.get() == generation
 
     private fun autoloadRepo(): APIRepository {
         return APIRepository(apis.withLock { apis.firstOrNull { it.hasMainPage } } ?: noneApi)
@@ -203,19 +196,19 @@ class HomeViewModel : ViewModel() {
             return@launchSafe
         }
 
-        val watchPrefNotNull = preferredWatchStatus ?: EnumSet.of(currentWatchTypes.first())
-        //if (currentWatchTypes.any { watchPrefNotNull.contains(it) }) watchPrefNotNull else listOf(currentWatchTypes.first())
-
-        DataStoreHelper.homeBookmarkedList = watchPrefNotNull.map { it.internalId }.toIntArray()
+        val selection = BookmarkPreferencePolicy.resolve(preferredWatchStatus, currentWatchTypes)
+        DataStoreHelper.homeBookmarkedList = selection.preferred.map { it.internalId }.toIntArray()
         _availableWatchStatusTypes.postValue(
+            selection.preferred to selection.visible,
+        )
 
-            watchPrefNotNull to
-                    currentWatchTypes,
-
-            )
+        if (!selection.showBookmarks) {
+            _bookmarks.postValue(Pair(false, ArrayList()))
+            return@launchSafe
+        }
 
         val list = withContext(Dispatchers.IO) {
-            watchStatusIds.filter { watchPrefNotNull.contains(it.second) }
+            watchStatusIds.filter { selection.preferred.contains(it.second) }
                 .mapNotNull { getBookmarkedData(it.first) }
                 .sortedBy { -it.latestUpdatedTime }
         }
@@ -236,6 +229,7 @@ class HomeViewModel : ViewModel() {
         var list: HomePageList,
         var currentPage: Int,
         var hasNext: Boolean,
+        var originSectionIndex: Int? = null,
     )
 
     private val expandable: MutableMap<String, ExpandableHomepageList> = java.util.concurrent.ConcurrentHashMap()
@@ -257,7 +251,13 @@ class HomeViewModel : ViewModel() {
                     }
 
                     val nextPage = current.currentPage + 1
-                    val next = getMainPage(nextPage, mainPage.indexOfFirst { it.name == name })
+                    val sectionIndex = HomepageExpansionPolicy.resolveSectionIndex(
+                        originSectionIndex = current.originSectionIndex,
+                        mainPageNames = mainPage.map { it.name },
+                        name = name,
+                    )
+                    // Never fall back to getMainPage(page, null): that fetches every section.
+                    val next = sectionIndex?.let { getMainPage(nextPage, it) }
                     if (next is Resource.Success) {
                         next.value.filterNotNull().forEach { main ->
                             main.items.forEach { newList ->
@@ -274,9 +274,17 @@ class HomeViewModel : ViewModel() {
                                         list = existing.list.copy(list = merged),
                                         hasNext = main.hasNext,
                                         currentPage = nextPage,
+                                        originSectionIndex = existing.originSectionIndex ?: sectionIndex,
                                     )
-                                } ?: debugWarning {
-                                    "Expanded an item not in main load named $key, current list is ${expandable.keys}"
+                                } ?: run {
+                                    val filteredList =
+                                        context?.filterHomePageListByFilmQuality(newList) ?: newList
+                                    expandable[key] = ExpandableHomepageList(
+                                        filteredList.copy(list = filteredList.list.toList()),
+                                        nextPage,
+                                        main.hasNext,
+                                        sectionIndex,
+                                    )
                                 }
                             }
                         }
@@ -305,48 +313,88 @@ class HomeViewModel : ViewModel() {
         current: MutableList<LoadResponse>,
         alreadyAdded: MutableSet<String>,
         shuffledList: List<SearchResponse>,
-        size: Int
+        size: Int,
+        generation: Long? = null,
     ): Int {
         val addItems = previewMutex.withLock {
-            var count = 0
-            val items = arrayListOf<SearchResponse>()
-            for (searchResponse in shuffledList) {
-                if (alreadyAdded.add(searchResponse.url)) {
-                    items.add(searchResponse)
-                    if (++count >= size) {
-                        break
-                    }
-                }
+            PreviewResponsePolicy.reserve(shuffledList, alreadyAdded, size)
+        }
+        if (addItems.isEmpty()) return 0
+        if (generation != null && !isCurrentPreviewGeneration(generation)) {
+            previewMutex.withLock {
+                PreviewResponsePolicy.rollback(alreadyAdded, addItems)
             }
-            items
+            return 0
         }
 
-        val add = addItems.amap { searchResponse ->
-            repo?.load(searchResponse.url)
-        }.mapNotNull { if (it != null && it is Resource.Success) it.value else null }
-        previewMutex.withLock {
-            current.addAll(add)
+        val results: List<Pair<SearchResponse, Resource<LoadResponse>?>> = try {
+            addItems.amap { searchResponse ->
+                searchResponse to repo?.load(searchResponse.url)
+            }
+        } catch (t: Throwable) {
+            previewMutex.withLock {
+                PreviewResponsePolicy.rollback(alreadyAdded, addItems)
+            }
+            throw t
         }
-        return add.size
+
+        val added = ArrayList<LoadResponse>()
+        val failedUrls = ArrayList<String>()
+        for ((searchResponse, resource) in results) {
+            if (resource is Resource.Success) {
+                added.add(resource.value)
+            } else {
+                failedUrls.add(searchResponse.url)
+            }
+        }
+
+        var appliedCount = 0
+        previewMutex.withLock {
+            if (generation != null && !isCurrentPreviewGeneration(generation)) {
+                PreviewResponsePolicy.rollback(alreadyAdded, addItems)
+            } else {
+                current.addAll(added)
+                PreviewResponsePolicy.rollbackUrls(alreadyAdded, failedUrls)
+                appliedCount = added.size
+            }
+        }
+        return appliedCount
     }
 
     private var addJob: Job? = null
     fun loadMoreHomeScrollResponses() {
         addJob?.cancel()
+        val generation = beginPreviewGeneration()
         addJob = viewModelScope.launchSafe {
             ioWorkSafe {
+                if (!isCurrentPreviewGeneration(generation)) return@ioWorkSafe
                 if (previewMutex.withLock { previewResponses.size } < MAX_PREVIEW_ITEMS) {
-                    updatePreviewResponses(previewResponses, previewResponsesAdded, currentShuffledList, 1)
+                    updatePreviewResponses(
+                        previewResponses,
+                        previewResponsesAdded,
+                        currentShuffledList,
+                        1,
+                        generation,
+                    )
                 }
+                if (!isCurrentPreviewGeneration(generation)) return@ioWorkSafe
                 val snapshot = previewMutex.withLock { previewResponses.toList() }
-                val hasMore = snapshot.size < MAX_PREVIEW_ITEMS &&
-                    previewMutex.withLock { previewResponsesAdded.size < currentShuffledList.size }
+                val hasMore = previewMutex.withLock {
+                    PreviewResponsePolicy.hasMore(
+                        snapshotSize = snapshot.size,
+                        maxItems = MAX_PREVIEW_ITEMS,
+                        addedUrls = previewResponsesAdded,
+                        candidates = currentShuffledList,
+                    )
+                }
+                if (!isCurrentPreviewGeneration(generation)) return@ioWorkSafe
                 _preview.postValue(Resource.Success(hasMore to snapshot))
             }
         }
     }
 
     private fun load(api: MainAPI, forceReload: Boolean = false): Job = ioSafe {
+        var previewGeneration = beginPreviewGeneration()
         try {
             repo = //if (api != null) {
                 APIRepository(api)
@@ -365,16 +413,22 @@ class HomeViewModel : ViewModel() {
 
             if (repo?.hasMainPage != true) {
                 _page.postValue(Resource.Success(emptyMap()))
-                _preview.postValue(Resource.Failure(false, "No homepage"))
+                if (isCurrentPreviewGeneration(previewGeneration)) {
+                    _preview.postValue(Resource.Failure(false, "No homepage"))
+                }
                 return@ioSafe
             }
 
-        _preview.postValue(Resource.Loading())
+        if (isCurrentPreviewGeneration(previewGeneration)) {
+            _preview.postValue(Resource.Loading())
+        }
 
 
         if (forceReload || !APIRepository.hasHomePageCache(api.name, api.maxHomepageCacheTime)) {
             _page.postValue(Resource.Loading())
-            _preview.postValue(Resource.Loading())
+            if (isCurrentPreviewGeneration(previewGeneration)) {
+                _preview.postValue(Resource.Loading())
+            }
         }
 
         val data = try {
@@ -395,7 +449,7 @@ class HomeViewModel : ViewModel() {
                 com.lagradost.cloudstream3.utils.ProviderHealthHelper.recordResult(api.name, true)
                 try {
                     expandable.clear()
-                    data.value.forEach { home ->
+                    data.value.forEachIndexed { sectionIndex, home ->
                         home?.items?.forEach { list ->
                             val filteredList =
                                 context?.filterHomePageListByFilmQuality(list) ?: list
@@ -403,7 +457,10 @@ class HomeViewModel : ViewModel() {
                                 ExpandableHomepageList(
                                     filteredList.copy(
                                         list = filteredList.list.toList()
-                                    ), 1, home.hasNext
+                                    ),
+                                    1,
+                                    home.hasNext,
+                                    sectionIndex,
                                 )
                         }
                     }
@@ -412,6 +469,7 @@ class HomeViewModel : ViewModel() {
 
                     val items = data.value.mapNotNull { it?.items }.flatten()
 
+                    previewGeneration = beginPreviewGeneration()
                     previewMutex.withLock {
                         previewResponses.clear()
                         previewResponsesAdded.clear()
@@ -433,13 +491,17 @@ class HomeViewModel : ViewModel() {
                             currentShuffledList = randomItems
 
                             addJob?.cancelAndJoin()
+                            val generation = beginPreviewGeneration()
+                            previewGeneration = generation
                             addJob = ioSafe {
                                 updatePreviewResponses(
                                     previewResponses,
                                     previewResponsesAdded,
                                     randomItems,
-                                    3
+                                    3,
+                                    generation,
                                 )
+                                if (!isCurrentPreviewGeneration(generation)) return@ioSafe
                                 val snapshot = previewMutex.withLock { previewResponses.toList() }
                                 if (snapshot.isEmpty()) {
                                     _preview.postValue(
@@ -449,13 +511,22 @@ class HomeViewModel : ViewModel() {
                                         )
                                     )
                                 } else {
-                                    _preview.postValue(Resource.Success((previewResponsesAdded.size < currentShuffledList.size && snapshot.size < MAX_PREVIEW_ITEMS) to snapshot))
+                                    val hasMore = previewMutex.withLock {
+                                        PreviewResponsePolicy.hasMore(
+                                            snapshotSize = snapshot.size,
+                                            maxItems = MAX_PREVIEW_ITEMS,
+                                            addedUrls = previewResponsesAdded,
+                                            candidates = currentShuffledList,
+                                        )
+                                    }
+                                    if (!isCurrentPreviewGeneration(generation)) return@ioSafe
+                                    _preview.postValue(Resource.Success(hasMore to snapshot))
                                 }
                             }
-                        } else {
+                        } else if (isCurrentPreviewGeneration(previewGeneration)) {
                             _preview.postValue(Resource.Failure(false, "No homepage responses"))
                         }
-                    } else {
+                    } else if (isCurrentPreviewGeneration(previewGeneration)) {
                         _preview.postValue(Resource.Failure(false, "No homepage responses"))
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -472,8 +543,10 @@ class HomeViewModel : ViewModel() {
                 }
                 @Suppress("UNNECESSARY_NOT_NULL_ASSERTION")
                 _page.postValue(data!!)
-                @Suppress("UNNECESSARY_NOT_NULL_ASSERTION")
-                _preview.postValue(data!!)
+                if (isCurrentPreviewGeneration(previewGeneration)) {
+                    @Suppress("UNNECESSARY_NOT_NULL_ASSERTION")
+                    _preview.postValue(data!!)
+                }
             }
 
             else -> Unit
@@ -506,7 +579,7 @@ class HomeViewModel : ViewModel() {
     }
 
     private fun afterPluginsLoaded(forceReload: Boolean) {
-        loadAndCancel(DataStoreHelper.currentHomePage, false)
+        loadAndCancel(DataStoreHelper.currentHomePage, forceReload)
     }
 
     private fun afterMainPluginsLoaded(unused: Boolean = false) {
@@ -538,6 +611,7 @@ class HomeViewModel : ViewModel() {
     }
 
     override fun onCleared() {
+        previewLoadGeneration.incrementAndGet()
         onGoingLoad?.cancel()
         onGoingLoad = null
         addJob?.cancel()

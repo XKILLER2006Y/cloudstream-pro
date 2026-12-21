@@ -49,12 +49,8 @@ class DiscoverFragment : BaseFragment<FragmentDiscoverBinding>(
     private val repository = DiscoverRepository()
     private val items = mutableListOf<SearchResponse>()
     private val knownKeys = HashSet<Any>()
+    private val paging = DiscoverLoadState()
     private var filters = DiscoverFilters.DEFAULT
-    private var currentPage = 0
-    private var hasNext = false
-    private var hasLoaded = false
-    private var isLoading = false
-    private var loadFailed = false
     private var loadJob: Job? = null
 
     override fun fixLayout(view: View) {
@@ -87,6 +83,7 @@ class DiscoverFragment : BaseFragment<FragmentDiscoverBinding>(
             AniListBrowseSheet.show(parentFragmentManager)
         }
         binding.discoverRetry.setOnClickListener { reload() }
+        binding.discoverLoadMoreRetry.setOnClickListener { load(reset = false) }
 
         configureGrid(binding)
         binding.discoverResults.setRecycledViewPool(SearchAdapter.sharedPool)
@@ -113,7 +110,7 @@ class DiscoverFragment : BaseFragment<FragmentDiscoverBinding>(
         })
 
         updateChipBar()
-        if (hasLoaded) {
+        if (paging.hasLoaded) {
             render()
         } else {
             reload()
@@ -134,7 +131,7 @@ class DiscoverFragment : BaseFragment<FragmentDiscoverBinding>(
         loadJob?.cancel()
         loadJob = null
         // The view is gone, so an in-flight page cannot render; it is restarted on recreation.
-        isLoading = false
+        paging.cancelInFlight()
         super.onDestroyView()
     }
 
@@ -177,35 +174,29 @@ class DiscoverFragment : BaseFragment<FragmentDiscoverBinding>(
     private fun reload() {
         loadJob?.cancel()
         loadJob = null
-        isLoading = false
-        loadFailed = false
-        hasLoaded = false
+        paging.reset()
         items.clear()
         knownKeys.clear()
-        currentPage = 0
-        hasNext = false
         (binding?.discoverResults?.adapter as? SearchAdapter)?.submitList(emptyList())
         load(reset = true)
     }
 
     private fun loadMore() {
-        if (isLoading || !hasNext || !hasLoaded) return
+        if (!paging.canLoadMore()) return
         load(reset = false)
     }
 
     private fun load(reset: Boolean) {
-        if (binding == null || isLoading) return
+        if (binding == null || paging.isLoading) return
         if (!TmdbCatalog.isConfigured()) {
-            isLoading = false
-            loadFailed = true
+            paging.onFailure(hasItems = items.isNotEmpty())
             render()
             return
         }
 
-        isLoading = true
-        loadFailed = false
-        if (reset) render()
-        val nextPage = if (reset) 1 else currentPage + 1
+        val wasRetryingLoadMore = paging.loadMoreFailed
+        val nextPage = paging.begin(reset) ?: return
+        if (reset || wasRetryingLoadMore) render()
 
         loadJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
@@ -218,22 +209,14 @@ class DiscoverFragment : BaseFragment<FragmentDiscoverBinding>(
                 page.items.forEach { card ->
                     if (knownKeys.add(card.id ?: card.url)) items += card
                 }
-                currentPage = nextPage
-                hasNext = page.hasNext
-                hasLoaded = true
-                isLoading = false
+                paging.onSuccess(nextPage, page.hasNext)
                 render()
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Throwable) {
                 logError(e)
                 if (binding == null) return@launch
-                isLoading = false
-                if (items.isEmpty()) {
-                    loadFailed = true
-                } else {
-                    hasNext = false
-                }
+                paging.onFailure(hasItems = items.isNotEmpty())
                 render()
             }
         }
@@ -245,18 +228,20 @@ class DiscoverFragment : BaseFragment<FragmentDiscoverBinding>(
         adapter.submitList(items.toList())
 
         val configured = TmdbCatalog.isConfigured()
-        val showLoading = isLoading && items.isEmpty()
+        val showLoading = paging.isLoading && items.isEmpty()
         val showPanel = items.isEmpty() && !showLoading
+        val showLoadMoreFooter = paging.loadMoreFailed && items.isNotEmpty() && !paging.isLoading
 
         current.discoverLoading.isVisible = showLoading
         current.discoverResults.isVisible = items.isNotEmpty()
         current.discoverStatusPanel.isVisible = showPanel
-        current.discoverRetry.isVisible = showPanel && loadFailed && configured
+        current.discoverRetry.isVisible = showPanel && paging.loadFailed && configured
+        current.discoverLoadMoreFooter.isVisible = showLoadMoreFooter
         if (showPanel) {
             current.discoverStatus.setText(
                 when {
                     !configured -> R.string.discover_not_configured
-                    loadFailed -> R.string.discover_error
+                    paging.loadFailed -> R.string.discover_error
                     else -> R.string.discover_empty
                 }
             )

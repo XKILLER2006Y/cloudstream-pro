@@ -130,10 +130,9 @@ class SyncViewModel : ViewModel() {
         Log.i(TAG, "setEpisodesDelta = $delta")
 
         val user = userData.value
+        val totalEpisodes = (metadata.value as? Resource.Success)?.value?.totalEpisodes
         if (user is Resource.Success) {
-            user.value.watchedEpisodes?.plus(
-                delta
-            )?.let { episode ->
+            SyncEpisodePolicy.resolveDelta(user.value.watchedEpisodes, delta, totalEpisodes)?.let { episode ->
                 setEpisodes(episode)
             }
         }
@@ -142,20 +141,13 @@ class SyncViewModel : ViewModel() {
     fun setEpisodes(episodes: Int) {
         Log.i(TAG, "setEpisodes = $episodes")
 
-        if (episodes < 0) return
         val meta = metadata.value
-        if (meta is Resource.Success) {
-            meta.value.totalEpisodes?.let { max ->
-                if (episodes > max) {
-                    setEpisodes(max)
-                    return
-                }
-            }
-        }
+        val totalEpisodes = (meta as? Resource.Success)?.value?.totalEpisodes
+        val resolved = SyncEpisodePolicy.resolveSet(episodes, totalEpisodes) ?: return
 
         val user = userData.value
         if (user is Resource.Success) {
-            user.value.watchedEpisodes = episodes
+            user.value.watchedEpisodes = resolved
             _userDataResponse.postValue(Resource.Success(user.value))
         }
     }
@@ -196,9 +188,9 @@ class SyncViewModel : ViewModel() {
     fun modifyMaxEpisode(episodeNum: Int) {
         Log.i(TAG, "modifyMaxEpisode = $episodeNum")
         modifyData { status ->
-            status.watchedEpisodes = maxOf(
-                episodeNum,
-                status.watchedEpisodes ?: return@modifyData null
+            status.watchedEpisodes = SyncEpisodePolicy.resolveMaxEpisode(
+                status.watchedEpisodes,
+                episodeNum
             )
             status
         }

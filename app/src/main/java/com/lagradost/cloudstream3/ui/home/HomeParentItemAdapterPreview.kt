@@ -44,9 +44,9 @@ import com.lagradost.cloudstream3.ui.account.AccountViewModel
 import com.lagradost.cloudstream3.ui.result.FOCUS_SELF
 import com.lagradost.cloudstream3.ui.result.ResultFragment.bindLogo
 import com.lagradost.cloudstream3.ui.result.ResultViewModel2
-import com.lagradost.cloudstream3.ui.result.START_ACTION_RESUME_LATEST
 import com.lagradost.cloudstream3.ui.result.getId
 import com.lagradost.cloudstream3.ui.result.setLinearListLayout
+import com.lagradost.cloudstream3.ui.search.SearchActionRouting
 import com.lagradost.cloudstream3.ui.search.SEARCH_ACTION_LOAD
 import com.lagradost.cloudstream3.ui.search.SEARCH_ACTION_SHOW_METADATA
 import com.lagradost.cloudstream3.ui.search.SearchClickCallback
@@ -272,7 +272,7 @@ class HomeParentItemAdapterPreview(
                         0 -> {
                             viewModel.click(
                                 SearchClickCallback(
-                                    START_ACTION_RESUME_LATEST,
+                                    SearchActionRouting.resumePlaybackAction(),
                                     callback.view,
                                     -1,
                                     callback.card
@@ -933,7 +933,7 @@ class HomeParentItemAdapterPreview(
                     val item = selectedItem ?: return@setOnClickListener
                     viewModel.click(
                         LoadClickCallback(
-                            START_ACTION_RESUME_LATEST,
+                            SearchActionRouting.resumePlaybackAction(),
                             view,
                             selectedPosition,
                             item

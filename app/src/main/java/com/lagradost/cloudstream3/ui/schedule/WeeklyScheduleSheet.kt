@@ -45,6 +45,7 @@ import com.lagradost.cloudstream3.ui.quicksearch.QuickSearchFragment
 import com.lagradost.cloudstream3.utils.BaseDialogComposeFragment
 import com.lagradost.cloudstream4.compose.Screen
 import com.lagradost.cloudstream4.compose.focusOutline
+import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -81,6 +82,8 @@ class WeeklyScheduleSheet : BaseDialogComposeFragment(), Screen {
             state = ScheduleState.Loading
             val result = try {
                 repository.load(force = reload > 0)
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Throwable) {
                 null
             }

@@ -237,10 +237,16 @@ class SearchViewModel : ViewModel() {
         }
 
     private var suggestionJob: Job? = null
+    @Volatile
+    private var suggestionGeneration = 0L
 
     private var repos = apis.withLock { apis.map { APIRepository(it) } }
 
     fun clearSearch() {
+        currentSearchIndex = SearchRequestGuard.nextGeneration(currentSearchIndex)
+        onGoingSearch?.cancel()
+        onGoingSearch = null
+        lastQuery = null
         genrePaginationState.clear()
         _genreEmptyLabel.postValue(null)
         _searchResponse.postValue(Resource.Success(ExpandableSearchList(emptyList(), 0, false)))
@@ -299,7 +305,7 @@ class SearchViewModel : ViewModel() {
         ignoreSettings: Boolean = false,
         isQuickSearch: Boolean = false,
     ) {
-        currentSearchIndex++
+        currentSearchIndex = SearchRequestGuard.nextGeneration(currentSearchIndex)
         onGoingSearch?.cancel()
         onGoingSearch = search(query, providersActive, ignoreSettings, isQuickSearch)
     }
@@ -336,7 +342,7 @@ class SearchViewModel : ViewModel() {
             clearSearch()
             return
         }
-        currentSearchIndex++
+        currentSearchIndex = SearchRequestGuard.nextGeneration(currentSearchIndex)
         onGoingSearch?.cancel()
         onGoingSearch = genreSearch(cleaned, providersActive, ignoreSettings, selectedTypes)
     }
@@ -386,7 +392,7 @@ class SearchViewModel : ViewModel() {
                 }
             }
             if (cachedEntry != null) {
-                if (currentSearchIndex != currentIndex) return@withContext
+                if (!SearchRequestGuard.isActive(currentSearchIndex, currentIndex)) return@withContext
                 val restored = cachedEntry.results.mapValues { (_, v) -> v.copy(list = v.list.toList()) }
                 synchronized(searchMutex) {
                     expandableSearches.clear()
@@ -456,7 +462,7 @@ class SearchViewModel : ViewModel() {
 
             fun publishDiscoverPage(discoverPage: GenreDiscoverApi.DiscoverPage?, postImmediately: Boolean) {
                 if (discoverPage == null || discoverPage.items.isEmpty()) return
-                if (currentSearchIndex != currentIndex) return
+                if (!SearchRequestGuard.isActive(currentSearchIndex, currentIndex)) return
                 val visible = SearchRelevanceHelper.deduplicateItems(
                     filterGenreItems(discoverPage.items, allowNsfw, selectedTypes)
                 )
@@ -474,6 +480,7 @@ class SearchViewModel : ViewModel() {
                     )
                 }
                 if (postImmediately) {
+                    if (!SearchRequestGuard.isActive(currentSearchIndex, currentIndex)) return
                     _currentSearch.postValue(synchronized(searchMutex) { HashMap(expandableSearches) })
                 }
             }
@@ -554,7 +561,7 @@ class SearchViewModel : ViewModel() {
                     }
 
                     val elapsed = (System.currentTimeMillis() - t0).coerceAtLeast(1L)
-                    if (currentSearchIndex != currentIndex) return@amap
+                    if (!SearchRequestGuard.isActive(currentSearchIndex, currentIndex)) return@amap
 
                     if (items.isNotEmpty()) {
                         val visible = SearchRelevanceHelper.deduplicateItems(
@@ -580,6 +587,7 @@ class SearchViewModel : ViewModel() {
 
                     val now = System.currentTimeMillis()
                     val prev = lastUiPostMs.get()
+                    if (!SearchRequestGuard.isActive(currentSearchIndex, currentIndex)) return@amap
                     if (now - prev > 100L && lastUiPostMs.compareAndSet(prev, now)) {
                         _currentSearch.postValue(synchronized(searchMutex) { HashMap(expandableSearches) })
                     }
@@ -615,7 +623,7 @@ class SearchViewModel : ViewModel() {
                     runGenreBrowse()
                 }
 
-                if (currentSearchIndex != currentIndex) {
+                if (!SearchRequestGuard.isActive(currentSearchIndex, currentIndex)) {
                     tmdbJob?.cancel()
                     return@coroutineScope
                 }
@@ -644,7 +652,7 @@ class SearchViewModel : ViewModel() {
                 }
             }
 
-            if (currentSearchIndex != currentIndex) return@withContext
+            if (!SearchRequestGuard.isActive(currentSearchIndex, currentIndex)) return@withContext
 
             val snapshot = synchronized(searchMutex) { HashMap(expandableSearches) }
             _currentSearch.postValue(snapshot)
@@ -682,15 +690,19 @@ class SearchViewModel : ViewModel() {
      */
     fun fetchSuggestions(query: String) {
         suggestionJob?.cancel()
+        suggestionJob = null
 
-        if (query.isBlank() || query.length < 2) {
+        val generation = ++suggestionGeneration
+        val request = SearchSuggestionPolicy.start(query, clear = {
+            // Never leave suggestions for the previous query visible during debounce/network.
             _searchSuggestions.postValue(emptyList())
-            return
-        }
+        }) ?: return
 
         suggestionJob = viewModelScope.launchSafe {
-            delay(300) // Debounce
-            val suggestions = ioWorkSafe { SearchSuggestionApi.getSuggestions(query) } ?: emptyList()
+            val suggestions = SearchSuggestionPolicy.suggestions(request) { currentQuery ->
+                ioWorkSafe { SearchSuggestionApi.getSuggestions(currentQuery) } ?: emptyList()
+            }
+            if (generation != suggestionGeneration) return@launchSafe
             _searchSuggestions.postValue(suggestions)
         }
     }
@@ -700,6 +712,8 @@ class SearchViewModel : ViewModel() {
      */
     fun clearSuggestions() {
         suggestionJob?.cancel()
+        suggestionJob = null
+        suggestionGeneration++
         _searchSuggestions.postValue(emptyList())
     }
 
@@ -758,7 +772,7 @@ class SearchViewModel : ViewModel() {
                     Triple(matchedLists.flatMap { it.list }, nonNull.any { it.hasNext }, nonNull.isNotEmpty())
                 }
 
-                if (currentSearchIndex != searchIndex) return null
+                if (!SearchRequestGuard.isActive(currentSearchIndex, searchIndex)) return null
 
                 val snapshot = synchronized(searchMutex) {
                     val existing = expandableSearches[name]
@@ -800,7 +814,7 @@ class SearchViewModel : ViewModel() {
 
                 val nextPage = current.currentPage + 1
                 val next = repo.search(query, nextPage)
-                if (currentSearchIndex != searchIndex || lastQuery != query) return null
+                if (!SearchRequestGuard.isActive(currentSearchIndex, searchIndex) || lastQuery != query) return null
 
                 val allowNsfw = isNsfwSearchAllowed()
                 val snapshot = synchronized(searchMutex) {
@@ -898,7 +912,7 @@ class SearchViewModel : ViewModel() {
             }
 
             if (!isQuickSearch) {
-                val key = query.hashCode().toString()
+                val key = SearchHistoryKey.encode(query)
                 setKey(
                     "$currentAccount/$SEARCH_HISTORY_KEY",
                     key,
@@ -910,6 +924,8 @@ class SearchViewModel : ViewModel() {
                     )
                 )
             }
+
+            if (!SearchRequestGuard.isActive(currentSearchIndex, currentIndex)) return@launchSafe
 
             _searchResponse.postValue(Resource.Loading())
             _currentSearch.postValue(emptyMap())
@@ -943,7 +959,7 @@ class SearchViewModel : ViewModel() {
                             errorString = "Timed out after ${providerTimeoutMs}ms",
                         )
                         val elapsed = (System.currentTimeMillis() - t0).coerceAtLeast(1L)
-                        if (currentSearchIndex != currentIndex) return@amap
+                        if (!SearchRequestGuard.isActive(currentSearchIndex, currentIndex)) return@amap
                         if (search is Resource.Success) {
                             val searchValue = search.value
                             val visibleItems = SearchRelevanceHelper.deduplicateItems(
@@ -972,6 +988,7 @@ class SearchViewModel : ViewModel() {
                             }
                         }
 
+                        if (!SearchRequestGuard.isActive(currentSearchIndex, currentIndex)) return@amap
                         val now = System.currentTimeMillis()
                         val prev = lastUiPostMs.get()
                         if (now - prev > 100L && lastUiPostMs.compareAndSet(prev, now)) {
@@ -985,7 +1002,7 @@ class SearchViewModel : ViewModel() {
                     runSearch()
                 }
 
-                if (currentSearchIndex != currentIndex) return@withContext // this should prevent rewrite of existing data bug
+                if (!SearchRequestGuard.isActive(currentSearchIndex, currentIndex)) return@withContext // this should prevent rewrite of existing data bug
 
                 val finalSnapshot = synchronized(searchMutex) { HashMap(expandableSearches) }
                 _currentSearch.postValue(finalSnapshot)

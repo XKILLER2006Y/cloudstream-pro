@@ -247,7 +247,15 @@ object APIHolder {
     }
 
     private val trackerCacheLock = SynchronizedObject()
-    private var trackerCache: HashMap<String, AniSearch> = hashMapOf()
+    private val trackerCache = AniTrackerCache()
+
+    /** Clears cached AniList tracker search responses. */
+    @InternalAPI
+    fun clearTrackerCache() {
+        synchronized(trackerCacheLock) {
+            trackerCache.clear()
+        }
+    }
 
     /** backwards compatibility, use getTracker4 instead */
     suspend fun getTracker(
@@ -277,10 +285,10 @@ object APIHolder {
             val mainTitle = titles[0]
             val search =
                 synchronized(trackerCacheLock) {
-                    trackerCache[mainTitle]
-                } ?: searchAnilist(mainTitle)?.also {
+                    trackerCache.get(mainTitle)
+                } ?: searchAnilist(mainTitle)?.also { result ->
                     synchronized(trackerCacheLock) {
-                        trackerCache[mainTitle] = it
+                        trackerCache.put(mainTitle, result)
                     }
                 } ?: return null
 

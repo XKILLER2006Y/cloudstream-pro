@@ -6,10 +6,13 @@ import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import com.lagradost.cloudstream3.ui.discover.TmdbCatalog
 import com.lagradost.cloudstream3.ui.discover.TmdbJson
 import com.lagradost.cloudstream3.ui.discover.TmdbTitle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -61,7 +64,7 @@ internal class WeeklyScheduleRepository(
     suspend fun load(force: Boolean = false): WeeklyScheduleResult? = withContext(Dispatchers.IO) {
         val cachedEntries = readCachedEntries()
         val cachedAt = readCacheAt()
-        if (!force && cachedEntries.isNotEmpty() &&
+        if (!force && cachedEntries != null &&
             WeeklyScheduleCachePolicy.isFresh(cachedAt, now())
         ) {
             return@withContext WeeklyScheduleResult(
@@ -74,13 +77,17 @@ internal class WeeklyScheduleRepository(
 
         val fetched = try {
             fetch()
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Throwable) {
             null
         }
 
         if (fetched != null) {
             val at = now()
-            if (fetched.isNotEmpty()) writeCache(encodeEntries(fetched), at)
+            // A valid empty week is still a successful result and must be cached, otherwise
+            // every open refetches forever and stale data can outlive the refresh.
+            writeCache(encodeEntries(fetched), at)
             return@withContext WeeklyScheduleResult(
                 days = WeeklySchedule.buildWeek(fetched, today()),
                 fetchedAt = at,
@@ -89,7 +96,7 @@ internal class WeeklyScheduleRepository(
             )
         }
 
-        if (cachedEntries.isNotEmpty()) {
+        if (cachedEntries != null) {
             return@withContext WeeklyScheduleResult(
                 days = WeeklySchedule.buildWeek(cachedEntries, today()),
                 fetchedAt = cachedAt ?: 0L,
@@ -107,7 +114,9 @@ internal class WeeklyScheduleRepository(
 
         var page = 1
         while (page <= MAX_PAGES) {
+            currentCoroutineContext().ensureActive()
             val raw = transport("/tv/on_the_air", mapOf("page" to page.toString(), "language" to "en-US"))
+            currentCoroutineContext().ensureActive()
             val payload = WeeklyScheduleParser.parseOnAir(raw) ?: break
             payload.items.forEach { item ->
                 val id = item.id ?: return@forEach
@@ -125,12 +134,16 @@ internal class WeeklyScheduleRepository(
         val entries = coroutineScope {
             candidates.map { (id, candidate) ->
                 async {
+                    currentCoroutineContext().ensureActive()
                     val details = try {
                         semaphore.withPermit {
-                            WeeklyScheduleParser.parseDetails(
-                                transport("/tv/$id", mapOf("language" to "en-US"))
-                            )
+                            currentCoroutineContext().ensureActive()
+                            val raw = transport("/tv/$id", mapOf("language" to "en-US"))
+                            currentCoroutineContext().ensureActive()
+                            WeeklyScheduleParser.parseDetails(raw)
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Throwable) {
                         null
                     }
@@ -145,13 +158,16 @@ internal class WeeklyScheduleRepository(
         return WeeklySchedule.dedupe(entries)
     }
 
-    private fun readCachedEntries(): List<ScheduleEntry> {
-        val raw = readCache() ?: return emptyList()
+    /** Null means there is no usable cache entry; an empty list is a valid cached empty week. */
+    private fun readCachedEntries(): List<ScheduleEntry>? {
+        val raw = readCache() ?: return null
         return try {
             TmdbJson.decodeFromString<CachedSchedulePayload>(raw)
                 .entries.mapNotNull { it.toModel() }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Throwable) {
-            emptyList()
+            null
         }
     }
 
