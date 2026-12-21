@@ -4,8 +4,9 @@ Status: merged in #41 (`5d307d206`), hardened by the batch-5 sync policy/limits 
 The JVM contract is covered by 58 tests (`CloudSyncMergeTest` 15, `CloudSyncEngineTest` 14,
 `CloudSyncWebDavTest` 18, `CloudSyncPolicyTest` 8, `CloudSyncLocalApplyTest` 3). Only the JVM
 contract is machine-proven; a real WebDAV server, WorkManager scheduling and the settings UI need a
-device. Normal `DataStore.setKey`/`removeKey` writes are not yet wrapped in the shared
-`CloudSyncLocalWriteLock`; serializing those requires an edit to `utils/DataStore.kt`.
+device. Normal `DataStore.setKey`/`removeKey`/`removeKeys` and `Editor.apply` writes acquire the same
+`CloudSyncLocalWriteLock` as `CloudSyncLocalApply`, so local edits cannot interleave with a sync
+re-read/commit.
 
 ## What it does
 

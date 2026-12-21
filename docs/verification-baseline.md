@@ -48,6 +48,7 @@ push. Leave it alone.
 | Unit tests | `:app:testPrereleaseDebugUnitTest` + `:library:jvmTest` (counts are printed by the CI summary). Stable-release unit tests are not in the merge gate; the release workflow's `verify` job runs release gates before build/publish |
 | Android Lint | `:app:lintPrereleaseDebug` and `:app:lintStableRelease` - fails on errors, reports warnings across both reports |
 | Assemble | `:app:assemblePrereleaseDebug` and `:testplugin:assembleDebug`, uploaded as artifacts |
+| Dependency integrity | `gradle/verification-metadata.xml` verifies SHA-256 checksums for all resolved plugins/dependencies; per-project `gradle.lockfile` files (plus `settings-gradle.lockfile`) lock resolved versions through `dependencyLocking { lockAllConfigurations() }`; `settings.gradle.kts` adds content filters on JitPack and the Gradle Plugin Portal |
 
 `:desktopApp` is a 97-line Compose desktop demo, not a shipping app. It is
 compiled only so it cannot rot unnoticed. `:docs` is a Dokka aggregator with
@@ -829,6 +830,24 @@ mutable tag. Dependabot updates the pinned SHAs. `codeql.yml` uses the pinned
 
 The same PR also repaired `PR Labeler`, which had been in `startup_failure`
 since 2026-12-02. See "Labeler trigger" above.
+
+## Dependency integrity (BUILD-02)
+
+- `gradle/verification-metadata.xml` records SHA-256 checksums for the resolved
+  plugin and library artifacts, including the Windows and Linux classifier
+  variants needed by local Windows builds and GitHub's `ubuntu-latest`
+  runners.
+- `dependencyLocking { lockAllConfigurations() }` in `build.gradle.kts` locks
+  every resolved configuration. Lockfiles live in `app/`, `library/`,
+  `shared/`, `desktopApp/`, `docs/`, `testplugin/` plus
+  `settings-gradle.lockfile`.
+  `shared/` and `desktopApp/` carry both Linux and Windows Compose/Skiko
+  runtime entries so CI and local Windows resolution agree. Regenerate after a
+  dependency change with `./gradlew ... --write-locks` and, for a new OS,
+  merge the extra platform entries from that OS.
+- `settings.gradle.kts` restricts `jitpack.io` to `com.github.*`/`io.github.*`
+  and excludes Android/Google coordinates from the `plugins.gradle.org` mirror
+  so neither can shadow Central or Google artifacts.
 
 ## Verify without compiling locally
 

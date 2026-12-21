@@ -10,3 +10,10 @@ plugins {
     alias(libs.plugins.compose.compiler) apply false
     alias(libs.plugins.compose.multiplatform) apply false
 }
+
+allprojects {
+    // BUILD-02: lock every resolved configuration; pair with gradle/verification-metadata.xml.
+    dependencyLocking {
+        lockAllConfigurations()
+    }
+}

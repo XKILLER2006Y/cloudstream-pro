@@ -178,6 +178,45 @@ class DocsCiConsistencyTest {
     }
 
     @Test
+    fun buildIntegrityVerificationAndLockingAreConfigured() {
+        val verification = read("gradle/verification-metadata.xml")
+        assertTrue(verification.contains("<sha256 value="))
+        assertTrue(verification.contains("aapt2-9.5.3-16666295-linux.jar"))
+        assertTrue(verification.contains("aapt2-9.5.3-16666295-windows.jar"))
+
+        val rootBuild = read("build.gradle.kts")
+        assertTrue(rootBuild.contains("dependencyLocking"))
+        assertTrue(rootBuild.contains("lockAllConfigurations()"))
+
+        for (lockPath in listOf(
+            "app/gradle.lockfile",
+            "library/gradle.lockfile",
+            "shared/gradle.lockfile",
+            "desktopApp/gradle.lockfile",
+            "docs/gradle.lockfile",
+            "testplugin/gradle.lockfile",
+            "settings-gradle.lockfile",
+        )) {
+            val lock = read(lockPath)
+            assertTrue("Expected non-empty lockfile $lockPath", lock.contains("="))
+        }
+        for (lockPath in listOf("shared/gradle.lockfile", "desktopApp/gradle.lockfile")) {
+            val lock = read(lockPath)
+            assertTrue("$lockPath should contain Linux desktop runtime", lock.contains("desktop-jvm-linux-x64"))
+            assertTrue("$lockPath should contain Windows desktop runtime", lock.contains("desktop-jvm-windows-x64"))
+            assertTrue("$lockPath should contain Linux Skiko runtime", lock.contains("skiko-awt-runtime-linux-x64"))
+            assertTrue("$lockPath should contain Windows Skiko runtime", lock.contains("skiko-awt-runtime-windows-x64"))
+        }
+
+        val settings = read("settings.gradle.kts")
+        assertTrue(settings.contains("maven(\"https://jitpack.io\")"))
+        assertTrue(settings.contains("includeGroupByRegex(\"com\\\\.github\\\\..*\")"))
+        assertTrue(settings.contains("excludeGroupByRegex(\"androidx\\\\..*\")"))
+        assertTrue(settings.contains("excludeGroupByRegex(\"com\\\\.android(\\\\..*)?\")"))
+        assertTrue(read("docs/verification-baseline.md").contains("Dependency integrity (BUILD-02)"))
+    }
+
+    @Test
     fun docsAndMetadataMatchCurrentState() {
         val root = root()
         val docsToScan = mutableListOf(
