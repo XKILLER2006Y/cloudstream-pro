@@ -53,12 +53,17 @@ class WebviewFragment : BaseFragment<FragmentWebviewBinding>(
                 val requestUrl = request?.url?.toString()
                     ?: return super.shouldOverrideUrlLoading(view, request)
                 val navController = findNavController()
-                val performedAction = MainActivity.handleAppIntentUrl(activity, requestUrl, true) {
-                    // Pop this webview before the action navigates so a new destination is not
-                    // immediately removed by a delayed popBackStack().
-                    if (navController.currentDestination?.id == R.id.navigation_webview) {
-                        navController.popBackStack()
+                val requestScheme = requestUrl.toUri().scheme?.lowercase()
+                val performedAction = if (requestScheme != "http" && requestScheme != "https") {
+                    MainActivity.handleAppIntentUrl(activity, requestUrl, true) {
+                        // Pop this webview before the action navigates so a new destination is not
+                        // immediately removed by a delayed popBackStack().
+                        if (navController.currentDestination?.id == R.id.navigation_webview) {
+                            navController.popBackStack()
+                        }
                     }
+                } else {
+                    false
                 }
                 if (performedAction) {
                     return true

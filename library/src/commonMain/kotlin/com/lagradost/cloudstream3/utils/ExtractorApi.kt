@@ -919,15 +919,16 @@ fun getAndUnpack(string: String): String {
 }
 
 suspend fun unshortenLinkSafe(url: String): String {
+    val trimmedUrl = url.trim()
     return try {
-        if (ShortLink.isShortLink(url))
-            ShortLink.unshorten(url)
-        else url
+        if (ShortLink.isShortLink(trimmedUrl))
+            ShortLink.unshorten(trimmedUrl)
+        else trimmedUrl
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         logError(e)
-        url
+        trimmedUrl
     }
 }
 
@@ -989,8 +990,7 @@ suspend fun loadExtractor(
     // Ensure this coroutine has not timed out
     coroutineScope { ensureActive() }
 
-    val currentUrl = unshortenLinkSafe(url)
-    val compareUrl = currentUrl.lowercase().replace(schemaStripRegex, "")
+    val currentUrl = unshortenLinkSafe(normalizedUrl)
     val nextVisited = visitedUrls + normalizedUrl + currentUrl
 
     return withContext(ExtractorContext(depth - 1, nextVisited)) {
@@ -998,7 +998,7 @@ suspend fun loadExtractor(
         // Iterate in reverse order so the new registered ExtractorApi takes priority
         for (index in apis.lastIndex downTo 0) {
             val extractor = apis[index]
-            if (compareUrl.startsWith(extractor.mainUrl.lowercase().replace(schemaStripRegex, ""))) {
+            if (MainUrlMatcher.matches(currentUrl, extractor.mainUrl)) {
                 try {
                     extractor.getUrl(currentUrl, referer, subtitleCallback, callback)
                 } catch (e: Exception) {
@@ -1015,11 +1015,7 @@ suspend fun loadExtractor(
         // this is to match mirror domains - like example.com, example.net
         for (index in apis.lastIndex downTo 0) {
             val extractor = apis[index]
-            if (Levenshtein.partialRatio(
-                    extractor.mainUrl,
-                    currentUrl
-                ) > 80
-            ) {
+            if (MainUrlMatcher.hostSimilarity(currentUrl, extractor.mainUrl) > 80) {
                 try {
                     extractor.getUrl(currentUrl, referer, subtitleCallback, callback)
                 } catch (e: Exception) {
@@ -1401,15 +1397,15 @@ val extractorApis: AtomicMutableList<ExtractorApi> = atomicListOf(
 )
 
 
-fun getExtractorApiFromName(name: String): ExtractorApi {
+fun getExtractorApiFromName(name: String): ExtractorApi? {
     for (api in extractorApis.toList()) {
         if (api.name == name) return api
     }
-    return extractorApis[0]
+    return null
 }
 
 fun requireReferer(name: String): Boolean {
-    return getExtractorApiFromName(name).requiresReferer
+    return getExtractorApiFromName(name)?.requiresReferer ?: false
 }
 
 fun httpsify(url: String): String {

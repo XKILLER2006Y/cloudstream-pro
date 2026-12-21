@@ -34,6 +34,18 @@ object ApkUpdater : AppUpdater {
     private const val APP_UPDATE_NAME = "CloudStream"
     private const val APP_UPDATE_SUFFIX = "apk"
 
+    private fun canonicalSha256Digest(digest: DigestPair?): DigestPair {
+        val value = digest ?: throw DigestException("Missing update digest")
+        val algorithm = value.algorithm.trim().lowercase().replace("-", "")
+        if (algorithm != "sha256") {
+            throw DigestException("Unsupported update digest algorithm: ${value.algorithm}")
+        }
+        if (value.digest.size != 32) {
+            throw DigestException("Malformed SHA-256 digest length: ${value.digest.size} bytes")
+        }
+        return DigestPair("sha256", value.digest)
+    }
+
     @Throws
     override suspend fun update(
         settings: AppSettings,
@@ -41,6 +53,7 @@ object ApkUpdater : AppUpdater {
         digest: DigestPair?,
         downloadProgress: (Long, Long?) -> Unit
     ) {
+        val verifiedDigest = canonicalSha256Digest(digest)
         val activity = CommonActivity.activity ?: throw ErrorLoadingException("No activity found")
         clearOldFiles(activity)
 
@@ -61,13 +74,13 @@ object ApkUpdater : AppUpdater {
                         activity,
                         readStream,
                         length,
-                        digest,
+                        verifiedDigest,
                         downloadProgress
                     )
                 }
 
                 else -> {
-                    legacyDownloader(activity, readStream, length, digest, downloadProgress)
+                    legacyDownloader(activity, readStream, length, verifiedDigest, downloadProgress)
                 }
             }
         }
@@ -164,11 +177,8 @@ object ApkUpdater : AppUpdater {
         downloadProgress: (Long, Long?) -> Unit,
         digest: DigestPair?,
     ) = withContext(Dispatchers.IO) {
-        val md = digest?.algorithm?.let { digestAlgorithm ->
-            safe {
-                MessageDigest.getInstance(digestAlgorithm)
-            }
-        }
+        val verifiedDigest = canonicalSha256Digest(digest)
+        val md = MessageDigest.getInstance("SHA-256")
 
         val context = currentCoroutineContext()
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -178,10 +188,7 @@ object ApkUpdater : AppUpdater {
                 .also { read = it }) >= 0
         ) {
             writeStream.write(buffer, 0, read)
-
-            safe {
-                md?.update(buffer, 0, read)
-            }
+            md.update(buffer, 0, read)
 
             transferred += read.toLong()
             downloadProgress(transferred, length)
@@ -189,9 +196,9 @@ object ApkUpdater : AppUpdater {
         }
         writeStream.flush()
 
-        val check = safe { md?.digest() }
-        if (check != null && !check.contentEquals(digest?.digest)) {
-            throw DigestException("Mismatched digest on transfer ${digest?.algorithm} : ${check.toHexString()} / ${digest?.digest?.toHexString()}")
+        val check = md.digest()
+        if (!check.contentEquals(verifiedDigest.digest)) {
+            throw DigestException("Mismatched digest on transfer ${verifiedDigest.algorithm} : ${check.toHexString()} / ${verifiedDigest.digest.toHexString()}")
         }
     }
 

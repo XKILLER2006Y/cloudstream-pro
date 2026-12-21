@@ -29,8 +29,13 @@ import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.utils.AppContextUtils.createNotificationChannel
 import com.lagradost.cloudstream3.utils.AppContextUtils.isNetworkAvailable
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
+import com.lagradost.cloudstream3.utils.DataStore.getAllInFolderEntries
+import com.lagradost.cloudstream3.utils.DataStore.removeKey as removeStoreKey
+import com.lagradost.cloudstream3.utils.DataStore.setKey as setStoreKey
 import com.lagradost.cloudstream3.utils.downloader.DownloadQueueManager
 import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager
+import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.DownloadPauseCause
+import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.KEY_PAUSE_CAUSES
 import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.KEY_RESUME_IN_QUEUE
 import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.KEY_RESUME_PACKAGES
 import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.downloadEvent
@@ -92,6 +97,21 @@ class DownloadQueueService : Service() {
         val downloadInstances: StateFlow<List<VideoDownloadManager.EpisodeDownloadInstance>> =
             _downloadInstances
 
+        /**
+         * Registers an instance before it starts. [DownloadQueueManager.popQueue]
+         * calls this under its queue lock, so a cancel that races with the start
+         * finds the instance instead of an empty queue and an untracked download.
+         */
+        fun registerDownloadInstance(instance: VideoDownloadManager.EpisodeDownloadInstance) {
+            _downloadInstances.update { instances ->
+                if (instances.any { it.downloadQueueWrapper.id == instance.downloadQueueWrapper.id }) {
+                    instances
+                } else {
+                    instances + instance
+                }
+            }
+        }
+
         private val totalDownloadFlow =
             downloadInstances.combine(DownloadQueueManager.queue) { instances, queue ->
                 instances to queue
@@ -132,6 +152,58 @@ class DownloadQueueService : Service() {
                 VideoDownloadManager.downloadStatus.any { it.value == VideoDownloadManager.DownloadType.IsPaused && !userPausedIds.contains(it.key) }
     }
 
+    private fun persistPauseCause(id: Int, cause: DownloadPauseCause?) {
+        if (cause == null) {
+            this.removeStoreKey(KEY_PAUSE_CAUSES, id.toString())
+        } else {
+            this.setStoreKey(KEY_PAUSE_CAUSES, id.toString(), cause)
+        }
+    }
+
+    private fun clearPauseCause(id: Int) = persistPauseCause(id, null)
+
+    /**
+     * Restores persisted pause causes before the queue loop starts. Only ids
+     * that still have a live instance or a resumable package are kept; stale
+     * entries (completed/stopped downloads) are deleted. A user pause must
+     * survive recreation as a user pause, otherwise the network auto-resume
+     * path would start it again.
+     */
+    private fun restorePauseCauses() {
+        val stored = this.getAllInFolderEntries<DownloadPauseCause>(KEY_PAUSE_CAUSES)
+            .mapNotNull { (path, cause) -> path.toIntOrNull()?.let { it to cause } }
+            .toMap()
+        if (stored.isEmpty()) return
+
+        val activeIds = _downloadInstances.value.map { it.downloadQueueWrapper.id }.toSet()
+        val validIds = stored.keys.filterTo(mutableSetOf()) { id ->
+            id in activeIds ||
+                    VideoDownloadManager.getDownloadQueuePackage(this, id) != null ||
+                    VideoDownloadManager.getDownloadResumePackage(this, id) != null
+        }
+
+        val staleIds = VideoDownloadManager.restorePauseState(
+            stored = stored,
+            validIds = validIds,
+            userPausedIds = userPausedIds,
+            autoPausedIds = autoPausedIds,
+        )
+        for (id in staleIds) {
+            this.removeStoreKey(KEY_PAUSE_CAUSES, id.toString())
+        }
+
+        // A restored user pause must be visible as paused; a fresh process has
+        // no metadata instance to publish the status itself.
+        for (id in userPausedIds) {
+            val status = VideoDownloadManager.downloadStatus[id]
+            if (status != VideoDownloadManager.DownloadType.IsDone &&
+                status != VideoDownloadManager.DownloadType.IsStopped
+            ) {
+                VideoDownloadManager.downloadStatus[id] = VideoDownloadManager.DownloadType.IsPaused
+            }
+        }
+    }
+
     private fun refreshWakeLock() {
         safe {
             val lock = wakeLock ?: return@safe
@@ -156,6 +228,7 @@ class DownloadQueueService : Service() {
                 ) {
                     Log.d(TAG, "Network disconnected: auto-pausing active download $id to preserve progress")
                     autoPausedIds.add(id)
+                    persistPauseCause(id, DownloadPauseCause.Auto)
                     networkPauseDispatchIds.add(id)
                     try {
                         VideoDownloadManager.downloadStatus[id] = VideoDownloadManager.DownloadType.IsPaused
@@ -190,6 +263,7 @@ class DownloadQueueService : Service() {
                 if (!userPausedIds.contains(id) && (status == VideoDownloadManager.DownloadType.IsPaused || autoPausedIds.contains(id))) {
                     Log.d(TAG, "Auto-resuming active download instance $id")
                     autoPausedIds.remove(id)
+                    clearPauseCause(id)
                     VideoDownloadManager.downloadStatus[id] = VideoDownloadManager.DownloadType.IsDownloading
                     VideoDownloadManager.downloadStatusEvent.invoke(id to VideoDownloadManager.DownloadType.IsDownloading)
                     VideoDownloadManager.downloadEvent.invoke(id to VideoDownloadManager.DownloadActionType.Resume)
@@ -205,6 +279,7 @@ class DownloadQueueService : Service() {
                 if (instances.none { it.downloadQueueWrapper.id == id }) {
                     Log.d(TAG, "Auto-resuming paused download id $id from queue/resume-package")
                     autoPausedIds.remove(id)
+                    clearPauseCause(id)
                     val pkg = VideoDownloadManager.getDownloadResumePackage(context, id)
                     if (pkg != null) {
                         DownloadQueueManager.addToQueue(pkg.toWrapper())
@@ -220,6 +295,7 @@ class DownloadQueueService : Service() {
             for (id in autoPausedIds.toList()) {
                 autoPausedIds.remove(id)
                 if (userPausedIds.contains(id)) continue
+                clearPauseCause(id)
                 val pkg = VideoDownloadManager.getDownloadResumePackage(context, id)
                 if (pkg != null) {
                     DownloadQueueManager.addToQueue(pkg.toWrapper())
@@ -266,6 +342,7 @@ class DownloadQueueService : Service() {
             VideoDownloadManager.DownloadActionType.Stop -> {
                 autoPausedIds.remove(event.first)
                 userPausedIds.remove(event.first)
+                clearPauseCause(event.first)
                 removeKey(KEY_RESUME_PACKAGES, event.first.toString())
                 removeKey(KEY_RESUME_IN_QUEUE, event.first.toString())
                 DownloadQueueManager.cancelDownload(event.first)
@@ -279,12 +356,17 @@ class DownloadQueueService : Service() {
                 } else {
                     autoPausedIds.remove(event.first)
                     userPausedIds.add(event.first)
+                    persistPauseCause(event.first, DownloadPauseCause.User)
                 }
             }
 
             VideoDownloadManager.DownloadActionType.Resume -> {
                 userPausedIds.remove(event.first)
                 autoPausedIds.remove(event.first)
+                clearPauseCause(event.first)
+                // The queue may still hold a download that was skipped while
+                // user-paused; a refresh lets popQueue pick it up now.
+                DownloadQueueManager.forceRefreshQueue()
             }
         }
     }
@@ -292,9 +374,19 @@ class DownloadQueueService : Service() {
     val downloadStatusEventListener: (Pair<Int, VideoDownloadManager.DownloadType>) -> Unit = { event ->
         val id = event.first
         val status = event.second
-        if (status == VideoDownloadManager.DownloadType.IsFailed && !isNetworkConnected) {
-            Log.d(TAG, "Download $id failed during network outage; flagged for auto-resume")
-            autoPausedIds.add(id)
+        when {
+            status == VideoDownloadManager.DownloadType.IsFailed && !isNetworkConnected -> {
+                Log.d(TAG, "Download $id failed during network outage; flagged for auto-resume")
+                autoPausedIds.add(id)
+                persistPauseCause(id, DownloadPauseCause.Auto)
+            }
+
+            status == VideoDownloadManager.DownloadType.IsDone ||
+                    status == VideoDownloadManager.DownloadType.IsStopped -> {
+                autoPausedIds.remove(id)
+                userPausedIds.remove(id)
+                clearPauseCause(id)
+            }
         }
     }
 
@@ -347,6 +439,9 @@ class DownloadQueueService : Service() {
         downloadEvent += downloadEventListener
         downloadStatusEvent += downloadStatusEventListener
 
+        // Restore persisted user/auto pause causes before the queue loop runs.
+        restorePauseCauses()
+
         try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             if (cm != null) {
@@ -387,6 +482,9 @@ class DownloadQueueService : Service() {
         }
 
         ensureQueueLoopRunning()
+        if (isNetworkConnected && autoPausedIds.any { !userPausedIds.contains(it) }) {
+            triggerAutoResume()
+        }
         wakeLockJob = ioSafe {
             while (isRunning) {
                 delay(WAKE_LOCK_REFRESH_INTERVAL_MS)
@@ -461,12 +559,14 @@ class DownloadQueueService : Service() {
 
                     // Cant start multiple downloads at once. If this is rerun it may start too many downloads.
                     if (newDownloads > 0) {
-                        val downloadInstance = DownloadQueueManager.popQueue(context)
+                        // User-paused downloads stay in the queue untouched until
+                        // the Resume event clears their persisted pause cause.
+                        val pausedIds = synchronized(userPausedIds) { userPausedIds.toSet() }
+                        val downloadInstance = DownloadQueueManager.popQueue(context, pausedIds)
                         if (downloadInstance != null) {
+                            // popQueue registered the instance itself, before
+                            // startDownload, so cancellation cannot miss it.
                             downloadInstance.startDownload()
-                            _downloadInstances.update { instances ->
-                                instances + downloadInstance
-                            }
                         }
                     }
 
@@ -535,7 +635,10 @@ class DownloadQueueService : Service() {
         queueJob = null
         downloadEvent -= downloadEventListener
         downloadStatusEvent -= downloadStatusEventListener
-        _downloadInstances.value = emptyList()
+        // Keep active instances (they hold the application context and their
+        // jobs live in the app-wide worker scope) so a recreated service
+        // reattaches to them instead of dropping and restarting the downloads.
+        // Persisted pause causes are restored in onCreate.
         isLoopActive = false
         isRunning = false
         super.onDestroy()

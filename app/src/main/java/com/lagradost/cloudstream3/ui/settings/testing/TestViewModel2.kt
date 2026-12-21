@@ -4,8 +4,11 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lagradost.cloudstream3.MainAPI
+import com.lagradost.cloudstream3.mvvm.logError
+import com.lagradost.cloudstream3.utils.Coroutines.workerScope
 import com.lagradost.cloudstream3.utils.TestingUtils.TestResultProvider
 import com.lagradost.cloudstream3.utils.TestingUtils.runSingleProviderTest
+import com.lagradost.cloudstream3.utils.runCleanupSafely
 import com.lagradost.cloudstream4.state.ActionHandler
 import com.lagradost.cloudstream4.state.DefaultStateContainer
 import com.lagradost.cloudstream4.state.DerivedState
@@ -26,7 +29,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.collections.immutable.toPersistentSet
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -246,8 +248,10 @@ class TestViewModel2 : ViewModel(), StateContainer<TestState> by DefaultStateCon
     override fun onCleared() {
         runAllJob?.cancel()
         runAllJob = null
-        CoroutineScope(Dispatchers.IO).launch {
-            dispatcher.cancelAll()
+        workerScope.launch {
+            runCleanupSafely(onError = { logError(it) }) {
+                dispatcher.cancelAll()
+            }
         }
     }
 

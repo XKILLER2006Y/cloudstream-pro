@@ -38,6 +38,8 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStreamReader
 import androidx.core.net.toUri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 object InAppUpdater {
     private const val GITHUB_USER_NAME = "XKILLER2006Y"
@@ -352,6 +354,17 @@ object InAppUpdater {
             return false
         }
 
+        // Resolve MIUI off the main thread before showing the dialog; the installer
+        // preference is read when the user confirms and must not spawn getprop on the UI thread.
+        val isMiUiDevice = if (settingsManager.getInt(
+                getString(R.string.apk_installer_key), -1
+            ) == -1
+        ) {
+            withContext(Dispatchers.IO) { MiUiDetector.isMiUi() }
+        } else {
+            false
+        }
+
         runOnUiThread {
             safe {
                 val currentVersion = packageName?.let {
@@ -383,7 +396,7 @@ object InAppUpdater {
                             ) == -1
                         ) {
                             // Set to legacy installer if using MIUI
-                            if (isMiUi()) {
+                            if (isMiUiDevice) {
                                 settingsManager.edit {
                                     putInt(getString(R.string.apk_installer_key), 1)
                                 }
@@ -450,29 +463,5 @@ object InAppUpdater {
             }
         }
         return true
-    }
-
-    private fun isMiUi(): Boolean = !getSystemProperty("ro.miui.ui.version.name").isNullOrEmpty()
-
-    private fun getSystemProperty(propName: String): String? {
-        var process: Process? = null
-        return try {
-            process = ProcessBuilder("getprop", propName)
-                .redirectErrorStream(true)
-                .start()
-            process.outputStream.close()
-            BufferedReader(InputStreamReader(process.inputStream), 1024).use {
-                it.readLine()
-            }
-        } catch (_: IOException) {
-            null
-        } finally {
-            try {
-                process?.waitFor()
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-            }
-            process?.destroy()
-        }
     }
 }

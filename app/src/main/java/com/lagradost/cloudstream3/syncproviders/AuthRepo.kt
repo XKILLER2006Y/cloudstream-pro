@@ -180,11 +180,17 @@ abstract class AuthRepo(open val api: AuthAPI) {
 
     @Throws
     suspend fun login(redirectUrl: String): Boolean {
+        if (!isValidRedirectUrl(redirectUrl)) return false
         val payload = synchronized(oauthPayload) {
-            oauthPayload.remove(api.idPrefix) ?: getKey<String>(OAUTH_PAYLOAD_FOLDER, api.idPrefix)
+            if (oauthPayload.containsKey(api.idPrefix)) {
+                oauthPayload.remove(api.idPrefix)
+            } else {
+                getKey<String>(OAUTH_PAYLOAD_FOLDER, api.idPrefix)
+            }
         }.also {
             removeKey(OAUTH_PAYLOAD_FOLDER, api.idPrefix)
         }
+        if (payload.isNullOrBlank()) return false
         return setupLogin(
             api.login(redirectUrl, payload) ?: return false
         )

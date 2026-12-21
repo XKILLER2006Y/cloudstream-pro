@@ -414,6 +414,7 @@
     <string name="cloud_sync_dialog_title">WebDAV sync</string>
     <string name="cloud_sync_url">Server URL</string>
     <string name="cloud_sync_url_hint">https://dav.example.com/cloudstream/</string>
+    <string name="cloud_sync_url_invalid">Enter an HTTPS URL (HTTP is only allowed for localhost).</string>
     <string name="cloud_sync_username">Username</string>
     <string name="cloud_sync_password">Password</string>
     <string name="cloud_sync_password_hint">Use an app-specific password. It is encrypted on this device and never included in sync data.</string>

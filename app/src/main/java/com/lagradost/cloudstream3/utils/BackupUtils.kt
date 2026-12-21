@@ -9,6 +9,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.WorkerThread
 import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.preference.PreferenceManager
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getActivity
@@ -51,6 +53,7 @@ import java.util.Date
 import java.util.Locale
 
 object BackupUtils {
+    internal const val MAX_BACKUP_BYTES = 16 * 1024 * 1024
 
     /**
      * No sensitive or breaking data in the backup
@@ -125,7 +128,8 @@ object BackupUtils {
         return !nonTransferableKeys.any { this.contains(it) }
     }
 
-    private var restoreFileSelector: ActivityResultLauncher<Array<String>>? = null
+    internal val restoreFileSelectorSlot =
+        OwnerScopedSlot<Activity, ActivityResultLauncher<Array<String>>>()
 
     // Kinda hack, but I couldn't think of a better way
     @Serializable
@@ -287,21 +291,20 @@ object BackupUtils {
 
     fun FragmentActivity.setUpBackup() {
         try {
-            this.lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-                override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                    restoreFileSelector = null
+            val activity = this
+            this.lifecycle.addObserver(object : DefaultLifecycleObserver {
+                override fun onDestroy(owner: LifecycleOwner) {
+                    restoreFileSelectorSlot.clearIfOwner(activity)
                 }
             })
-            restoreFileSelector =
+            val selector =
                 registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
                     if (uri == null) return@registerForActivityResult
-                    val activity = this
                     ioSafe {
                         try {
-                            val input = activity.contentResolver.openInputStream(uri)
-                                ?: throw IOException("Unable to open backup file")
-
-                            val text = input.bufferedReader().use { it.readText() }
+                            val text = activity.contentResolver.openInputStream(uri)?.use { input ->
+                                readBoundedText(input)
+                            } ?: throw IOException("Unable to open backup file")
                             if (text.isBlank()) {
                                 throw IllegalArgumentException("Backup file is empty")
                             }
@@ -325,6 +328,7 @@ object BackupUtils {
                         }
                     }
                 }
+            restoreFileSelectorSlot.bind(activity, selector)
         } catch (e: Exception) {
             logError(e)
         }
@@ -332,7 +336,8 @@ object BackupUtils {
 
     fun Activity.restorePrompt() {
         runOnUiThread {
-            restoreFileSelector?.launchSafe(
+            if (isDestroyed) return@runOnUiThread
+            restoreFileSelectorSlot.valueFor(this)?.launchSafe(
                 arrayOf(
                     "text/plain",
                     "text/str",

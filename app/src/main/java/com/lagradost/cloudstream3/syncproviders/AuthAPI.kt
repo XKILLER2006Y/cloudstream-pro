@@ -6,8 +6,6 @@ import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.APIHolder.unixTime
 import com.lagradost.cloudstream3.APIHolder.unixTimeMS
 import com.lagradost.cloudstream3.base64Encode
-import com.lagradost.cloudstream3.splitUrlParameters
-import com.lagradost.cloudstream3.syncproviders.AccountManager.Companion.APP_STRING
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -171,9 +169,7 @@ abstract class AuthAPI {
             get() = unixTimeMS
 
         fun splitRedirectUrl(redirectUrl: String): Map<String, String> {
-            return splitUrlParameters(
-                redirectUrl.replace(APP_STRING, "https").replace("/#", "?")
-            )
+            return OAuthRedirectHelper.parseParams(redirectUrl)
         }
 
         fun generateCodeVerifier(): String {
@@ -190,7 +186,7 @@ abstract class AuthAPI {
     /** Is this url a valid redirect url for this service? */
     @Throws
     open fun isValidRedirectUrl(url: String): Boolean =
-        redirectUrlIdentifier != null && url.contains("/$redirectUrlIdentifier")
+        OAuthRedirectHelper.isValidRedirectUrl(url, redirectUrlIdentifier)
 
     /** OAuth2 login from a valid redirectUrl, and payload given in loginRequest */
     @Throws

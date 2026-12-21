@@ -184,9 +184,10 @@ object APIHolder {
     }
 
     fun getApiFromUrlNull(url: String?): MainAPI? {
-        if (url == null) return null
+        val normalizedUrl = url?.trim() ?: return null
+        if (normalizedUrl.isEmpty()) return null
         return allProviders.withLock {
-            allProviders.firstOrNull { url.startsWith(it.mainUrl) }
+            allProviders.firstOrNull { MainUrlMatcher.matches(normalizedUrl, it.mainUrl) }
         }
     }
 
@@ -1095,7 +1096,7 @@ class Score private constructor(
 
         /** `value ∈ ["0.0", maxScore]` */
         fun from(value: String?, maxScore: Int): Score? =
-            from(value?.trim()?.toDoubleOrNull()?.absoluteValue, maxScore)
+            from(value?.trim()?.toDoubleOrNull(), maxScore)
 
         /** `value ∈ [0, 5]` */
         fun from5(value: Int?): Score? = from(value, 5)

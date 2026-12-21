@@ -5,11 +5,7 @@ import com.lagradost.cloudstream3.MainActivity.Companion.deleteFileOnExit
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.ui.player.SubtitleOrigin
 import okio.BufferedSource
-import okio.buffer
-import okio.sink
-import okio.source
 import java.io.File
-import java.util.zip.ZipInputStream
 
 /**
  * A builder for subtitle files.
@@ -18,41 +14,37 @@ import java.util.zip.ZipInputStream
  */
 class SubtitleResource {
     fun downloadFile(source: BufferedSource): File {
-        val file = File.createTempFile("temp-subtitle", ".tmp").apply {
-            deleteFileOnExit(this)
-        }
-        source.use { src ->
-            file.sink().buffer().use { sink ->
-                sink.writeAll(src)
+        val file = File.createTempFile("temp-subtitle", ".tmp")
+        deleteFileOnExit(file)
+        try {
+            source.use { src ->
+                file.outputStream().buffered().use { sink ->
+                    src.inputStream().use { input ->
+                        SubtitleZipExtractor.copyBounded(
+                            source = input,
+                            sink = sink,
+                            maxBytes = SubtitleZipLimits.MAX_DOWNLOAD_BYTES,
+                        )
+                    }
+                }
             }
+        } catch (t: Throwable) {
+            file.delete()
+            throw t
         }
 
         return file
     }
 
-    private fun unzip(file: File): List<Pair<String, File>> {
-        val entries = mutableListOf<Pair<String, File>>()
-
-        ZipInputStream(file.inputStream()).use { zipInputStream ->
-            var zipEntry = zipInputStream.nextEntry
-
-            while (zipEntry != null) {
-                if (!zipEntry.isDirectory) {
-                    val tempFile = File.createTempFile("unzipped-subtitle", ".tmp").apply {
-                        deleteFileOnExit(this)
-                    }
-                    entries.add(zipEntry.name to tempFile)
-
-                    tempFile.sink().buffer().use { buffer ->
-                        buffer.writeAll(zipInputStream.source())
-                    }
-                }
-
-                zipEntry = zipInputStream.nextEntry
-            }
-        }
-        return entries
-    }
+    private fun unzip(file: File): List<Pair<String, File>> =
+        SubtitleZipExtractor.extract(
+            zipFile = file,
+            maxEntries = SubtitleZipLimits.MAX_ENTRIES,
+            maxEntryBytes = SubtitleZipLimits.MAX_ENTRY_BYTES,
+            maxTotalBytes = SubtitleZipLimits.MAX_TOTAL_BYTES,
+            createTempFile = { File.createTempFile("unzipped-subtitle", ".tmp") },
+            onTempFileCreated = { deleteFileOnExit(it) },
+        )
 
     data class SingleSubtitleResource(
         val name: String?,
@@ -84,16 +76,22 @@ class SubtitleResource {
         url: String,
         nameGenerator: (String, File) -> String? = { _, _ -> null }
     ) {
-        val zip = app.get(url).okhttpResponse.use { okResponse ->
-            if (!okResponse.isSuccessful) {
-                throw IllegalStateException("Failed to download subtitle zip from $url: HTTP ${okResponse.code}")
+        var zip: File? = null
+        try {
+            zip = app.get(url).okhttpResponse.use { okResponse ->
+                if (!okResponse.isSuccessful) {
+                    throw IllegalStateException("Failed to download subtitle zip from $url: HTTP ${okResponse.code}")
+                }
+                downloadFile(okResponse.body.source())
             }
-            downloadFile(okResponse.body.source())
-        }
-        val realFiles = unzip(zip)
-        zip.deleteRecursively()
-        realFiles.forEach { (name, subtitleFile) ->
-            addFile(subtitleFile, nameGenerator(name, subtitleFile))
+            val realFiles = unzip(zip)
+            zip.deleteRecursively()
+            zip = null
+            realFiles.forEach { (name, subtitleFile) ->
+                addFile(subtitleFile, nameGenerator(name, subtitleFile))
+            }
+        } finally {
+            zip?.deleteRecursively()
         }
     }
 }

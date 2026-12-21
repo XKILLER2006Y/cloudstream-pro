@@ -78,17 +78,30 @@ class ResilientDnsResolver(
         private val IPV4_LITERAL_REGEX = Regex("""^\d{1,3}(?:\.\d{1,3}){3}$""")
 
         /**
-         * Checks whether an IP address is an ISP sinkhole, loopback, or unauthorized private range bogon.
+         * Shared private/local range check used both for DNS-poisoning
+         * rejection and for the local-hostname exemption so the two can never
+         * disagree about which networks are private.
+         *
+         * Covers loopback, RFC 1918 (10/8, 172.16/12, 192.168/16), link-local
+         * (169.254/16, fe80::/10), site-local and IPv6 unique local (fc00::/7),
+         * including IPv4-mapped IPv6 forms.
          */
-        fun isPoisonedAddress(address: InetAddress): Boolean {
-            if (address.isAnyLocalAddress ||
-                address.isLoopbackAddress ||
+        fun isPrivateRangeAddress(address: InetAddress): Boolean {
+            if (address.isLoopbackAddress ||
                 address.isLinkLocalAddress ||
-                address.isSiteLocalAddress ||
-                address.isMulticastAddress
+                address.isSiteLocalAddress
             ) return true
 
             val bytes = address.address
+            if (address is Inet4Address && bytes.size == 4) {
+                val first = bytes[0].toInt() and 0xFF
+                val second = bytes[1].toInt() and 0xFF
+                return first == 10 ||
+                    first == 127 ||
+                    (first == 172 && second in 16..31) ||
+                    (first == 192 && second == 168) ||
+                    (first == 169 && second == 254)
+            }
             if (address is Inet6Address && bytes.size == 16) {
                 // IPv6 Unique Local Address (fc00::/7)
                 if ((bytes[0].toInt() and 0xFE) == 0xFC) return true
@@ -96,9 +109,30 @@ class ResilientDnsResolver(
                 val isV4Mapped = (0 until 10).all { bytes[it] == 0.toByte() } &&
                     bytes[10] == 0xFF.toByte() && bytes[11] == 0xFF.toByte()
                 if (isV4Mapped) {
-                    val v4 = runCatching { InetAddress.getByAddress(bytes.copyOfRange(12, 16)) }.getOrNull()
-                    if (v4 != null && isPoisonedAddress(v4)) return true
+                    val v4 = runCatching {
+                        InetAddress.getByAddress(bytes.copyOfRange(12, 16))
+                    }.getOrNull()
+                    if (v4 != null && isPrivateRangeAddress(v4)) return true
                 }
+            }
+            return false
+        }
+
+        /**
+         * Checks whether an IP address is an ISP sinkhole, loopback, or unauthorized private range bogon.
+         */
+        fun isPoisonedAddress(address: InetAddress): Boolean {
+            if (address.isAnyLocalAddress ||
+                address.isMulticastAddress ||
+                isPrivateRangeAddress(address)
+            ) return true
+
+            val bytes = address.address
+            if (address is Inet4Address && bytes.size == 4) {
+                // ISP benchmark / sinkhole space (198.18.0.0/15)
+                val first = bytes[0].toInt() and 0xFF
+                val second = bytes[1].toInt() and 0xFF
+                if (first == 198 && (second == 18 || second == 19)) return true
             }
 
             val hostAddress = address.hostAddress ?: return false
@@ -121,6 +155,29 @@ class ResilientDnsResolver(
 
             return false
         }
+
+        private fun parseIpLiteral(hostname: String): InetAddress? {
+            val candidate = hostname.removePrefix("[").removeSuffix("]")
+            val isV4 = IPV4_LITERAL_REGEX.matches(candidate)
+            val isV6 = ':' in candidate && candidate.all {
+                it.isDigit() || it in 'a'..'f' || it == ':' || it == '.' || it == '%'
+            }
+            if (!isV4 && !isV6) return null
+            return runCatching { InetAddress.getByName(candidate) }.getOrNull()
+        }
+
+        internal fun isLocalHostname(hostname: String): Boolean {
+            val normalized = hostname.trim().trimEnd('.').lowercase()
+            if (normalized.isEmpty()) return false
+            if (normalized == "localhost" ||
+                normalized.endsWith(".local") ||
+                normalized.endsWith(".lan") ||
+                normalized.endsWith(".internal")
+            ) return true
+
+            val literal = parseIpLiteral(normalized) ?: return false
+            return isPrivateRangeAddress(literal)
+        }
     }
 
     private val cache = ConcurrentHashMap<String, CachedDnsRecord>()
@@ -138,21 +195,8 @@ class ResilientDnsResolver(
         cache[hostname.lowercase()] = CachedDnsRecord(addresses, expiryMs)
     }
 
-    private fun isLocalHostname(hostname: String): Boolean {
-        if (hostname == "localhost" ||
-            hostname.endsWith(".local") ||
-            hostname.endsWith(".lan") ||
-            hostname.endsWith(".internal")
-        ) return true
-        return IPV4_LITERAL_REGEX.matches(hostname) && (
-            hostname.startsWith("192.168.") ||
-                hostname.startsWith("10.") ||
-                hostname.startsWith("127.")
-            )
-    }
-
-    private fun filterAndSanitize(hostname: String, addresses: List<InetAddress>): List<InetAddress> {
-        val unpoisoned = if (isLocalHostname(hostname.lowercase())) {
+    internal fun filterAndSanitize(hostname: String, addresses: List<InetAddress>): List<InetAddress> {
+        val unpoisoned = if (isLocalHostname(hostname)) {
             addresses
         } else {
             addresses.filterNot(::isPoisonedAddress)

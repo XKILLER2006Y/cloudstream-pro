@@ -35,6 +35,7 @@ import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.cloudsync.CloudSyncManager
 import com.lagradost.cloudstream3.cloudsync.CloudSyncResult
 import com.lagradost.cloudstream3.cloudsync.CloudSyncScheduler
+import com.lagradost.cloudstream3.cloudsync.WebDavUrlValidator
 import com.lagradost.cloudstream3.services.BackupWorkManager
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.launchSafe
 import com.lagradost.cloudstream3.ui.settings.utils.rememberDirectoryPicker
@@ -334,6 +335,8 @@ private fun CloudSyncSettingsDialog(
     onDismiss: () -> Unit,
 ) {
     var url by remember { mutableStateOf(settings.cloudSync.webDavUrl.get()) }
+    var urlError by remember { mutableStateOf<String?>(null) }
+    val invalidUrlMessage = stringResource(R.string.cloud_sync_url_invalid)
     var username by remember { mutableStateOf(settings.cloudSync.webDavUsername.get()) }
     var password by remember {
         mutableStateOf(SecureStore.decrypt(settings.cloudSync.webDavPasswordEncrypted.get()))
@@ -348,9 +351,14 @@ private fun CloudSyncSettingsDialog(
             Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
                 OutlinedTextField(
                     value = url,
-                    onValueChange = { url = it },
+                    onValueChange = {
+                        url = it
+                        urlError = null
+                    },
                     label = { Text(text = stringResource(R.string.cloud_sync_url)) },
                     placeholder = { Text(text = stringResource(R.string.cloud_sync_url_hint)) },
+                    isError = urlError != null,
+                    supportingText = urlError?.let { message -> { Text(message) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -380,7 +388,12 @@ private fun CloudSyncSettingsDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    settings.cloudSync.webDavUrl.set(url.trim())
+                    val trimmedUrl = url.trim()
+                    if (trimmedUrl.isNotEmpty() && !WebDavUrlValidator.isAllowed(trimmedUrl)) {
+                        urlError = invalidUrlMessage
+                        return@TextButton
+                    }
+                    settings.cloudSync.webDavUrl.set(trimmedUrl)
                     settings.cloudSync.webDavUsername.set(username.trim())
                     settings.cloudSync.webDavPasswordEncrypted.set(SecureStore.encrypt(password))
                     onDismiss()

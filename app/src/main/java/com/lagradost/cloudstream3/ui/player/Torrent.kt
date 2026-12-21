@@ -360,10 +360,20 @@ object Torrent {
 
             //  https://github.com/Diegopyl1209/torrentserver-aniyomi/blob/c18f58e51b6738f053261bc863177078aa9c1c98/web/api/stream.go#L18
             return "$TORRENT_SERVER_URL/stream/${
-                URLEncoder.encode(fileName, "utf-8")
+                encodeTorrentPath(fileName)
             }?link=$hash&index=${targetFile.id ?: index}&play"
         }
     }
+
+    /**
+     * Percent-encodes each path segment separately so `/` separators survive
+     * and spaces become `%20` (which Go's path decoder understands) instead
+     * of form-encoding `+`.
+     */
+    internal fun encodeTorrentPath(path: String): String =
+        path.split('/').joinToString("/") { segment ->
+            URLEncoder.encode(segment, Charsets.UTF_8.name()).replace("+", "%20")
+        }
 
     @Serializable
     data class TorrentFileStat(
