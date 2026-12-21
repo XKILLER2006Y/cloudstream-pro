@@ -63,6 +63,9 @@ object BackupUtils {
         MAL_CACHED_LIST,
         KITSU_CACHED_LIST,
 
+        // Cached homepage payloads are large, device-specific and expire; never transfer them.
+        "home_cache",
+
         // The plugins and repositories themselves are not backed up to prevent malicious injection
         PLUGINS_KEY,
         PLUGINS_KEY_LOCAL,

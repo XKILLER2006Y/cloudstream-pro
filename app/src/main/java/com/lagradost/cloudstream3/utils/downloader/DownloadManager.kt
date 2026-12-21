@@ -606,15 +606,15 @@ object VideoDownloadManager {
         ): Long = withContext(Dispatchers.IO) {
             var currentByte: Long = startByte
             progress[0] = currentByte
-            val stopAt = endByte ?: Long.MAX_VALUE
-            if (currentByte >= stopAt) return@withContext currentByte
+            val stopAt = DownloadRangePolicy.stopAt(endByte)
+            if (!DownloadRangePolicy.shouldDispatch(currentByte, endByte)) return@withContext currentByte
 
             val request = app.get(
                 url,
                 headers = headers + mapOf(
                     // range header is inclusive so [startByte, endByte-1] = [startByte, endByte)
                     // if nothing at end the server will continue until eof
-                    "Range" to "bytes=$startByte-${endByte?.minus(1)?.toString() ?: ""}"
+                    "Range" to DownloadRangePolicy.rangeHeader(startByte, endByte)
                 ),
                 referer = referer,
             )

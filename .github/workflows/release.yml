@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. pre-release or v4.9.17)"
+        description: "Release tag (pre-release, v4.9.17, or prerelease tag like v4.9.17-beta)"
         required: false
         default: "pre-release"
       prerelease:
-        description: "Mark release as prerelease"
+        description: "Deprecated: prerelease status is derived from the tag"
         type: boolean
         required: false
         default: true
@@ -26,20 +26,23 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 
 jobs:
-  release:
+  # Release-only gates. A tag could otherwise publish an untested tree or a
+  # release-only regression that the debug CI job cannot see.
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: 17
@@ -48,7 +51,152 @@ jobs:
         run: chmod +x gradlew
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+
+      - name: Verify plugin ABI contract
+        run: ./gradlew :library:checkKotlinAbi --console=plain
+
+      - name: Run app and library JVM tests
+        run: ./gradlew :library:jvmTest :app:testPrereleaseDebugUnitTest --console=plain
+
+      - name: Lint stable release
+        run: ./gradlew :app:lintStableRelease --console=plain
+
+  build:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      version_name: ${{ steps.meta.outputs.version_name }}
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      dry_run: ${{ steps.meta.outputs.dry_run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+
+      - name: Resolve and validate release metadata
+        id: meta
+        env:
+          RELEASE_TAG_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          DRY_RUN_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION_NAME=$(grep -E '^versionName\s*=' gradle/libs.versions.toml | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION_CODE=$(grep -E '^versionCode\s*=' gradle/libs.versions.toml | sed -E 's/.*"([^"]+)".*/\1/')
+          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
+            echo "::error::Could not resolve versionName/versionCode from gradle/libs.versions.toml" >&2
+            exit 1
+          fi
+          if ! printf '%s' "$RELEASE_TAG_INPUT" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'; then
+            echo "::error::Invalid release tag '$RELEASE_TAG_INPUT' (must match ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$)" >&2
+            exit 1
+          fi
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::Checked-out HEAD ($HEAD_SHA) does not match GITHUB_SHA ($GITHUB_SHA)" >&2
+            exit 1
+          fi
+          VERSION_PATTERN=${VERSION_NAME//./\\.}
+          IS_PRERELEASE=false
+          if [ "$RELEASE_TAG_INPUT" = "pre-release" ]; then
+            IS_PRERELEASE=true
+          elif printf '%s' "$RELEASE_TAG_INPUT" | grep -Eq "^v${VERSION_PATTERN}-(alpha|beta|rc|pre)(\\.[0-9]+)?$"; then
+            IS_PRERELEASE=true
+          elif [ "$RELEASE_TAG_INPUT" = "v${VERSION_NAME}" ]; then
+            IS_PRERELEASE=false
+          else
+            echo "::error::Release tag '$RELEASE_TAG_INPUT' must be 'pre-release', 'v${VERSION_NAME}', or 'v${VERSION_NAME}-(alpha|beta|rc|pre)[.N]' matching gradle/libs.versions.toml" >&2
+            exit 1
+          fi
+          TAG_SHA=$(git rev-parse -q --verify "refs/tags/${RELEASE_TAG_INPUT}^{commit}" || true)
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            if [ "$GITHUB_REF" != "refs/tags/${RELEASE_TAG_INPUT}" ]; then
+              echo "::error::Push release must run from refs/tags/${RELEASE_TAG_INPUT} (got $GITHUB_REF)" >&2
+              exit 1
+            fi
+            if [ -z "$TAG_SHA" ] || [ "$TAG_SHA" != "$HEAD_SHA" ]; then
+              echo "::error::Tag ${RELEASE_TAG_INPUT} does not resolve to the checked-out commit ${HEAD_SHA}" >&2
+              exit 1
+            fi
+            git fetch --no-tags origin main:refs/remotes/origin/main
+            if ! git merge-base --is-ancestor "$HEAD_SHA" refs/remotes/origin/main; then
+              echo "::error::Tag ${RELEASE_TAG_INPUT} points to ${HEAD_SHA}, which is not reachable from origin/main" >&2
+              exit 1
+            fi
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$RELEASE_TAG_INPUT" != "pre-release" ] && ! printf '%s' "$RELEASE_TAG_INPUT" | grep -Eq '^v'; then
+              echo "::error::Dispatch tag '$RELEASE_TAG_INPUT' must start with v (or be 'pre-release')" >&2
+              exit 1
+            fi
+            if [ "$DRY_RUN_INPUT" != "true" ]; then
+              if [ "$RELEASE_TAG_INPUT" = "pre-release" ]; then
+                if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+                  echo "::error::Publishing the rolling pre-release is only allowed from main (got $GITHUB_REF)" >&2
+                  exit 1
+                fi
+              elif [ "$GITHUB_REF" != "refs/heads/main" ] && [ "$GITHUB_REF" != "refs/tags/${RELEASE_TAG_INPUT}" ]; then
+                echo "::error::Publishing a release requires dispatching from main or refs/tags/${RELEASE_TAG_INPUT} (got $GITHUB_REF)" >&2
+                exit 1
+              fi
+            fi
+            if [ "$RELEASE_TAG_INPUT" != "pre-release" ] && [ -n "$TAG_SHA" ] && [ "$TAG_SHA" != "$HEAD_SHA" ]; then
+              echo "::error::Tag ${RELEASE_TAG_INPUT} points to ${TAG_SHA}, not the checked-out commit ${HEAD_SHA}" >&2
+              exit 1
+            fi
+            if [ "$DRY_RUN_INPUT" != "true" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              git fetch --no-tags origin main:refs/remotes/origin/main
+              if ! git merge-base --is-ancestor "$HEAD_SHA" refs/remotes/origin/main; then
+                echo "::error::Release commit ${HEAD_SHA} is not reachable from origin/main" >&2
+                exit 1
+              fi
+            fi
+          else
+            echo "::error::Unsupported event ${GITHUB_EVENT_NAME}" >&2
+            exit 1
+          fi
+          # A stable release must advance versionCode over the latest published stable release.
+          # Rolling pre-release builds may intentionally share the current stable versionCode
+          # until the next version bump, so only enforce this for stable releases.
+          LATEST_TAG=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq '.tag_name' 2>/dev/null || true)
+          if [ "$IS_PRERELEASE" = "false" ] && [ -n "$LATEST_TAG" ] && printf '%s' "$LATEST_TAG" | grep -Eq '^v' && [ "$LATEST_TAG" != "$RELEASE_TAG_INPUT" ]; then
+            if git cat-file -e "refs/tags/${LATEST_TAG}^{commit}" 2>/dev/null || git fetch --no-tags origin "refs/tags/${LATEST_TAG}:refs/tags/${LATEST_TAG}" 2>/dev/null; then
+              PREV_CODE=$(git show "refs/tags/${LATEST_TAG}:gradle/libs.versions.toml" 2>/dev/null | grep -E '^versionCode\s*=' | sed -E 's/.*"([^"]+)".*/\1/' || true)
+              if printf '%s' "$PREV_CODE" | grep -Eq '^[0-9]+$' && [ "$VERSION_CODE" -le "$PREV_CODE" ]; then
+                echo "::error::versionCode $VERSION_CODE must be greater than latest release $LATEST_TAG versionCode $PREV_CODE" >&2
+                exit 1
+              fi
+            fi
+          fi
+          {
+            echo "VERSION_NAME=${VERSION_NAME}"
+            echo "VERSION_CODE=${VERSION_CODE}"
+            echo "RELEASE_TAG=${RELEASE_TAG_INPUT}"
+            echo "IS_PRERELEASE=${IS_PRERELEASE}"
+            echo "DRY_RUN=${DRY_RUN_INPUT}"
+            echo "version_name=${VERSION_NAME}"
+            echo "release_tag=${RELEASE_TAG_INPUT}"
+            echo "is_prerelease=${IS_PRERELEASE}"
+            echo "dry_run=${DRY_RUN_INPUT}"
+          } | tee -a "$GITHUB_ENV" > "$GITHUB_OUTPUT"
 
       - name: Decode signing keystore
         env:
@@ -76,74 +224,49 @@ jobs:
           fi
           echo "RELEASE_STORE_FILE=${RUNNER_TEMP}/release.jks" >> "$GITHUB_ENV"
 
-      - name: Resolve and validate release metadata
+      - name: Check provider API key secrets
         env:
-          RELEASE_TAG_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-          DRY_RUN_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          MAL_KEY: ${{ secrets.MAL_KEY }}
+          ANILIST_KEY: ${{ secrets.ANILIST_KEY }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          OPENSUBTITLES_KEY: ${{ secrets.OPENSUBTITLES_KEY }}
+          MDL_API_KEY: ${{ secrets.MDL_API_KEY }}
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
         run: |
           set -euo pipefail
-          VERSION_NAME=$(grep -E '^versionName\s*=' gradle/libs.versions.toml | sed -E 's/.*"([^"]+)".*/\1/')
-          if [ -z "$VERSION_NAME" ]; then
-            echo "::error::Could not resolve versionName from gradle/libs.versions.toml" >&2
-            exit 1
-          fi
-          if ! printf '%s' "$RELEASE_TAG_INPUT" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'; then
-            echo "::error::Invalid release tag '$RELEASE_TAG_INPUT' (must match ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$)" >&2
-            exit 1
-          fi
-          HEAD_SHA=$(git rev-parse HEAD)
-          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "::error::Checked-out HEAD ($HEAD_SHA) does not match GITHUB_SHA ($GITHUB_SHA)" >&2
-            exit 1
-          fi
-          TAG_SHA=$(git rev-parse -q --verify "refs/tags/${RELEASE_TAG_INPUT}^{commit}" || true)
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            if [ "$GITHUB_REF" != "refs/tags/${RELEASE_TAG_INPUT}" ]; then
-              echo "::error::Push release must run from refs/tags/${RELEASE_TAG_INPUT} (got $GITHUB_REF)" >&2
-              exit 1
+          missing=()
+          for name in MAL_KEY ANILIST_KEY SIMKL_CLIENT_ID TMDB_API_KEY OPENSUBTITLES_KEY MDL_API_KEY TRAKT_CLIENT_ID; do
+            if [ -z "${!name:-}" ]; then
+              missing+=("$name")
             fi
-            if [ -z "$TAG_SHA" ] || [ "$TAG_SHA" != "$HEAD_SHA" ]; then
-              echo "::error::Tag ${RELEASE_TAG_INPUT} does not resolve to the checked-out commit ${HEAD_SHA}" >&2
-              exit 1
-            fi
-          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            if [ "$DRY_RUN_INPUT" != "true" ]; then
-              if [ "$RELEASE_TAG_INPUT" = "pre-release" ]; then
-                if [ "$GITHUB_REF" != "refs/heads/main" ]; then
-                  echo "::error::Publishing the rolling pre-release is only allowed from main (got $GITHUB_REF)" >&2
-                  exit 1
-                fi
-              elif [ "$GITHUB_REF" != "refs/heads/main" ] && [ "$GITHUB_REF" != "refs/tags/${RELEASE_TAG_INPUT}" ]; then
-                echo "::error::Publishing a stable release requires dispatching from main or refs/tags/${RELEASE_TAG_INPUT} (got $GITHUB_REF)" >&2
-                exit 1
-              fi
-            fi
-            if [ "$RELEASE_TAG_INPUT" != "pre-release" ] && [ -n "$TAG_SHA" ] && [ "$TAG_SHA" != "$HEAD_SHA" ]; then
-              echo "::error::Tag ${RELEASE_TAG_INPUT} points to ${TAG_SHA}, not the checked-out commit ${HEAD_SHA}" >&2
-              exit 1
-            fi
-          else
-            echo "::error::Unsupported event ${GITHUB_EVENT_NAME}" >&2
-            exit 1
+          done
+          if [ "${#missing[@]}" -ne 0 ]; then
+            echo "::warning::Provider API key secret(s) not configured: ${missing[*]}. Those integrations compile unconfigured in this build."
+            {
+              echo "### Unconfigured provider integrations"
+              echo ""
+              echo "Missing repository secrets: \`${missing[*]}\`"
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
-          {
-            echo "VERSION_NAME=${VERSION_NAME}"
-            echo "RELEASE_TAG=${RELEASE_TAG_INPUT}"
-            echo "DRY_RUN=${DRY_RUN_INPUT}"
-          } >> "$GITHUB_ENV"
 
       - name: Assemble release APKs
         env:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          MAL_KEY: ${{ secrets.MAL_KEY }}
+          ANILIST_KEY: ${{ secrets.ANILIST_KEY }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           OPENSUBTITLES_KEY: ${{ secrets.OPENSUBTITLES_KEY }}
+          MDL_API_KEY: ${{ secrets.MDL_API_KEY }}
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
         run: |
           set -euo pipefail
           rm -rf release-assets
           mkdir -p release-assets
-          if [ "$RELEASE_TAG" = "pre-release" ]; then
+          if [ "$IS_PRERELEASE" = "true" ]; then
             ./gradlew :app:assemblePrereleaseRelease --console=plain
             PRE_APK=$(find app/build/outputs/apk/prerelease/release -maxdepth 1 -type f -name '*.apk' | head -n 1)
             if [ -z "$PRE_APK" ]; then
@@ -209,25 +332,51 @@ jobs:
           if [ "$failed" -ne 0 ]; then exit 1; fi
           echo "every published APK is signed by the expected identity"
 
-      - name: Attest APK build provenance
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
-        uses: actions/attest-build-provenance@v4
-        with:
-          subject-path: "release-assets/*.apk"
-
       - name: Upload APK artifacts
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: cloudstream-pro-release-apks
           path: "release-assets/*"
           if-no-files-found: error
 
+  publish:
+    needs: build
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION_NAME: ${{ needs.build.outputs.version_name }}
+      RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+      IS_PRERELEASE: ${{ needs.build.outputs.is_prerelease }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout repository for release metadata
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download built release assets
+        run: |
+          set -euo pipefail
+          rm -rf release-assets
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n cloudstream-pro-release-apks -D release-assets
+          ls -lh release-assets
+          (cd release-assets && sha256sum -c SHA256SUMS.txt)
+
+      - name: Attest APK build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: "release-assets/*.apk"
+
       - name: Publish GitHub Release
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          IS_PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease || false }}
         run: |
           set -euo pipefail
           AUTO_NOTES=$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
@@ -235,30 +384,25 @@ jobs:
             -f target_commitish="$GITHUB_SHA" \
             --jq '.body' 2>/dev/null || true)
 
-          if [ "$RELEASE_TAG" = "pre-release" ]; then
-            git config --local user.name "github-actions[bot]"
-            git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -f pre-release "$GITHUB_SHA"
-            git push -f origin refs/tags/pre-release
-
-            rm -rf pre-assets
-            mkdir -p pre-assets
+          rm -rf asset-dir verify-assets
+          mkdir -p asset-dir
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+          if [ "$IS_PRERELEASE" = "true" ]; then
             if [ ! -f release-assets/app-prerelease-release.apk ]; then
               echo "::error::Signed prerelease APK is missing from release-assets" >&2
               exit 1
             fi
-            cp release-assets/app-prerelease-release.apk pre-assets/
-            (cd pre-assets && sha256sum *.apk > SHA256SUMS.txt)
-            ASSETS=(pre-assets/*)
-
-            NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+            cp release-assets/app-prerelease-release.apk asset-dir/
+            (cd asset-dir && sha256sum *.apk > SHA256SUMS.txt)
+            TITLE="CloudStream Pro Pre-release"
+            PUBLISH_FLAGS=(--prerelease)
             cat > "$NOTES_FILE" <<EOF
           ## CloudStream Pro Rolling Pre-Release (\`${GITHUB_SHA:0:7}\`)
 
           Rolling signed prerelease build from \`main\` commit \`${GITHUB_SHA}\`.
 
           ### Highlights
-          - Every stable feature through v4.9.17: auto-skip, WebDAV sync, Discover + filmography, DASH download, DV7 HDR10 fallback, local library, weekly schedule, AniList browse, LAN/QR remote play and per-profile extension visibility
+          - Every stable feature through v${VERSION_NAME}: auto-skip, WebDAV sync, Discover + filmography, DASH download, DV7 HDR10 fallback, local library, weekly schedule, AniList browse, LAN/QR remote play and per-profile extension visibility
           - Liquid Glass UI, the stuck-blur fix and TV D-pad focus
           - Multi-Tier DoH DNS, TLS verification and scoped HLS AES-128 key headers
           - Upstream audit fixes: subtitle-id crash, malformed player links, activity leaks and the NSFW provider switch (#67)
@@ -269,38 +413,24 @@ jobs:
           gh attestation verify app-prerelease-release.apk --owner XKILLER2006Y
           \`\`\`
           EOF
-
-            if gh release view "pre-release" >/dev/null 2>&1; then
-              gh release upload "pre-release" "${ASSETS[@]}" --clobber
-              gh release edit "pre-release" --prerelease --title "CloudStream Pro Pre-release" --notes-file "$NOTES_FILE"
-            else
-              gh release create "pre-release" "${ASSETS[@]}" \
-                --prerelease \
-                --target "$GITHUB_SHA" \
-                --title "CloudStream Pro Pre-release" \
-                --notes-file "$NOTES_FILE"
-            fi
           else
-            rm -rf stable-assets
-            mkdir -p stable-assets
             STABLE_ASSET_NAME="cloudstream-pro-${VERSION_NAME}.apk"
             if [ ! -f "release-assets/${STABLE_ASSET_NAME}" ]; then
               echo "::error::Signed stable APK release-assets/${STABLE_ASSET_NAME} is missing" >&2
               exit 1
             fi
-            cp "release-assets/${STABLE_ASSET_NAME}" stable-assets/
-            STABLE_ASSET_LINE="- \`${STABLE_ASSET_NAME}\` - Signed Stable Release"
-            (cd stable-assets && sha256sum *.apk > SHA256SUMS.txt)
-
-            NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+            cp "release-assets/${STABLE_ASSET_NAME}" asset-dir/
+            (cd asset-dir && sha256sum *.apk > SHA256SUMS.txt)
+            TITLE="CloudStream Pro ${RELEASE_TAG}"
+            PUBLISH_FLAGS=(--latest)
             cat > "$NOTES_FILE" <<EOF
           ## CloudStream Pro ${RELEASE_TAG}
 
           Signed production standalone release built from commit \`${GITHUB_SHA:0:7}\`.
 
           ### Included Assets
-          ${STABLE_ASSET_LINE}
-          - \`SHA256SUMS.txt\` — SHA-256 verification checksums
+          - \`${STABLE_ASSET_NAME}\` - Signed Stable Release
+          - \`SHA256SUMS.txt\` - SHA-256 verification checksums
 
           ### Verification
           \`\`\`bash
@@ -326,26 +456,74 @@ jobs:
           - **Media3 / player reliability:** decoder escalation, Ghost Scanner validation, libass restyling, Next-Episode Warmup and cross-provider failover
           - **Network & security hardening:** Multi-Tier DoH DNS, TLS verification, isolated HTTP caches, scoped HLS AES-128 keys and persistent OAuth PKCE state
           EOF
+          fi
 
-            if [ -n "$AUTO_NOTES" ]; then
-              printf '\n%s\n' "$AUTO_NOTES" >> "$NOTES_FILE"
+          if [ -n "$AUTO_NOTES" ]; then
+            printf '\n%s\n' "$AUTO_NOTES" >> "$NOTES_FILE"
+          fi
+
+          verify_uploaded_assets() {
+            local tag="$1" asset_dir="$2"
+            local release_id name file expected actual
+            release_id=$(gh release view "$tag" --json databaseId --jq .databaseId)
+            for file in "$asset_dir"/*; do
+              name=$(basename "$file")
+              expected=$(sha256sum "$file" | awk '{print $1}')
+              actual=$(gh api "repos/${GITHUB_REPOSITORY}/releases/${release_id}/assets" --paginate \
+                --jq ".[] | select(.name == \"${name}\") | .digest // empty" | head -n 1)
+              if printf '%s' "$actual" | grep -q '^sha256:'; then
+                if [ "${actual#sha256:}" != "$expected" ]; then
+                  echo "::error::Uploaded asset ${name} digest mismatch (got ${actual}, expected sha256:${expected})" >&2
+                  exit 1
+                fi
+              else
+                rm -rf verify-assets
+                mkdir -p verify-assets
+                gh release download "$tag" --pattern "$name" --dir verify-assets
+                if [ "$(sha256sum "verify-assets/${name}" | awk '{print $1}')" != "$expected" ]; then
+                  echo "::error::Uploaded asset ${name} failed checksum verification" >&2
+                  exit 1
+                fi
+              fi
+            done
+            echo "Verified uploaded assets for ${tag}"
+          }
+
+          RELEASE_EXISTED=false
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            RELEASE_EXISTED=true
+          fi
+
+          if [ "$RELEASE_EXISTED" = "false" ]; then
+            # Create a draft with no assets, upload, verify, then publish.
+            gh release create "$RELEASE_TAG" \
+              --draft \
+              --target "$GITHUB_SHA" \
+              --title "$TITLE" \
+              --notes-file "$NOTES_FILE"
+            gh release upload "$RELEASE_TAG" asset-dir/*
+            verify_uploaded_assets "$RELEASE_TAG" asset-dir
+            gh release edit "$RELEASE_TAG" --draft=false "${PUBLISH_FLAGS[@]}" --title "$TITLE" --notes-file "$NOTES_FILE"
+          else
+            # Replace assets explicitly (no --clobber), verify the uploads, then update release/tag.
+            for asset in $(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'); do
+              gh release delete-asset "$RELEASE_TAG" "$asset" --yes
+            done
+            gh release upload "$RELEASE_TAG" asset-dir/*
+            verify_uploaded_assets "$RELEASE_TAG" asset-dir
+            gh release edit "$RELEASE_TAG" "${PUBLISH_FLAGS[@]}" --title "$TITLE" --notes-file "$NOTES_FILE"
+          fi
+
+          if [ "$RELEASE_TAG" = "pre-release" ]; then
+            # Move the rolling tag only after the new assets are uploaded and verified.
+            if [ "$RELEASE_EXISTED" = "true" ]; then
+              gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/pre-release" \
+                -f sha="$GITHUB_SHA" -F force=true >/dev/null
             fi
-
-            PRERELEASE_FLAG=()
-            if [ "$IS_PRERELEASE" = "true" ]; then
-              PRERELEASE_FLAG+=(--prerelease)
-            else
-              PRERELEASE_FLAG+=(--latest)
-            fi
-
-            if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-              gh release upload "$RELEASE_TAG" stable-assets/* --clobber
-              gh release edit "$RELEASE_TAG" "${PRERELEASE_FLAG[@]}" --title "CloudStream Pro ${RELEASE_TAG}" --notes-file "$NOTES_FILE"
-            else
-              gh release create "$RELEASE_TAG" stable-assets/* \
-                "${PRERELEASE_FLAG[@]}" \
-                --target "$GITHUB_SHA" \
-                --title "CloudStream Pro ${RELEASE_TAG}" \
-                --notes-file "$NOTES_FILE"
+            # New releases got the tag at GITHUB_SHA from --target; verify it matches.
+            REF_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/pre-release" --jq '.object.sha')
+            if [ "$REF_SHA" != "$GITHUB_SHA" ]; then
+              echo "::error::Tag pre-release points to ${REF_SHA}, expected ${GITHUB_SHA}" >&2
+              exit 1
             fi
           fi

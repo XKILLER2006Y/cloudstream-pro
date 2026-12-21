@@ -4,6 +4,7 @@ import com.lagradost.cloudstream3.cloudsync.CloudSyncAuthorizationException
 import com.lagradost.cloudstream3.cloudsync.CloudSyncConflictException
 import com.lagradost.cloudstream3.cloudsync.CloudSyncDocument
 import com.lagradost.cloudstream3.cloudsync.CloudSyncJson
+import com.lagradost.cloudstream3.cloudsync.CloudSyncPolicy
 import com.lagradost.cloudstream3.cloudsync.CloudSyncRecord
 import com.lagradost.cloudstream3.cloudsync.CloudSyncValue
 import com.lagradost.cloudstream3.cloudsync.CloudSyncValueType
@@ -14,6 +15,7 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import okhttp3.OkHttpClient
+import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -258,6 +260,161 @@ class CloudSyncWebDavTest {
         TestServer { it.respond(404) }.use { server ->
             store(server.baseUrl, "/dav").read()
             assertEquals("/dav/cloudstream-sync.json", server.requests.single().path)
+        }
+    }
+
+    @Test
+    fun readCappedBytes_enforcesLimitExactly() {
+        val exact = ByteArray(64) { it.toByte() }
+        assertTrue(
+            WebDavCloudSyncStore.readCappedBytes(Buffer().write(exact), 64).contentEquals(exact)
+        )
+        val error = assertThrows(IOException::class.java) {
+            WebDavCloudSyncStore.readCappedBytes(Buffer().write(exact), 63)
+        }
+        assertTrue(error.message?.contains("63") == true)
+    }
+
+    @Test
+    fun readRejectsOversizedContentLengthWithoutBackup() {
+        TestServer { exchange ->
+            exchange.responseHeaders.add("Content-Type", "application/json; charset=utf-8")
+            exchange.sendResponseHeaders(200, (CloudSyncPolicy.MAX_DOCUMENT_BYTES + 1).toLong())
+            // Closing without writing the advertised body: the client must reject the
+            // Content-Length before buffering or backing anything up.
+            exchange.close()
+        }.use { server ->
+            val error = assertThrows(IOException::class.java) {
+                runBlocking { store(server.baseUrl).read() }
+            }
+            assertTrue(error.message?.contains("too large") == true)
+            assertTrue(server.requests.none { it.method == "PUT" })
+        }
+    }
+
+    @Test
+    fun readRejectsOversizedStreamedBodyWithoutBackup() {
+        TestServer { exchange ->
+            exchange.responseHeaders.add("Content-Type", "application/json; charset=utf-8")
+            exchange.sendResponseHeaders(200, 0) // chunked, no Content-Length
+            val chunk = ByteArray(64 * 1024) { ' '.code.toByte() }
+            try {
+                var remaining = CloudSyncPolicy.MAX_DOCUMENT_BYTES + 64 * 1024
+                while (remaining > 0) {
+                    val count = minOf(chunk.size, remaining)
+                    exchange.responseBody.write(chunk, 0, count)
+                    remaining -= count
+                }
+            } catch (_: IOException) {
+                // The client stops reading and closes once the cap is exceeded.
+            }
+        }.use { server ->
+            val error = assertThrows(IOException::class.java) {
+                runBlocking { store(server.baseUrl).read() }
+            }
+            assertTrue(error.message?.contains("limit") == true)
+            assertTrue(server.requests.none { it.method == "PUT" })
+        }
+    }
+
+    @Test
+    fun readRejectsExcessiveRecordsWithoutBackup() {
+        val records = (0..CloudSyncPolicy.MAX_RECORDS).associate { index ->
+            "library/$index" to CloudSyncRecord(
+                CloudSyncValue(CloudSyncValueType.STRING, "v$index"),
+                1L,
+                "device-a",
+            )
+        }
+        val json = CloudSyncJson.encodeToString(
+            CloudSyncDocument(initialized = true, records = records)
+        )
+        TestServer {
+            it.respond(200, json, headers = mapOf("ETag" to "\"big\""))
+        }.use { server ->
+            val error = assertThrows(IOException::class.java) {
+                runBlocking { store(server.baseUrl).read() }
+            }
+            assertTrue(error.message?.contains("records") == true)
+            assertTrue(server.requests.none { it.method == "PUT" })
+        }
+    }
+
+    @Test
+    fun readRejectsOversizedValueWithoutBackup() {
+        val json = CloudSyncJson.encodeToString(
+            CloudSyncDocument(
+                initialized = true,
+                records = mapOf(
+                    "library/a" to CloudSyncRecord(
+                        CloudSyncValue(
+                            CloudSyncValueType.STRING,
+                            "x".repeat(CloudSyncPolicy.MAX_VALUE_LENGTH + 1),
+                        ),
+                        1L,
+                        "device-a",
+                    )
+                ),
+            )
+        )
+        TestServer { it.respond(200, json) }.use { server ->
+            val error = assertThrows(IOException::class.java) {
+                runBlocking { store(server.baseUrl).read() }
+            }
+            assertTrue(error.message?.contains("limit") == true)
+            assertTrue(server.requests.none { it.method == "PUT" })
+        }
+    }
+
+    @Test
+    fun writeRejectsExcludedKeysAndOversizedDocumentsBeforeUpload() {
+        TestServer { it.respond(201) }.use { server ->
+            val excluded = CloudSyncDocument(
+                initialized = true,
+                records = mapOf(
+                    "auth_tokens/MAL/0" to CloudSyncRecord(
+                        CloudSyncValue(CloudSyncValueType.STRING, "secret"),
+                        1L,
+                        "device-a",
+                    )
+                ),
+            )
+            assertThrows(IOException::class.java) {
+                runBlocking { store(server.baseUrl).write(excluded, null, false) }
+            }
+
+            val tooMany = CloudSyncDocument(
+                initialized = true,
+                records = (0..CloudSyncPolicy.MAX_RECORDS).associate { index ->
+                    "library/$index" to CloudSyncRecord(
+                        CloudSyncValue(CloudSyncValueType.STRING, "v"),
+                        1L,
+                        "device-a",
+                    )
+                },
+            )
+            assertThrows(IOException::class.java) {
+                runBlocking { store(server.baseUrl).write(tooMany, null, false) }
+            }
+
+            val oversizedValue = CloudSyncDocument(
+                initialized = true,
+                records = mapOf(
+                    "library/a" to CloudSyncRecord(
+                        CloudSyncValue(
+                            CloudSyncValueType.STRING,
+                            "x".repeat(CloudSyncPolicy.MAX_VALUE_LENGTH + 1),
+                        ),
+                        1L,
+                        "device-a",
+                    )
+                ),
+            )
+            assertThrows(IOException::class.java) {
+                runBlocking { store(server.baseUrl).write(oversizedValue, null, false) }
+            }
+
+            assertTrue("Rejected documents must not reach the server", server.requests.isEmpty())
         }
     }
 }

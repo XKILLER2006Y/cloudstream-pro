@@ -1,0 +1,11 @@
+CloudStream Pro is een snelle, advertentievrije mediaspeler voor films, tv-series en anime op Android-telefoons, tablets en Android TV.
+
+Je kiest zelf welke extensies je installeert. De app heeft geen ingebouwde videobronnen en verzamelt geen analytische gegevens.
+
+Belangrijkste functies:
+- Kijk en download films, series en anime via je eigen extensies
+- Onthoud waar je gebleven bent en synchroniseer desgewenst via WebDAV
+- Automatisch intro's en outro's overslaan
+- Ondertitels downloaden en aanpassen
+- Chromecast, Picture-in-Picture en een aparte indeling voor tv
+- Zwevend Liquid Glass-ontwerp met donkere modus en toegankelijke bediening op afstand

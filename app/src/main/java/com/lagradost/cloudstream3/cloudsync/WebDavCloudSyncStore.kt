@@ -69,7 +69,15 @@ class WebDavCloudSyncStore internal constructor(
                 response.code != 200 -> throw IOException("WebDAV read failed (${response.code})")
             }
 
-            val contentType = response.body.contentType()
+            val body = response.body
+            val contentLength = body.contentLength()
+            if (contentLength > CloudSyncPolicy.MAX_DOCUMENT_BYTES) {
+                throw IOException(
+                    "WebDAV sync file is too large ($contentLength bytes, limit " +
+                        "${CloudSyncPolicy.MAX_DOCUMENT_BYTES})"
+                )
+            }
+            val contentType = body.contentType()
             if (contentType != null && !isPlausibleFileType(contentType)) {
                 throw IOException(
                     "WebDAV server returned ${contentType.type}/${contentType.subtype} " +
@@ -77,7 +85,7 @@ class WebDavCloudSyncStore internal constructor(
                 )
             }
 
-            val bytes = response.body.bytes()
+            val bytes = readCappedBytes(body.source(), CloudSyncPolicy.MAX_DOCUMENT_BYTES)
             val text = bytes.toString(contentType?.charset() ?: Charsets.UTF_8)
                 .removePrefix("\uFEFF")
             // An interrupted upload can leave an empty file behind. There is nothing to lose, so
@@ -109,6 +117,11 @@ class WebDavCloudSyncStore internal constructor(
             if (document.schemaVersion != CLOUD_SYNC_SCHEMA_VERSION) {
                 throw IOException("Unsupported sync file version ${document.schemaVersion}")
             }
+            try {
+                CloudSyncPolicy.validateDocumentLimits(document)
+            } catch (error: IllegalArgumentException) {
+                throw IOException(error.message ?: "Invalid sync file", error)
+            }
 
             RemoteCloudSyncDocument(
                 document = document,
@@ -123,8 +136,19 @@ class WebDavCloudSyncStore internal constructor(
         expectedVersion: String?,
         exists: Boolean,
     ): String? = withContext(Dispatchers.IO) {
-        val body = CloudSyncJson.encodeToString(document)
-            .toRequestBody(JSON_MEDIA_TYPE)
+        try {
+            CloudSyncPolicy.validateDocumentForWrite(document)
+        } catch (error: IllegalArgumentException) {
+            throw IOException(error.message ?: "Refusing to upload an invalid sync document", error)
+        }
+        val encoded = CloudSyncJson.encodeToString(document).encodeToByteArray()
+        if (encoded.size > CloudSyncPolicy.MAX_DOCUMENT_BYTES) {
+            throw IOException(
+                "Sync document is ${encoded.size} bytes (limit " +
+                    "${CloudSyncPolicy.MAX_DOCUMENT_BYTES})"
+            )
+        }
+        val body = encoded.toRequestBody(JSON_MEDIA_TYPE)
         val request = requestBuilder(resourceUrl)
             .put(body)
             .apply {
@@ -226,6 +250,26 @@ class WebDavCloudSyncStore internal constructor(
         private fun isPlausibleFileType(type: MediaType): Boolean {
             val subtype = type.subtype.lowercase()
             return subtype != "html" && subtype != "xhtml+xml" && !subtype.endsWith("xml")
+        }
+
+        /**
+         * Reads at most [maxBytes] from [source], throwing as soon as the body exceeds the cap.
+         * The buffer is one byte larger than the limit, so oversized bodies are detected without
+         * ever buffering more than the hard cap.
+         */
+        internal fun readCappedBytes(source: okio.BufferedSource, maxBytes: Int): ByteArray {
+            require(maxBytes > 0) { "maxBytes must be positive" }
+            val buffer = ByteArray(maxBytes + 1)
+            var total = 0
+            while (total <= maxBytes) {
+                val read = source.read(buffer, total, buffer.size - total)
+                if (read == -1) break
+                total += read
+            }
+            if (total > maxBytes) {
+                throw IOException("WebDAV sync file exceeds the $maxBytes byte limit")
+            }
+            return buffer.copyOf(total)
         }
 
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()

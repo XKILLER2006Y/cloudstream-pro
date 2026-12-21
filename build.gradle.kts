@@ -10,3 +10,19 @@ plugins {
     alias(libs.plugins.compose.compiler) apply false
     alias(libs.plugins.compose.multiplatform) apply false
 }
+
+allprojects {
+    // BUILD-02: lock every resolved configuration; pair with gradle/verification-metadata.xml.
+    dependencyLocking {
+        lockAllConfigurations()
+        // Platform-specific Compose/Skiko artifacts differ between Windows developers and
+        // Linux CI, and Gradle rejects lock entries that are not resolved on the current OS.
+        // Keep one complete lock state per supported OS so default (strict) validation stays on.
+        val lockName = if (System.getProperty("os.name").contains("Windows", ignoreCase = true)) {
+            "gradle.lockfile"
+        } else {
+            "gradle-linux.lockfile"
+        }
+        lockFile = file(lockName)
+    }
+}

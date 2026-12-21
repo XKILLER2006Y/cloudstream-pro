@@ -7,6 +7,7 @@ import androidx.preference.PreferenceManager
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKeyClass
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.removeKey
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKeyClass
+import com.lagradost.cloudstream3.cloudsync.CloudSyncLocalWriteLock
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.utils.AppUtils.parseJson
 import com.lagradost.cloudstream3.utils.AppUtils.toJsonLiteral
@@ -94,8 +95,12 @@ data class Editor(
     }
 
     fun apply() {
-        editor.apply()
-        DataStore.invalidateKeyCache()
+        // Share the cloud-sync apply lock so a normal bulk write cannot interleave
+        // with the sync snapshot/re-read/commit sequence.
+        CloudSyncLocalWriteLock.withLock {
+            editor.apply()
+            DataStore.invalidateKeyCache()
+        }
     }
 }
 
@@ -202,32 +207,36 @@ object DataStore {
     }
 
     fun Context.removeKey(path: String) {
-        try {
-            val prefs = getSharedPrefs()
-            if (prefs.contains(path)) {
-                prefs.edit {
-                    remove(path)
+        CloudSyncLocalWriteLock.withLock {
+            try {
+                val prefs = getSharedPrefs()
+                if (prefs.contains(path)) {
+                    prefs.edit {
+                        remove(path)
+                    }
+                    invalidateKeyCache()
                 }
-                invalidateKeyCache()
+            } catch (e: Exception) {
+                logError(e)
             }
-        } catch (e: Exception) {
-            logError(e)
         }
     }
 
     fun Context.removeKeys(folder: String): Int {
-        val keys = getKeys("$folder/")
-        try {
-            getSharedPrefs().edit {
-                keys.forEach { value ->
-                    remove(value)
+        return CloudSyncLocalWriteLock.withLock {
+            val keys = getKeys("$folder/")
+            try {
+                getSharedPrefs().edit {
+                    keys.forEach { value ->
+                        remove(value)
+                    }
                 }
+                invalidateKeyCache()
+                keys.size
+            } catch (e: Exception) {
+                logError(e)
+                0
             }
-            invalidateKeyCache()
-            return keys.size
-        } catch (e: Exception) {
-            logError(e)
-            return 0
         }
     }
 
@@ -239,21 +248,23 @@ object DataStore {
     }
 
     fun <T> Context.setKey(path: String, value: T) {
-        try {
-            val raw = value?.toJsonLiteral()
-            val serialized = if (isSensitivePath(path) && raw != null) {
-                // Fail closed: never fall back to persisting a secret in plaintext.
-                SecureStore.encryptOrNull(raw) ?: run {
-                    logError(IllegalStateException("Refusing to store sensitive value without encryption: $path"))
-                    return
+        CloudSyncLocalWriteLock.withLock {
+            try {
+                val raw = value?.toJsonLiteral()
+                val serialized = if (isSensitivePath(path) && raw != null) {
+                    // Fail closed: never fall back to persisting a secret in plaintext.
+                    SecureStore.encryptOrNull(raw) ?: run {
+                        logError(IllegalStateException("Refusing to store sensitive value without encryption: $path"))
+                        return@withLock
+                    }
+                } else raw
+                getSharedPrefs().edit {
+                    putString(path, serialized)
                 }
-            } else raw
-            getSharedPrefs().edit {
-                putString(path, serialized)
+                invalidateKeyCache()
+            } catch (e: Exception) {
+                logError(e)
             }
-            invalidateKeyCache()
-        } catch (e: Exception) {
-            logError(e)
         }
     }
 

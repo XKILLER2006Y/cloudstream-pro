@@ -230,10 +230,11 @@ class WholeProjectAuditRegressionTest {
         assertTrue(release.contains("--target \"\$GITHUB_SHA\""))
         val dryRunGate = "if: \${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}"
         assertEquals(
-            "Attestation, artifact upload and release publishing must all skip on dry_run",
-            3,
+            "Artifact upload and the publish job (attestation + release) must skip on dry_run",
+            2,
             release.split(dryRunGate).size - 1
         )
+        assertTrue(release.substringAfter("\n  publish:").contains(dryRunGate))
 
         val ci = read(".github/workflows/ci.yml")
         assertTrue(ci.contains("id: abi"))
@@ -312,7 +313,7 @@ class WholeProjectAuditRegressionTest {
 
         val baseline = read("docs/verification-baseline.md")
         assertFalse(baseline.contains("`github/codeql-action@v3` needs no bump"))
-        assertTrue(baseline.contains("`init@v4` and `analyze@v4`"))
+        assertTrue(baseline.contains("codeql.yml` uses the pinned"))
 
         val documentation = read("DOCUMENTATION.md")
         assertFalse(documentation.contains("100% clean, verified, and signed"))

@@ -4,6 +4,7 @@ import com.lagradost.cloudstream3.cloudsync.CloudSyncAuthorizationException
 import com.lagradost.cloudstream3.cloudsync.CloudSyncConflictException
 import com.lagradost.cloudstream3.cloudsync.CloudSyncDocument
 import com.lagradost.cloudstream3.cloudsync.CloudSyncEngine
+import com.lagradost.cloudstream3.cloudsync.CloudSyncLocalApply
 import com.lagradost.cloudstream3.cloudsync.CloudSyncLocalStore
 import com.lagradost.cloudstream3.cloudsync.CloudSyncMerge
 import com.lagradost.cloudstream3.cloudsync.CloudSyncRecord
@@ -12,6 +13,9 @@ import com.lagradost.cloudstream3.cloudsync.CloudSyncResult
 import com.lagradost.cloudstream3.cloudsync.CloudSyncValue
 import com.lagradost.cloudstream3.cloudsync.CloudSyncValueType
 import com.lagradost.cloudstream3.cloudsync.RemoteCloudSyncDocument
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -32,10 +36,18 @@ class CloudSyncEngineTest {
         var journal: CloudSyncDocument = CloudSyncDocument(),
     ) : CloudSyncLocalStore {
         var beforeApply: (() -> Unit)? = null
+        var beforeReadCurrentValues: (suspend () -> Unit)? = null
+        var journalReads: Int = 0
 
-        override suspend fun readCurrentValues(): Map<String, CloudSyncValue> = values.toMap()
+        override suspend fun readCurrentValues(): Map<String, CloudSyncValue> {
+            beforeReadCurrentValues?.invoke()
+            return values.toMap()
+        }
 
-        override suspend fun readJournal(): CloudSyncDocument = journal
+        override suspend fun readJournal(): CloudSyncDocument {
+            journalReads++
+            return journal
+        }
 
         override suspend fun saveJournal(document: CloudSyncDocument) {
             journal = document
@@ -65,6 +77,7 @@ class CloudSyncEngineTest {
     ) : CloudSyncRemoteStore {
         var writeCount = 0
         var readError: Throwable? = null
+        var beforeConflictWrite: (() -> Unit)? = null
 
         override suspend fun read(): RemoteCloudSyncDocument? {
             readError?.let { throw it }
@@ -85,6 +98,7 @@ class CloudSyncEngineTest {
             writeCount++
             if (conflictWrites > 0) {
                 conflictWrites--
+                beforeConflictWrite?.invoke()
                 throw CloudSyncConflictException()
             }
             this.document = document
@@ -94,7 +108,7 @@ class CloudSyncEngineTest {
     }
 
     private fun engine(
-        local: FakeLocalStore,
+        local: CloudSyncLocalStore,
         remote: FakeRemoteStore,
         deviceId: String = "device-b",
         now: () -> Long = { 500L },
@@ -277,6 +291,257 @@ class CloudSyncEngineTest {
         assertTrue(result is CloudSyncResult.Unavailable)
         assertTrue("Journal must survive a failed network pass", local.journal.initialized)
         assertEquals("one", local.journal.records.getValue("library/a").value?.value)
+    }
+
+    @Test
+    fun maliciousRemoteDocument_cannotInjectExcludedKeysOrWrongTypes() = runBlocking {
+        val local = FakeLocalStore(
+            values = mutableMapOf(
+                "library/a" to value("local"),
+                "settings/flag" to CloudSyncValue(CloudSyncValueType.BOOLEAN, "true"),
+            ),
+            journal = CloudSyncDocument(
+                initialized = true,
+                records = mapOf(
+                    "library/a" to record("local", 1L, "device-b"),
+                    "settings/flag" to CloudSyncRecord(
+                        CloudSyncValue(CloudSyncValueType.BOOLEAN, "true"),
+                        1L,
+                        "device-b",
+                    ),
+                ),
+            ),
+        )
+        val remote = FakeRemoteStore(
+            document = CloudSyncDocument(
+                initialized = true,
+                records = mapOf(
+                    "library/a" to record("remote", 100L, "device-a"),
+                    "auth_tokens/MAL/0" to record("plaintext-token", 100L, "device-a"),
+                    "anilist_token" to record("secret", 100L, "device-a"),
+                    "data_store_helper/account" to record("1", 100L, "device-a"),
+                    "PLUGINS_KEY" to record("[]", 100L, "device-a"),
+                    "home_cache/Anime_1_null" to record("cached", 100L, "device-a"),
+                    "settings/broken" to CloudSyncRecord(
+                        CloudSyncValue(CloudSyncValueType.INT, "not-an-int"),
+                        100L,
+                        "device-a",
+                    ),
+                    "settings/flag" to record("false", 1_000L, "device-a"),
+                ),
+            ),
+            version = "etag-1",
+        )
+
+        val result = engine(local, remote, now = { 200L }).sync()
+
+        assertTrue(result is CloudSyncResult.Success)
+        assertEquals(setOf("library/a", "settings/flag"), local.values.keys)
+        assertEquals("remote", local.values.getValue("library/a").value)
+        assertEquals(CloudSyncValueType.BOOLEAN, local.values.getValue("settings/flag").type)
+        assertEquals("true", local.values.getValue("settings/flag").value)
+
+        val pushed = remote.document ?: error("Remote document was not repaired")
+        assertEquals(setOf("library/a", "settings/flag"), pushed.records.keys)
+        for (injected in listOf(
+            "auth_tokens/MAL/0",
+            "anilist_token",
+            "data_store_helper/account",
+            "PLUGINS_KEY",
+            "home_cache/Anime_1_null",
+            "settings/broken",
+        )) {
+            assertNull("Injected key $injected reached remote", pushed.records[injected])
+        }
+    }
+
+    @Test
+    fun firstSyncConflictRetry_keepsRemoteTiePreference() = runBlocking {
+        val local = FakeLocalStore(
+            values = mutableMapOf(
+                "library/a" to value("stale"),
+                "library/b" to value("local-b"),
+            ),
+        )
+        val firstRemote = CloudSyncDocument(
+            initialized = true,
+            records = mapOf("library/a" to record("baseline-A", 0L, "")),
+        )
+        val updatedRemote = CloudSyncDocument(
+            initialized = true,
+            records = mapOf(
+                "library/a" to record("baseline-B", 0L, ""),
+                "library/b" to record("local-b", 0L, ""),
+            ),
+        )
+        val remote = FakeRemoteStore(
+            document = firstRemote,
+            version = "etag-1",
+            conflictWrites = 1,
+        ).apply {
+            beforeConflictWrite = { document = updatedRemote }
+        }
+
+        val result = engine(local, remote, now = { 500L }).sync()
+
+        assertTrue(result is CloudSyncResult.Success)
+        assertEquals(
+            "Equal-timestamp remote tie preference must survive a conflict retry",
+            "baseline-B",
+            local.values.getValue("library/a").value,
+        )
+        assertEquals(
+            "baseline-B",
+            remote.document?.records?.getValue("library/a")?.value?.value,
+        )
+        assertEquals("local-b", local.values.getValue("library/b").value)
+    }
+
+    @Test
+    fun primeJournal_serializesWithInFlightSync() = runBlocking {
+        val local = FakeLocalStore(mutableMapOf("library/a" to value("show")))
+        val remote = FakeRemoteStore()
+        val syncEntered = CompletableDeferred<Unit>()
+        val releaseSync = CompletableDeferred<Unit>()
+        var holdFirstRead = true
+        local.beforeReadCurrentValues = {
+            if (holdFirstRead) {
+                holdFirstRead = false
+                syncEntered.complete(Unit)
+                releaseSync.await()
+            }
+        }
+
+        val syncJob = launch { engine(local, remote, now = { 500L }).sync() }
+        syncEntered.await()
+        val primeJob = launch {
+            CloudSyncEngine.primeJournal(local, deviceId = "device-b", now = 999L)
+        }
+        delay(50)
+        assertEquals(
+            "Prime must wait for the in-flight sync mutex before reading the journal",
+            1,
+            local.journalReads,
+        )
+
+        releaseSync.complete(Unit)
+        syncJob.join()
+        primeJob.join()
+
+        assertEquals(2, local.journalReads)
+        val journal = local.journal
+        assertTrue(journal.initialized)
+        assertEquals(
+            "Priming after sync must not re-timestamp the synced snapshot",
+            0L,
+            journal.records.getValue("library/a").updatedAt,
+        )
+        assertEquals("", journal.records.getValue("library/a").deviceId)
+    }
+
+    @Test
+    fun applyCommitsPreferencesBeforeRecordingMergedJournal() = runBlocking {
+        val values = mutableMapOf("library/a" to value("local"))
+        var journal = CloudSyncDocument(
+            initialized = true,
+            records = mapOf("library/a" to record("local", 1L, "device-b")),
+        )
+        val events = mutableListOf<String>()
+        val local = object : CloudSyncLocalStore {
+            override suspend fun readCurrentValues(): Map<String, CloudSyncValue> = values.toMap()
+
+            override suspend fun readJournal(): CloudSyncDocument = journal
+
+            override suspend fun saveJournal(document: CloudSyncDocument) {
+                journal = document
+                events.add("save:${document.records["library/a"]?.value?.value}")
+            }
+
+            override suspend fun apply(
+                document: CloudSyncDocument,
+                expectedCurrentValues: Map<String, CloudSyncValue>,
+            ): Int = CloudSyncLocalApply.apply(
+                document = document,
+                expectedCurrentValues = expectedCurrentValues,
+                readCurrentValues = { values.toMap() },
+                commit = { changes ->
+                    events.add("commit")
+                    for ((key, newValue) in changes) {
+                        if (newValue == null) values.remove(key)
+                        else values[key] = CloudSyncValue.fromPreference(newValue)!!
+                    }
+                },
+            )
+        }
+        val remote = FakeRemoteStore(
+            document = CloudSyncDocument(
+                initialized = true,
+                records = mapOf("library/a" to record("remote", 100L, "device-a")),
+            ),
+            version = "etag-1",
+        )
+
+        val result = engine(local, remote, now = { 200L }).sync()
+
+        assertTrue(result is CloudSyncResult.Success)
+        val commitIndex = events.indexOf("commit")
+        val mergedSaveIndex = events.indexOfLast { it == "save:remote" }
+        assertTrue("Expected commit before merged journal save: $events", commitIndex in 0 until mergedSaveIndex)
+        assertTrue(
+            "No journal save before commit may contain the merged remote value: $events",
+            events.take(commitIndex).none { it == "save:remote" },
+        )
+        assertEquals("remote", values.getValue("library/a").value)
+        assertEquals("remote", journal.records.getValue("library/a").value?.value)
+    }
+
+    @Test
+    fun applyCommitFailure_doesNotAdvanceJournalToMerged() = runBlocking {
+        val values = mutableMapOf("library/a" to value("local"))
+        var journal = CloudSyncDocument(
+            initialized = true,
+            records = mapOf("library/a" to record("local", 1L, "device-b")),
+        )
+        val savedJournals = mutableListOf<CloudSyncDocument>()
+        val local = object : CloudSyncLocalStore {
+            override suspend fun readCurrentValues(): Map<String, CloudSyncValue> = values.toMap()
+
+            override suspend fun readJournal(): CloudSyncDocument = journal
+
+            override suspend fun saveJournal(document: CloudSyncDocument) {
+                journal = document
+                savedJournals.add(document)
+            }
+
+            override suspend fun apply(
+                document: CloudSyncDocument,
+                expectedCurrentValues: Map<String, CloudSyncValue>,
+            ): Int = CloudSyncLocalApply.apply(
+                document = document,
+                expectedCurrentValues = expectedCurrentValues,
+                readCurrentValues = { values.toMap() },
+                commit = { throw IOException("disk full") },
+            )
+        }
+        val remote = FakeRemoteStore(
+            document = CloudSyncDocument(
+                initialized = true,
+                records = mapOf("library/a" to record("remote", 100L, "device-a")),
+            ),
+            version = "etag-1",
+        )
+
+        val result = engine(local, remote, now = { 200L }).sync()
+
+        assertTrue(result is CloudSyncResult.Unavailable)
+        assertEquals("local", values.getValue("library/a").value)
+        assertEquals("local", journal.records.getValue("library/a").value?.value)
+        assertTrue(
+            "Merged journal must not be written when preference commit fails",
+            savedJournals.none { it.records["library/a"]?.value?.value == "remote" },
+        )
+        assertEquals(0, remote.writeCount)
+        assertEquals("remote", remote.document?.records?.getValue("library/a")?.value?.value)
     }
 
     private fun assertNotNullRemoteRecord(

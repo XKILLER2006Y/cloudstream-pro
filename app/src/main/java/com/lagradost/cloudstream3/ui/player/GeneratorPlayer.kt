@@ -2525,7 +2525,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                 viewModel.loadStamps(duration)
         }
 
-        val percentage = position * 100L / duration
+        val percentage = PlaybackWarmupPolicy.percentage(position, duration)
 
         DataStoreHelper.setViewPosAndResume(
             viewModel.state.generatorState?.id,
@@ -2578,14 +2578,20 @@ class GeneratorPlayer : FullScreenPlayer() {
         } ?: true
 
         val isTv = isLayout(TV)
-        val remainingMs = duration - position
-        val shouldWarmup = if (isTv) {
-            percentage >= 95L || (remainingMs <= 90_000L && percentage >= 80L)
-        } else {
-            percentage >= 85L
-        }
+        val shouldWarmup = PlaybackWarmupPolicy.shouldWarmup(
+            position = position,
+            duration = duration,
+            isTv = isTv,
+            percentage = percentage,
+        )
 
-        if (prebufferEnabled && shouldWarmup && !hasPreloadedNextEpisode && viewModel.hasNextEpisode() == true) {
+        if (PlaybackWarmupPolicy.shouldTrigger(
+                prebufferEnabled = prebufferEnabled,
+                shouldWarmup = shouldWarmup,
+                hasPreloadedNextEpisode = hasPreloadedNextEpisode,
+                hasNextEpisode = viewModel.hasNextEpisode() == true,
+            )
+        ) {
             hasPreloadedNextEpisode = true
             viewModel.preLoadNextLinks(currentQualityProfile)
         }

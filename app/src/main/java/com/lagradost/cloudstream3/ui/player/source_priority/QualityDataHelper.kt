@@ -262,7 +262,7 @@ object QualityDataHelper {
         return qualityPriority + sourcePriority
     }
 
-    private fun closestQuality(target: Int?): Qualities {
+    fun closestQuality(target: Int?): Qualities {
         if (target == null) return Qualities.Unknown
         return Qualities.entries.minBy { abs(it.value - target) }
     }

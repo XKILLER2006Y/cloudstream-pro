@@ -916,8 +916,8 @@ git commit -m "feat(cast): cast-first picker and player call sites"
 
 **Files:**
 - Modify: `cloudstream-analysis-2026-12-04.md` (section 18)
-- Modify: `C:\Users\himanshu yadav\.config\opencode\jarvis\memory\knowledge.json` (via `scripts\remember.ps1` if available)
-- Produce: `C:\Users\himanshu yadav\Desktop\cloudstream-pro-castfix-v16-2026-12-05.apk`
+- Modify: `<workspace>\.config\opencode\jarvis\memory\knowledge.json` (via `scripts\remember.ps1` if available)
+- Produce: `<workspace>\cloudstream-pro-castfix-v16-2026-12-05.apk`
 
 **Interfaces:**
 - Consumes: the built release APK, Sony KD-65X80K, phone.
