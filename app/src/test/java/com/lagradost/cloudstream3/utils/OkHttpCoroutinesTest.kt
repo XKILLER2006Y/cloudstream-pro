@@ -79,4 +79,65 @@ class OkHttpCoroutinesTest {
             client.connectionPool.evictAll()
         }
     }
+
+    @Test
+    fun awaitBodySampleCancelsAStalledBodyRead() {
+        val responseStarted = CountDownLatch(1)
+        val releaseServer = CountDownLatch(1)
+        val executor = Executors.newCachedThreadPool()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.executor = executor
+        server.createContext("/stalled-body") { exchange ->
+            try {
+                exchange.sendResponseHeaders(200, 1_024L)
+                exchange.responseBody.write('x'.code)
+                exchange.responseBody.flush()
+                responseStarted.countDown()
+                releaseServer.await(10, TimeUnit.SECONDS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            } catch (_: Exception) {
+                // The client cancelled the stalled body before the server finished.
+            }
+        }
+        server.start()
+
+        val client = OkHttpClient.Builder()
+            .readTimeout(10, TimeUnit.SECONDS)
+            .callTimeout(20, TimeUnit.SECONDS)
+            .build()
+
+        try {
+            runBlocking {
+                val request = Request.Builder()
+                    .url("http://127.0.0.1:${server.address.port}/stalled-body")
+                    .build()
+                val sample = async(Dispatchers.Default) { client.awaitBodySample(request, 1_024) }
+                assertTrue(
+                    "Server did not send the first body byte",
+                    responseStarted.await(5, TimeUnit.SECONDS),
+                )
+                Thread.sleep(100)
+
+                val startedAt = System.nanoTime()
+                sample.cancel()
+                val failure = try {
+                    sample.await()
+                    null
+                } catch (error: CancellationException) {
+                    error
+                }
+                val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt)
+
+                assertTrue("expected cancellation, got $failure", failure is CancellationException)
+                assertTrue("cancellation took $elapsedMs ms", elapsedMs < 2_000)
+            }
+        } finally {
+            releaseServer.countDown()
+            server.stop(0)
+            executor.shutdownNow()
+            client.dispatcher.executorService.shutdown()
+            client.connectionPool.evictAll()
+        }
+    }
 }

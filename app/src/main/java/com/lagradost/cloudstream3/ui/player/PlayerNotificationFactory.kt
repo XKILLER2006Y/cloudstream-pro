@@ -106,6 +106,7 @@ internal object PlayerNotificationFactory {
         previewProvider: (Float) -> Bitmap?,
         onStop: () -> Unit,
     ): PlayerNotificationManager {
+        val previewGate = NotificationPreviewGate()
         return PlayerNotificationManager.Builder(
             context,
             notificationId,
@@ -146,31 +147,41 @@ internal object PlayerNotificationFactory {
                     callback: PlayerNotificationManager.BitmapCallback
                 ): Bitmap? {
                     val appCtx = context.applicationContext
-                    ioSafe {
-                        val url = when (val meta = currentMetaProvider()) {
-                            is ResultEpisode -> meta.poster
-                            else -> null
-                        }
-                        // if we have a poster url try with it first
-                        if (url != null) {
-                            val urlBitmap = appCtx.getImageBitmapFromUrl(url)
-                            if (urlBitmap != null) {
-                                callback.onBitmap(urlBitmap)
-                                return@ioSafe
+                    val token = previewGate.beginRequest(player)
+                    val job = ioSafe {
+                        try {
+                            val url = when (val meta = currentMetaProvider()) {
+                                is ResultEpisode -> meta.poster
+                                else -> null
                             }
-                        }
+                            // if we have a poster url try with it first
+                            if (url != null) {
+                                val urlBitmap = appCtx.getImageBitmapFromUrl(url)
+                                if (urlBitmap != null) {
+                                    previewGate.deliverIfCurrent(token, player) {
+                                        callback.onBitmap(urlBitmap)
+                                    }
+                                    return@ioSafe
+                                }
+                            }
 
-                        // retry several times with a preview in case the preview generator is slow
-                        repeat(10) {
-                            if (!isActive) return@ioSafe
-                            val preview = previewProvider(0.5f)
-                            if (preview != null) {
-                                callback.onBitmap(preview)
-                                return@ioSafe
+                            // retry several times with a preview in case the preview generator is slow
+                            repeat(10) {
+                                if (!isActive) return@ioSafe
+                                val preview = previewProvider(0.5f)
+                                if (preview != null) {
+                                    previewGate.deliverIfCurrent(token, player) {
+                                        callback.onBitmap(preview)
+                                    }
+                                    return@ioSafe
+                                }
+                                delay(1000L)
                             }
-                            delay(1000L)
+                        } finally {
+                            previewGate.finish(token)
                         }
                     }
+                    previewGate.attachJob(token, job)
 
                     // return null as we want to use the callback
                     return null

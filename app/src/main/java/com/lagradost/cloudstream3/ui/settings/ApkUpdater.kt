@@ -15,6 +15,9 @@ import com.lagradost.cloudstream3.MainActivity.Companion.deleteFileOnExit
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.cloudstream3.receivers.PackageInstallerStatusReceiver
+import com.lagradost.cloudstream3.utils.ApkVerification
+import com.lagradost.cloudstream3.utils.AppFileLocations
+import com.lagradost.cloudstream3.utils.UpdateVerification
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream4.viewmodels.AppUpdater
 import com.lagradost.cloudstream4.viewmodels.DigestPair
@@ -54,44 +57,71 @@ object ApkUpdater : AppUpdater {
         downloadProgress: (Long, Long?) -> Unit
     ) {
         val verifiedDigest = canonicalSha256Digest(digest)
+        val secureUrl = UpdateVerification.requireHttps(url)
         val activity = CommonActivity.activity ?: throw ErrorLoadingException("No activity found")
         clearOldFiles(activity)
 
-        val request = app.get(url)
+        val request = app.get(secureUrl)
         val length = request.size
         val body = request.body
         if (!request.isSuccessful) {
             body.close()
             throw IOException("Update download failed with HTTP ${request.code}")
         }
-        body.use { body ->
-            val length = length ?: body.contentLength()
-            val readStream = body.byteStream()
+
+        val updateFile = File.createTempFile(
+            APP_UPDATE_NAME,
+            ".$APP_UPDATE_SUFFIX",
+            AppFileLocations.updatesDir(activity)
+        )
+        var handedOff = false
+        try {
+            body.use { body ->
+                val contentLength = length ?: body.contentLength()
+                updateFile.outputStream().use { writeStream ->
+                    transfer(
+                        writeStream = writeStream,
+                        readStream = body.byteStream(),
+                        length = contentLength,
+                        downloadProgress = downloadProgress,
+                        digest = verifiedDigest
+                    )
+                }
+            }
+
+            // Verify package and signer before the APK reaches either installer.
+            ApkVerification.requireValidUpdate(activity, updateFile, activity.packageName)
 
             when (settings.updates.apkInstaller.get()) {
                 0 -> {
-                    packageInstallerDownloader(
-                        activity,
-                        readStream,
-                        length,
-                        verifiedDigest,
-                        downloadProgress
-                    )
+                    updateFile.inputStream().use { readStream ->
+                        packageInstallerDownloader(
+                            activity,
+                            readStream,
+                            updateFile.length(),
+                            verifiedDigest,
+                            { _, _ -> }
+                        )
+                    }
                 }
 
                 else -> {
-                    legacyDownloader(activity, readStream, length, verifiedDigest, downloadProgress)
+                    // The system installer reads the FileProvider URI after
+                    // startActivity returns, so keep the file until exit.
+                    openApk(activity, updateFile)
+                    deleteFileOnExit(updateFile)
+                    handedOff = true
                 }
             }
+        } finally {
+            if (!handedOff) updateFile.delete()
         }
     }
 
     fun clearOldFiles(activity: Activity) {
         // Delete old files
-        activity.cacheDir.listFiles()?.filter {
-            it.name.startsWith(APP_UPDATE_NAME) && it.extension == APP_UPDATE_SUFFIX
-        }?.forEach {
-            deleteFileOnExit(it)
+        AppFileLocations.updatesDir(activity).listFiles()?.forEach { stale ->
+            deleteFileOnExit(stale)
         }
     }
 
@@ -112,7 +142,7 @@ object ApkUpdater : AppUpdater {
                 PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                installParams.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                installParams.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
             }
             if (length != null) {
                 installParams.setSize(length)
@@ -266,14 +296,26 @@ object ApkUpdater : AppUpdater {
         digest: DigestPair?,
         downloadProgress: (Long, Long?) -> Unit
     ) = withContext(Dispatchers.IO) {
-        val downloadedFile = File.createTempFile(APP_UPDATE_NAME, ".$APP_UPDATE_SUFFIX", activity.cacheDir)
+        val downloadedFile = File.createTempFile(
+            APP_UPDATE_NAME,
+            ".$APP_UPDATE_SUFFIX",
+            AppFileLocations.updatesDir(activity)
+        )
 
-        // We do not need to buffer this because transfer has large writes
-        downloadedFile.outputStream().use { writeStream ->
-            transfer(writeStream, readStream, length, downloadProgress, digest)
+        var handedOff = false
+        try {
+            // We do not need to buffer this because transfer has large writes
+            downloadedFile.outputStream().use { writeStream ->
+                transfer(writeStream, readStream, length, downloadProgress, digest)
+            }
+
+            ApkVerification.requireValidUpdate(activity, downloadedFile, activity.packageName)
+            openApk(activity, downloadedFile)
+            deleteFileOnExit(downloadedFile)
+            handedOff = true
+        } finally {
+            if (!handedOff) downloadedFile.delete()
         }
-
-        openApk(activity, downloadedFile)
     }
 
     fun openApk(context: Context, file: File) {

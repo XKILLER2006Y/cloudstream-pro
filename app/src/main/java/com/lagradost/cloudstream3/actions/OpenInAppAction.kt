@@ -16,6 +16,7 @@ import com.lagradost.cloudstream3.ui.result.LinkLoadingResult
 import com.lagradost.cloudstream3.ui.result.ResultEpisode
 import com.lagradost.cloudstream3.ui.result.ResultFragment
 import com.lagradost.cloudstream3.utils.AppContextUtils.isAppInstalled
+import com.lagradost.cloudstream3.utils.AppFileLocations
 import com.lagradost.cloudstream3.utils.DataStoreHelper
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.UiText
@@ -73,10 +74,15 @@ fun makeTempM3U8Intent(
     intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
     runCatching {
-        context.cacheDir.listFiles { file -> file.name.startsWith("mirrorlist") && file.name.endsWith(".m3u8") }
+        val playlistsDir = AppFileLocations.playlistsDir(context)
+        playlistsDir.listFiles { file -> file.name.startsWith("mirrorlist") && file.name.endsWith(".m3u8") }
             ?.forEach { it.delete() }
     }
-    val outputFile = File.createTempFile("mirrorlist", ".m3u8", context.cacheDir).apply {
+    val outputFile = File.createTempFile(
+        "mirrorlist",
+        ".m3u8",
+        AppFileLocations.playlistsDir(context)
+    ).apply {
         deleteOnExit()
     }
     outputFile.writeText(buildTempM3U8Content(result.links))

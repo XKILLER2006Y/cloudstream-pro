@@ -44,17 +44,8 @@ class DownloadedPlayerActivity : AppCompatActivity() {
         handleIntent(intent, finishOnInvalid = false)
     }
 
-    private fun isPlayableUrl(raw: String): Boolean {
-        val lower = raw.trim().lowercase()
-        return lower.startsWith("http://") ||
-            lower.startsWith("https://") ||
-            lower.startsWith("magnet:") ||
-            lower.startsWith("content://") ||
-            lower.startsWith("file://") ||
-            lower.startsWith("rtsp://") ||
-            lower.startsWith("rtmp://") ||
-            lower.startsWith("udp://")
-    }
+    private fun isPlayableUrl(raw: String): Boolean =
+        DownloadedPlaybackPolicy.isPlayableUrl(raw)
 
     private fun isSameIntent(newIntent: Intent): Boolean {
         val old = intent ?: return false
@@ -101,20 +92,43 @@ class DownloadedPlayerActivity : AppCompatActivity() {
             intent.action == Intent.ACTION_OPEN_DOCUMENT ||
             intent.action == Intent.ACTION_VIEW
         ) {
+            val isInternalCall = callingPackage == packageName
+            val hasReadGrant = intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0
+            // Same scheme policy as text links: network links and internal file
+            // URIs are allowed, external content:// needs a read grant and
+            // external file:// is rejected (private local-file disclosure).
+            fun allowedUri(uri: android.net.Uri): Boolean =
+                DownloadedPlaybackPolicy.isAllowedSharedLink(
+                    uri.toString(),
+                    isInternalCall,
+                    hasReadGrant
+                )
+
+            fun allowedTextLink(raw: String): Boolean =
+                isPlayableUrl(raw) &&
+                    DownloadedPlaybackPolicy.isAllowedSharedLink(raw, isInternalCall, hasReadGrant)
+
             val extraText = safe { intent.getStringExtra(Intent.EXTRA_TEXT) }
             val cd = intent.clipData
             val item = if (cd != null && cd.itemCount > 0) cd.getItemAt(0) else null
             val url = item?.text?.toString()
             when {
-                item?.uri != null -> playUri(this, item.uri)
-                extraStream != null -> playUri(this, extraStream)
-                data != null -> playUri(this, data)
-                url != null && isPlayableUrl(url) -> playLink(this, url)
-                extraText != null && isPlayableUrl(extraText) -> playLink(this, extraText)
+                item?.uri != null && allowedUri(item.uri) -> playUri(this, item.uri)
+                extraStream != null && allowedUri(extraStream) -> playUri(this, extraStream)
+                data != null && allowedUri(data) -> playUri(this, data)
+                url != null && allowedTextLink(url) -> playLink(this, url)
+                extraText != null && allowedTextLink(extraText) -> playLink(this, extraText)
                 else -> if (finishOnInvalid) finishAndRemoveTask()
             }
         } else if (data?.scheme == "content" || extraStream?.scheme == "content") {
-            playUri(this, data ?: extraStream!!)
+            val isInternalCall = callingPackage == packageName
+            val hasReadGrant = intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0
+            val uri = data ?: extraStream!!
+            if (DownloadedPlaybackPolicy.isAllowedViewScheme(uri.scheme, isInternalCall, hasReadGrant)) {
+                playUri(this, uri)
+            } else if (finishOnInvalid) {
+                finishAndRemoveTask()
+            }
         } else if (finishOnInvalid) {
             finishAndRemoveTask()
         }

@@ -2593,7 +2593,7 @@ class GeneratorPlayer : FullScreenPlayer() {
             )
         ) {
             hasPreloadedNextEpisode = true
-            viewModel.preLoadNextLinks()
+            viewModel.preLoadNextLinks(currentQualityProfile)
         }
     }
 
@@ -3692,11 +3692,23 @@ class GeneratorPlayer : FullScreenPlayer() {
                 { entry, browserTitle ->
                     val playUrl = com.lagradost.cloudstream3.cast.CastProxyServer.getPlayUrl(act, entry)
                     if (playUrl == null) {
+                        com.lagradost.cloudstream3.cast.CastProxyServer.discardSession(entry.token)
                         showToast(R.string.cast_browser_unavailable, Toast.LENGTH_LONG)
                     } else {
                         // The phone has to keep the socket and Wi-Fi alive while the TV reads it.
                         com.lagradost.cloudstream3.cast.CastProxyService.start(act)
-                        com.lagradost.cloudstream3.cast.RemotePlayQrDialog.show(act, playUrl, browserTitle)
+                        com.lagradost.cloudstream3.cast.RemotePlayQrDialog.show(
+                            act,
+                            playUrl,
+                            browserTitle,
+                        ) {
+                            if (!com.lagradost.cloudstream3.cast.CastProxySessionPolicy
+                                    .hasSeenRequest(entry.lastClientActivityMs)
+                            ) {
+                                com.lagradost.cloudstream3.cast.CastProxyServer.discardSession(entry.token)
+                                com.lagradost.cloudstream3.cast.CastProxyService.stopIfIdle(act)
+                            }
+                        }
                     }
                 }
             val onBrowserPlay: (() -> Unit)? = when {
@@ -3711,7 +3723,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                             val entry = media?.let {
                                 withContext(Dispatchers.IO) {
                                     com.lagradost.cloudstream3.cast.CastProxyServer
-                                        .registerLocalStream(act, localUri, subs, it)
+                                        .registerLocalStream(act, localUri, subs, it, browser = true)
                                 }
                             }
                             if (entry == null) {
@@ -3733,7 +3745,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                 browserLink != null -> {
                     {
                         val entry = com.lagradost.cloudstream3.cast.CastProxyServer
-                            .registerStream(browserLink, subs)
+                            .registerStream(browserLink, subs, browser = true)
                         showBrowserPlay(entry, response?.name ?: browserLink.name)
                     }
                 }

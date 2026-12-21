@@ -89,7 +89,13 @@ kotlin {
             }
         }
 
-        androidMain { dependsOn(jvmCommonMain) }
+        androidMain {
+            dependsOn(jvmCommonMain)
+            dependencies {
+                // For LocaleListCompat.getAdjustedDefault(), which respects per-app locales.
+                implementation(libs.core.ktx)
+            }
+        }
         jvmMain { dependsOn(jvmCommonMain) }
     }
 

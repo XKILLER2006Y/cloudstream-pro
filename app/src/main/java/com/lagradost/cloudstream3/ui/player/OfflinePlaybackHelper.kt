@@ -45,12 +45,26 @@ object OfflinePlaybackHelper {
     // See CloudStreamPackage
     fun playIntent(activity: Activity, intent: Intent?): Boolean {
         if (intent == null) return false
+        // Only allow internal calls from self to mutate persisted watch state
+        // and to pass local/content links without an explicit URI grant.
+        val isInternalCall = (activity.callingPackage != null && activity.callingPackage == activity.packageName) ||
+                (intent.getStringExtra(CloudStreamPackage.INTERNAL_TOKEN_EXTRA) == CloudStreamPackage.INTERNAL_CALL_TOKEN)
+        val hasReadGrant = intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0
+
         val links = intent.getStringArrayExtra(CloudStreamPackage.LINKS_EXTRA)
             ?.mapNotNull { tryParseJson<CloudStreamPackage.MinimalVideoLink>(it) }
-            ?.filter { !it.url.isNullOrBlank() || (it.uri != null && it.uri != Uri.EMPTY) } ?: emptyList()
+            ?.filter { link ->
+                // An external caller must not smuggle file:// or ungranted content://
+                // links through the JSON extras; validate both URI and URL parts.
+                val uri = link.uri?.takeIf { it != Uri.EMPTY }?.toString()
+                val url = link.url?.takeIf { it.isNotBlank() }
+                DownloadedPlaybackPolicy.isAllowedLink(uri, url, isInternalCall, hasReadGrant)
+            } ?: emptyList()
         if (links.isEmpty()) return false
         val subs = intent.getStringArrayExtra(CloudStreamPackage.SUBTITLE_EXTRA)
-            ?.mapNotNull { tryParseJson<CloudStreamPackage.MinimalSubtitleLink>(it) } ?: emptyList()
+            ?.mapNotNull { tryParseJson<CloudStreamPackage.MinimalSubtitleLink>(it) }
+            ?.filter { DownloadedPlaybackPolicy.isAllowedSharedLink(it.url, isInternalCall, hasReadGrant) }
+            ?: emptyList()
 
         val id = intent.getIntExtra(CloudStreamPackage.ID_EXTRA, -1)
         //val title = intent.getStringExtra(CloudStreamPackage.TITLE_EXTRA) // unused
@@ -59,9 +73,6 @@ object OfflinePlaybackHelper {
         val dur = getLongExtra(intent, CloudStreamPackage.DURATION_EXTRA)
             ?: getLongExtra(intent, CloudStreamPackage.DURATION_EXTRA_ALT)
 
-        // Only allow internal calls from self to mutate persisted watch state
-        val isInternalCall = (activity.callingPackage != null && activity.callingPackage == activity.packageName) ||
-                (intent.getStringExtra(CloudStreamPackage.INTERNAL_TOKEN_EXTRA) == CloudStreamPackage.INTERNAL_CALL_TOKEN)
         if (isInternalCall && id != -1 && pos != null) {
             val duration = dur ?: (DataStoreHelper.getViewPos(id)?.duration ?: pos)
             DataStoreHelper.setViewPos(id, pos, duration)

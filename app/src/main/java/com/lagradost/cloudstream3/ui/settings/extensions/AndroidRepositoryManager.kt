@@ -10,6 +10,7 @@ import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.cmap
 import com.lagradost.cloudstream3.plugins.PLUGIN_VERSION_NOT_SET
 import com.lagradost.cloudstream3.plugins.PluginData
+import com.lagradost.cloudstream3.plugins.PluginDownloadSecurity
 import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.plugins.PluginManager.deletePlugin
 import com.lagradost.cloudstream3.plugins.PluginManager.getPluginPath
@@ -21,6 +22,7 @@ import com.lagradost.cloudstream3.plugins.RepositoryManager.removeRepository
 import com.lagradost.cloudstream3.plugins.SitePlugin
 import com.lagradost.cloudstream3.ui.settings.ApkUpdater
 import com.lagradost.cloudstream3.ui.settings.ApkUpdater.isFileDigest
+import com.lagradost.cloudstream3.utils.UpdateVerification
 import com.lagradost.cloudstream4.viewmodels.DigestPair
 import com.lagradost.cloudstream4.viewmodels.Plugin
 import com.lagradost.cloudstream4.viewmodels.PluginDownloadSource
@@ -173,13 +175,20 @@ object AndroidRepositoryManager : RepositoryManager {
             repositoryUrl = source.repositoryUrl
         )
 
+        // DS-04: require HTTPS and a SHA-256 hash before any network request.
+        val secureUrl = PluginDownloadSecurity.requireHttpsUrl(convertRawGitUrl(source.pluginUrl))
+        val verifiedDigest = source.digest?.let { UpdateVerification.canonicalSha256(it) }
+            ?: throw IllegalStateException(
+                "Plugin '${source.internalName}' is missing a SHA-256 hash; refusing to install it"
+            )
+
         /**
          * Before we do anything that needs a network connection,
          * we actually check if we need to update it
          *
          * Because if the file digest is correct, then why do we need to do a network connection?
          * */
-        if (isFileDigest(file, source.digest)) {
+        if (isFileDigest(file, verifiedDigest)) {
             val alreadyLoaded = PluginManager.plugins.containsKey(file.absolutePath) || PluginManager.loadPlugin(
                 context = context,
                 file = file,
@@ -200,12 +209,14 @@ object AndroidRepositoryManager : RepositoryManager {
         val tempFile = File.createTempFile(file.name, ".tmp", context.cacheDir)
 
         try {
-            val response = app.get(convertRawGitUrl(source.pluginUrl))
+            val response = app.get(secureUrl)
             if (!response.isSuccessful) {
                 val code = response.code
                 response.okhttpResponse.close()
                 throw IllegalStateException("HTTP $code downloading plugin ${source.internalName}")
             }
+            // Reject a redirect that downgraded the executable download to cleartext.
+            PluginDownloadSecurity.requireHttpsUrl(response.url)
             tempFile.outputStream().use { writeStream ->
                 response.body.use { body ->
                     val readStream = body.byteStream()
@@ -214,7 +225,7 @@ object AndroidRepositoryManager : RepositoryManager {
                         readStream = readStream,
                         length = source.size,
                         downloadProgress = downloadProgress,
-                        digest = source.digest
+                        digest = verifiedDigest
                     )
                 }
             }
