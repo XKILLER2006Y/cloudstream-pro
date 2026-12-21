@@ -130,7 +130,7 @@ data class VideoState(
         maxFileSizeMb: Int = 0
     ): DisplayLink {
         var priority = getLinkPriority(qualityProfile, this.first)
-        val isDead = com.lagradost.cloudstream3.network.GhostScanner.isDead(this.first?.url)
+        val isDead = com.lagradost.cloudstream3.network.GhostScanner.isDead(this.first)
         val parsedSizeMb = parseSizeInMb(this.first?.name)
         val isOverSize = maxFileSizeMb > 0 && parsedSizeMb != null && parsedSizeMb > maxFileSizeMb
         if (isOverSize) {
@@ -199,7 +199,7 @@ data class VideoState(
 
         fun scoreDisplayLink(link: DisplayLink): Int {
             val firstLink = link.link.first
-            val probe = com.lagradost.cloudstream3.network.GhostScanner.getProbeResult(firstLink?.url)
+            val probe = com.lagradost.cloudstream3.network.GhostScanner.getProbeResult(firstLink)
             val isAdaptive = firstLink?.isM3u8 == true || firstLink?.isDash == true
             val adaptiveBonus = if (isAdaptive) 500 else 0
             val compatAdj = SmartStreamCompatibility.adjustmentForDevice(firstLink?.name, firstLink?.url)

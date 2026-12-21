@@ -13,6 +13,66 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.math.pow
 
+/**
+ * Parses an HLS attribute list (`KEY=VALUE,KEY="quoted,value"`).
+ *
+ * Quoted values may contain commas and escaped characters; unquoted values end
+ * at the next comma. Names are trimmed and uppercased, values are trimmed and
+ * surrounding quotes are stripped. The first occurrence of a duplicate name
+ * wins, matching RFC 8216's attribute-list rules.
+ */
+internal fun parseAttributeList(input: String): Map<String, String> {
+    val result = LinkedHashMap<String, String>()
+    var index = 0
+    val length = input.length
+    while (index < length) {
+        while (index < length && (input[index].isWhitespace() || input[index] == ',')) index++
+        if (index >= length) break
+
+        val keyStart = index
+        while (index < length && input[index] != '=' && input[index] != ',') index++
+        val key = input.substring(keyStart, index).trim().uppercase()
+        if (index >= length || input[index] == ',') {
+            if (index < length) index++
+            continue
+        }
+
+        index++ // '='
+        while (index < length && input[index].isWhitespace()) index++
+        val value: String
+        if (index < length && input[index] == '"') {
+            index++ // opening quote
+            val builder = StringBuilder()
+            while (index < length) {
+                val c = input[index]
+                if (c == '\\' && index + 1 < length) {
+                    builder.append(input[index + 1])
+                    index += 2
+                } else if (c == '"') {
+                    index++
+                    break
+                } else {
+                    builder.append(c)
+                    index++
+                }
+            }
+            value = builder.toString().trim()
+            while (index < length && input[index] != ',') index++
+            if (index < length) index++
+        } else {
+            val valueStart = index
+            while (index < length && input[index] != ',') index++
+            value = input.substring(valueStart, index).trim()
+            if (index < length) index++
+        }
+
+        if (key.isNotEmpty() && !result.containsKey(key)) {
+            result[key] = value
+        }
+    }
+    return result
+}
+
 /** backwards api surface */
 class M3u8Helper {
     companion object {
@@ -82,17 +142,7 @@ object M3u8Helper2 {
 
     private val TS_EXTENSION_REGEX =
         Regex("""#EXTINF:(([0-9]*[.])?[0-9]+|).*\n(.+?\n)""") // fuck it we ball, who cares about the type anyways
-    // HLS attribute lists are `TAG:ATTR=VALUE,ATTR=VALUE`; anchoring on the
-    // separator keeps `METHOD=` or `URI=` inside another attribute's value
-    // (a query string, for example) from being read as the tag's own field.
-    private val KEY_METHOD_REGEX = Regex("""(?:^|,)\s*METHOD=([^,]+)""")
-    private val KEY_URI_REGEX = Regex("""(?:^|,)\s*URI="?([^",]+)"?""")
-    private val KEY_IV_REGEX = Regex("""(?:^|,)\s*IV="?([^",\s]+)"?""")
-    private val KEY_FORMAT_REGEX = Regex("""(?:^|,)\s*KEYFORMAT="?([^",]+)"?""")
-
-    // Attributes of a #EXT-X-MAP line, per RFC 8216 4.3.2.5.
-    private val INIT_URI_REGEX = Regex("""(?:^|,)\s*URI="?([^",]+)"?""")
-    private val INIT_BYTERANGE_REGEX = Regex("""(?:^|,)\s*BYTERANGE="?(\d+)(?:@(\d+))?"?""")
+    private val BYTERANGE_VALUE_REGEX = Regex("""^(\d+)(?:@(\d+))?$""")
 
     private fun absoluteExtensionDetermination(url: String): String? {
         val split = url.split("/")
@@ -727,8 +777,8 @@ object M3u8Helper2 {
         line: String,
         playlistStream: M3u8Helper.M3u8Stream,
     ): SegmentKeySpec? {
-        val attributes = line.substringAfter("#EXT-X-KEY:").trimStart()
-        val method = KEY_METHOD_REGEX.find(attributes)?.groupValues?.getOrNull(1)?.trim()
+        val attributeList = parseAttributeList(line.substringAfter("#EXT-X-KEY:").trimStart())
+        val method = attributeList["METHOD"]?.trim()
         if (method.isNullOrBlank()) throw ErrorLoadingException("EXT-X-KEY without METHOD")
         if (method.equals("NONE", ignoreCase = true)) return null
         val sampleAes = method.equals("SAMPLE-AES", ignoreCase = true)
@@ -739,17 +789,17 @@ object M3u8Helper2 {
             )
         }
 
-        val keyFormat = KEY_FORMAT_REGEX.find(attributes)?.groupValues?.getOrNull(1)?.trim()
+        val keyFormat = attributeList["KEYFORMAT"]?.trim()
         if (!keyFormat.isNullOrBlank() && !keyFormat.equals("identity", ignoreCase = true)) {
             throw UnsupportedOperationException(
                 "HLS KEYFORMAT $keyFormat is not supported; only identity keys can be downloaded"
             )
         }
 
-        val uri = KEY_URI_REGEX.find(attributes)?.groupValues?.getOrNull(1)?.trim()
+        val uri = attributeList["URI"]?.trim()
         if (uri.isNullOrBlank()) throw ErrorLoadingException("EXT-X-KEY without URI")
 
-        val rawIv = KEY_IV_REGEX.find(attributes)?.groupValues?.getOrNull(1)?.trim()
+        val rawIv = attributeList["IV"]?.trim()
         val iv = if (rawIv.isNullOrBlank()) {
             null
         } else {
@@ -773,17 +823,20 @@ object M3u8Helper2 {
         line: String,
         playlistUrl: String,
     ): InitializationSegment? {
-        val attributes = line.substringAfter("#EXT-X-MAP:").trimStart()
-        val uri = INIT_URI_REGEX.find(attributes)?.groupValues?.getOrNull(1)?.trim()
-        val range = INIT_BYTERANGE_REGEX.find(attributes)?.let { match ->
-            val length = match.groupValues[1].toLongOrNull()
-            val offset = match.groupValues[2].toLongOrNull()
-            if (length == null || length <= 0L || (offset != null && offset < 0L)) {
-                null
-            } else {
-                ByteRange(length = length, offset = offset)
+        val attributeList = parseAttributeList(line.substringAfter("#EXT-X-MAP:").trimStart())
+        val uri = attributeList["URI"]?.trim()?.takeIf { it.isNotBlank() }
+        val range = attributeList["BYTERANGE"]
+            ?.trim()
+            ?.let { BYTERANGE_VALUE_REGEX.matchEntire(it) }
+            ?.let { match ->
+                val length = match.groupValues[1].toLongOrNull()
+                val offset = match.groupValues[2].toLongOrNull()
+                if (length == null || length <= 0L || (offset != null && offset < 0L)) {
+                    null
+                } else {
+                    ByteRange(length = length, offset = offset)
+                }
             }
-        }
 
         if (uri == null) {
             // A map without a URI cannot be fetched, and keeping it would name

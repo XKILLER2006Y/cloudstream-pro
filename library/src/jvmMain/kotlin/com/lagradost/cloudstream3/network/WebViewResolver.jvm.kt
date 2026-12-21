@@ -1,14 +1,18 @@
 package com.lagradost.cloudstream3.network
 
-import com.lagradost.cloudstream3.mvvm.debugException
-import com.lagradost.cloudstream3.mvvm.logError
-import com.lagradost.nicehttp.requestCreator
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 
 /**
- * When used as Interceptor additionalUrls cannot be returned, use WebViewResolver(...).resolveUsingWebView(...)
+ * JVM/desktop counterpart of the Android WebView resolver.
+ *
+ * There is no WebView implementation on this target, so resolution cannot run
+ * and would otherwise report a successful empty result. Every resolution entry
+ * point fails explicitly instead of silently returning no request. Intercepting
+ * requests without a WebView is equally unsupported because it would skip the
+ * captcha/script work the caller configured this resolver for.
+ *
  * @param interceptUrl will stop the WebView when reaching this url.
  * @param additionalUrls this will make resolveUsingWebView also return all other requests matching the list of Regex.
  * @param userAgent if null then will use the default user agent
@@ -28,47 +32,49 @@ actual class WebViewResolver actual constructor(
 ) :
     Interceptor {
 
-    override fun intercept(chain: Interceptor.Chain): Response {
-        val request = chain.request()
-        return chain.proceed(request)
-    }
+    override fun intercept(chain: Interceptor.Chain): Response = unsupportedWebView()
 
     actual companion object {
         actual val DEFAULT_TIMEOUT = 60_000L
         actual var webViewUserAgent: String? = null
     }
 
+    /**
+     * JVM/desktop has no WebView; URL resolution fails with
+     * [UnsupportedOperationException] rather than returning an empty result.
+     */
     actual suspend fun resolveUsingWebView(
         url: String,
         referer: String?,
         method: String,
         requestCallBack: (Request) -> Boolean,
-    ): Pair<Request?, List<Request>> =
-        resolveUsingWebView(url, referer, emptyMap(), method, requestCallBack)
+    ): Pair<Request?, List<Request>> = unsupportedWebView()
 
+    /**
+     * JVM/desktop has no WebView; URL resolution fails with
+     * [UnsupportedOperationException] rather than returning an empty result,
+     * including when the URL itself cannot be parsed into an HTTP request.
+     */
     actual suspend fun resolveUsingWebView(
         url: String,
         referer: String?,
         headers: Map<String, String>,
         method: String,
         requestCallBack: (Request) -> Boolean
-    ): Pair<Request?, List<Request>> {
-        return try {
-            resolveUsingWebView(
-                requestCreator(method, url, referer = referer, headers = headers), requestCallBack
-            )
-        } catch (e: java.lang.IllegalArgumentException) {
-            logError(e)
-            debugException { "ILLEGAL URL IN resolveUsingWebView!" }
-            return null to emptyList()
-        }
-    }
+    ): Pair<Request?, List<Request>> = unsupportedWebView()
 
+    /**
+     * JVM/desktop has no WebView; request resolution fails with
+     * [UnsupportedOperationException] rather than returning an empty result.
+     */
     actual suspend fun resolveUsingWebView(
         request: Request,
         requestCallBack: (Request) -> Boolean
-    ): Pair<Request?, List<Request>> {
-        return Pair(null, emptyList())
-    }
+    ): Pair<Request?, List<Request>> = unsupportedWebView()
 }
 
+private const val JVM_WEBVIEW_UNSUPPORTED_MESSAGE =
+    "WebViewResolver is only supported on Android; no WebView implementation is available on JVM/desktop"
+
+private fun unsupportedWebView(): Nothing =
+    throw UnsupportedOperationException(JVM_WEBVIEW_UNSUPPORTED_MESSAGE)

@@ -6,6 +6,12 @@ import okhttp3.Request
 
 /**
  * When used as Interceptor additionalUrls cannot be returned, use WebViewResolver(...).resolveUsingWebView(...)
+ *
+ * Android resolves requests through a real WebView. On JVM/desktop no WebView
+ * implementation is available: [intercept] and all [resolveUsingWebView]
+ * overloads throw [UnsupportedOperationException] instead of silently
+ * returning an empty resolution.
+ *
  * @param interceptUrl will stop the WebView when reaching this url.
  * @param additionalUrls this will make resolveUsingWebView also return all other requests matching the list of Regex.
  * @param userAgent if null then will use the default user agent
@@ -31,6 +37,7 @@ expect class WebViewResolver(
     /**
      * @param requestCallBack asynchronously return matched requests by either interceptUrl or additionalUrls. If true, destroy WebView.
      * @return the final request (by interceptUrl) and all the collected urls (by additionalUrls).
+     * @throws UnsupportedOperationException on JVM/desktop, where WebView is unavailable.
      * */
     suspend fun resolveUsingWebView(
         url: String,
@@ -42,6 +49,7 @@ expect class WebViewResolver(
     /**
      * @param requestCallBack asynchronously return matched requests by either interceptUrl or additionalUrls. If true, destroy WebView.
      * @return the final request (by interceptUrl) and all the collected urls (by additionalUrls).
+     * @throws UnsupportedOperationException on JVM/desktop, where WebView is unavailable.
      * */
     suspend fun resolveUsingWebView(
         url: String,
@@ -54,6 +62,7 @@ expect class WebViewResolver(
     /**
      * @param requestCallBack asynchronously return matched requests by either interceptUrl or additionalUrls. If true, destroy WebView.
      * @return the final request (by interceptUrl) and all the collected urls (by additionalUrls).
+     * @throws UnsupportedOperationException on JVM/desktop, where WebView is unavailable.
      * */
     suspend fun resolveUsingWebView(
         request: Request,

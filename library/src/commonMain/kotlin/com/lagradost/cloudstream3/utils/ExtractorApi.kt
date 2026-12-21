@@ -897,15 +897,21 @@ enum class Qualities(var value: Int, val defaultPriority: Int) {
     }
 }
 
+private val QUALITY_FROM_NAME_REGEX =
+    Regex("""^\s*(?:4k|(\d{3,4})(?![0-9]))p?""", RegexOption.IGNORE_CASE)
+
 fun getQualityFromName(qualityName: String?): Int {
     if (qualityName == null)
         return Qualities.Unknown.value
 
-    val match = qualityName.lowercase().replace("p", "").trim()
-    return when (match) {
-        "4k" -> Qualities.P2160
-        else -> null
-    }?.value ?: match.toIntOrNull() ?: Qualities.Unknown.value
+    val match = QUALITY_FROM_NAME_REGEX.find(qualityName) ?: return Qualities.Unknown.value
+    if (match.value.trimStart().startsWith("4k", ignoreCase = true)) {
+        return Qualities.P2160.value
+    }
+    val resolution = match.groupValues.getOrNull(1)?.toIntOrNull()
+        ?: return Qualities.Unknown.value
+    return Qualities.entries.firstOrNull { it.value == resolution }?.value
+        ?: Qualities.Unknown.value
 }
 
 private val packedRegex = Regex("""eval\(function\(p,a,c,k,e,.*?\)\)""")
@@ -995,37 +1001,52 @@ suspend fun loadExtractor(
 
     return withContext(ExtractorContext(depth - 1, nextVisited)) {
         val apis = extractorApis.toList()
+        val attempted = mutableSetOf<ExtractorApi>()
+
+        suspend fun tryExtractor(extractor: ExtractorApi): Boolean {
+            if (!attempted.add(extractor)) return false
+            val emitted = kotlinx.atomicfu.atomic(false)
+            try {
+                extractor.getUrl(
+                    currentUrl,
+                    referer,
+                    subtitleCallback = {
+                        emitted.value = true
+                        subtitleCallback(it)
+                    },
+                    callback = {
+                        emitted.value = true
+                        callback(it)
+                    },
+                )
+            } catch (e: Exception) {
+                logError(e)
+                // Rethrow if we have timed out
+                if (e is CancellationException) {
+                    throw e
+                }
+            }
+            return emitted.value
+        }
+
         // Iterate in reverse order so the new registered ExtractorApi takes priority
         for (index in apis.lastIndex downTo 0) {
             val extractor = apis[index]
             if (MainUrlMatcher.matches(currentUrl, extractor.mainUrl)) {
-                try {
-                    extractor.getUrl(currentUrl, referer, subtitleCallback, callback)
-                } catch (e: Exception) {
-                    logError(e)
-                    // Rethrow if we have timed out
-                    if (e is CancellationException) {
-                        throw e
-                    }
+                if (tryExtractor(extractor)) {
+                    return@withContext true
                 }
-                return@withContext true
             }
         }
 
         // this is to match mirror domains - like example.com, example.net
         for (index in apis.lastIndex downTo 0) {
             val extractor = apis[index]
+            if (extractor in attempted) continue
             if (MainUrlMatcher.hostSimilarity(currentUrl, extractor.mainUrl) > 80) {
-                try {
-                    extractor.getUrl(currentUrl, referer, subtitleCallback, callback)
-                } catch (e: Exception) {
-                    logError(e)
-                    // Rethrow if we have timed out
-                    if (e is CancellationException) {
-                        throw e
-                    }
+                if (tryExtractor(extractor)) {
+                    return@withContext true
                 }
-                return@withContext true
             }
         }
 

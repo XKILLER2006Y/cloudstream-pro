@@ -144,18 +144,30 @@ object SubtitleHelper {
      * @param languageCode IETF BCP 47, ISO 639-1, ISO 639-2B/T, ISO 639-3, OpenSubtitles
      * @return [LanguageMetadata] or `null`
     */
-    private fun getLanguageDataFromCode(languageCode: String?): LanguageMetadata?  {
+    private fun getLanguageDataFromCode(languageCode: String?): LanguageMetadata? {
         if (languageCode.isNullOrBlank() || languageCode.length < 2) return null
 
-        val lowLangCode = languageCode.lowercase().trim()
-        val index =
-            indexMapIETF_tag[lowLangCode] ?:
-            indexMapISO_639_1[lowLangCode] ?:
-            indexMapISO_639_3[lowLangCode] ?:
-            indexMapISO_639_2_B[lowLangCode] ?:
-            indexMapOpenSubtitles[lowLangCode] ?: -1
+        val normalized = languageCode.lowercase().trim().replace('_', '-')
+        if (normalized.length < 2) return null
 
-        return languages.getOrNull(index)
+        fun lookup(code: String): LanguageMetadata? {
+            val index =
+                indexMapIETF_tag[code] ?:
+                indexMapISO_639_1[code] ?:
+                indexMapISO_639_3[code] ?:
+                indexMapISO_639_2_B[code] ?:
+                indexMapOpenSubtitles[code] ?: -1
+            return languages.getOrNull(index)
+        }
+
+        var candidate = normalized
+        while (candidate.length >= 2) {
+            lookup(candidate)?.let { return it }
+            val separator = candidate.lastIndexOf('-')
+            if (separator <= 0) break
+            candidate = candidate.substring(0, separator)
+        }
+        return null
     }
 
     @Deprecated(

@@ -24,8 +24,57 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToLong
+
+/**
+ * Thread-safe start/cancel handshake for a Transformer export.
+ *
+ * A Stop can arrive before the Transformer exists or after `start()`; the
+ * gate guarantees `start()` is skipped after cancellation and only one active
+ * Transformer is ever handed to the cancel path.
+ */
+internal class DashExportCancellation<T : Any> {
+    private val lock = Any()
+    private var cancelled = false
+    private var active: T? = null
+
+    fun markCancelled(): Boolean = synchronized(lock) {
+        cancelled = true
+        active != null
+    }
+
+    fun isCancelled(): Boolean = synchronized(lock) { cancelled }
+
+    /** Returns false when cancellation won the race and start must be skipped. */
+    fun completeStart(transformer: T): Boolean = synchronized(lock) {
+        if (cancelled) return false
+        active = transformer
+        true
+    }
+
+    fun takeActiveForCancel(): T? = synchronized(lock) {
+        cancelled = true
+        val transformer = active
+        active = null
+        transformer
+    }
+}
+
+/**
+ * Runs the actual Transformer cancel call before completing the cancelled
+ * export result, so the caller cannot clean up files while the muxer is still
+ * active. A failing cancel must not suppress completion.
+ */
+internal fun <T : Any> finishCancelledDashExport(
+    transformer: T?,
+    cancel: (T) -> Unit,
+    complete: () -> Unit,
+) {
+    if (transformer != null) {
+        runCatching { cancel(transformer) }
+    }
+    complete()
+}
 
 /**
  * DASH download support.
@@ -134,10 +183,15 @@ internal object DashExport {
         // tryResume() continuation API is off-limits outside kotlinx.
         val result = CompletableDeferred<String?>()
         val mainHandler = Handler(Looper.getMainLooper())
-        val transformerRef = AtomicReference<Transformer?>(null)
+        val cancellation = DashExportCancellation<Transformer>()
         registerCancel {
-            mainHandler.post { runCatching { transformerRef.get()?.cancel() } }
-            result.complete("cancelled")
+            cancellation.markCancelled()
+            mainHandler.post {
+                val transformer = cancellation.takeActiveForCancel()
+                finishCancelledDashExport(transformer, { it.cancel() }) {
+                    result.complete("cancelled")
+                }
+            }
         }
         try {
             // The export uses the app's HTTP stack with the link's own
@@ -165,7 +219,7 @@ internal object DashExport {
                         composition: Composition,
                         exportResult: ExportResult,
                     ) {
-                        result.complete(null)
+                        if (!cancellation.isCancelled()) result.complete(null)
                     }
 
                     override fun onError(
@@ -174,18 +228,25 @@ internal object DashExport {
                         exportException: ExportException,
                     ) {
                         logError(exportException)
-                        result.complete(
-                            "export ${exportException.errorCode}: " +
-                                (exportException.message ?: "failed")
-                        )
+                        if (!cancellation.isCancelled()) {
+                            result.complete(
+                                "export ${exportException.errorCode}: " +
+                                    (exportException.message ?: "failed")
+                            )
+                        }
                     }
                 })
                 .build()
-            transformerRef.set(built)
-            built.start(
-                EditedMediaItem.Builder(mediaItem).build(),
-                outputFile.absolutePath,
-            )
+            if (cancellation.completeStart(built)) {
+                built.start(
+                    EditedMediaItem.Builder(mediaItem).build(),
+                    outputFile.absolutePath,
+                )
+            } else {
+                // Wait for the posted cancel path (which may itself complete
+                // the result) before the export resumes and the caller cleans up.
+                mainHandler.post { result.complete("cancelled") }
+            }
             result.await()
         } catch (e: CancellationException) {
             throw e
@@ -196,7 +257,11 @@ internal object DashExport {
             // Cancelling the download must stop the exporter too; otherwise it
             // keeps buffering into a temp file nobody will read.
             if (!result.isCompleted) {
-                mainHandler.post { runCatching { transformerRef.get()?.cancel() } }
+                mainHandler.post {
+                    cancellation.markCancelled()
+                    val transformer = cancellation.takeActiveForCancel()
+                    finishCancelledDashExport(transformer, { it.cancel() }) { }
+                }
             }
         }
     }

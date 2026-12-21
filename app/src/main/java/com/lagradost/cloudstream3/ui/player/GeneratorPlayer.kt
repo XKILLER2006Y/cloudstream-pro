@@ -437,9 +437,10 @@ class GeneratorPlayer : FullScreenPlayer() {
 
         currentSelectedLink?.let { link ->
             viewModel.modifyState { this.addError(link) }
-            link.first?.url?.let { url ->
+            link.first?.let { extractorLink ->
+                val url = extractorLink.url
                 com.lagradost.cloudstream3.network.GhostScanner.putProbeResult(
-                    url,
+                    extractorLink,
                     com.lagradost.cloudstream3.network.StreamProbeResult(
                         url = url,
                         rttMs = 9999L,
@@ -1358,7 +1359,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                         // Dispatch background probes for any unprobed links and refresh live
                         filteredLinks.forEach { displayLink ->
                             displayLink.link.first?.let { extractorLink ->
-                                if (com.lagradost.cloudstream3.network.GhostScanner.getProbeResult(extractorLink.url) == null) {
+                                if (com.lagradost.cloudstream3.network.GhostScanner.getProbeResult(extractorLink) == null) {
                                     probeSourceLink(extractorLink, forceRefresh = false)
                                 }
                             }
@@ -1887,9 +1888,10 @@ class GeneratorPlayer : FullScreenPlayer() {
         if (!deviceSideError) {
             currentSelectedLink?.let { link ->
                 viewModel.modifyState { this.addError(link) }
-                link.first?.url?.let { url ->
+                link.first?.let { extractorLink ->
+                    val url = extractorLink.url
                     com.lagradost.cloudstream3.network.GhostScanner.putProbeResult(
-                        url,
+                        extractorLink,
                         com.lagradost.cloudstream3.network.StreamProbeResult(
                             url = url,
                             rttMs = 1500L,
@@ -2227,7 +2229,7 @@ class GeneratorPlayer : FullScreenPlayer() {
         val betterLink = sortedLinks.firstOrNull { candidate ->
             val ext = candidate.link.first ?: return@firstOrNull false
             candidate.shouldUseLink &&
-                !com.lagradost.cloudstream3.network.GhostScanner.isDead(ext.url) &&
+                !com.lagradost.cloudstream3.network.GhostScanner.isDead(ext) &&
                 ext.quality >= Qualities.P1080.value &&
                 ext.quality > currentQuality
         }?.link
@@ -2254,7 +2256,7 @@ class GeneratorPlayer : FullScreenPlayer() {
 
         val links = viewModel.state.sortLinks(currentQualityProfile)
 
-        val firstAvailableLink = links.firstOrNull { it.shouldUseLink && !com.lagradost.cloudstream3.network.GhostScanner.isDead(it.link.first?.url) }?.link
+        val firstAvailableLink = links.firstOrNull { it.shouldUseLink && !com.lagradost.cloudstream3.network.GhostScanner.isDead(it.link.first) }?.link
             ?: links.firstOrNull { it.shouldUseLink }?.link
             ?: links.firstOrNull { !viewModel.state.erroredLinks.contains(it.link) }?.link
             ?: links.firstOrNull()?.link
@@ -2411,7 +2413,7 @@ class GeneratorPlayer : FullScreenPlayer() {
 
         // Prioritize next healthy (non-dead) non-errored mirror
         return candidates.firstOrNull { candidate ->
-            !com.lagradost.cloudstream3.network.GhostScanner.isDead(candidate.link.first?.url)
+            !com.lagradost.cloudstream3.network.GhostScanner.isDead(candidate.link.first)
         } ?: candidates.first()
     }
 
@@ -2858,11 +2860,12 @@ class GeneratorPlayer : FullScreenPlayer() {
                 )
             }
         }
-        currentSelectedLink?.first?.url?.let { url ->
-            val existing = com.lagradost.cloudstream3.network.GhostScanner.getProbeResult(url)
+        currentSelectedLink?.first?.let { extractorLink ->
+            val url = extractorLink.url
+            val existing = com.lagradost.cloudstream3.network.GhostScanner.getProbeResult(extractorLink)
             val rtt = existing?.rttMs?.takeIf { it > 0 } ?: 150L
             com.lagradost.cloudstream3.network.GhostScanner.putProbeResult(
-                url,
+                extractorLink,
                 com.lagradost.cloudstream3.network.StreamProbeResult(
                     url = url,
                     rttMs = rtt,
@@ -2870,7 +2873,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                     isDead = false,
                     failurePenalty = 0,
                     score = com.lagradost.cloudstream3.network.GhostScanner.calculateScore(
-                        currentSelectedLink?.first?.quality,
+                        extractorLink.quality,
                         rtt,
                         isDead = false,
                         httpCode = 200

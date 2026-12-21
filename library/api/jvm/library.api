@@ -8332,9 +8332,11 @@ public class com/lagradost/cloudstream3/utils/AtomicList : java/util/List, kotli
 	public fun contains (Ljava/lang/Object;)Z
 	public fun containsAll (Ljava/util/Collection;)Z
 	public final fun distinctBy (Lkotlin/jvm/functions/Function1;)Lcom/lagradost/cloudstream3/utils/AtomicList;
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun filter (Lkotlin/jvm/functions/Function1;)Lcom/lagradost/cloudstream3/utils/AtomicList;
 	public fun get (I)Ljava/lang/Object;
 	public fun getSize ()I
+	public fun hashCode ()I
 	public fun indexOf (Ljava/lang/Object;)I
 	public fun isEmpty ()Z
 	public fun iterator ()Ljava/util/Iterator;
@@ -8355,6 +8357,7 @@ public class com/lagradost/cloudstream3/utils/AtomicList : java/util/List, kotli
 	public fun toArray ()[Ljava/lang/Object;
 	public fun toArray ([Ljava/lang/Object;)[Ljava/lang/Object;
 	public final fun toList ()Ljava/util/List;
+	public fun toString ()Ljava/lang/String;
 	public final fun withLock (Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 }
 

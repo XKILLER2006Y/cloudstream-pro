@@ -75,6 +75,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -1108,7 +1109,7 @@ object VideoDownloadManager {
             }
 
             jobs.join()
-            fileChecker.cancel()
+            fileChecker.cancelAndJoin()
 
             // jobs are finished so we don't want to stop them anymore
             metadata.removeStopListener()
@@ -1548,9 +1549,7 @@ object VideoDownloadManager {
                 refresher?.cancel()
             }
 
-            jobs.join()
-            refresher?.cancel()
-            fileChecker.cancel()
+            awaitHlsTasksBeforeFinalization(jobs, refresher, fileChecker)
 
             metadata.removeStopListener()
 
@@ -1579,6 +1578,20 @@ object VideoDownloadManager {
             fileStream?.closeQuietly()
             metadata.close()
         }
+    }
+
+    /**
+     * Waits for every HLS worker and for the refresher/file checker to finish
+     * cancelling before final status checks mutate shared metadata or files.
+     */
+    internal suspend fun awaitHlsTasksBeforeFinalization(
+        jobs: List<Job>,
+        refresher: Job?,
+        fileChecker: Job,
+    ) {
+        jobs.join()
+        refresher?.cancelAndJoin()
+        fileChecker.cancelAndJoin()
     }
 
     /**
