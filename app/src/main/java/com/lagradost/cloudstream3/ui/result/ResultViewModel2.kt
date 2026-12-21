@@ -164,6 +164,10 @@ class ResultViewModel2 : ViewModel() {
     private var batchDownloadJob: Job? = null
     private var currentLoadLinkJob: Job? = null
     private var currentLinkSession: LinkLoadingSession? = null
+    private var reloadEpisodeJob: Job? = null
+    private val pendingPathActions = PendingPathActionQueue()
+    private val pendingStartAction = PendingStartActionStore()
+    private var restartHandled = false
 
     private suspend fun isLoadCurrent(token: Long?): Boolean {
         if (token != null && !loadGeneration.isCurrent(token)) return false
@@ -183,6 +187,8 @@ class ResultViewModel2 : ViewModel() {
         currentLoadLinkJob = null
         currentLinkSession?.skipLoading()
         currentLinkSession = null
+        reloadEpisodeJob?.cancel()
+        reloadEpisodeJob = null
         _loadedLinks.postValue(null)
         abortPrewarm()
     }
@@ -369,71 +375,9 @@ class ResultViewModel2 : ViewModel() {
             allEpisodes: Map<EpisodeIndexer, List<ResultEpisode>>,
             EPISODE_RANGE_SIZE: Int
         ): Map<EpisodeIndexer, List<EpisodeRange>> {
-            return allEpisodes.keys.mapNotNull { index ->
-                val episodes =
-                    allEpisodes[index] ?: return@mapNotNull null // this should never happened
-
-                if (episodes.isEmpty()) {
-                    return@mapNotNull null
-                }
-
-                // fast case
-                val EPISODE_RANGE_OVERLOAD = EPISODE_RANGE_SIZE + 10
-                if (episodes.size <= EPISODE_RANGE_OVERLOAD) {
-                    return@mapNotNull index to listOf(
-                        EpisodeRange(
-                            0,
-                            episodes.size,
-                            episodes.minOf { it.episode },
-                            episodes.maxOf { it.episode })
-                    )
-                }
-
-                val list = mutableListOf<EpisodeRange>()
-
-                val currentEpisode = episodes.first()
-                var currentIndex = 0
-                val maxIndex = episodes.size
-                var currentMin = currentEpisode.episode
-                var currentMax = currentEpisode.episode
-
-                while (currentIndex < maxIndex) {
-                    val startIndex = currentIndex
-                    val epLong = episodes[currentIndex].episode.toLong()
-                    val bucketEnd = if (epLong <= 0L) {
-                        EPISODE_RANGE_SIZE.toLong()
-                    } else {
-                        (((epLong - 1L) / EPISODE_RANGE_SIZE) + 1L) * EPISODE_RANGE_SIZE
-                    }
-                    while (currentIndex < maxIndex && episodes[currentIndex].episode.toLong() <= bucketEnd) {
-                        val episodeNumber = episodes[currentIndex].episode
-                        if (episodeNumber < currentMin) {
-                            currentMin = episodeNumber
-                        }
-                        if (episodeNumber > currentMax) {
-                            currentMax = episodeNumber
-                        }
-                        ++currentIndex
-                    }
-
-                    val length = currentIndex - startIndex
-                    if (length <= 0) {
-                        ++currentIndex
-                        continue
-                    }
-                    list.add(
-                        EpisodeRange(
-                            startIndex,
-                            length,
-                            currentMin,
-                            currentMax
-                        )
-                    )
-                    currentMin = Int.MAX_VALUE
-                    currentMax = Int.MIN_VALUE
-                }
-
-                index to list
+            return allEpisodes.mapNotNull { (index, episodes) ->
+                if (episodes.isEmpty()) return@mapNotNull null
+                index to EpisodeRangePolicy.ranges(episodes, EPISODE_RANGE_SIZE)
             }.toMap()
         }
     }
@@ -1110,6 +1054,29 @@ class ResultViewModel2 : ViewModel() {
         return accumulator.buildResult(currentResponse?.syncData ?: emptyMap())
     }
 
+    /**
+     * Reloads one episode's links with a tracked job. The caller awaits the result so a failed or
+     * empty extraction is never reported as success, and repeated taps cancel the previous reload.
+     */
+    private suspend fun reloadEpisodeLinks(episode: ResultEpisode) {
+        reloadEpisodeJob?.cancel()
+        val token = loadGeneration.current()
+        val job = viewModelScope.launch(Dispatchers.IO) {
+            val result = loadLinks(
+                episode,
+                isVisible = false,
+                sourceTypes = LOADTYPE_INAPP,
+                clearCache = true
+            )
+            if (!isActive || !isLoadCurrent(token)) return@launch
+            // Reloading runs without the loading sheet; make sure no stale progress remains.
+            _loadedLinks.postValue(null)
+            showToast(LinkReloadPolicy.toastRes(result), Toast.LENGTH_SHORT)
+        }
+        reloadEpisodeJob = job
+        job.join()
+    }
+
     private suspend fun CoroutineScope.loadLinksInto(
         result: ResultEpisode,
         isVisible: Boolean,
@@ -1351,18 +1318,7 @@ class ResultViewModel2 : ViewModel() {
             }
 
             ACTION_RELOAD_EPISODE -> {
-                ioSafe {
-                    loadLinks(
-                        click.data,
-                        isVisible = false,
-                        LOADTYPE_INAPP,
-                        clearCache = true
-                    )
-                }
-                showToast(
-                    R.string.links_reloaded_toast,
-                    Toast.LENGTH_SHORT
-                )
+                reloadEpisodeLinks(click.data)
             }
 
             ACTION_CHROME_CAST_MIRROR -> {
@@ -1416,27 +1372,23 @@ class ResultViewModel2 : ViewModel() {
                 val editor = context?.let { it1 -> editor(it1, false) }
 
                 if (editor != null) {
-                    val clickSeason = click.data.seasonIndex ?: click.data.season ?: 0
+                    val targetIndexer = MarkWatchedPolicy.findIndexer(currentEpisodes, click.data.id)
+                    if (targetIndexer == null) {
+                        showToast(
+                            activity,
+                            txt(R.string.episode_not_found, click.data.episode),
+                            Toast.LENGTH_SHORT
+                        )
+                        return@ioSafe
+                    }
                     val clickEpisode = click.data.episode
                     val watchState =
                         if (getVideoWatchState(click.data.id) == VideoWatchState.Watched) VideoWatchState.None else VideoWatchState.Watched
-                    val episodeIdsBySeason = currentEpisodes.entries
-                        .asSequence()
-                        .filter { entry ->
-                            entry.key.dubStatus == preferDubStatus &&
-                                (entry.key.season <= clickSeason) &&
-                                (clickSeason == 0 || entry.key.season != 0)
-                        }
-                        .flatMap { entry ->
-                            val matchingEps = if (entry.key.season == clickSeason) {
-                                entry.value.asSequence().filter { it.episode <= clickEpisode }
-                            } else {
-                                entry.value.asSequence()
-                            }
-                            matchingEps.map { it.id.toString() }
-                        }
-                        .toList()
-                        .toTypedArray()
+                    val episodeIdsBySeason = MarkWatchedPolicy.episodeIdsUpTo(
+                        currentEpisodes,
+                        targetIndexer,
+                        clickEpisode,
+                    ).map { it.toString() }.toTypedArray()
 
                     markEpisodes(editor, episodeIdsBySeason, watchState)
                     editor.apply()
@@ -1741,22 +1693,18 @@ class ResultViewModel2 : ViewModel() {
     }
 
     private fun getEpisodes(
-        indexer: EpisodeIndexer,
-        range: EpisodeRange,
+        indexer: EpisodeIndexer?,
+        range: EpisodeRange?,
     ): List<ResultEpisode> {
-        return currentEpisodes[indexer]?.let { list ->
-            val start = minOf(list.size, range.startIndex)
-            val end = minOf(list.size, start + range.length)
-            list.subList(start, end).map {
-                val posDur = getViewPos(it.id)
-                val watchState = getVideoWatchState(it.id) ?: VideoWatchState.None
-                it.copy(
-                    position = posDur?.position ?: 0,
-                    duration = posDur?.duration ?: 0,
-                    videoWatchState = watchState
-                )
-            }
-        } ?: emptyList()
+        return EpisodeReloadPolicy.slice(currentEpisodes, indexer, range).map {
+            val posDur = getViewPos(it.id)
+            val watchState = getVideoWatchState(it.id) ?: VideoWatchState.None
+            it.copy(
+                position = posDur?.position ?: 0,
+                duration = posDur?.duration ?: 0,
+                videoWatchState = watchState
+            )
+        }
     }
 
     private fun getSortedEpisodes(
@@ -1811,13 +1759,12 @@ class ResultViewModel2 : ViewModel() {
         if (currentResponse?.isMovie() == true) {
             postMovie()
         } else {
+            val episodes = getEpisodes(currentIndex, currentRange)
             _episodes.postValue(
                 Resource.Success(
                     getSortedEpisodes(
-                        getEpisodes(
-                            currentIndex ?: return,
-                            currentRange ?: return,
-                        ), currentSorting ?: EpisodeSortType.NUMBER_ASC
+                        episodes,
+                        currentSorting ?: EpisodeSortType.NUMBER_ASC
                     )
                 )
             )
@@ -1825,6 +1772,45 @@ class ResultViewModel2 : ViewModel() {
         }
         postResume()
         speculativePrewarmPrimaryEpisode()
+    }
+
+    /** Returns the exact range containing [targetEpisode], or null when it does not exist. */
+    fun findJumpRange(targetEpisode: Int): EpisodeRange? {
+        val indexer = currentIndex ?: return null
+        return EpisodeJumpPolicy.findContainingRange(
+            ranges = currentRanges[indexer] ?: return null,
+            episodes = currentEpisodes[indexer] ?: return null,
+            targetEpisode = targetEpisode,
+        )
+    }
+
+    fun enqueuePendingPathActions(actions: Collection<Pair<Int, ResultEpisode>>) {
+        pendingPathActions.addAll(actions)
+    }
+
+    fun drainPendingPathActions(): List<Pair<Int, ResultEpisode>> {
+        return pendingPathActions.drain()
+    }
+
+    fun hasPendingPathActions(): Boolean = !pendingPathActions.isEmpty()
+
+    fun clearPendingPathActions() {
+        pendingPathActions.clear()
+    }
+
+    /** True only for the first view creation of this ViewModel. */
+    fun consumeRestartRequest(restart: Boolean): Boolean {
+        if (!restart || restartHandled) return false
+        restartHandled = true
+        return true
+    }
+
+    /** Re-applies a restored one-shot auto-start after the cached page/episodes are available. */
+    fun reapplyPendingStartAction(activity: Activity?) {
+        if (!hasLoaded()) return
+        if (activity == null) return
+        val action = pendingStartAction.consume() ?: return
+        handleAutoStart(activity, action, loadGeneration.current())
     }
 
     private fun postSubscription(loadResponse: LoadResponse) {
@@ -2256,8 +2242,11 @@ class ResultViewModel2 : ViewModel() {
         }
 
         if (!isLoadCurrent(loadToken)) return
-        currentEpisodes = allEpisodes
-        val ranges = getRanges(allEpisodes, EPISODE_RANGE_SIZE)
+        // Anime/provider maps are not guaranteed to be ordered; ranges and subList slicing are.
+        // Keep ResultEpisode.index as the provider index while ordering the stored list by episode.
+        val sortedEpisodes = EpisodeListOrdering.sortByEpisode(allEpisodes)
+        currentEpisodes = sortedEpisodes
+        val ranges = getRanges(sortedEpisodes, EPISODE_RANGE_SIZE)
         currentRanges = ranges
 
         // this takes the indexer most preferable by the user given the current sorting
@@ -2463,6 +2452,34 @@ class ResultViewModel2 : ViewModel() {
 
     fun hasLoaded() = currentResponse != null
 
+    private fun orderedResumeEpisodes(): List<ResultEpisode> {
+        val preferredDub = currentIndex?.dubStatus ?: preferDubStatus
+        return currentEpisodes.entries
+            .sortedWith(
+                compareBy(
+                    { (indexer, _) -> indexer.dubStatus != preferredDub },
+                    { (indexer, _) -> indexer.season },
+                )
+            )
+            .flatMap { (_, episodes) ->
+                episodes.map { ep ->
+                    // Manual mark-watched and progress updates only touch persisted state, so
+                    // refresh the episode snapshot before deciding what to resume.
+                    val posDur = getViewPos(ep.id)
+                    val watchState = getVideoWatchState(ep.id) ?: VideoWatchState.None
+                    if (posDur == null && watchState == ep.videoWatchState) {
+                        ep
+                    } else {
+                        ep.copy(
+                            position = posDur?.position ?: 0,
+                            duration = posDur?.duration ?: 0,
+                            videoWatchState = watchState,
+                        )
+                    }
+                }
+            }
+    }
+
     private fun handleAutoStart(activity: Activity?, autostart: AutoResume?, loadToken: Long) {
         autoStartJob?.cancel()
         autoStartJob = viewModelScope.launchSafe {
@@ -2472,19 +2489,36 @@ class ResultViewModel2 : ViewModel() {
             when (autostart.startAction) {
                 START_ACTION_RESUME_LATEST -> {
                     if (!isLoadCurrent(loadToken)) return@launchSafe
-                    currentEpisodes[currentIndex]?.let { currentRange ->
-                        for (ep in currentRange) {
-                            if (!isLoadCurrent(loadToken)) return@launchSafe
-                            if (ep.getWatchProgress() > 0.9) continue
-                            handleEpisodeClickEvent(
-                                EpisodeClickEvent(
-                                    ACTION_CLICK_DEFAULT,
-                                    ep
+                    val current = currentId
+                    val savedResume = current?.let { getLastWatched(it) }
+                        ?.takeIf { it.parentId == current }
+                    val episode = ResumeLatestPolicy.resolve(
+                        orderedEpisodes = orderedResumeEpisodes(),
+                        savedEpisodeId = savedResume?.episodeId,
+                        targetSeason = autostart.season ?: currentIndex?.season,
+                        targetEpisode = autostart.episode ?: currentRange?.startEpisode,
+                    ) ?: return@launchSafe
+                    if (!isLoadCurrent(loadToken)) return@launchSafe
+
+                    // Keep the visible range in sync when the resume target lives in another
+                    // season/range, but never play an episode from a stale range.
+                    EpisodeRangeLocator.locate(currentEpisodes, currentRanges, episode.id)
+                        ?.let { (indexer, range) ->
+                            if (indexer != currentIndex || range != currentRange) {
+                                postEpisodeRange(
+                                    indexer,
+                                    range,
+                                    currentSorting ?: DataStoreHelper.resultsSortingMode,
                                 )
-                            )
-                            break
+                            }
                         }
-                    }
+                    if (!isLoadCurrent(loadToken)) return@launchSafe
+                    handleEpisodeClickEvent(
+                        EpisodeClickEvent(
+                            ACTION_CLICK_DEFAULT,
+                            episode
+                        )
+                    )
                 }
 
                 START_ACTION_LOAD_EP -> {
@@ -2595,6 +2629,7 @@ class ResultViewModel2 : ViewModel() {
         val token = beginLoad()
         preferDubStatus = dubStatus
         currentShowFillers = showFillers
+        pendingStartAction.remember(autostart)
         _page.postValue(Resource.Loading(url))
         _episodes.postValue(Resource.Loading())
 
@@ -2704,7 +2739,10 @@ class ResultViewModel2 : ViewModel() {
                         loadToken = token
                     )
                     if (!isLoadCurrent(token) || !isActive) return@ioSafe
-                    handleAutoStart(activity, autostart, token)
+                    val startAction =
+                        if (autostart != null && activity != null) pendingStartAction.consume()
+                        else null
+                    handleAutoStart(activity, startAction, token)
                 }
 
                 is Resource.Loading -> {

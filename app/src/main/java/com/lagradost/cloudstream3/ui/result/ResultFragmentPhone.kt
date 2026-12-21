@@ -119,7 +119,6 @@ import com.lagradost.cloudstream3.utils.setTextHtml
 import com.lagradost.cloudstream3.utils.txt
 import com.lagradost.cloudstream3.utils.UiText
 import java.net.URLEncoder
-import java.util.concurrent.ConcurrentLinkedDeque
 import kotlin.math.roundToInt
 
 open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
@@ -132,9 +131,6 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
             }
         }
 
-    /** Queue of pending actions that is deferred to after a custom path is set */
-    private val pendingPathActions = ConcurrentLinkedDeque<Pair<Int, ResultEpisode>>()
-
     /**
      * Appends all actions to a queue, and asks for a user to enter the download folder if not already set up.
      *
@@ -143,7 +139,7 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
      * */
     private fun requirePathForActions(list: Collection<Pair<Int, ResultEpisode>>) {
         val (_, path) = context?.getBasePath() ?: return
-        pendingPathActions.addAll(list)
+        viewModel.enqueuePendingPathActions(list)
         if (path == null) {
             /** If we have not set any download path, then ask the user for it before we download it */
             try {
@@ -168,11 +164,7 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
 
     /** Clear all the items in the queue and dispatch them to the viewmodel in order */
     private fun processPendingActions() = viewModel.viewModelScope.launchSafe {
-        val drained = mutableListOf<Pair<Int, ResultEpisode>>()
-        while (true) {
-            val next = pendingPathActions.pollFirst() ?: break
-            drained.add(next)
-        }
+        val drained = viewModel.drainPendingPathActions()
         val batchDownloadEpisodes = drained
             .filter { it.first == ACTION_DOWNLOAD_EPISODE }
             .map { it.second }
@@ -191,10 +183,10 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
     private val pathPicker = getChooseFolderLauncher { uri, path ->
         if (uri == null) {
             /** No path selected, clear the list without acting on it, canceling */
-            if (!pendingPathActions.isEmpty()) {
+            if (viewModel.hasPendingPathActions()) {
                 /** Only show on non-empty, just in case */
                 showToast(R.string.download_canceled)
-                pendingPathActions.clear()
+                viewModel.clearPendingPathActions()
             }
         } else {
             /** Select the folder, and dispatch everything */
@@ -614,7 +606,8 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
         activity?.loadCache()
         context?.updateHasTrailers()
         hideKeyboard(binding.root)
-        if (storedData.restart || !viewModel.hasLoaded())
+        val shouldRestart = viewModel.consumeRestartRequest(storedData.restart)
+        if (shouldRestart || !viewModel.hasLoaded()) {
             viewModel.load(
                 activity,
                 storedData.url,
@@ -623,6 +616,9 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                 storedData.dubStatus,
                 storedData.start
             )
+        } else {
+            viewModel.reapplyPendingStartAction(activity)
+        }
 
         setUrl(storedData.url)
         syncModel.addFromUrl(storedData.url)
@@ -1614,26 +1610,22 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                             val targetEp = editText.text.toString().trim().toIntOrNull()
                             if (targetEp == null) return@setPositiveButton
 
-                            val targetRange = currentRanges.find { r ->
-                                val minEp = minOf(r.startEpisode, r.endEpisode)
-                                val maxEp = maxOf(r.startEpisode, r.endEpisode)
-                                targetEp in minEp..maxEp
-                            } ?: currentRanges.firstOrNull()
-
-                            if (targetRange != null) {
-                                viewModel.changeRange(targetRange)
-                                showToast(ctx.getString(R.string.jumped_to_episode, targetEp), Toast.LENGTH_SHORT)
-                                resultBinding?.resultEpisodes?.postDelayed({
-                                    val adapter = resultBinding?.resultEpisodes?.adapter as? EpisodeAdapter
-                                    val episodesList: List<ResultEpisode> = adapter?.currentList ?: emptyList()
-                                    val targetIndex = episodesList.indexOfFirst { it.episode == targetEp }
-                                    if (targetIndex >= 0) {
-                                        resultBinding?.resultEpisodes?.scrollToPosition(targetIndex)
-                                    }
-                                }, 300)
-                            } else {
+                            val targetRange = viewModel.findJumpRange(targetEp)
+                            if (targetRange == null) {
                                 showToast(ctx.getString(R.string.episode_not_found, targetEp), Toast.LENGTH_SHORT)
+                                return@setPositiveButton
                             }
+
+                            viewModel.changeRange(targetRange)
+                            showToast(ctx.getString(R.string.jumped_to_episode, targetEp), Toast.LENGTH_SHORT)
+                            resultBinding?.resultEpisodes?.postDelayed({
+                                val adapter = resultBinding?.resultEpisodes?.adapter as? EpisodeAdapter
+                                val episodesList: List<ResultEpisode> = adapter?.currentList ?: emptyList()
+                                val targetIndex = episodesList.indexOfFirst { it.episode == targetEp }
+                                if (targetIndex >= 0) {
+                                    resultBinding?.resultEpisodes?.scrollToPosition(targetIndex)
+                                }
+                            }, 300)
                         }
                         .setNegativeButton(R.string.cancel, null)
                         .show()

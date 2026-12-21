@@ -814,25 +814,37 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
     private var bottomSheetDialog: BottomSheetDialog? = null
 
     var lastSavedHomepage: String? = null
+    private var lastSavedHomepageContent: List<SearchResponse>? = null
     private val tvChannelMutex = Mutex()
 
-    fun saveHomepageToTV(page: Map<String, HomeViewModel.ExpandableHomepageList>) {
+    fun saveHomepageToTV(page: Collection<HomeViewModel.ExpandableHomepageList>) {
         // No need to update for phone
         if (isLayout(PHONE)) {
             return
         }
-        val (name, data) = page.entries.firstOrNull() ?: return
-        // Modifying homepage is an expensive operation, and therefore we avoid it at all cost
-        if (name == lastSavedHomepage) {
+        val rows = TvHomeChannelPolicy.orderedRows(page)
+        val data = TvHomeChannelPolicy.firstNonEmpty(rows) ?: return
+        val name = data.list.name
+        // Modifying homepage is an expensive operation, and therefore we avoid it at all cost.
+        // Compare the list identity too: an expanded/reloaded row keeps the same name but has
+        // new content that must reach the TV channel.
+        if (!TvHomeChannelPolicy.shouldPersist(
+                lastSavedHomepage,
+                lastSavedHomepageContent,
+                name,
+                data.list.list,
+            )
+        ) {
             return
         }
         Log.i(TAG, "Adding programs $name to TV")
         lastSavedHomepage = name
+        lastSavedHomepageContent = data.list.list
         ioSafe {
             tvChannelMutex.withLock {
                 // empty the channel
                 deleteAll()
-                // insert the program from first array
+                // insert the program from first non-empty array
                 addMovies(data.list.list)
             }
         }
@@ -1057,13 +1069,15 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
 
                 when (data) {
                     is Resource.Success -> {
-                        val d = data.value
+                        // Keep map entry keys aligned with the displayed adapter order so the
+                        // channel selection and adapter list cannot disagree.
+                        val d = TvHomeChannelPolicy.orderedPage(data.value)
                         // HomeViewModel publishes copied entries with new list instances on
                         // expansion, so the adapter can diff them without deep-copying every
                         // row and poster list on the main thread for each page.
                         (homeMasterRecycler.adapter as? ParentItemAdapter)?.submitList(d.values)
 
-                        saveHomepageToTV(d)
+                        saveHomepageToTV(d.values)
 
                         homeLoading.isVisible = false
                         homeLoadingError.isVisible = false

@@ -28,6 +28,14 @@ class SearchAuditHelpersTest {
     }
 
     @Test
+    fun historyStylePolicyAppliesLightGlassOnlyWhenGlassAndLightThemeAreBothActive() {
+        assertEquals(SearchHistorySurface.LIGHT_GLASS, SearchHistoryStylePolicy.surface(true, true))
+        assertEquals(SearchHistorySurface.DEFAULT, SearchHistoryStylePolicy.surface(true, false))
+        assertEquals(SearchHistorySurface.DEFAULT, SearchHistoryStylePolicy.surface(false, true))
+        assertEquals(SearchHistorySurface.DEFAULT, SearchHistoryStylePolicy.surface(false, false))
+    }
+
+    @Test
     fun suggestionPolicyRequiresTwoNonNullCharacters() {
         assertFalse(SearchSuggestionPolicy.shouldFetch(""))
         assertFalse(SearchSuggestionPolicy.shouldFetch("   "))

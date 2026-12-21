@@ -236,16 +236,27 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
          * Transient files to delete on application exit.
          * Deletes files on onDestroy().
          */
-        private var filesToDelete: Set<String>
+        private val exitFileTracker = com.lagradost.cloudstream3.utils.ExitFileTracker(
             // This needs to be persistent because the application may exit without calling onDestroy.
-            get() = getKey<Set<String>>(FILE_DELETE_KEY) ?: setOf()
-            private set(value) = setKey(FILE_DELETE_KEY, value)
+            load = { getKey<Set<String>>(FILE_DELETE_KEY) ?: emptySet() },
+            save = { setKey(FILE_DELETE_KEY, it) },
+            delete = { path ->
+                val file = File(path)
+                val deleted = !file.exists() || file.deleteRecursively()
+                if (deleted) {
+                    Log.d(TAG, "Deleted temporary file: $path")
+                } else {
+                    Log.d(TAG, "Failed to delete temporary file: $path")
+                }
+                deleted
+            },
+        )
 
         /**
          * Add file to delete on Exit.
          */
         fun deleteFileOnExit(file: File) {
-            filesToDelete = filesToDelete + file.path
+            exitFileTracker.register(file.path)
         }
 
         /**
@@ -723,18 +734,12 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
     override fun onDestroy() {
-        val pathsToDelete = filesToDelete
-        filesToDelete = setOf()
-        if (pathsToDelete.isNotEmpty()) {
+        val remainingPaths = exitFileTracker.cleanupBestEffort()
+        if (remainingPaths.isNotEmpty()) {
+            // Synchronous cleanup above is best-effort; retry failures off the main thread. Only
+            // successful deletions are removed, so anything still locked persists for next time.
             ioSafe {
-                pathsToDelete.forEach { path ->
-                    val result = File(path).deleteRecursively()
-                    if (result) {
-                        Log.d(TAG, "Deleted temporary file: $path")
-                    } else {
-                        Log.d(TAG, "Failed to delete temporary file: $path")
-                    }
-                }
+                exitFileTracker.cleanupBestEffort()
             }
         }
         val broadcastIntent = Intent()

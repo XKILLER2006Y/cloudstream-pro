@@ -1,10 +1,14 @@
 package com.lagradost.cloudstream3.ui.search
 
+import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.annotation.AttrRes
+import androidx.core.content.ContextCompat
 import androidx.core.view.isGone
 import androidx.core.widget.TextViewCompat
 import com.fasterxml.jackson.annotation.JsonProperty
@@ -145,15 +149,38 @@ class SearchHistoryAdaptor(
         binding.apply {
             homeHistoryTitle.text = item.searchText
             val ctx = homeHistoryTab.context
-            if (GlassHelper.isLiquidGlassEnabled(ctx) && GlassHelper.isLightTheme(ctx)) {
-                if (!historyHolder.appliedLightGlass) {
-                    historyHolder.appliedLightGlass = true
-                    homeHistoryTab.setBackgroundResource(R.drawable.search_history_item_glass_light)
+            val surface = SearchHistoryStylePolicy.surface(
+                liquidGlassEnabled = GlassHelper.isLiquidGlassEnabled(ctx),
+                lightTheme = GlassHelper.isLightTheme(ctx),
+            )
+            // Styling is applied on every bind; keep the last applied state in sync so recycled
+            // holders are never assumed to already match the current theme.
+            historyHolder.appliedLightGlass = surface == SearchHistorySurface.LIGHT_GLASS
+            when (surface) {
+                SearchHistorySurface.LIGHT_GLASS -> {
                     val ink = "#0F1117".toColorInt()
                     val slate = ColorStateList.valueOf("#474E5C".toColorInt())
+                    homeHistoryTab.setBackgroundResource(R.drawable.search_history_item_glass_light)
                     homeHistoryTitle.setTextColor(ink)
                     TextViewCompat.setCompoundDrawableTintList(homeHistoryTitle, slate)
                     homeHistoryRemove.imageTintList = slate
+                }
+
+                SearchHistorySurface.DEFAULT -> {
+                    // Reset every styled property so recycled holders and live theme switches never
+                    // retain the light-glass colors.
+                    homeHistoryTab.setBackgroundResource(R.drawable.search_history_item_selector)
+                    val titleColors = ContextCompat.getColorStateList(
+                        ctx,
+                        R.color.search_history_text_color
+                    ) ?: resolveThemeColor(android.R.attr.textColor, ctx)?.let {
+                        ColorStateList.valueOf(it)
+                    }
+                    homeHistoryTitle.setTextColor(titleColors)
+                    val defaultTint = resolveThemeColor(R.attr.grayTextColor, ctx)
+                        ?.let { ColorStateList.valueOf(it) }
+                    TextViewCompat.setCompoundDrawableTintList(homeHistoryTitle, defaultTint)
+                    homeHistoryRemove.imageTintList = defaultTint
                 }
             }
 
@@ -176,17 +203,48 @@ class SearchHistoryAdaptor(
         // Hide footer when list is empty
         binding.searchClearCallHistory.apply {
             isGone = immutableCurrentList.isEmpty()
-            if (GlassHelper.isLiquidGlassEnabled(context) && GlassHelper.isLightTheme(context)) {
-                val ink = "#0F1117".toColorInt()
-                setBackgroundResource(R.drawable.search_history_item_glass_light)
-                setTextColor(ink)
-                iconTint = ColorStateList.valueOf(ink)
+            val ctx = context
+            when (SearchHistoryStylePolicy.surface(
+                liquidGlassEnabled = GlassHelper.isLiquidGlassEnabled(ctx),
+                lightTheme = GlassHelper.isLightTheme(ctx),
+            )) {
+                SearchHistorySurface.LIGHT_GLASS -> {
+                    val ink = "#0F1117".toColorInt()
+                    setBackgroundResource(R.drawable.search_history_item_glass_light)
+                    setTextColor(ink)
+                    iconTint = ColorStateList.valueOf(ink)
+                }
+
+                SearchHistorySurface.DEFAULT -> {
+                    setBackgroundResource(R.drawable.search_history_clear_selector)
+                    val colors = ContextCompat.getColorStateList(
+                        ctx,
+                        R.color.search_history_text_color
+                    ) ?: resolveThemeColor(android.R.attr.textColor, ctx)?.let {
+                        ColorStateList.valueOf(it)
+                    }
+                    setTextColor(colors)
+                    iconTint = colors
+                }
             }
             if (isLayout(TV or EMULATOR)) {
                 isFocusable = true
                 setOnFocusChangeListener(footerFocusListener)
             }
             setOnClickListener(clearClickListener)
+        }
+    }
+
+    private fun resolveThemeColor(@AttrRes attr: Int, context: Context): Int? {
+        val value = TypedValue()
+        return if (context.theme.resolveAttribute(attr, value, true)) {
+            if (value.resourceId != 0) {
+                ContextCompat.getColor(context, value.resourceId)
+            } else {
+                value.data
+            }
+        } else {
+            null
         }
     }
 }
