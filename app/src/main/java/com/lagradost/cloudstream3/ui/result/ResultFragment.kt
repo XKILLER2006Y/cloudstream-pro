@@ -39,8 +39,8 @@ import com.lagradost.cloudstream3.utils.setText
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-const val START_ACTION_RESUME_LATEST = 1
-const val START_ACTION_LOAD_EP = 2
+const val START_ACTION_RESUME_LATEST = 6
+const val START_ACTION_LOAD_EP = 7
 
 /**
  * Future proofed way to mark episodes as watched

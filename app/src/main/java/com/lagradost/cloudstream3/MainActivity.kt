@@ -134,6 +134,8 @@ import com.lagradost.cloudstream3.utils.AppContextUtils.getApiDubstatusSettings
 import com.lagradost.cloudstream3.utils.AppContextUtils.html
 import com.lagradost.cloudstream3.utils.AppContextUtils.isCastApiAvailable
 import com.lagradost.cloudstream3.utils.LocalNetworkPermission
+import com.lagradost.cloudstream3.utils.ShareLinkParser
+import com.lagradost.cloudstream3.utils.ShareLinkResolver
 import com.lagradost.cloudstream3.utils.AppContextUtils.isLtr
 import com.lagradost.cloudstream3.utils.AppContextUtils.isNetworkAvailable
 import com.lagradost.cloudstream3.utils.AppContextUtils.isRtl
@@ -406,25 +408,21 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         }
                         return true
                     } else if (str.startsWith(APP_STRING_SHARE)) {
-                        try {
-                            val data = str.substringAfter("$APP_STRING_SHARE:")
-                            val parts = data.split("?", limit = 2)
-                            if (parts.size >= 2) {
-                                val sharedTitle = String(base64DecodeArray(parts[1]), Charsets.UTF_8)
-                                val sharedUrl = String(base64DecodeArray(parts[0]), Charsets.UTF_8)
-                                onBeforeHandle?.invoke()
-                                loadResult(
-                                    sharedTitle,
-                                    sharedUrl,
-                                    ""
-                                )
-                                return true
-                            }
-                            return false
-                        } catch (e: Exception) {
+                        val link = ShareLinkParser.parse(str)
+                        if (link == null) {
                             showToast("Invalid Uri", Toast.LENGTH_SHORT)
                             return false
                         }
+                        onBeforeHandle?.invoke()
+                        val resolvedApiName = ShareLinkResolver.resolveApiName(link) { sharedUrl ->
+                            APIHolder.getApiFromUrlNull(sharedUrl)?.name
+                        }
+                        loadResult(
+                            link.url,
+                            resolvedApiName,
+                            ""
+                        )
+                        return true
                     } else if (!isWebview) {
                         if (str.startsWith(DOWNLOAD_NAVIGATE_TO)) {
                             onBeforeHandle?.invoke()
@@ -974,6 +972,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             }
             builder.setOnDismissListener {
                 if (bottomPreviewPopup === builder) {
+                    lastPopupJob?.cancel()
+                    lastPopupJob = null
+                    lastPopup = null
                     bottomPreviewPopup = null
                     bottomPreviewBinding = null
                     viewModel.clear()
@@ -1805,11 +1806,10 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         }
 
                         resultviewPreviewMoreInfo.setOnClickListener {
+                            val target = lastPopup ?: return@setOnClickListener
                             viewModel.clear()
                             hidePreviewPopupDialog()
-                            lastPopup?.let {
-                                loadSearchResult(it)
-                            }
+                            loadSearchResult(target)
                         }
                     }
                 }

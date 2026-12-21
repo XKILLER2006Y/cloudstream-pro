@@ -162,19 +162,27 @@ object DataStore {
      * SharedPreferences pass, avoiding repeated map clones and redundant lock acquisitions.
      */
     inline fun <reified T : Any> Context.getAllInFolder(folder: String): List<T> {
+        return getAllInFolderEntries<T>(folder).values.toList()
+    }
+
+    /**
+     * Same single-pass folder scan as [getAllInFolder], keyed by the path below [folder].
+     * Useful when the stored value does not contain its key (for example episode view positions).
+     */
+    inline fun <reified T : Any> Context.getAllInFolderEntries(folder: String): Map<String, T> {
         val fixedFolder = folder.trimEnd('/') + "/"
         val allEntries = this.getSharedPrefs().all
-        return allEntries.mapNotNull { (key, value) ->
-            if (key.startsWith(fixedFolder)) {
-                try {
-                    val raw = value as? String ?: return@mapNotNull null
-                    val json = if (isSensitivePath(key)) SecureStore.decrypt(raw) else raw
-                    parseJson<T>(json)
-                } catch (_: Exception) {
-                    null
-                }
-            } else null
+        val entries = LinkedHashMap<String, T>()
+        for ((key, value) in allEntries) {
+            if (!key.startsWith(fixedFolder)) continue
+            try {
+                val raw = value as? String ?: continue
+                val json = if (isSensitivePath(key)) SecureStore.decrypt(raw) else raw
+                entries[key.removePrefix(fixedFolder)] = parseJson<T>(json)
+            } catch (_: Exception) {
+            }
         }
+        return entries
     }
 
     fun Context.removeKey(folder: String, path: String) {

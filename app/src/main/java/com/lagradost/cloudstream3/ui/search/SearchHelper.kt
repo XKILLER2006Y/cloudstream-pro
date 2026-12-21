@@ -17,8 +17,9 @@ import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
 object SearchHelper {
     fun handleSearchClickCallback(callback: SearchClickCallback) {
         val card = callback.card
+        val route = SearchActionRouting.route(callback.action)
         if (card.apiName == GenreDiscoverApi.DISCOVER_PROVIDER_NAME &&
-            (callback.action == SEARCH_ACTION_LOAD || callback.action == SEARCH_ACTION_PLAY_FILE)
+            (route == SearchActionRoute.LOAD || route == SearchActionRoute.PLAY_FILE)
         ) {
             QuickSearchFragment.pushSearch(
                 activity = activity,
@@ -27,12 +28,12 @@ object SearchHelper {
             )
             return
         }
-        when (callback.action) {
-            SEARCH_ACTION_LOAD -> {
+        when (route) {
+            SearchActionRoute.LOAD -> {
                 loadSearchResult(card, view = callback.view)
             }
 
-            SEARCH_ACTION_PLAY_FILE -> {
+            SearchActionRoute.PLAY_FILE -> {
                 if (card is DataStoreHelper.ResumeWatchingResult) {
                     val id = card.id
                     if (id == null) {
@@ -61,18 +62,25 @@ object SearchHelper {
                     }
                 } else {
                     handleSearchClickCallback(
-                        SearchClickCallback(SEARCH_ACTION_LOAD, callback.view, -1, callback.card)
+                        SearchClickCallback(
+                            SEARCH_ACTION_LOAD,
+                            callback.view,
+                            -1,
+                            callback.card
+                        )
                     )
                 }
             }
 
-            SEARCH_ACTION_SHOW_METADATA -> {
+            SearchActionRoute.SHOW_METADATA -> {
                 (activity as? MainActivity?)?.apply {
                     loadPopup(callback.card)
                 } ?: run {
                     showToast(callback.card.name, Toast.LENGTH_SHORT)
                 }
             }
+
+            SearchActionRoute.FOCUSED, SearchActionRoute.NONE -> Unit
         }
     }
 }

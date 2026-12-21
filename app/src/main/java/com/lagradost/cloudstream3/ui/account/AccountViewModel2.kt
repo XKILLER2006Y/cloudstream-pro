@@ -93,6 +93,9 @@ class AccountViewModel2(
             }
 
             is AccountAction.DeleteAccount -> {
+                if (!AccountDeletionPolicy.canDelete(action.accountKeyIndex, defaultAccount.keyIndex)) {
+                    return
+                }
                 removeKeys(action.accountKeyIndex.toString())
 
                 /** If we remove the logged in account,

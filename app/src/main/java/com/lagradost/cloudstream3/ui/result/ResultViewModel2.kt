@@ -127,6 +127,7 @@ import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
 import com.lagradost.cloudstream3.utils.downloader.DownloadQueueManager
 import com.lagradost.cloudstream3.utils.downloader.DownloadUtils.downloadSubtitle
 import com.lagradost.cloudstream3.utils.loadExtractor
+import com.lagradost.cloudstream3.utils.mapBoundedOrdered
 import com.lagradost.cloudstream3.utils.newExtractorLink
 import com.lagradost.cloudstream3.utils.txt
 import kotlinx.coroutines.CancellationException
@@ -134,6 +135,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -154,8 +156,46 @@ class ResultViewModel2 : ViewModel() {
 
     private var currentResponse: LoadResponse? = null
     var EPISODE_RANGE_SIZE: Int = 20
-    fun clear() {
+
+    private val loadGeneration = LoadGenerationTracker()
+    private var loadJob: Job? = null
+    private var trailersJob: Job? = null
+    private var autoStartJob: Job? = null
+    private var batchDownloadJob: Job? = null
+    private var currentLoadLinkJob: Job? = null
+    private var currentLinkSession: LinkLoadingSession? = null
+
+    private suspend fun isLoadCurrent(token: Long?): Boolean {
+        if (token != null && !loadGeneration.isCurrent(token)) return false
+        return currentCoroutineContext().isActive
+    }
+
+    private fun cancelTrackedJobs() {
+        loadJob?.cancel()
+        loadJob = null
+        trailersJob?.cancel()
+        trailersJob = null
+        autoStartJob?.cancel()
+        autoStartJob = null
+        batchDownloadJob?.cancel()
+        batchDownloadJob = null
+        currentLoadLinkJob?.cancel()
+        currentLoadLinkJob = null
+        currentLinkSession?.skipLoading()
+        currentLinkSession = null
+        _loadedLinks.postValue(null)
         abortPrewarm()
+    }
+
+    private fun beginLoad(): Long {
+        val token = loadGeneration.begin()
+        cancelTrackedJobs()
+        return token
+    }
+
+    fun clear() {
+        loadGeneration.invalidate()
+        cancelTrackedJobs()
         currentResponse = null
         _page.postValue(null)
     }
@@ -872,6 +912,8 @@ class ResultViewModel2 : ViewModel() {
     fun cancelLinks() {
         currentLoadLinkJob?.cancel()
         currentLoadLinkJob = null
+        currentLinkSession?.skipLoading()
+        currentLinkSession = null
         _loadedLinks.postValue(null)
     }
 
@@ -908,8 +950,6 @@ class ResultViewModel2 : ViewModel() {
         )
     }
 
-    private var currentInnerLinkJob: Job? = null
-
     private fun loadLinks(
         result: ResultEpisode,
         isVisible: Boolean,
@@ -920,30 +960,36 @@ class ResultViewModel2 : ViewModel() {
     ) {
         cancelSpeculativePrewarm()
         currentLoadLinkJob?.cancel()
+        currentLinkSession?.skipLoading()
+        val token = loadGeneration.current()
+        val session = LinkLoadingSession()
+        currentLinkSession = session
         currentLoadLinkJob = viewModelScope.launchSafe {
             ioWorkSafe {
-                val outerJob = this.coroutineContext.job
-                var latestLinks = LinkLoadingResult(emptyList(), emptyList(), hashMapOf())
-                val inner = launch {
-                    latestLinks = loadLinks(
-                        result,
-                        isVisible = isVisible,
-                        sourceTypes = sourceTypes,
-                        clearCache = clearCache,
-                        isCasting = isCasting
-                    )
-                }
-                currentInnerLinkJob = inner
-                inner.join()
-                if (outerJob.isCancelled) {
-                    return@ioWorkSafe
-                }
-                work(latestLinks)
+                collectLinkLoading(
+                    session = session,
+                    load = { accumulator ->
+                        loadLinksInto(
+                            result,
+                            isVisible = isVisible,
+                            sourceTypes = sourceTypes,
+                            clearCache = clearCache,
+                            isCasting = isCasting,
+                            accumulator = accumulator
+                        )
+                    },
+                    buildResult = { accumulator ->
+                        accumulator.buildResult(currentResponse?.syncData ?: emptyMap())
+                    },
+                    work = { resultLinks ->
+                        if (!isLoadCurrent(token)) return@collectLinkLoading
+                        work(resultLinks)
+                    }
+                )
             }
         }
     }
 
-    private var currentLoadLinkJob: Job? = null
     private fun acquireSingleLink(
         result: ResultEpisode,
         sourceTypes: Set<ExtractorLinkType>,
@@ -953,13 +999,22 @@ class ResultViewModel2 : ViewModel() {
     ) {
         // TODO Add skip loading here
         loadLinks(result, isVisible = true, sourceTypes, isCasting = isCasting) { links ->
+            val options = links.links.map { link ->
+                txt(com.lagradost.cloudstream3.network.GhostScanner.formatExtractorLink(link))
+            }
+            val emptyMessage = ResultSelectionPolicy.emptySelectionMessage(
+                isSubtitle = false,
+                optionCount = options.size
+            )
+            if (emptyMessage != null) {
+                showToast(emptyMessage, Toast.LENGTH_SHORT)
+                return@loadLinks
+            }
             // Could not find a better way to do this
             //val context = CloudStreamApp.context
             postPopup(
                 text,
-                links.links.map { link ->
-                    txt(com.lagradost.cloudstream3.network.GhostScanner.formatExtractorLink(link))
-                }
+                options
                 ) {
                 callback.invoke(links to (it ?: return@postPopup))
             }
@@ -972,9 +1027,18 @@ class ResultViewModel2 : ViewModel() {
         callback: (Pair<LinkLoadingResult, Int>) -> Unit,
     ) {
         loadLinks(result, isVisible = true) { links ->
+            val options = links.subs.map { txt(it.name) }
+            val emptyMessage = ResultSelectionPolicy.emptySelectionMessage(
+                isSubtitle = true,
+                optionCount = options.size
+            )
+            if (emptyMessage != null) {
+                showToast(emptyMessage, Toast.LENGTH_SHORT)
+                return@loadLinks
+            }
             postPopup(
                 text,
-                links.subs.map { txt(it.name) })
+                options)
             {
                 callback.invoke(links to (it ?: return@postPopup))
             }
@@ -982,22 +1046,27 @@ class ResultViewModel2 : ViewModel() {
     }
 
     fun skipLoading() {
-        currentInnerLinkJob?.cancel()
-        currentInnerLinkJob = null
+        currentLinkSession?.skipLoading()
     }
 
     fun queueBatchDownloads(episodes: List<ResultEpisode>) {
         if (episodes.isEmpty()) return
         val response = currentResponse ?: return
-        ioSafe {
-            var queuedCount = 0
-            for (ep in episodes) {
-                if (!isActive) break
-                val links = loadLinks(
+        val token = loadGeneration.current()
+        batchDownloadJob?.cancel()
+        batchDownloadJob = ioSafe {
+            val extracted = mapBoundedOrdered(episodes, concurrency = 3) { ep ->
+                loadLinks(
                     ep,
                     isVisible = false,
                     sourceTypes = LOADTYPE_INAPP_DOWNLOAD
                 )
+            }
+            if (!isLoadCurrent(token)) return@ioSafe
+            var queuedCount = 0
+            for ((index, ep) in episodes.withIndex()) {
+                if (!isActive) break
+                val links = extracted.getOrNull(index) ?: continue
                 if (links.links.isNotEmpty()) {
                     DownloadQueueManager.addToQueue(
                         DownloadObjects.DownloadQueueItem(
@@ -1016,7 +1085,7 @@ class ResultViewModel2 : ViewModel() {
                     queuedCount++
                 }
             }
-            if (queuedCount > 0) {
+            if (queuedCount > 0 && isActive) {
                 showToast(R.string.download_started, Toast.LENGTH_SHORT)
             }
         }
@@ -1027,17 +1096,34 @@ class ResultViewModel2 : ViewModel() {
         isVisible: Boolean,
         sourceTypes: Set<ExtractorLinkType> = LOADTYPE_ALL,
         clearCache: Boolean = false,
-        isCasting: Boolean = false
+        isCasting: Boolean = false,
     ): LinkLoadingResult {
-        val tempGenerator = RepoLinkGenerator(listOf(result))
+        val accumulator = LinkAccumulator()
+        loadLinksInto(
+            result,
+            isVisible = isVisible,
+            sourceTypes = sourceTypes,
+            clearCache = clearCache,
+            isCasting = isCasting,
+            accumulator = accumulator
+        )
+        return accumulator.buildResult(currentResponse?.syncData ?: emptyMap())
+    }
 
-        val links: MutableSet<ExtractorLink> =
-            java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
-        val subs: MutableSet<SubtitleData> =
-            java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
+    private suspend fun CoroutineScope.loadLinksInto(
+        result: ResultEpisode,
+        isVisible: Boolean,
+        sourceTypes: Set<ExtractorLinkType> = LOADTYPE_ALL,
+        clearCache: Boolean = false,
+        isCasting: Boolean = false,
+        accumulator: LinkAccumulator,
+    ) {
+        val tempGenerator = RepoLinkGenerator(listOf(result))
         fun updatePage() {
             if (isVisible && isActive) {
-                _loadedLinks.postValue(LinkProgress(links.size, subs.size))
+                _loadedLinks.postValue(
+                    LinkProgress(accumulator.linkCount, accumulator.subtitleCount)
+                )
             }
         }
         try {
@@ -1047,13 +1133,13 @@ class ResultViewModel2 : ViewModel() {
                 sourceTypes = sourceTypes,
                 callback = { (link, _) ->
                     if (link != null) {
-                        links += link
+                        accumulator.addLink(link)
                         com.lagradost.cloudstream3.network.GhostScanner.probeLinkAsync(link)
                         updatePage()
                     }
                 },
                 subtitleCallback = { sub ->
-                    subs += sub
+                    accumulator.addSubtitle(sub)
                     updatePage()
                 },
                 isCasting = isCasting,
@@ -1068,14 +1154,6 @@ class ResultViewModel2 : ViewModel() {
                 _loadedLinks.postValue(null)
             }
         }
-
-        val sortedLinks = sortUrls(links.toSet())
-        val sortedSubs = sortSubs(subs.toSet())
-        return LinkLoadingResult(
-            com.lagradost.cloudstream3.network.GhostScanner.rankExtractorLinks(sortedLinks),
-            sortedSubs,
-            HashMap(currentResponse?.syncData ?: emptyMap())
-        )
     }
 
     fun handleAction(click: EpisodeClickEvent) =
@@ -1310,19 +1388,13 @@ class ResultViewModel2 : ViewModel() {
                 // I know kinda shit to iterate all, but it is 100% sure to work
                 val index = generator.videos.indexOfFirst { value -> value.id == click.data.id }
 
-                if (currentResponse?.type == TvType.CustomMedia) {
-                    generator.generateLinks(
-                        offset = index,
-                        clearCache = true,
-                        isCasting = false,
-                        sourceTypes = LOADTYPE_ALL,
-                        callback = {},
-                        subtitleCallback = {})
-                } else {
+                if (ResultEpisodeActionPolicy.playDestination(currentResponse?.type) ==
+                    EpisodePlayDestination.GENERATOR_PLAYER
+                ) {
                     activity?.navigate(
                         R.id.global_to_navigation_player,
                         GeneratorPlayer.newInstance(
-                            generator, index,list
+                            generator, index, list
                         )
                     )
                 }
@@ -1603,30 +1675,34 @@ class ResultViewModel2 : ViewModel() {
             return
         }
         Log.i(TAG, "setMeta")
+        val loadToken = loadGeneration.current()
         viewModelScope.launchSafe {
             metaMutex.withLock {
                 currentMeta = meta
                 currentSync = syncs
+                if (!isLoadCurrent(loadToken)) return@withLock
                 val (value, updateEpisodes) = ioWork {
                     currentResponse?.let { resp ->
                         return@ioWork applyMeta(resp, meta, syncs)
                     }
                     return@ioWork null to null
                 }
+                if (!isLoadCurrent(loadToken)) return@withLock
 
                 postSuccessful(
                     value ?: return@withLock,
                     currentId ?: return@withLock,
                     currentRepo ?: return@withLock,
                     updateEpisodes ?: return@withLock,
-                    false
+                    false,
+                    loadToken = loadToken
                 )
             }
         }
     }
 
-    private suspend fun updateFillers(data: LoadResponse) {
-        fillers = ioWorkSafe {
+    private suspend fun updateFillers(data: LoadResponse): HashSet<Int> {
+        return ioWorkSafe {
             FillerEpisodeCheck.getFillerEpisodes(data)
         } ?: hashSetOf()
     }
@@ -1947,7 +2023,9 @@ class ResultViewModel2 : ViewModel() {
         apiRepository: APIRepository,
         updateEpisodes: Boolean,
         updateFillers: Boolean,
+        loadToken: Long? = null,
     ) {
+        if (!isLoadCurrent(loadToken)) return
         currentId = mainId
         currentResponse = loadResponse
         postPage(loadResponse, apiRepository)
@@ -1956,19 +2034,24 @@ class ResultViewModel2 : ViewModel() {
         _watchStatus.postValue(getResultWatchState(mainId))
 
         if (updateEpisodes)
-            postEpisodes(loadResponse, mainId, updateFillers)
+            postEpisodes(loadResponse, mainId, updateFillers, loadToken)
     }
 
     private suspend fun postEpisodes(
         loadResponse: LoadResponse,
         mainId: Int,
-        updateFillers: Boolean
+        updateFillers: Boolean,
+        loadToken: Long? = null,
     ) {
+        if (!isLoadCurrent(loadToken)) return
         _episodes.postValue(Resource.Loading())
 
         if (updateFillers) {
-            updateFillers(loadResponse)
+            val loadedFillers = updateFillers(loadResponse)
+            if (!isLoadCurrent(loadToken)) return
+            fillers = loadedFillers
         }
+        if (!isLoadCurrent(loadToken)) return
 
         val allEpisodes = when (loadResponse) {
             is AnimeLoadResponse -> {
@@ -2172,6 +2255,7 @@ class ResultViewModel2 : ViewModel() {
             })
         }
 
+        if (!isLoadCurrent(loadToken)) return
         currentEpisodes = allEpisodes
         val ranges = getRanges(allEpisodes, EPISODE_RANGE_SIZE)
         currentRanges = ranges
@@ -2303,13 +2387,16 @@ class ResultViewModel2 : ViewModel() {
     private suspend fun LoadResponse.copyTrailersSnapshot(): List<TrailerData> =
         responseMutateMutex.withLock { trailers.toList() }
 
-    private fun loadTrailers(trailersSnapshot: List<TrailerData>) = ioSafe {
-        _trailers.postValue(
-            getTrailers(
+    private fun loadTrailers(trailersSnapshot: List<TrailerData>, loadToken: Long) {
+        trailersJob?.cancel()
+        trailersJob = ioSafe {
+            val trailers = getTrailers(
                 trailersSnapshot,
                 3
-            )
-        ) // we dont want to fetch too many trailers
+            ) // we dont want to fetch too many trailers
+            if (!isLoadCurrent(loadToken)) return@ioSafe
+            _trailers.postValue(trailers)
+        }
     }
 
     private suspend fun getTrailers(
@@ -2376,16 +2463,20 @@ class ResultViewModel2 : ViewModel() {
 
     fun hasLoaded() = currentResponse != null
 
-    private fun handleAutoStart(activity: Activity?, autostart: AutoResume?) =
-        viewModelScope.launchSafe {
+    private fun handleAutoStart(activity: Activity?, autostart: AutoResume?, loadToken: Long) {
+        autoStartJob?.cancel()
+        autoStartJob = viewModelScope.launchSafe {
             if (autostart == null || activity == null) return@launchSafe
+            if (!isLoadCurrent(loadToken)) return@launchSafe
 
             when (autostart.startAction) {
                 START_ACTION_RESUME_LATEST -> {
+                    if (!isLoadCurrent(loadToken)) return@launchSafe
                     currentEpisodes[currentIndex]?.let { currentRange ->
                         for (ep in currentRange) {
+                            if (!isLoadCurrent(loadToken)) return@launchSafe
                             if (ep.getWatchProgress() > 0.9) continue
-                            handleAction(
+                            handleEpisodeClickEvent(
                                 EpisodeClickEvent(
                                     ACTION_CLICK_DEFAULT,
                                     ep
@@ -2397,6 +2488,7 @@ class ResultViewModel2 : ViewModel() {
                 }
 
                 START_ACTION_LOAD_EP -> {
+                    if (!isLoadCurrent(loadToken)) return@launchSafe
                     val all = currentEpisodes.values.flatten()
                     val episode =
                         autostart.id?.let { id -> all.firstOrNull { it.id == id } }
@@ -2408,7 +2500,8 @@ class ResultViewModel2 : ViewModel() {
                                 }
                             }
                             ?: return@launchSafe
-                    handleAction(
+                    if (!isLoadCurrent(loadToken)) return@launchSafe
+                    handleEpisodeClickEvent(
                         EpisodeClickEvent(
                             ACTION_CLICK_DEFAULT,
                             episode
@@ -2417,6 +2510,7 @@ class ResultViewModel2 : ViewModel() {
                 }
             }
         }
+    }
 
     data class LoadResponseFromSearch(
         override var name: String,
@@ -2443,43 +2537,50 @@ class ResultViewModel2 : ViewModel() {
         val id: Int?,
     ) : LoadResponse
 
-    fun loadSmall(searchResponse: SearchResponse) = ioSafe {
+    fun loadSmall(searchResponse: SearchResponse): Job {
+        val token = beginLoad()
         val url = searchResponse.url
         _page.postValue(Resource.Loading(url))
         _episodes.postValue(Resource.Loading())
-        val api =
-            APIHolder.getApiFromNameNull(searchResponse.apiName) ?: APIHolder.getApiFromUrlNull(
-                searchResponse.url
-            ) ?: APIRepository.noneApi
-        val repo = APIRepository(api)
-        val response = LoadResponseFromSearch(
-            name = searchResponse.name,
-            url = searchResponse.url,
-            apiName = api.name,
-            type = searchResponse.type ?: TvType.Others,
-            posterUrl = searchResponse.posterUrl,
-            id = searchResponse.id
-        ).apply {
-            if (searchResponse is SyncAPI.LibraryItem) {
-                this.plot = searchResponse.plot
-                this.score = searchResponse.personalRating ?: searchResponse.score
-                this.tags = searchResponse.tags
+        loadJob = ioSafe {
+            if (!isLoadCurrent(token)) return@ioSafe
+            val api =
+                APIHolder.getApiFromNameNull(searchResponse.apiName) ?: APIHolder.getApiFromUrlNull(
+                    searchResponse.url
+                ) ?: APIRepository.noneApi
+            val repo = APIRepository(api)
+            val response = LoadResponseFromSearch(
+                name = searchResponse.name,
+                url = searchResponse.url,
+                apiName = api.name,
+                type = searchResponse.type ?: TvType.Others,
+                posterUrl = searchResponse.posterUrl,
+                id = searchResponse.id
+            ).apply {
+                if (searchResponse is SyncAPI.LibraryItem) {
+                    this.plot = searchResponse.plot
+                    this.score = searchResponse.personalRating ?: searchResponse.score
+                    this.tags = searchResponse.tags
+                }
+                if (searchResponse is DataStoreHelper.BookmarkedData) {
+                    this.plot = searchResponse.plot
+                    this.score = searchResponse.score
+                    this.tags = searchResponse.tags
+                }
             }
-            if (searchResponse is DataStoreHelper.BookmarkedData) {
-                this.plot = searchResponse.plot
-                this.score = searchResponse.score
-                this.tags = searchResponse.tags
-            }
-        }
-        val mainId = response.getId()
+            val mainId = response.getId()
+            if (!isLoadCurrent(token)) return@ioSafe
 
-        postSuccessful(
-            loadResponse = response,
-            mainId = mainId,
-            apiRepository = repo,
-            updateEpisodes = false,
-            updateFillers = false
-        )
+            postSuccessful(
+                loadResponse = response,
+                mainId = mainId,
+                apiRepository = repo,
+                updateEpisodes = false,
+                updateFillers = false,
+                loadToken = token
+            )
+        }
+        return loadJob!!
     }
 
     fun load(
@@ -2490,24 +2591,26 @@ class ResultViewModel2 : ViewModel() {
         dubStatus: DubStatus,
         autostart: AutoResume?,
         loadTrailers: Boolean = true,
-    ) =
-        ioSafe {
-            _page.postValue(Resource.Loading(url))
-            _episodes.postValue(Resource.Loading())
+    ): Job {
+        val token = beginLoad()
+        preferDubStatus = dubStatus
+        currentShowFillers = showFillers
+        _page.postValue(Resource.Loading(url))
+        _episodes.postValue(Resource.Loading())
 
-            preferDubStatus = dubStatus
-            currentShowFillers = showFillers
-            abortPrewarm()
-
+        loadJob = ioSafe {
+            if (!isLoadCurrent(token)) return@ioSafe
             // set api
             val api = APIHolder.getApiFromNameNull(apiName) ?: APIHolder.getApiFromUrlNull(url)
             if (api == null) {
-                _page.postValue(
-                    Resource.Failure(
-                        false,
-                        "This provider does not exist"
+                if (isLoadCurrent(token)) {
+                    _page.postValue(
+                        Resource.Failure(
+                            false,
+                            "This provider does not exist"
+                        )
                     )
-                )
+                }
                 return@ioSafe
             }
 
@@ -2518,17 +2621,20 @@ class ResultViewModel2 : ViewModel() {
                     api
                 )
             }
+            if (!isLoadCurrent(token)) return@ioSafe
 
             if (validUrlResource !is Resource.Success) {
-                if (validUrlResource is Resource.Failure) {
-                    _page.postValue(validUrlResource)
-                } else {
-                    _page.postValue(
-                        Resource.Failure(
-                            isNetworkError = true,
-                            errorString = "Unable to resolve page URL"
+                if (isLoadCurrent(token)) {
+                    if (validUrlResource is Resource.Failure) {
+                        _page.postValue(validUrlResource)
+                    } else {
+                        _page.postValue(
+                            Resource.Failure(
+                                isNetworkError = true,
+                                errorString = "Unable to resolve page URL"
+                            )
                         )
-                    )
+                    }
                 }
 
                 return@ioSafe
@@ -2536,6 +2642,7 @@ class ResultViewModel2 : ViewModel() {
 
             val validUrl = validUrlResource.value
             val repo = APIRepository(api)
+            if (!isLoadCurrent(token)) return@ioSafe
             currentRepo = repo
 
             val loadOutcome = kotlinx.coroutines.withTimeoutOrNull(30_000L) {
@@ -2546,20 +2653,23 @@ class ResultViewModel2 : ViewModel() {
             ).also {
                 com.lagradost.cloudstream3.utils.ProviderHealthHelper.recordResult(apiName, success = false)
             }
+            if (!isLoadCurrent(token)) return@ioSafe
 
             when (val data = loadOutcome) {
                 is Resource.Failure -> {
-                    _page.postValue(data)
+                    if (isLoadCurrent(token)) {
+                        _page.postValue(data)
+                    }
                 }
 
                 is Resource.Success -> {
-                    if (!isActive) return@ioSafe
+                    if (!isLoadCurrent(token) || !isActive) return@ioSafe
                     val loadResponse = ioWork {
                         metaMutex.withLock {
                             applyMeta(data.value, currentMeta, currentSync).first
                         }
                     }
-                    if (!isActive) return@ioSafe
+                    if (!isLoadCurrent(token) || !isActive) return@ioSafe
                     val mainId = loadResponse.getId()
 
                     preferDubStatus = getDub(mainId) ?: preferDubStatus
@@ -2581,17 +2691,20 @@ class ResultViewModel2 : ViewModel() {
                     )
                     if (loadTrailers) {
                         val trailersCopy = data.value.copyTrailersSnapshot()
-                        loadTrailers(trailersCopy)
+                        if (!isLoadCurrent(token)) return@ioSafe
+                        loadTrailers(trailersCopy, token)
                     }
+                    if (!isLoadCurrent(token)) return@ioSafe
                     postSuccessful(
                         data.value,
                         mainId,
                         updateEpisodes = true,
                         updateFillers = showFillers,
-                        apiRepository = repo
+                        apiRepository = repo,
+                        loadToken = token
                     )
-                    if (!isActive) return@ioSafe
-                    handleAutoStart(activity, autostart)
+                    if (!isLoadCurrent(token) || !isActive) return@ioSafe
+                    handleAutoStart(activity, autostart, token)
                 }
 
                 is Resource.Loading -> {
@@ -2599,4 +2712,6 @@ class ResultViewModel2 : ViewModel() {
                 }
             }
         }
+        return loadJob!!
+    }
 }

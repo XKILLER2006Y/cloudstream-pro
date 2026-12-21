@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.schedule
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -344,7 +345,97 @@ class WeeklyScheduleTest {
         assertTrue(result!!.isEmpty)
         assertFalse(result.fromCache)
         assertFalse(result.stale)
-        assertTrue(h.cache.isEmpty())
+        assertFalse(h.cache.isEmpty())
+        assertEquals("1000", h.cache[Harness.CACHE_AT])
+
+        h.calls.clear()
+        h.now = 1_000L + WeeklyScheduleCachePolicy.TTL_MS
+        val cached = h.repository().load()
+
+        assertNotNull(cached)
+        assertTrue(cached!!.isEmpty)
+        assertTrue(cached.fromCache)
+        assertFalse(cached.stale)
+        assertTrue(h.calls.isEmpty())
+    }
+
+    @Test
+    fun repository_cachesValidEmptyWeekWhenNothingIsAiring() = runBlocking {
+        val h = harness()
+        h.responses["/tv/on_the_air"] = """{"page":1,"total_pages":1,"results":[]}"""
+
+        val first = h.repository().load()
+
+        assertNotNull(first)
+        assertTrue(first!!.isEmpty)
+        assertFalse(first.fromCache)
+        assertFalse(h.cache.isEmpty())
+
+        h.calls.clear()
+        h.now = 1_000L + 60_000L
+        val second = h.repository().load()
+
+        assertNotNull(second)
+        assertTrue(second!!.isEmpty)
+        assertTrue(second.fromCache)
+        assertFalse(second.stale)
+        assertTrue(h.calls.isEmpty())
+    }
+
+    @Test
+    fun repository_cachedEmptyWeekFallsBackAsStaleWhenRefreshFails() = runBlocking {
+        val h = harness()
+        h.responses["/tv/on_the_air"] = """{"page":1,"total_pages":1,"results":[]}"""
+        assertTrue(h.repository().load()!!.isEmpty)
+
+        h.now = 1_000L + WeeklyScheduleCachePolicy.TTL_MS + 1
+        h.failPaths += "/tv/on_the_air"
+        h.calls.clear()
+
+        val stale = h.repository().load()
+
+        assertNotNull(stale)
+        assertTrue(stale!!.isEmpty)
+        assertTrue(stale.fromCache)
+        assertTrue(stale.stale)
+        assertTrue(h.calls.contains("/tv/on_the_air"))
+    }
+
+    private suspend fun cancellationPropagates(block: suspend () -> Unit): Boolean = try {
+        block()
+        false
+    } catch (_: CancellationException) {
+        true
+    }
+
+    @Test
+    fun repository_propagatesCancellationFromOnAirAndDetailCalls() = runBlocking {
+        val h = harness()
+        val cancelling = WeeklyScheduleRepository(
+            transport = { _, _ -> throw CancellationException("stop") },
+            now = { h.now },
+            today = { LocalDate.of(2026, 12, 12) },
+            readCache = { null },
+            readCacheAt = { null },
+            writeCache = { _, _ -> },
+        )
+        assertTrue(cancellationPropagates { cancelling.load() })
+
+        val cancellingDetail = WeeklyScheduleRepository(
+            transport = { path, _ ->
+                if (path == "/tv/on_the_air") {
+                    onAirJson
+                } else {
+                    throw CancellationException("stop details")
+                }
+            },
+            now = { h.now },
+            today = { LocalDate.of(2026, 12, 12) },
+            readCache = { null },
+            readCacheAt = { null },
+            writeCache = { _, _ -> },
+        )
+        assertTrue(cancellationPropagates { cancellingDetail.load() })
     }
 
     @Test

@@ -18,6 +18,7 @@ import com.lagradost.cloudstream3.utils.DataStoreHelper.currentAccount
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicLong
 
 enum class ListSorting(@StringRes val stringRes: Int) {
     Query(R.string.none),
@@ -50,10 +51,12 @@ class LibraryViewModel : ViewModel() {
     private val availableSyncApis
         get() = AccountManager.syncApis.filter { it.isAvailable }
 
-    var currentSyncApi = availableSyncApis.let { allApis ->
-        val lastSelection = getKey<String>("$currentAccount/$LAST_SYNC_API_KEY")
-        availableSyncApis.firstOrNull { it.name == lastSelection } ?: allApis.firstOrNull()
-    }
+    private fun resolveCurrentSyncApi() = LibrarySyncPolicy.resolve(
+        availableApis = availableSyncApis,
+        lastSelection = getKey<String>("$currentAccount/$LAST_SYNC_API_KEY"),
+    )
+
+    var currentSyncApi = resolveCurrentSyncApi()
         private set(value) {
             field = value
             setKey("$currentAccount/$LAST_SYNC_API_KEY", field?.name)
@@ -71,6 +74,9 @@ class LibraryViewModel : ViewModel() {
     private val reloadMutex = Mutex()
     private var reloadJob: Job? = null
     private var sortJob: Job? = null
+    private val sortGeneration = AtomicLong(0L)
+    @Volatile
+    private var pendingSort: LibrarySortDecision? = null
 
     fun switchList(name: String) {
         val target = availableSyncApis.firstOrNull { it.name == name }
@@ -81,7 +87,7 @@ class LibraryViewModel : ViewModel() {
         } else {
             false
         }
-        _currentApiName.postValue(currentSyncApi?.name)
+        _currentApiName.postValue(currentSyncApi?.name ?: "")
         if (changed) {
             _currentPage.postValue(0)
         }
@@ -89,18 +95,32 @@ class LibraryViewModel : ViewModel() {
     }
 
     fun sort(method: ListSorting, query: String? = null) {
+        val decision = LibrarySortPolicy.onRequest(
+            requested = method,
+            query = query,
+            persistedMode = DataStoreHelper.librarySortingMode,
+            supported = sortingMethods,
+        )
+        decision.persistMode?.let { DataStoreHelper.librarySortingMode = it }
+        currentSortingMethod = decision.currentMethod
+        pendingSort = decision
+
+        val generation = sortGeneration.incrementAndGet()
         sortJob?.cancel()
         sortJob = ioSafe {
             val value = _pages.value ?: return@ioSafe
-            if (value is Resource.Success) {
-                sort(method, query, value.value)
+            if (value is Resource.Success && sortGeneration.get() == generation) {
+                if (pendingSort === decision) pendingSort = null
+                sort(decision, value.value)
             }
         }
     }
 
-    private fun sort(method: ListSorting, query: String? = null, items: List<SyncAPI.Page>) {
-        currentSortingMethod = method
-        DataStoreHelper.librarySortingMode = method.ordinal
+    private fun sort(decision: LibrarySortDecision, items: List<SyncAPI.Page>) {
+        val method = decision.method
+        val query = decision.query
+        currentSortingMethod = decision.currentMethod
+        decision.persistMode?.let { DataStoreHelper.librarySortingMode = it }
 
         val sortedPages = items.map { page ->
             SyncAPI.Page(page.title, page.items.toList()).apply {
@@ -116,46 +136,53 @@ class LibraryViewModel : ViewModel() {
             currentSyncApi?.requireLibraryRefresh != true
         ) return
 
-        reloadJob?.cancel()
+        val previousReload = reloadJob
+        previousReload?.cancel()
         reloadJob = ioSafe {
+            previousReload?.join()
             reloadMutex.withLock {
-                currentSyncApi?.let { repo ->
-                    _currentApiName.postValue(repo.name)
-                    _pages.postValue(Resource.Loading())
-                    val libraryResource = repo.library()
-                    val err = libraryResource.exceptionOrNull()
-                    if (err != null) {
-                        _pages.postValue(throwAbleToResource(err))
-                        return@let
-                    }
-                    val library = libraryResource.getOrNull()
-                    if (library == null) {
-                        _pages.postValue(Resource.Failure(false, "Unable to fetch library"))
-                        return@let
-                    }
-
-                    sortingMethods = library.supportedListSorting.toList()
-                    repo.requireLibraryRefresh = false
-
-                    val pages = library.allLibraryLists.map {
-                        SyncAPI.Page(
-                            it.name,
-                            it.items
-                        )
-                    }
-
-                    val desiredSortingMethod =
-                        ListSorting.entries.getOrNull(DataStoreHelper.librarySortingMode)
-                    if (desiredSortingMethod != null && library.supportedListSorting.contains(
-                            desiredSortingMethod
-                        )
-                    ) {
-                        sort(desiredSortingMethod, null, pages)
-                    } else {
-                        // null query = no sorting
-                        sort(ListSorting.Query, null, pages)
-                    }
+                val repo = resolveCurrentSyncApi()
+                currentSyncApi = repo
+                if (repo == null) {
+                    _currentApiName.postValue("")
+                    _pages.postValue(Resource.Failure(false, "No sync provider available"))
+                    return@withLock
                 }
+                _currentApiName.postValue(repo.name)
+                _pages.postValue(Resource.Loading())
+                val libraryResource = repo.library()
+                val err = libraryResource.exceptionOrNull()
+                if (err != null) {
+                    _pages.postValue(throwAbleToResource(err))
+                    return@withLock
+                }
+                val library = libraryResource.getOrNull()
+                if (library == null) {
+                    _pages.postValue(Resource.Failure(false, "Unable to fetch library"))
+                    return@withLock
+                }
+
+                sortingMethods = library.supportedListSorting.toList()
+                repo.requireLibraryRefresh = false
+
+                val pages = library.allLibraryLists.map {
+                    SyncAPI.Page(
+                        it.name,
+                        it.items
+                    )
+                }
+
+                val pending = pendingSort
+                val decision = LibrarySortPolicy.onReload(
+                    persistedMode = DataStoreHelper.librarySortingMode,
+                    supported = sortingMethods,
+                    pending = pending,
+                )
+                if (pending != null) {
+                    pending.persistMode?.let { DataStoreHelper.librarySortingMode = it }
+                    pendingSort = null
+                }
+                sort(decision, pages)
             }
         }
     }

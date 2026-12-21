@@ -46,7 +46,11 @@ open class ParentItemAdapter(
     diffCallback = BaseDiffCallback(
         itemSame = { a, b -> a.list.name == b.list.name },
         contentSame = { a, b ->
-            a.list.list == b.list.list
+            a.list.list == b.list.list &&
+                a.hasNext == b.hasNext &&
+                a.currentPage == b.currentPage &&
+                a.list.isHorizontalImages == b.list.isHorizontalImages &&
+                a.originSectionIndex == b.originSectionIndex
         })
 ) {
     companion object {
