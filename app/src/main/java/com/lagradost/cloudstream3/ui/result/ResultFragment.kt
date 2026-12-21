@@ -333,22 +333,20 @@ object ResultFragment {
         val dubStatus = if (context.getApiDubstatusSettings()
                 .contains(DubStatus.Dubbed)
         ) DubStatus.Dubbed else DubStatus.Subbed
-        val startAction = arguments?.getInt(START_ACTION_BUNDLE)
+        val startAction = arguments?.takeIf { it.containsKey(START_ACTION_BUNDLE) }
+            ?.getInt(START_ACTION_BUNDLE)
 
         val playerAction = getPlayerAction(context)
 
         val restart = arguments?.getBoolean(RESTART_BUNDLE) ?: false
-        if (restart) {
-            arguments?.putBoolean(RESTART_BUNDLE, false)
-        }
 
         val startValue = arguments?.takeIf { it.containsKey(START_VALUE_BUNDLE) }?.getInt(START_VALUE_BUNDLE)
         val resumeEpisode = arguments?.takeIf { it.containsKey(EPISODE_BUNDLE) }?.getInt(EPISODE_BUNDLE)
         val resumeSeason = arguments?.takeIf { it.containsKey(SEASON_BUNDLE) }?.getInt(SEASON_BUNDLE)
 
-        val start = startAction?.let { action ->
-            arguments?.remove(START_VALUE_BUNDLE)
-            arguments?.remove(START_ACTION_BUNDLE)
+        // Read-only: the arguments bundle is the only copy of a one-shot start action after
+        // process death. Consumption is owned by ResultViewModel2 instead.
+        val start = startAction?.takeIf { it != 0 }?.let { action ->
             AutoResume(
                 startAction = action,
                 id = startValue,

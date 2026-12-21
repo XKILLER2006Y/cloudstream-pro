@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.home
 
+import com.lagradost.cloudstream3.HomePageList
 import com.lagradost.cloudstream3.Score
 import com.lagradost.cloudstream3.SearchQuality
 import com.lagradost.cloudstream3.SearchResponse
@@ -76,6 +77,73 @@ class HomeAuditHelpersTest {
         added.remove("b")
         assertTrue(PreviewResponsePolicy.hasMore(2, 24, added, candidates))
         assertFalse(PreviewResponsePolicy.hasMore(24, 24, added, candidates))
+    }
+
+    private fun row(
+        name: String,
+        items: List<SearchResponse> = emptyList(),
+    ) = HomeViewModel.ExpandableHomepageList(
+        list = HomePageList(name = name, list = items),
+        currentPage = 0,
+        hasNext = false,
+    )
+
+    @Test
+    fun tvHomeChannelPolicyUsesFirstNonEmptyDisplayedRowAndContentIdentity() {
+        val empty = row("Empty")
+        val trending = row("Trending", listOf(TestSearch("a")))
+        val movies = row("Movies", listOf(TestSearch("b")))
+
+        val ordered = TvHomeChannelPolicy.orderedRows(listOf(empty, trending, movies))
+        assertEquals(listOf("Trending", "Movies", "Empty"), ordered.map { it.list.name })
+        assertEquals("Trending", TvHomeChannelPolicy.firstNonEmpty(ordered)?.list?.name)
+        assertNull(TvHomeChannelPolicy.firstNonEmpty(listOf(empty)))
+
+        val page = linkedMapOf(
+            "empty" to empty,
+            "trending" to trending,
+            "movies" to movies,
+        )
+        val orderedPage = TvHomeChannelPolicy.orderedPage(page)
+        assertEquals(listOf("Trending", "Movies", "Empty"), orderedPage.values.map { it.list.name })
+        // An already ordered map keeps its identity.
+        assertEquals(orderedPage, TvHomeChannelPolicy.orderedPage(orderedPage))
+        assertTrue(orderedPage === TvHomeChannelPolicy.orderedPage(orderedPage))
+
+        val content = trending.list.list
+        assertFalse(
+            TvHomeChannelPolicy.shouldPersist(
+                lastName = "Trending",
+                lastContent = content,
+                name = "Trending",
+                content = content,
+            )
+        )
+        // Same section name but a refreshed list instance must still reach the TV channel.
+        assertTrue(
+            TvHomeChannelPolicy.shouldPersist(
+                lastName = "Trending",
+                lastContent = content,
+                name = "Trending",
+                content = content.toList(),
+            )
+        )
+        assertTrue(
+            TvHomeChannelPolicy.shouldPersist(
+                lastName = "Movies",
+                lastContent = content,
+                name = "Trending",
+                content = content,
+            )
+        )
+        assertTrue(
+            TvHomeChannelPolicy.shouldPersist(
+                lastName = null,
+                lastContent = null,
+                name = "Trending",
+                content = content,
+            )
+        )
     }
 
     @Test

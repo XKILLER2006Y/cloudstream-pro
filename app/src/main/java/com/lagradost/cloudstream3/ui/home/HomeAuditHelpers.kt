@@ -75,6 +75,41 @@ internal object BookmarkPreferencePolicy {
     }
 }
 
+/** Ordered TV channel selection: the first non-empty row of the displayed adapter order. */
+internal object TvHomeChannelPolicy {
+    fun orderedRows(
+        rows: Collection<HomeViewModel.ExpandableHomepageList>
+    ): List<HomeViewModel.ExpandableHomepageList> {
+        // Stable sort: empty rows go last, non-empty rows keep their display order.
+        return rows.sortedBy { it.list.list.isEmpty() }
+    }
+
+    /** Map variant whose iteration order matches [orderedRows]. */
+    fun orderedPage(
+        page: Map<String, HomeViewModel.ExpandableHomepageList>
+    ): Map<String, HomeViewModel.ExpandableHomepageList> {
+        val entries = page.entries.toList()
+        val sorted = entries.sortedBy { it.value.list.list.isEmpty() }
+        if (entries.map { it.key } == sorted.map { it.key }) return page
+        return sorted.associateTo(LinkedHashMap()) { it.key to it.value }
+    }
+
+    fun firstNonEmpty(
+        rows: List<HomeViewModel.ExpandableHomepageList>
+    ): HomeViewModel.ExpandableHomepageList? {
+        return rows.firstOrNull { it.list.list.isNotEmpty() }
+    }
+
+    fun shouldPersist(
+        lastName: String?,
+        lastContent: List<SearchResponse>?,
+        name: String,
+        content: List<SearchResponse>,
+    ): Boolean {
+        return name != lastName || content !== lastContent
+    }
+}
+
 internal object ResumeWatchingPolicy {
     data class HeaderRestore(
         val parentId: Int,
