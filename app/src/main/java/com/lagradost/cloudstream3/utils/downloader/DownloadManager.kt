@@ -191,6 +191,15 @@ object VideoDownloadManager {
      */
     const val KEY_RESUME_IN_QUEUE = "download_resume_queue_key"
 
+    /** Persisted pause cause per download id, so a service/process recreation keeps
+     * a user pause a user pause instead of treating it as a network pause. */
+    const val KEY_PAUSE_CAUSES = "download_pause_causes"
+
+    enum class DownloadPauseCause {
+        User,
+        Auto,
+    }
+
     val downloadStatus: MutableMap<Int, DownloadType> = java.util.concurrent.ConcurrentHashMap<Int, DownloadType>()
     val downloadStatusEvent = Event<Pair<Int, DownloadType>>()
     val downloadDeleteEvent = Event<Int>()
@@ -1572,8 +1581,24 @@ object VideoDownloadManager {
         }
     }
 
-    private fun getDisplayName(name: String, extension: String): String {
-        return "$name.$extension"
+    /**
+     * Builds the SAF display name for a download. Sanitizing here (rather than
+     * trusting every caller) keeps path separators, reserved characters and
+     * control characters out of file creation, and guarantees a usable stem
+     * and extension for empty or dot-only names.
+     */
+    internal fun getDisplayName(name: String, extension: String): String {
+        val safeName = sanitizeFilename(name.filterNot { it.isISOControl() })
+            .replace(Regex("\\.{2,}"), " ")
+            .trim()
+            .trim('.')
+            .trim()
+            .ifBlank { "download" }
+        val safeExtension = extension
+            .filter { it.isLetterOrDigit() }
+            .take(16)
+            .ifBlank { "bin" }
+        return "$safeName.$safeExtension"
     }
 
     /** The persisted position of an HLS partial. */
@@ -2111,6 +2136,38 @@ object VideoDownloadManager {
         return context.getKey<DownloadQueueWrapper>(KEY_RESUME_IN_QUEUE, id.toString())
     }
 
+    /**
+     * Applies the persisted pause causes to the in-memory sets used by the queue
+     * service. Entries without a live instance or a resumable package are stale
+     * and are returned so the caller can delete them.
+     */
+    internal fun restorePauseState(
+        stored: Map<Int, DownloadPauseCause>,
+        validIds: Set<Int>,
+        userPausedIds: MutableSet<Int>,
+        autoPausedIds: MutableSet<Int>,
+    ): Set<Int> {
+        val staleIds = mutableSetOf<Int>()
+        for ((id, cause) in stored) {
+            if (id !in validIds) {
+                staleIds.add(id)
+                continue
+            }
+            when (cause) {
+                DownloadPauseCause.User -> {
+                    autoPausedIds.remove(id)
+                    userPausedIds.add(id)
+                }
+
+                DownloadPauseCause.Auto -> {
+                    userPausedIds.remove(id)
+                    autoPausedIds.add(id)
+                }
+            }
+        }
+        return staleIds
+    }
+
     fun getDownloadEpisodeMetadata(
         episode: ResultEpisode,
         titleName: String,
@@ -2161,6 +2218,13 @@ object VideoDownloadManager {
         @Volatile
         private var isExplicitlyCancelled = false
 
+        /**
+         * Serializes the cancelled check with the resume-key write in
+         * [startDownload]. Without it a cancel that lands between the check and
+         * the write leaves the download queued for a later service.
+         */
+        private val startLock = Any()
+
         /** Cancels all active jobs and sets instance to failed. */
         fun cancelDownload() {
             val cause = "Cancel call from cancelDownload"
@@ -2170,7 +2234,9 @@ object VideoDownloadManager {
 
             // Should not cancel the download job, it may need to clean up itself.
             // Better to send a status event using isStopped and let it cancel itself.
-            isCancelled = true
+            synchronized(startLock) {
+                isCancelled = true
+            }
         }
 
         // Run to cancel ongoing work, delete partial work and refresh queue
@@ -2199,6 +2265,7 @@ object VideoDownloadManager {
             DownloadQueueManager.forceRefreshQueue()
         }
 
+        @Volatile
         var isCancelled = false
             set(value) {
                 val oldField = field
@@ -2342,6 +2409,12 @@ object VideoDownloadManager {
                     }
                 }
                 return
+            } catch (e: CancellationException) {
+                // Cancellation is a lifecycle signal, not a download failure.
+                if (isExplicitlyCancelled) {
+                    isCancelled = true
+                }
+                throw e
             } catch (e: Exception) {
                 isFailed = true
                 logError(e)
@@ -2361,9 +2434,17 @@ object VideoDownloadManager {
 
         fun startDownload() {
             Log.d(TAG, "Starting download ${downloadQueueWrapper.id}")
-            setKey(KEY_RESUME_IN_QUEUE, downloadQueueWrapper.id.toString(), downloadQueueWrapper)
+            // The queue registers the instance before calling this, so a cancel
+            // can arrive at any point. Check and publish the resume key under the
+            // same lock cancelDownload uses; either the cancel wins and the key is
+            // never written, or the key is written first and the cancel removes it.
+            synchronized(startLock) {
+                if (isCancelled) return
+                setKey(KEY_RESUME_IN_QUEUE, downloadQueueWrapper.id.toString(), downloadQueueWrapper)
+            }
 
             ioSafe {
+                if (isCancelled) return@ioSafe
                 if (downloadQueueWrapper.resumePackage != null) {
                     downloadFromResume()
                     // Load links if they are not already loaded
@@ -2478,6 +2559,8 @@ object VideoDownloadManager {
                         deleteMatchingSubtitles(context, info)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // The work is only failed if the job did not get started
                 if (this.downloadJob == null) {

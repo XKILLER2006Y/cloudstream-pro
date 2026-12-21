@@ -364,9 +364,13 @@ object M3u8Helper2 {
         private suspend fun fetchKey(spec: SegmentKeySpec): ByteArray = keyMutex.withLock {
             keyBytesByUrl[spec.url] ?: run {
                 val response = app.get(spec.url, headers = spec.headers)
-                val bytes = response.body.use { body ->
-                    if (response.code in 200..299) body.bytes() else byteArrayOf()
-                }
+                validateResponse(
+                    code = response.code,
+                    contentRange = response.headers["Content-Range"],
+                    range = null,
+                    what = "HLS key",
+                )
+                val bytes = response.body.use { body -> body.bytes() }
                 if (bytes.size != 16) {
                     throw ErrorLoadingException(
                         "Invalid HLS key (code=${response.code}, bytes=${bytes.size}) for ${spec.url}"
@@ -380,6 +384,62 @@ object M3u8Helper2 {
         val size get() = allTsLinks.size
 
         private class TerminalHttpException(val code: Int) : Exception("Terminal HTTP error $code")
+
+        /**
+         * Rejects responses that are not usable media. 401/403/404/410 are
+         * terminal so retry loops give up on a dead mirror; every other
+         * non-2xx (including 429 and 5xx) is a retryable ErrorLoadingException.
+         * A 206 answer to a ranged request must carry a Content-Range matching
+         * the requested window, otherwise the body cannot be placed safely.
+         * A 200 answer to a ranged request is still accepted as the full
+         * resource; callers slice the requested window out of it.
+         */
+        private fun validateResponse(
+            code: Int,
+            contentRange: String?,
+            range: ByteRange?,
+            what: String,
+        ) {
+            if (code == 401 || code == 403 || code == 404 || code == 410) {
+                throw TerminalHttpException(code)
+            }
+            if (code !in 200..299) {
+                throw ErrorLoadingException("HTTP $code for $what")
+            }
+            if (range != null) {
+                if (code == 206) {
+                    if (!matchesRequestedRange(contentRange, range)) {
+                        throw ErrorLoadingException(
+                            "Invalid Content-Range '$contentRange' for $what"
+                        )
+                    }
+                } else if (code != 200) {
+                    throw ErrorLoadingException("HTTP $code for ranged $what")
+                }
+            }
+        }
+
+        private fun matchesRequestedRange(contentRange: String?, range: ByteRange): Boolean {
+            val header = contentRange?.trim() ?: return false
+            if (!header.startsWith("bytes ", ignoreCase = true)) return false
+            val spec = header.substring(6).trim()
+            val rangePart = spec.substringBefore('/', "")
+            val totalPart = spec.substringAfter('/', "")
+            if (rangePart.isEmpty() || totalPart.isEmpty()) return false
+            val dash = rangePart.indexOf('-')
+            if (dash <= 0 || dash == rangePart.lastIndex) return false
+            val start = rangePart.substring(0, dash).trim().toLongOrNull() ?: return false
+            val end = rangePart.substring(dash + 1).trim().toLongOrNull() ?: return false
+            if (start < 0 || end < start) return false
+            val expectedStart = (range.offset ?: 0L).coerceAtLeast(0L)
+            val expectedEnd = expectedStart + range.length - 1
+            if (start != expectedStart || end < expectedEnd) return false
+            if (totalPart != "*") {
+                val total = totalPart.trim().toLongOrNull() ?: return false
+                if (total < 0 || end >= total) return false
+            }
+            return true
+        }
 
         suspend fun resolveLinkWhileSafe(
             index: Int,
@@ -441,9 +501,12 @@ object M3u8Helper2 {
 
             val tsResponse = app.get(ts.url, headers = requestHeaders)
             var tsData = tsResponse.body.use { body ->
-                if (tsResponse.code in listOf(401, 403, 404, 410)) {
-                    throw TerminalHttpException(tsResponse.code)
-                }
+                validateResponse(
+                    code = tsResponse.code,
+                    contentRange = tsResponse.headers["Content-Range"],
+                    range = range,
+                    what = "HLS media segment",
+                )
                 body.bytes()
             }
             if (tsData.isEmpty()) throw ErrorLoadingException("no data")
@@ -555,9 +618,12 @@ object M3u8Helper2 {
 
             val response = app.get(header.url, headers = requestHeaders)
             var data = response.body.use { body ->
-                if (response.code in listOf(401, 403, 404, 410)) {
-                    throw TerminalHttpException(response.code)
-                }
+                validateResponse(
+                    code = response.code,
+                    contentRange = response.headers["Content-Range"],
+                    range = range,
+                    what = "HLS init segment",
+                )
                 body.bytes()
             }
 

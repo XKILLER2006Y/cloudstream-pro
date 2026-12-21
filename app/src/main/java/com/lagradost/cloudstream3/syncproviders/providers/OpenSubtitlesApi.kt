@@ -44,6 +44,19 @@ class OpenSubtitlesApi : SubtitleAPI() {
         var currentCoolDown: Long = 0L
         const val userAgent = "Cloudstream3 v0.2"
         val headers = mapOf("user-agent" to userAgent, "Api-Key" to API_KEY)
+
+        /**
+         * Only the username is kept so the token can still identify the
+         * account without persisting the account password in plaintext.
+         * Re-authentication is required once the access token expires.
+         */
+        internal fun storedLoginPayload(form: AuthLoginResponse): String =
+            AuthLoginResponse(
+                password = null,
+                username = form.username,
+                email = null,
+                server = null,
+            ).toJson()
     }
 
     private fun canDoRequest(): Boolean {
@@ -97,7 +110,7 @@ class OpenSubtitlesApi : SubtitleAPI() {
                 ?: throw ErrorLoadingException("Invalid password or username"),
             /// JWT token is valid 24 hours after successfully authentication of user
             accessTokenLifetime = APIHolder.unixTime + 60 * 60 * 24,
-            payload = form.toJson()
+            payload = storedLoginPayload(form)
         )
     }
 

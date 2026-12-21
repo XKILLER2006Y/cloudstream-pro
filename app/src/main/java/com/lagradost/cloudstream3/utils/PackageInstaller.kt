@@ -194,8 +194,15 @@ class ApkInstaller(private val service: PackageInstallerService) {
                 addAction(INSTALL_ACTION)
             }
             Log.d(TAG, "Registering install action event receiver")
-            context?.registerBroadcastReceiver(installActionReceiver, intentFilter)
-            isReceiverRegistered = true
+            val appContext = context
+            if (appContext != null) {
+                appContext.registerBroadcastReceiver(
+                    installActionReceiver,
+                    intentFilter,
+                    "${appContext.packageName}.permission.RECEIVE_INSTALL_STATUS",
+                )
+                isReceiverRegistered = true
+            }
         }
     }
 

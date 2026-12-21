@@ -18,6 +18,9 @@ val javaTarget = JvmTarget.fromTarget(libs.versions.jvmTarget.get())
 
 abstract class GenerateGitHashTask : DefaultTask() {
 
+    @get:Input
+    abstract val resolvedGitHash: Property<String>
+
     @get:Optional
     @get:InputFile
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -33,21 +36,44 @@ abstract class GenerateGitHashTask : DefaultTask() {
 
     @TaskAction
     fun generate() {
-        val head = headFile.get().asFile
+        val fromGitCommand = resolvedGitHash.orNull
+            ?.trim()
+            ?.takeIf { it.matches(Regex("[0-9a-fA-F]{7,40}")) }
 
-        val hash = try {
+        val fromFiles = try {
+            val head = headFile.get().asFile
             if (head.exists()) {
                 // Read the commit hash from .git/HEAD
                 val headContent = head.readText().trim()
                 if (headContent.startsWith("ref:")) {
-                    val refPath = headContent.substring(5) // e.g., refs/heads/main
+                    val refPath = headContent.substring(5).trim() // e.g., refs/heads/main
                     val commitFile = File(head.parentFile, refPath)
-                    if (commitFile.exists()) commitFile.readText().trim() else ""
+                    if (commitFile.exists()) {
+                        commitFile.readText().trim()
+                    } else {
+                        // Packed refs keep branches in .git/packed-refs instead of loose files
+                        val packedRefs = File(head.parentFile, "packed-refs")
+                        if (packedRefs.exists()) {
+                            packedRefs.readLines().firstNotNullOfOrNull { line ->
+                                val trimmed = line.trim()
+                                if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("^")) {
+                                    null
+                                } else {
+                                    val parts = trimmed.split(" ", limit = 2)
+                                    if (parts.size == 2 && parts[1].trim() == refPath) parts[0] else null
+                                }
+                            } ?: ""
+                        } else {
+                            ""
+                        }
+                    }
                 } else headContent // If it's a detached HEAD (commit hash directly)
-            } else "" // If .git/HEAD doesn't exist
+            } else ""
         } catch (_: Throwable) {
-            "" // Just set to an empty string if any exception occurs
-        }.take(7) // Get the short commit hash
+            ""
+        }
+
+        val hash = (fromGitCommand ?: fromFiles.trim()).take(7)
 
         val outFile = outputDir.file("git-hash.txt").get().asFile
         outFile.parentFile.mkdirs()
@@ -58,6 +84,13 @@ abstract class GenerateGitHashTask : DefaultTask() {
 val generateGitHash = tasks.register<GenerateGitHashTask>("generateGitHash") {
     val gitDir = layout.projectDirectory.dir("../.git")
 
+    resolvedGitHash.set(
+        providers.exec {
+            workingDir = rootDir
+            commandLine("git", "rev-parse", "HEAD")
+            isIgnoreExitValue = true
+        }.standardOutput.asText.map { it.trim() }
+    )
     headFile.set(gitDir.file("HEAD"))
     headsDir.set(gitDir.dir("refs/heads"))
 

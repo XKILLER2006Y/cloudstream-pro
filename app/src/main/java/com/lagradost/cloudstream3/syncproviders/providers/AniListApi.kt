@@ -16,10 +16,12 @@ import com.lagradost.cloudstream3.Score
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.mvvm.logError
+import com.lagradost.cloudstream3.syncproviders.AuthAPI
 import com.lagradost.cloudstream3.syncproviders.AuthData
 import com.lagradost.cloudstream3.syncproviders.AuthLoginPage
 import com.lagradost.cloudstream3.syncproviders.AuthToken
 import com.lagradost.cloudstream3.syncproviders.AuthUser
+import com.lagradost.cloudstream3.syncproviders.OAuthRedirectHelper
 import com.lagradost.cloudstream3.syncproviders.SyncAPI
 import com.lagradost.cloudstream3.syncproviders.SyncIdName
 import com.lagradost.cloudstream3.ui.SyncWatchType
@@ -47,11 +49,26 @@ class AniListApi : SyncAPI() {
     override val createAccountUrl = "$mainUrl/signup"
     override val syncIdName = SyncIdName.Anilist
 
-    override fun loginRequest(): AuthLoginPage? =
-        AuthLoginPage("https://anilist.co/api/v2/oauth/authorize?client_id=$key&response_type=token")
+    override fun loginRequest(): AuthLoginPage? {
+        val lastLoginState = AuthAPI.generateCodeVerifier()
+        return AuthLoginPage(
+            url = "https://anilist.co/api/v2/oauth/authorize?client_id=$key&response_type=token&state=$lastLoginState",
+            payload = lastLoginState,
+        )
+    }
 
     override suspend fun login(redirectUrl: String, payload: String?): AuthToken? {
+        if (payload.isNullOrBlank()) {
+            throw ErrorLoadingException("Missing OAuth state")
+        }
+        if (!isValidRedirectUrl(redirectUrl)) {
+            throw ErrorLoadingException("Invalid redirect URL")
+        }
         val sanitizer = splitRedirectUrl(redirectUrl)
+        val state = sanitizer["state"]
+        if (!OAuthRedirectHelper.statesMatch(payload, state)) {
+            throw ErrorLoadingException("Invalid OAuth state")
+        }
         val token = AuthToken(
             accessToken = sanitizer["access_token"]
                 ?: throw ErrorLoadingException("No access token"),

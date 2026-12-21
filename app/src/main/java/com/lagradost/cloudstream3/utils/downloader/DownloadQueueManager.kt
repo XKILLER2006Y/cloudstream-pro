@@ -156,17 +156,26 @@ object DownloadQueueManager {
         }
     }
 
-    /** Start a real download from the first item in the queue */
-    fun popQueue(context: Context): VideoDownloadManager.EpisodeDownloadInstance? {
-        val first = synchronized(popLock) {
-            val item = queue.value.firstOrNull() ?: return null
-            remove(item.id)
-            item
+    /**
+     * Start a real download from the first queue item whose id is not in
+     * [skipIds] (downloads the user explicitly paused). The instance is
+     * registered in [downloadInstances] before this returns, under [popLock],
+     * so a concurrent [cancelDownload] can always find it.
+     */
+    fun popQueue(
+        context: Context,
+        skipIds: Set<Int> = emptySet(),
+    ): VideoDownloadManager.EpisodeDownloadInstance? {
+        return synchronized(popLock) {
+            val first = queue.value.firstOrNull { it.id !in skipIds } ?: return null
+            remove(first.id)
+            val downloadInstance = VideoDownloadManager.EpisodeDownloadInstance(
+                context.applicationContext ?: context,
+                first
+            )
+            DownloadQueueService.registerDownloadInstance(downloadInstance)
+            downloadInstance
         }
-
-        val downloadInstance = VideoDownloadManager.EpisodeDownloadInstance(context, first)
-
-        return downloadInstance
     }
 
     /** Marks the item as in queue for the download button */
@@ -203,13 +212,23 @@ object DownloadQueueManager {
     fun cancelDownload(id: Int) {
         Log.d(TAG, "Cancelling download: $id")
 
-        val currentInstance = downloadInstances.value.find { it.downloadQueueWrapper.id == id }
+        // Synchronize with popQueue: either the item is still in the queue and
+        // removed here, or popQueue registered its instance first and we cancel
+        // that instance. There is no unowned window between the two.
+        synchronized(popLock) {
+            val currentInstance = downloadInstances.value.find { it.downloadQueueWrapper.id == id }
 
-        if (currentInstance != null) {
-            currentInstance.cancelDownload()
-        } else {
-            removeFromQueue(id)
+            if (currentInstance != null) {
+                currentInstance.cancelDownload()
+            } else {
+                removeFromQueueNow(id)
+            }
         }
+    }
+
+    private fun removeFromQueueNow(id: Int) {
+        remove(id)
+        setQueueStatus(id, VideoDownloadManager.DownloadType.IsStopped)
     }
 
     /** Cancel and remove all inactive downloads */
@@ -229,8 +248,7 @@ object DownloadQueueManager {
     /** Removes all objects with the same id from the internal persistent queue  */
     fun removeFromQueue(id: Int) {
         ioSafe {
-            remove(id)
-            setQueueStatus(id, VideoDownloadManager.DownloadType.IsStopped)
+            removeFromQueueNow(id)
         }
     }
 

@@ -3,7 +3,6 @@ package com.lagradost.cloudstream4.viewmodels
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream4.state.ActionHandler
 import com.lagradost.cloudstream4.state.DefaultStateContainer
@@ -94,29 +93,61 @@ interface GithubRepository {
     ): String
 }
 
+/** Result of parsing a digest string, separating absence from invalid input. */
+sealed class DigestParseResult {
+    object Missing : DigestParseResult()
+    object Malformed : DigestParseResult()
+    data class UnsupportedAlgorithm(val algorithm: String) : DigestParseResult()
+    data class Valid(val digest: DigestPair) : DigestParseResult()
+}
+
 /** The digest pair to verify that a file is correctly downloaded */
 data class DigestPair(
     val algorithm: String,
     val digest: ByteArray,
 ) {
     companion object {
-        // "sha256:XXXX" or "sha256-XXXX" -> "sha256", bytearray(XXXX)
-        fun parse(digestPair: String?): DigestPair? {
-            if (digestPair == null) return null
+        private const val SHA256_HEX_LENGTH = 64
 
-            var split = digestPair.split(":", limit = 2)
-            if (split.size != 2) {
-                split = digestPair.split("-", limit = 2)
+        private fun normalizeAlgorithm(algorithm: String): String =
+            algorithm.trim().lowercase().replace("-", "")
+
+        private fun decodeHex(hex: String): ByteArray? {
+            if (hex.length % 2 != 0) return null
+            val output = ByteArray(hex.length / 2)
+            for (index in output.indices) {
+                val high = hex[index * 2].digitToIntOrNull(16) ?: return null
+                val low = hex[index * 2 + 1].digitToIntOrNull(16) ?: return null
+                output[index] = ((high shl 4) or low).toByte()
             }
-            if (split.size != 2) {
-                return null
-            }
-
-            val digestAlgorithm = split.getOrNull(0) ?: return null
-            val digestByteArray = safe { split.getOrNull(1)?.hexToByteArray() } ?: return null
-
-            return DigestPair(digestAlgorithm, digestByteArray)
+            return output
         }
+
+        // "sha256:XXXX" or "sha256-XXXX" -> "sha256", bytearray(XXXX)
+        fun parseResult(digestPair: String?): DigestParseResult {
+            val raw = digestPair?.trim()
+            if (raw.isNullOrEmpty()) return DigestParseResult.Missing
+
+            val separator = when {
+                raw.indexOf(':') > 0 -> raw.indexOf(':')
+                raw.indexOf('-') > 0 -> raw.indexOf('-')
+                else -> return DigestParseResult.Malformed
+            }
+            val algorithm = raw.substring(0, separator).trim()
+            val hex = raw.substring(separator + 1).trim()
+            if (algorithm.isEmpty() || hex.isEmpty()) return DigestParseResult.Malformed
+
+            if (normalizeAlgorithm(algorithm) != "sha256") {
+                return DigestParseResult.UnsupportedAlgorithm(algorithm)
+            }
+            if (hex.length != SHA256_HEX_LENGTH) return DigestParseResult.Malformed
+
+            val bytes = decodeHex(hex) ?: return DigestParseResult.Malformed
+            return DigestParseResult.Valid(DigestPair("sha256", bytes))
+        }
+
+        fun parse(digestPair: String?): DigestPair? =
+            (parseResult(digestPair) as? DigestParseResult.Valid)?.digest
     }
 
     override fun equals(other: Any?): Boolean {
@@ -248,10 +279,25 @@ class GithubViewModel(
     }
 
     private suspend fun installUpdate(url: String, digestPair: String?) = dispatchUpdate {
+        val digest = when (val result = DigestPair.parseResult(digestPair)) {
+            is DigestParseResult.Valid -> result.digest
+            DigestParseResult.Missing ->
+                throw com.lagradost.cloudstream3.ErrorLoadingException(
+                    "Update is missing a verification digest"
+                )
+            DigestParseResult.Malformed ->
+                throw com.lagradost.cloudstream3.ErrorLoadingException(
+                    "Update digest is malformed"
+                )
+            is DigestParseResult.UnsupportedAlgorithm ->
+                throw com.lagradost.cloudstream3.ErrorLoadingException(
+                    "Unsupported update digest algorithm: ${result.algorithm}"
+                )
+        }
         updater.update(
             settings = settings,
             url = url,
-            digest = DigestPair.parse(digestPair),
+            digest = digest,
         ) { progress, total ->
             updateState {
                 copy(

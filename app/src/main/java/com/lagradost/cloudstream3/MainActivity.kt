@@ -312,7 +312,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         onBeforeHandle?.invoke()
                         loadRepository(realUrl)
                         return true
-                    } else if (str.contains(APP_STRING)) {
+                    } else if (safeURI(str)?.scheme?.equals(APP_STRING, ignoreCase = true) == true) {
                         for (api in AccountManager.allApis) {
                             if (api.isValidRedirectUrl(str)) {
                                 onBeforeHandle?.invoke()
@@ -440,7 +440,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                                 return true
                             }
 
-                            val matchedApi = apis.firstOrNull { str.startsWith(it.mainUrl) }
+                            val matchedApi = APIHolder.getApiFromUrlNull(str)
                             if (matchedApi != null) {
                                 onBeforeHandle?.invoke()
                                 loadResult(str, matchedApi.name, "")

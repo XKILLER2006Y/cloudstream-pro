@@ -3,6 +3,7 @@ package com.lagradost.cloudstream3.cloudsync
 import android.content.Context
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.network.buildDefaultClient
+import com.lagradost.cloudstream3.utils.awaitCall
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
@@ -44,7 +45,7 @@ class WebDavCloudSyncStore internal constructor(
     )
 
     private val resourceUrl: String = run {
-        val trimmed = config.url.trim()
+        val trimmed = WebDavUrlValidator.validateOrThrow(config.url)
         if (trimmed.endsWith(".json", ignoreCase = true)) {
             trimmed
         } else {
@@ -53,7 +54,7 @@ class WebDavCloudSyncStore internal constructor(
     }
 
     override suspend fun read(): RemoteCloudSyncDocument? = withContext(Dispatchers.IO) {
-        client.newCall(requestBuilder(resourceUrl).get().build()).execute().use { response ->
+        client.awaitCall(requestBuilder(resourceUrl).get().build()).use { response ->
             when {
                 response.code == 404 -> return@use null
                 response.code == 401 || response.code == 403 -> {
@@ -136,7 +137,7 @@ class WebDavCloudSyncStore internal constructor(
             }
             .build()
 
-        client.newCall(request).execute().use { response ->
+        client.awaitCall(request).use { response ->
             when {
                 response.code == 409 || response.code == 412 -> throw CloudSyncConflictException()
                 response.code == 401 || response.code == 403 -> {
@@ -156,7 +157,7 @@ class WebDavCloudSyncStore internal constructor(
      * Saves unreadable bytes next to the sync file. The name is derived from the content, so
      * retries after a failed replacement reuse one backup instead of uploading another copy.
      */
-    private fun backUpUnreadableFile(bytes: ByteArray): String {
+    private suspend fun backUpUnreadableFile(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
             .take(8)
             .joinToString("") { "%02x".format(it) }
@@ -165,7 +166,7 @@ class WebDavCloudSyncStore internal constructor(
             .put(bytes.toRequestBody(OCTET_STREAM_MEDIA_TYPE))
             .header("If-None-Match", "*")
             .build()
-        client.newCall(request).execute().use { response ->
+        client.awaitCall(request).use { response ->
             // 412: a backup of exactly these bytes already exists from an earlier attempt.
             if (!response.isSuccessful && response.code != 412) {
                 throw IOException(
@@ -194,8 +195,9 @@ class WebDavCloudSyncStore internal constructor(
     }
 
     private fun requestBuilder(url: String): Request.Builder {
+        WebDavUrlValidator.validateOrThrow(url)
         return Request.Builder()
-            .url(url)
+            .url(WebDavUrlValidator.validateOrThrow(url))
             .header("Accept", "application/json")
             .apply {
                 if (config.username.isNotEmpty() || config.password.isNotEmpty()) {

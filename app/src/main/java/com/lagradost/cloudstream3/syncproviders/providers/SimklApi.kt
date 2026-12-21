@@ -25,6 +25,7 @@ import com.lagradost.cloudstream3.syncproviders.AuthLoginPage
 import com.lagradost.cloudstream3.syncproviders.AuthPinData
 import com.lagradost.cloudstream3.syncproviders.AuthToken
 import com.lagradost.cloudstream3.syncproviders.AuthUser
+import com.lagradost.cloudstream3.syncproviders.OAuthRedirectHelper
 import com.lagradost.cloudstream3.syncproviders.SyncAPI
 import com.lagradost.cloudstream3.syncproviders.SyncIdName
 import com.lagradost.cloudstream3.ui.SyncWatchType
@@ -1133,10 +1134,13 @@ class SimklApi : SyncAPI() {
     }
 
     override suspend fun login(redirectUrl: String, payload: String?): AuthToken? {
+        if (payload.isNullOrBlank()) return null
+        if (!isValidRedirectUrl(redirectUrl)) return null
         val uri = redirectUrl.toUri()
         val state = uri.getQueryParameter("state")
-        // Ensure consistent state
-        if (state != payload) return null
+            ?: OAuthRedirectHelper.parseParams(redirectUrl)["state"]
+        // Ensure consistent state, and require a state from an initiated login.
+        if (!OAuthRedirectHelper.statesMatch(payload, state)) return null
 
         val code = uri.getQueryParameter("code") ?: return null
         val tokenResponse = app.post(

@@ -2,6 +2,7 @@ package com.lagradost.cloudstream3.cloudsync
 
 import android.content.Context
 import com.lagradost.cloudstream3.mvvm.logError
+import com.lagradost.cloudstream3.utils.runCleanupSafely
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -18,7 +19,7 @@ object CloudSyncManager {
     suspend fun primeLocalJournal(context: Context?) {
         val appContext = context?.applicationContext ?: return
         withContext(Dispatchers.IO) {
-            runCatching {
+            runCleanupSafely(onError = { logError(it) }) {
                 val localStore = DataStoreCloudSyncLocalStore(appContext)
                 val journal = localStore.readJournal()
                 if (!journal.initialized) {

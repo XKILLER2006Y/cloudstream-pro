@@ -468,15 +468,12 @@ object AppContextUtils {
         // We are getting the weirdest crash ever done:
         // java.lang.ClassCastException: com.lagradost.cloudstream3.TvType cannot be cast to com.lagradost.cloudstream3.TvType
         // Trying fixing using classloader fuckery
-        val oldLoader = Thread.currentThread().contextClassLoader
-        Thread.currentThread().contextClassLoader = TvType::class.java.classLoader
-
-        val default = TvType.values()
-            .sorted()
-            .filter { it != TvType.NSFW }
-            .map { it.ordinal }
-
-        Thread.currentThread().contextClassLoader = oldLoader
+        val default = withContextClassLoader(TvType::class.java.classLoader) {
+            TvType.values()
+                .sorted()
+                .filter { it != TvType.NSFW }
+                .map { it.ordinal }
+        }
 
         val defaultSet = default.map { it.toString() }.toSet()
         val currentPrefMedia = try {

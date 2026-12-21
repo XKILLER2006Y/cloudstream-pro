@@ -23,6 +23,10 @@ class M3u8HelperTest {
     private lateinit var host: String
     private val requestedPaths: MutableList<String> = Collections.synchronizedList(mutableListOf())
     private val segment = ByteArray(256) { (it or 0x80).toByte() }
+    private val errorHtml =
+        "<html><body><h1>503 Service Unavailable</h1><p>upstream failure</p></body></html>"
+            .repeat(3)
+            .encodeToByteArray()
     private val rangedMedia = ByteArray(200) { (it or 0x80).toByte() }
     private val initSegment = ByteArray(128) { it.toByte() }
     private val rotationKey1 = ByteArray(16) { (it + 1).toByte() }
@@ -110,6 +114,24 @@ class M3u8HelperTest {
                 exchange.responseBody.use { it.write(slice) }
                 return@createContext
             }
+            val statusBody = when (path) {
+                "/badstatus/media503.ts" -> 503 to errorHtml
+                "/badstatus/media404.ts" -> 404 to errorHtml
+                "/badstatus-init/init503.mp4" -> 503 to errorHtml
+                else -> null
+            }
+            if (statusBody != null) {
+                exchange.sendResponseHeaders(statusBody.first, statusBody.second.size.toLong())
+                exchange.responseBody.use { it.write(statusBody.second) }
+                return@createContext
+            }
+            if (path == "/badrange/media.bin") {
+                val payload = rangedMedia.copyOfRange(0, 50)
+                exchange.responseHeaders.add("Content-Range", "bytes 0-49/${rangedMedia.size}")
+                exchange.sendResponseHeaders(206, payload.size.toLong())
+                exchange.responseBody.use { it.write(payload) }
+                return@createContext
+            }
             val body = when (path) {
                 "/a/b/index.m3u8" -> playlist(key = null).encodeToByteArray()
                 "/a/b/encrypted.m3u8" -> playlist(key = "/keys/k.bin").encodeToByteArray()
@@ -183,6 +205,14 @@ class M3u8HelperTest {
                     sampleAesPlaylist("init.mp4", "seg0.m4s").encodeToByteArray()
                 "/cbcs-pattern/init.mp4" -> cbcsPatternInit
                 "/cbcs-pattern/seg0.m4s" -> cbcsPatternSegment
+                "/badstatus/index.m3u8" ->
+                    singleSegmentPlaylist("media503.ts").encodeToByteArray()
+                "/badstatus/terminal.m3u8" ->
+                    singleSegmentPlaylist("media404.ts").encodeToByteArray()
+                "/badstatus-init/index.m3u8" ->
+                    fmp4Playlist(uri = "init503.mp4").encodeToByteArray()
+                "/badrange/index.m3u8" ->
+                    singleRangedPlaylist().encodeToByteArray()
                 else -> null
             }
             val bytes = body ?: "404 not found".encodeToByteArray()
@@ -207,6 +237,27 @@ class M3u8HelperTest {
         appendLine("/root/seg1.ts")
         appendLine("#EXTINF:10.0,")
         appendLine("//$host/proto/seg2.ts")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    /** A single media segment, used for HTTP status handling tests. */
+    private fun singleSegmentPlaylist(segmentName: String): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXTINF:10.0,")
+        appendLine(segmentName)
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    /** A single 50-byte window at offset 10, used for Content-Range validation. */
+    private fun singleRangedPlaylist(): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:7")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-PLAYLIST-TYPE:VOD")
+        appendLine("#EXTINF:10.0,")
+        appendLine("#EXT-X-BYTERANGE:50@10")
+        appendLine("media.bin")
         appendLine("#EXT-X-ENDLIST")
     }
 
@@ -1042,6 +1093,61 @@ class M3u8HelperTest {
             requireAudio = false,
         )
         assertEquals("http://$host/a/b/seg0.ts", plain.segmentIdentity(0))
+    }
+
+    @Test
+    fun hslLazyRejectsA503HtmlMediaSegment() = runBlocking {
+        val data = hsl("/badstatus/index.m3u8")
+
+        val failure = runCatching { data.resolveLink(0) }.exceptionOrNull()
+        assertTrue(
+            failure is ErrorLoadingException,
+            "expected an HTTP failure instead of HTML media, got $failure",
+        )
+    }
+
+    @Test
+    fun hslLazyRetries5xxMediaButStopsOnTerminalStatus() = runBlocking {
+        val retryable = hsl("/badstatus/index.m3u8")
+        val beforeRetry = requestedPaths.count { it == "/badstatus/media503.ts" }
+        assertNull(retryable.resolveLinkSafe(0, tries = 2, failDelay = 1))
+        assertEquals(
+            2,
+            requestedPaths.count { it == "/badstatus/media503.ts" } - beforeRetry,
+            "a 503 media segment should be retried",
+        )
+
+        val terminal = hsl("/badstatus/terminal.m3u8")
+        val beforeTerminal = requestedPaths.count { it == "/badstatus/media404.ts" }
+        assertNull(terminal.resolveLinkSafe(0, tries = 3, failDelay = 1))
+        assertEquals(
+            1,
+            requestedPaths.count { it == "/badstatus/media404.ts" } - beforeTerminal,
+            "a 404 media segment should not be retried",
+        )
+    }
+
+    @Test
+    fun hslLazyRejectsA503HtmlInitSegment() = runBlocking {
+        val data = hsl("/badstatus-init/index.m3u8")
+
+        val failure = runCatching { data.resolveInitialization() }.exceptionOrNull()
+        assertTrue(
+            failure is ErrorLoadingException,
+            "expected an HTTP failure instead of HTML init data, got $failure",
+        )
+    }
+
+    @Test
+    fun hslLazyRejectsA206BodyWithMismatchedContentRange() = runBlocking {
+        val data = hsl("/badrange/index.m3u8")
+
+        val failure = runCatching { data.resolveLink(0) }.exceptionOrNull()
+        assertTrue(
+            failure is ErrorLoadingException &&
+                failure.message.orEmpty().contains("Content-Range"),
+            "expected a Content-Range refusal, got $failure",
+        )
     }
 
     private suspend fun hsl(path: String) = M3u8Helper2.hslLazy(

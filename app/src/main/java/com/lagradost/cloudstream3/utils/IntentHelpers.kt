@@ -13,10 +13,18 @@ inline fun <reified T> Intent.getSafeParcelableExtra(key: String): T? =
         getParcelableExtra(key) else getParcelableExtra(key, T::class.java)
 
 @SuppressLint("UnspecifiedRegisterReceiverFlag")
-fun Context.registerBroadcastReceiver(receiver: BroadcastReceiver, actionFilter: IntentFilter) {
+fun Context.registerBroadcastReceiver(
+    receiver: BroadcastReceiver,
+    actionFilter: IntentFilter,
+    requiredSenderPermission: String? = null,
+) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         // Register receiver with the context with flag to indicate internal usage
         registerReceiver(receiver, actionFilter, Context.RECEIVER_NOT_EXPORTED)
+    } else if (requiredSenderPermission != null) {
+        // On older APIs a dynamic receiver is exported by default; require
+        // senders to hold our signature-level permission.
+        registerReceiver(receiver, actionFilter, requiredSenderPermission, null)
     } else {
         // For older versions, no special export flag is needed
         registerReceiver(receiver, actionFilter)
