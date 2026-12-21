@@ -187,25 +187,32 @@ class DocsCiConsistencyTest {
         val rootBuild = read("build.gradle.kts")
         assertTrue(rootBuild.contains("dependencyLocking"))
         assertTrue(rootBuild.contains("lockAllConfigurations()"))
+        assertTrue(rootBuild.contains("lockFile ="))
+        assertTrue(rootBuild.contains("gradle-linux.lockfile"))
 
-        for (lockPath in listOf(
-            "app/gradle.lockfile",
-            "library/gradle.lockfile",
-            "shared/gradle.lockfile",
-            "desktopApp/gradle.lockfile",
-            "docs/gradle.lockfile",
-            "testplugin/gradle.lockfile",
-            "settings-gradle.lockfile",
-        )) {
-            val lock = read(lockPath)
-            assertTrue("Expected non-empty lockfile $lockPath", lock.contains("="))
+        val modules = listOf("app", "library", "shared", "desktopApp", "docs", "testplugin")
+        for (module in modules) {
+            for (lockName in listOf("gradle.lockfile", "gradle-linux.lockfile")) {
+                val lockPath = "$module/$lockName"
+                val lock = read(lockPath)
+                assertTrue("Expected non-empty lockfile $lockPath", lock.contains("="))
+            }
         }
-        for (lockPath in listOf("shared/gradle.lockfile", "desktopApp/gradle.lockfile")) {
-            val lock = read(lockPath)
-            assertTrue("$lockPath should contain Linux desktop runtime", lock.contains("desktop-jvm-linux-x64"))
-            assertTrue("$lockPath should contain Windows desktop runtime", lock.contains("desktop-jvm-windows-x64"))
-            assertTrue("$lockPath should contain Linux Skiko runtime", lock.contains("skiko-awt-runtime-linux-x64"))
-            assertTrue("$lockPath should contain Windows Skiko runtime", lock.contains("skiko-awt-runtime-windows-x64"))
+        val settingsLock = read("settings-gradle.lockfile")
+        assertTrue("Expected settings lockfile to contain lock state", settingsLock.contains("="))
+
+        for (module in listOf("shared", "desktopApp")) {
+            val windowsLock = read("$module/gradle.lockfile")
+            assertTrue("$module Windows lock should contain Windows desktop runtime", windowsLock.contains("desktop-jvm-windows-x64"))
+            assertTrue("$module Windows lock should contain Windows Skiko runtime", windowsLock.contains("skiko-awt-runtime-windows-x64"))
+            assertFalse("$module Windows lock must not carry Linux-only entries", windowsLock.contains("desktop-jvm-linux-x64"))
+            assertFalse("$module Windows lock must not carry Linux-only Skiko entries", windowsLock.contains("skiko-awt-runtime-linux-x64"))
+
+            val linuxLock = read("$module/gradle-linux.lockfile")
+            assertTrue("$module Linux lock should contain Linux desktop runtime", linuxLock.contains("desktop-jvm-linux-x64"))
+            assertTrue("$module Linux lock should contain Linux Skiko runtime", linuxLock.contains("skiko-awt-runtime-linux-x64"))
+            assertFalse("$module Linux lock must not carry Windows-only entries", linuxLock.contains("desktop-jvm-windows-x64"))
+            assertFalse("$module Linux lock must not carry Windows-only Skiko entries", linuxLock.contains("skiko-awt-runtime-windows-x64"))
         }
 
         val settings = read("settings.gradle.kts")

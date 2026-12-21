@@ -839,12 +839,13 @@ since 2026-12-02. See "Labeler trigger" above.
   runners.
 - `dependencyLocking { lockAllConfigurations() }` in `build.gradle.kts` locks
   every resolved configuration. Lockfiles live in `app/`, `library/`,
-  `shared/`, `desktopApp/`, `docs/`, `testplugin/` plus
-  `settings-gradle.lockfile`.
-  `shared/` and `desktopApp/` carry both Linux and Windows Compose/Skiko
-  runtime entries so CI and local Windows resolution agree. Regenerate after a
-  dependency change with `./gradlew ... --write-locks` and, for a new OS,
-  merge the extra platform entries from that OS.
+  `shared/`, `desktopApp/`, `docs/`, `testplugin/` plus the common
+  `settings-gradle.lockfile`. Because Compose/Skiko resolve platform-specific
+  desktop artifacts and Gradle rejects lock entries that are not resolved on
+  the current OS, each module keeps a complete `gradle.lockfile` for Windows
+  and `gradle-linux.lockfile` for Linux CI; `build.gradle.kts` selects the
+  matching lock file. Regenerate both after a dependency change with
+  `./gradlew ... --write-locks` on each OS.
 - `settings.gradle.kts` restricts `jitpack.io` to `com.github.*`/`io.github.*`
   and excludes Android/Google coordinates from the `plugins.gradle.org` mirror
   so neither can shadow Central or Google artifacts.
