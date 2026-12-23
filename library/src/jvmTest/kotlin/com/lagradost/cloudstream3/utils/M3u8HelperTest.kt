@@ -21,7 +21,10 @@ import kotlin.test.assertTrue
 class M3u8HelperTest {
     private lateinit var server: HttpServer
     private lateinit var host: String
+    private var crossOriginHost: String? = null
     private val requestedPaths: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    private val requestedHeaders: MutableMap<String, Map<String, String>> =
+        Collections.synchronizedMap(mutableMapOf())
     private val segment = ByteArray(256) { (it or 0x80).toByte() }
     private val errorHtml =
         "<html><body><h1>503 Service Unavailable</h1><p>upstream failure</p></body></html>"
@@ -94,11 +97,19 @@ class M3u8HelperTest {
 
     @BeforeTest
     fun setUp() {
+        requestedPaths.clear()
+        requestedHeaders.clear()
+        crossOriginHost = null
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         host = "127.0.0.1:${server.address.port}"
         server.createContext("/") { exchange ->
             val path = exchange.requestURI.path
             requestedPaths += path
+            if (path.startsWith("/auth/")) {
+                requestedHeaders[path] = exchange.requestHeaders.entries.associate { entry ->
+                    entry.key.lowercase() to entry.value.firstOrNull().orEmpty()
+                }
+            }
             val rangeHeader = exchange.requestHeaders.getFirst("Range")
             if (rangeHeader != null &&
                 (path == "/ranged-206/media.bin" || path == "/fmp4-ranged-206/init.mp4")
@@ -218,6 +229,30 @@ class M3u8HelperTest {
                     fmp4Playlist(uri = "init503.mp4").encodeToByteArray()
                 "/badrange/index.m3u8" ->
                     singleRangedPlaylist().encodeToByteArray()
+                "/badrange/explicit-nan.m3u8" ->
+                    byteRangePlaylist("100@abc").encodeToByteArray()
+                "/badrange/overflow-offset.m3u8" ->
+                    byteRangePlaylist("100@999999999999999999999999").encodeToByteArray()
+                "/badrange/overflow-window.m3u8" ->
+                    byteRangePlaylist("9223372036854775800@10").encodeToByteArray()
+                "/badrange/empty-offset.m3u8" ->
+                    byteRangePlaylist("100@").encodeToByteArray()
+                "/badrange/map.m3u8" ->
+                    fmp4Playlist(uri = "init.mp4", byteRange = "64@abc").encodeToByteArray()
+                "/auth/same.m3u8" -> absoluteFmp4Playlist(
+                    initUrl = "http://$host/auth/init.mp4",
+                    segmentUrl = "http://$host/auth/seg0.m4s",
+                ).encodeToByteArray()
+                "/auth/cross.m3u8" -> absoluteFmp4Playlist(
+                    initUrl = "http://$crossOriginHost/auth/init.mp4",
+                    segmentUrl = "http://$crossOriginHost/auth/seg0.m4s",
+                ).encodeToByteArray()
+                "/auth/key.m3u8" -> absoluteKeyPlaylist(
+                    keyUrl = "http://$crossOriginHost/auth/key.bin",
+                    segmentUrl = "http://$host/auth/seg0.m4s",
+                ).encodeToByteArray()
+                "/auth/init.mp4" -> initSegment
+                "/auth/seg0.m4s" -> segment
                 else -> null
             }
             val bytes = body ?: "404 not found".encodeToByteArray()
@@ -281,6 +316,38 @@ class M3u8HelperTest {
         appendLine("#EXTINF:10.0,")
         appendLine("#EXT-X-BYTERANGE:100")
         appendLine("media.bin")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    private fun byteRangePlaylist(range: String): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:7")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-PLAYLIST-TYPE:VOD")
+        appendLine("#EXTINF:10.0,")
+        appendLine("#EXT-X-BYTERANGE:$range")
+        appendLine("media.bin")
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    private fun absoluteFmp4Playlist(initUrl: String, segmentUrl: String): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:7")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-PLAYLIST-TYPE:VOD")
+        appendLine("#EXT-X-MAP:URI=\"$initUrl\"")
+        appendLine("#EXTINF:10.0,")
+        appendLine(segmentUrl)
+        appendLine("#EXT-X-ENDLIST")
+    }
+
+    private fun absoluteKeyPlaylist(keyUrl: String, segmentUrl: String): String = buildString {
+        appendLine("#EXTM3U")
+        appendLine("#EXT-X-VERSION:3")
+        appendLine("#EXT-X-TARGETDURATION:10")
+        appendLine("#EXT-X-KEY:METHOD=AES-128,URI=\"$keyUrl\"")
+        appendLine("#EXTINF:10.0,")
+        appendLine(segmentUrl)
         appendLine("#EXT-X-ENDLIST")
     }
 
@@ -784,6 +851,174 @@ class M3u8HelperTest {
         assertFalse("/keys/k.bin" in requestedPaths, "key fetched while parsing: $requestedPaths")
         runCatching { data.resolveLink(0) }
         assertTrue("/keys/k.bin" in requestedPaths, "requested: $requestedPaths")
+    }
+
+    @Test
+    fun headersForTargetUsesFullOriginAndFailsClosedForMalformedUrls() {
+        val headers = mapOf(
+            "Authorization" to "Bearer token",
+            "Cookie" to "sid=secret",
+            "Proxy-Authorization" to "Basic abc",
+            "X-Keep" to "1",
+        )
+        assertEquals(
+            headers,
+            M3u8Helper2.headersForTarget(
+                headers,
+                originalUrl = "https://cdn.example.com/a/index.m3u8",
+                targetUrl = "https://cdn.example.com/b/seg.ts",
+            ),
+        )
+        val stripped = mapOf("X-Keep" to "1")
+        assertEquals(
+            stripped,
+            M3u8Helper2.headersForTarget(
+                headers,
+                originalUrl = "https://cdn.example.com/a/index.m3u8",
+                targetUrl = "https://cdn.example.com:8443/b/seg.ts",
+            ),
+        )
+        assertEquals(
+            stripped,
+            M3u8Helper2.headersForTarget(
+                headers,
+                originalUrl = "https://cdn.example.com/a/index.m3u8",
+                targetUrl = "http://cdn.example.com/b/seg.ts",
+            ),
+        )
+        assertEquals(
+            stripped,
+            M3u8Helper2.headersForTarget(
+                headers,
+                originalUrl = "https://cdn.example.com/a/index.m3u8",
+                targetUrl = "https://other.example/b/seg.ts",
+            ),
+        )
+        assertEquals(
+            stripped,
+            M3u8Helper2.headersForTarget(
+                headers,
+                originalUrl = "not a url",
+                targetUrl = "https://cdn.example.com/b/seg.ts",
+            ),
+        )
+    }
+
+    @Test
+    fun hslLazyStripsCredentialsFromCrossOriginSegmentInitAndKeyRequests() = runBlocking {
+        val secondaryHeaders = Collections.synchronizedMap(
+            mutableMapOf<String, Map<String, String>>()
+        )
+        val secondary = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        secondary.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            secondaryHeaders[path] = exchange.requestHeaders.entries.associate { entry ->
+                entry.key.lowercase() to entry.value.firstOrNull().orEmpty()
+            }
+            val body = when (path) {
+                "/auth/init.mp4" -> initSegment
+                "/auth/seg0.m4s" -> segment
+                "/auth/key.bin" -> ByteArray(16)
+                else -> null
+            }
+            val bytes = body ?: "not found".encodeToByteArray()
+            exchange.sendResponseHeaders(if (body == null) 404 else 200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        secondary.start()
+        try {
+            crossOriginHost = "127.0.0.1:${secondary.address.port}"
+            val headers = mapOf(
+                "Cookie" to "sid=secret",
+                "Authorization" to "Bearer token",
+                "Proxy-Authorization" to "Basic abc",
+                "X-Keep" to "1",
+            )
+            val data = M3u8Helper2.hslLazy(
+                M3u8Helper.M3u8Stream(
+                    "http://$host/auth/cross.m3u8",
+                    headers = headers,
+                ),
+                requireAudio = false,
+            )
+            val playlistSeen = requestedHeaders["/auth/cross.m3u8"]
+                ?: error("playlist request was not captured")
+            assertEquals("sid=secret", playlistSeen["cookie"])
+            assertEquals("Bearer token", playlistSeen["authorization"])
+            assertEquals("Basic abc", playlistSeen["proxy-authorization"])
+            assertEquals("1", playlistSeen["x-keep"])
+
+            assertContentEquals(initSegment, data.resolveInitialization())
+            assertContentEquals(segment, data.resolveLink(0))
+            for (path in listOf("/auth/init.mp4", "/auth/seg0.m4s")) {
+                val seen = secondaryHeaders[path] ?: error("$path was not captured")
+                assertEquals("1", seen["x-keep"], path)
+                assertNull(seen["cookie"], path)
+                assertNull(seen["authorization"], path)
+                assertNull(seen["proxy-authorization"], path)
+            }
+
+            val keyed = M3u8Helper2.hslLazy(
+                M3u8Helper.M3u8Stream(
+                    "http://$host/auth/key.m3u8",
+                    headers = headers,
+                ),
+                requireAudio = false,
+            )
+            runCatching { keyed.resolveLink(0) }
+            val keySeen = secondaryHeaders["/auth/key.bin"]
+                ?: error("cross-origin key request was not captured")
+            assertEquals("1", keySeen["x-keep"])
+            assertNull(keySeen["cookie"])
+            assertNull(keySeen["authorization"])
+            assertNull(keySeen["proxy-authorization"])
+        } finally {
+            secondary.stop(0)
+        }
+    }
+
+    @Test
+    fun hslLazyKeepsCredentialsOnSameOriginSegmentAndInitRequests() = runBlocking {
+        val headers = mapOf(
+            "Cookie" to "sid=secret",
+            "Authorization" to "Bearer token",
+            "X-Keep" to "1",
+        )
+        val data = M3u8Helper2.hslLazy(
+            M3u8Helper.M3u8Stream("http://$host/auth/same.m3u8", headers = headers),
+            requireAudio = false,
+        )
+        assertContentEquals(initSegment, data.resolveInitialization())
+        assertContentEquals(segment, data.resolveLink(0))
+        for (path in listOf("/auth/same.m3u8", "/auth/init.mp4", "/auth/seg0.m4s")) {
+            val seen = requestedHeaders[path] ?: error("$path was not captured")
+            assertEquals("sid=secret", seen["cookie"], path)
+            assertEquals("Bearer token", seen["authorization"], path)
+            assertEquals("1", seen["x-keep"], path)
+        }
+    }
+
+    @Test
+    fun hslLazyRejectsMalformedExplicitByteRangeOffsets() = runBlocking {
+        val paths = listOf(
+            "/badrange/explicit-nan.m3u8",
+            "/badrange/overflow-offset.m3u8",
+            "/badrange/overflow-window.m3u8",
+            "/badrange/empty-offset.m3u8",
+            "/badrange/map.m3u8",
+        )
+        for (path in paths) {
+            val failure = runCatching {
+                M3u8Helper2.hslLazy(
+                    M3u8Helper.M3u8Stream("http://$host$path"),
+                    requireAudio = false,
+                )
+            }.exceptionOrNull()
+            assertTrue(
+                failure is ErrorLoadingException,
+                "expected strict BYTERANGE rejection for $path, got $failure",
+            )
+        }
     }
 
     @Test

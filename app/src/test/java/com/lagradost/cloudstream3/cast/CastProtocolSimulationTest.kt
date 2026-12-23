@@ -1021,6 +1021,106 @@ class CastProtocolSimulationTest {
     }
 
     @Test
+    fun `subtitle cross-origin fetch strips link credentials`() {
+        val subtitleHeaders = java.util.concurrent.atomic.AtomicReference<Map<String, String>>(emptyMap())
+        val cdn = FakeServer { exchange ->
+            subtitleHeaders.set(headersOf(exchange))
+            exchange.respondText(
+                200,
+                "1\n00:00:00,000 --> 00:00:01,000\nHello\n",
+                "text/srt",
+            )
+        }
+        closeables += cdn
+        val origin = FakeServer { exchange ->
+            exchange.respondText(200, "#EXTM3U\n", "application/vnd.apple.mpegurl")
+        }
+        closeables += origin
+
+        val entry = CastProxyServer.registerStream(
+            credentialLink("${origin.baseUrl}/video.mp4"),
+            listOf(
+                subtitle(
+                    "${cdn.baseUrl}/subs.srt",
+                    mapOf(
+                        "Cookie" to "sid=secret",
+                        "Authorization" to "Bearer token",
+                        "Proxy-Authorization" to "Basic abc",
+                        "X-Keep" to "1",
+                    ),
+                )
+            ),
+        )
+        val response = get("/sub/${entry.token}/0.srt")
+        assertEquals(200, response.code)
+        assertTrue(response.bodyAscii().contains("Hello"))
+        val seen = subtitleHeaders.get()
+        assertEquals("1", seen["x-keep"])
+        assertNull(seen["cookie"])
+        assertNull(seen["authorization"])
+        assertNull(seen["proxy-authorization"])
+        assertTrue(!seen["user-agent"].isNullOrBlank())
+    }
+
+    @Test
+    fun `subtitle cross-origin redirect strips credentials while same-origin keeps them`() {
+        val cdnHeaders = java.util.concurrent.atomic.AtomicReference<Map<String, String>>(emptyMap())
+        val cdn = FakeServer { exchange ->
+            cdnHeaders.set(headersOf(exchange))
+            exchange.respondText(
+                200,
+                "1\n00:00:00,000 --> 00:00:01,000\nRedirected\n",
+                "text/srt",
+            )
+        }
+        closeables += cdn
+        val originHeaders = java.util.concurrent.atomic.AtomicReference<Map<String, String>>(emptyMap())
+        val origin = FakeServer { exchange ->
+            when (exchange.requestURI.path) {
+                "/subs.srt" -> {
+                    originHeaders.set(headersOf(exchange))
+                    exchange.respondEmpty(
+                        302,
+                        mapOf("Location" to "${cdn.baseUrl}/landing.srt"),
+                    )
+                }
+                else -> exchange.respondEmpty(404)
+            }
+        }
+        closeables += origin
+
+        val entry = CastProxyServer.registerStream(
+            credentialLink("${origin.baseUrl}/video.mp4"),
+            listOf(
+                subtitle(
+                    "${origin.baseUrl}/subs.srt",
+                    mapOf(
+                        "Cookie" to "sid=secret",
+                        "Authorization" to "Bearer token",
+                        "Proxy-Authorization" to "Basic abc",
+                        "X-Keep" to "1",
+                    ),
+                )
+            ),
+        )
+        val response = get("/sub/${entry.token}/0.srt")
+        assertEquals(200, response.code)
+        assertTrue(response.bodyAscii().contains("Redirected"))
+
+        val sameOrigin = originHeaders.get()
+        assertEquals("sid=secret", sameOrigin["cookie"])
+        assertEquals("Bearer token", sameOrigin["authorization"])
+        assertEquals("Basic abc", sameOrigin["proxy-authorization"])
+        assertEquals("1", sameOrigin["x-keep"])
+
+        val crossOrigin = cdnHeaders.get()
+        assertEquals("1", crossOrigin["x-keep"])
+        assertNull(crossOrigin["cookie"])
+        assertNull(crossOrigin["authorization"])
+        assertNull(crossOrigin["proxy-authorization"])
+    }
+
+    @Test
     fun `HLS playlist redirect to an origin outside the session is rejected`() {
         val evilHits = AtomicInteger(0)
         val evil = FakeServer { exchange ->
@@ -1131,13 +1231,16 @@ class CastProtocolSimulationTest {
         type = ExtractorLinkType.VIDEO,
     )
 
-    private fun subtitle(url: String) = SubtitleData(
+    private fun subtitle(
+        url: String,
+        headers: Map<String, String> = emptyMap(),
+    ) = SubtitleData(
         originalName = "English",
         nameSuffix = "",
         url = url,
         origin = SubtitleOrigin.URL,
         mimeType = "text/srt",
-        headers = emptyMap(),
+        headers = headers,
         languageCode = "en",
     )
 

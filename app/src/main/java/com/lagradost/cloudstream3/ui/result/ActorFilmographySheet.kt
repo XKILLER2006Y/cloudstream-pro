@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.ui.result
 
 import android.app.SearchManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
@@ -389,9 +390,9 @@ class ActorFilmographySheet : BaseBottomSheetDialogFragment<ActorFilmographyBind
             putExtra(SearchManager.QUERY, name)
         }
         val context = context ?: return
-        val canResolve = intent.resolveActivity(context.packageManager) != null
-        if (canResolve) {
+        try {
             context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
         }
     }
 }

@@ -29,6 +29,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.io.File
+import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -171,6 +172,69 @@ object RepositoryManager {
             }
         }
         return "sha256-" + digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    internal const val MAX_PLUGIN_DOWNLOAD_BYTES: Long = 64L * 1024L * 1024L
+
+    /**
+     * Streams a plugin body into [outputFile] while hashing it, refusing the next
+     * chunk before it would cross [maxBytes]. Callers own cleanup of [outputFile].
+     */
+    internal fun streamPluginBody(
+        bodyStream: InputStream,
+        outputFile: File,
+        maxBytes: Long = MAX_PLUGIN_DOWNLOAD_BYTES,
+    ): String {
+        require(maxBytes >= 0L) { "Plugin download byte cap must not be negative" }
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(8192)
+        var total = 0L
+        outputFile.outputStream().use { output ->
+            bodyStream.use { input ->
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    if (read == 0) continue
+                    if (total > maxBytes - read.toLong()) {
+                        throw IllegalStateException(
+                            "Plugin download exceeds maximum size of $maxBytes bytes"
+                        )
+                    }
+                    total += read
+                    digest.update(buffer, 0, read)
+                    output.write(buffer, 0, read)
+                }
+            }
+        }
+        return "sha256-" + digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Creates the staging file under [stagingDir] and removes it if streaming or
+     * the byte cap fails. On success the caller owns the returned temp file.
+     */
+    internal fun stagePluginDownload(
+        bodyStream: InputStream,
+        targetFile: File,
+        stagingDir: File,
+        maxBytes: Long = MAX_PLUGIN_DOWNLOAD_BYTES,
+    ): Pair<File, String> {
+        if (!stagingDir.isDirectory && !stagingDir.mkdirs() && !stagingDir.isDirectory) {
+            bodyStream.close()
+            throw IllegalStateException("Unable to create plugin staging directory")
+        }
+        val tempFile = try {
+            File.createTempFile(targetFile.name, ".tmp", stagingDir)
+        } catch (t: Throwable) {
+            bodyStream.close()
+            throw t
+        }
+        return try {
+            tempFile to streamPluginBody(bodyStream, tempFile, maxBytes)
+        } catch (t: Throwable) {
+            tempFile.delete()
+            throw t
+        }
     }
 
     /* Convert raw.githubusercontent.com urls to cdn.jsdelivr.net if enabled in settings */
@@ -356,27 +420,25 @@ object RepositoryManager {
             val parentDir = file.parentFile ?: return@safeAsync null
             parentDir.mkdirs()
 
-            // Prevent corrupting the plugin file if the operation fails
-            val tempFile = File.createTempFile(file.name, ".tmp", context.cacheDir)
+            // Keep unverified bytes in an app-private staging directory and cap
+            // the body before it can fill storage or be moved into place.
+            val stagingDir = File(context.cacheDir, "plugin_staging")
+            var tempFile: File? = null
 
             try {
                 val response = app.get(secureUrl)
-                if (!response.isSuccessful) {
-                    val code = response.code
-                    response.okhttpResponse.close()
-                    throw IllegalStateException("Failed to download plugin from '$pluginUrl': HTTP $code")
-                }
-                // Reject a redirect that downgraded the executable download to cleartext.
-                PluginDownloadSecurity.requireHttpsUrl(response.url)
-                val body = response.okhttpResponse.body
-
-                body.byteStream().use { bodyStream ->
-                    tempFile.outputStream().use { fileSteam ->
-                        bodyStream.copyTo(fileSteam)
+                val (stagedFile, downloadHash) = response.okhttpResponse.use { httpResponse ->
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException(
+                            "Failed to download plugin from '$pluginUrl': HTTP ${response.code}"
+                        )
                     }
+                    // Reject a redirect that downgraded the executable download to cleartext.
+                    PluginDownloadSecurity.requireHttpsUrl(response.url)
+                    stagePluginDownload(httpResponse.body.byteStream(), file, stagingDir)
                 }
+                tempFile = stagedFile
 
-                val downloadHash = sha256(tempFile)
                 if (!PluginDownloadSecurity.matches(expectedHash, downloadHash)) {
                     throw IllegalStateException("Extension hash mismatch when validating '${file.name}'! Expected: '$expectedHash', got: '$downloadHash'.")
                 }
@@ -388,7 +450,7 @@ object RepositoryManager {
                 // We prefer the operation to be atomic, with copy fallback across mount boundaries
                 try {
                     Files.move(
-                        tempFile.toPath(),
+                        stagedFile.toPath(),
                         file.toPath(),
                         StandardCopyOption.REPLACE_EXISTING,
                         StandardCopyOption.ATOMIC_MOVE
@@ -396,20 +458,18 @@ object RepositoryManager {
                 } catch (_: Exception) {
                     try {
                         Files.move(
-                            tempFile.toPath(),
+                            stagedFile.toPath(),
                             file.toPath(),
                             StandardCopyOption.REPLACE_EXISTING
                         )
                     } catch (_: Exception) {
-                        tempFile.copyTo(file, overwrite = true)
+                        stagedFile.copyTo(file, overwrite = true)
                     }
                 }
 
                 file
             } finally {
-                if (tempFile.exists()) {
-                    tempFile.delete()
-                }
+                tempFile?.let { if (it.exists()) it.delete() }
             }
         }
     }

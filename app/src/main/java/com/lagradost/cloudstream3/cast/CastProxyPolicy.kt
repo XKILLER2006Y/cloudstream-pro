@@ -50,6 +50,16 @@ internal object CastProxyUpstreamPolicy {
         return allowedOrigins == null || allowedOrigins.contains(origin)
     }
 
+    fun subtitleRequestHeaders(
+        linkUrl: String?,
+        subtitleUrl: String?,
+        subtitleHeaders: Map<String, String>,
+    ): Map<String, String> = filterHeaders(
+        headers = subtitleHeaders.map { it.key to it.value },
+        originalUrl = linkUrl,
+        targetUrl = subtitleUrl,
+    ).toMap()
+
     /**
      * Redacts session tokens and arbitrary paths before they can enter the debug trace.
      * Returns only route categories for proxy routes and "<other>" for everything else.

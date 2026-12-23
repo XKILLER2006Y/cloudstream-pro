@@ -37,16 +37,18 @@ object CloudSyncManager {
             return@withContext CloudSyncResult.Disabled
         }
 
-        val config = CloudSyncSettings.webDavConfig(appContext)
-            ?: return@withContext CloudSyncResult.Unavailable("WebDAV is not configured")
-
         val result = try {
-            val engine = CloudSyncEngine(
-                localStore = DataStoreCloudSyncLocalStore(appContext),
-                remoteStore = WebDavCloudSyncStore(appContext, config),
-                deviceId = CloudSyncSettings.deviceId(appContext),
-            )
-            engine.sync()
+            val config = CloudSyncSettings.webDavConfig(appContext)
+            if (config == null) {
+                CloudSyncResult.Unavailable("WebDAV is not configured")
+            } else {
+                val engine = CloudSyncEngine(
+                    localStore = DataStoreCloudSyncLocalStore(appContext),
+                    remoteStore = WebDavCloudSyncStore(appContext, config),
+                    deviceId = CloudSyncSettings.deviceId(appContext),
+                )
+                engine.sync()
+            }
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
         } catch (error: Throwable) {

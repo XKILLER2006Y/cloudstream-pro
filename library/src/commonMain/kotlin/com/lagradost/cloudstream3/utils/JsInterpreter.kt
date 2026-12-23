@@ -81,6 +81,12 @@ private val JS_DEFAULT_MAX_EXECUTION_TIME: Duration = 5.seconds
 /** Hard backstop on statements/expressions executed, independent of wall-clock time. */
 private const val JS_DEFAULT_MAX_INSTRUCTIONS: Long = 50_000_000L
 
+/** Largest array the interpreter will create from script input. */
+internal const val JS_MAX_ARRAY_LENGTH: Int = 1_000_000
+
+/** Cumulative element allocation budget for one top-level evaluation. */
+internal const val JS_MAX_ARRAY_ELEMENTS_PER_EVAL: Long = 4_000_000L
+
 /**
  * Convert any JS runtime value to its JavaScript string representation.
  * Mirrors what JS `String(value)` would produce.
@@ -971,6 +977,7 @@ private class JsInterpreter(
 
     // Execution budget, reset at the start of every top-level eval() call.
     private var instructionCount = 0L
+    private var allocatedArrayElements = 0L
     private var startMark: TimeMark = TimeSource.Monotonic.markNow()
 
     init { installGlobals() }
@@ -1049,13 +1056,12 @@ private class JsInterpreter(
         globalScope.define("Array", nativeFn("Array") { args ->
             if (args.size == 1 && args[0] is Double) {
                 val d = args[0] as Double
-                val len = d.toInt()
-                if (!d.isFinite() || d < 0.0 || d != len.toDouble()) {
+                if (!d.isFinite() || d < 0.0 || d != floor(d) || d > JS_MAX_ARRAY_LENGTH.toDouble()) {
                     throw ThrowSignal("RangeError: Invalid array length")
                 }
-                JsList(MutableList(len) { Unit })
+                newList(d.toInt())
             } else {
-                JsList(args.toMutableList())
+                newList(args.toMutableList())
             }
         })
 
@@ -1070,14 +1076,14 @@ private class JsInterpreter(
         }, "Object", mutableMapOf(
             "keys" to nativeFn("keys") { args ->
                 when (val o = args.getOrNull(0)) {
-                    is JsObject -> JsList(o.props.keys.map { it as Any? }.toMutableList())
-                    else -> JsList()
+                    is JsObject -> newList(o.props.keys.map { it as Any? }.toMutableList())
+                    else -> newList()
                 }
             },
             "values" to nativeFn("values") { args ->
                 when (val o = args.getOrNull(0)) {
-                    is JsObject -> JsList(o.props.values.toMutableList())
-                    else -> JsList()
+                    is JsObject -> newList(o.props.values.toMutableList())
+                    else -> newList()
                 }
             }
         )))
@@ -1099,6 +1105,7 @@ private class JsInterpreter(
 
     fun eval(code: String): Any? {
         instructionCount = 0
+        allocatedArrayElements = 0
         startMark = TimeSource.Monotonic.markNow()
         return evalInternal(code)
     }
@@ -1148,6 +1155,47 @@ private class JsInterpreter(
         if (instructionCount and 0x3FFL == 0L && startMark.elapsedNow() >= maxExecutionTime) {
             throw JsExecutionLimitExceeded("script exceeded max execution time of $maxExecutionTime")
         }
+    }
+
+    private fun chargeArrayElements(elements: Long) {
+        if (allocatedArrayElements > JS_MAX_ARRAY_ELEMENTS_PER_EVAL - elements) {
+            throw JsExecutionLimitExceeded(
+                "script exceeded array allocation limit of $JS_MAX_ARRAY_ELEMENTS_PER_EVAL elements"
+            )
+        }
+        if (instructionCount > maxInstructions - elements) {
+            throw JsExecutionLimitExceeded(
+                "script exceeded max instruction count of $maxInstructions while allocating arrays"
+            )
+        }
+        allocatedArrayElements += elements
+        instructionCount += elements
+    }
+
+    private fun chargeArrayAllocation(size: Int) {
+        if (size < 0 || size > JS_MAX_ARRAY_LENGTH) {
+            throw ThrowSignal("RangeError: Invalid array length")
+        }
+        chargeArrayElements(size.toLong())
+    }
+
+    private fun chargeArrayGrowth(currentSize: Int, added: Int) {
+        if (added < 0 || currentSize < 0 || currentSize > JS_MAX_ARRAY_LENGTH - added) {
+            throw ThrowSignal("RangeError: Invalid array length")
+        }
+        chargeArrayElements(added.toLong())
+    }
+
+    private fun newList(): JsList = newList(mutableListOf())
+
+    private fun newList(elements: MutableList<Any?>): JsList {
+        chargeArrayAllocation(elements.size)
+        return JsList(elements)
+    }
+
+    private fun newList(size: Int): JsList {
+        chargeArrayAllocation(size)
+        return JsList(MutableList(size) { Unit })
     }
 
     fun getVar(name: String): Any? = globalScope.get(name).let { if (it is Unit) null else it }
@@ -1246,7 +1294,7 @@ private class JsInterpreter(
         NullLit -> null
         UndefinedLit -> Unit
         is Ident -> scope.get(node.name)
-        is ArrayLit -> JsList(node.elems.map { evalExpr(it, scope) }.toMutableList())
+        is ArrayLit -> newList(node.elems.map { evalExpr(it, scope) }.toMutableList())
         is ObjLit -> JsObject(node.pairs.associate { (k, v) -> k to evalExpr(v, scope) }.toMutableMap())
         is FuncExpr -> {
             val fn = JsFunction(node.name, node.params, node.body, scope)
@@ -1385,8 +1433,29 @@ private class JsInterpreter(
                     is JsObject -> obj.props[key] = value
                     is JsList -> {
                         val idx = key.toIntOrNull()
-                        if (idx != null) obj[idx] = value
-                        else if (key == "length") obj.length = toNumber(value).toInt()
+                        if (idx != null) {
+                            if (idx >= 0) {
+                                if (idx >= JS_MAX_ARRAY_LENGTH) {
+                                    throw ThrowSignal("RangeError: Invalid array length")
+                                }
+                                if (idx >= obj.length) {
+                                    chargeArrayGrowth(obj.length, idx + 1 - obj.length)
+                                }
+                                obj[idx] = value
+                            }
+                        } else if (key == "length") {
+                            val raw = toNumber(value)
+                            val newLength = raw.toInt()
+                            if (!raw.isFinite() || raw < 0.0 ||
+                                raw != newLength.toDouble() || newLength > JS_MAX_ARRAY_LENGTH
+                            ) {
+                                throw ThrowSignal("RangeError: Invalid array length")
+                            }
+                            if (newLength > obj.length) {
+                                chargeArrayGrowth(obj.length, newLength - obj.length)
+                            }
+                            obj.length = newLength
+                        }
                     }
                     else -> {}
                 }
@@ -1419,23 +1488,39 @@ private class JsInterpreter(
                 obj.elements.joinToString(sep) { joinElement(it) }
             }
             "reverse" -> nativeFn("reverse") { _ -> obj.elements.reverse(); obj }
-            "push" -> nativeFn("push") { args -> args.forEach { obj.elements.add(it) }; obj.elements.size.toDouble() }
+            "push" -> nativeFn("push") { args ->
+                if (args.isNotEmpty()) {
+                    chargeArrayGrowth(obj.length, args.size)
+                    obj.elements.addAll(args)
+                }
+                obj.elements.size.toDouble()
+            }
             "pop" -> nativeFn("pop") { _ -> if (obj.elements.isEmpty()) Unit else obj.elements.removeAt(obj.elements.size - 1) }
             "shift" -> nativeFn("shift") { _ -> if (obj.elements.isEmpty()) Unit else obj.elements.removeAt(0) }
-            "unshift" -> nativeFn("unshift") { args -> args.reversed().forEach { obj.elements.add(0, it) }; obj.elements.size.toDouble() }
+            "unshift" -> nativeFn("unshift") { args ->
+                if (args.isNotEmpty()) {
+                    chargeArrayGrowth(obj.length, args.size)
+                    obj.elements.addAll(0, args.reversed())
+                }
+                obj.elements.size.toDouble()
+            }
             "slice" -> nativeFn("slice") { args ->
                 val start = args.getOrNull(0)?.let { toNumber(it).toInt() } ?: 0
                 val end = args.getOrNull(1)?.let { toNumber(it).toInt() } ?: obj.elements.size
                 val s = if (start < 0) maxOf(0, obj.elements.size + start) else minOf(start, obj.elements.size)
                 val e = if (end < 0) maxOf(0, obj.elements.size + end) else minOf(end, obj.elements.size)
-                JsList(obj.elements.subList(maxOf(0, s), maxOf(s, e)).toMutableList())
+                newList(obj.elements.subList(maxOf(0, s), maxOf(s, e)).toMutableList())
             }
             "splice" -> nativeFn("splice") { args ->
                 val start = args.getOrNull(0)?.let { toNumber(it).toInt() }?.let { if (it < 0) maxOf(0, obj.elements.size + it) else minOf(it, obj.elements.size) } ?: 0
                 val deleteCount = args.getOrNull(1)?.let { toNumber(it).toInt() }?.coerceIn(0, obj.elements.size - start) ?: (obj.elements.size - start)
-                val removed = JsList(obj.elements.subList(start, start + deleteCount).toMutableList())
+                val inserted = args.drop(2)
+                if (inserted.isNotEmpty()) {
+                    chargeArrayGrowth(obj.elements.size - deleteCount, inserted.size)
+                }
+                val removed = newList(obj.elements.subList(start, start + deleteCount).toMutableList())
                 repeat(deleteCount) { obj.elements.removeAt(start) }
-                args.drop(2).forEachIndexed { i, v -> obj.elements.add(start + i, v) }
+                inserted.forEachIndexed { i, v -> obj.elements.add(start + i, v) }
                 removed
             }
             "indexOf" -> nativeFn("indexOf") { args ->
@@ -1457,11 +1542,11 @@ private class JsInterpreter(
             }
             "map" -> nativeFn("map") { args ->
                 val fn = args.getOrNull(0)
-                JsList(obj.elements.mapIndexed { i, v -> callAny(fn, listOf(v, i.toDouble(), obj), null) }.toMutableList())
+                newList(obj.elements.mapIndexed { i, v -> callAny(fn, listOf(v, i.toDouble(), obj), null) }.toMutableList())
             }
             "filter" -> nativeFn("filter") { args ->
                 val fn = args.getOrNull(0)
-                JsList(obj.elements.filterIndexed { i, v -> toBoolean(callAny(fn, listOf(v, i.toDouble(), obj), null)) }.toMutableList())
+                newList(obj.elements.filterIndexed { i, v -> toBoolean(callAny(fn, listOf(v, i.toDouble(), obj), null)) }.toMutableList())
             }
             "forEach" -> nativeFn("forEach") { args ->
                 val fn = args.getOrNull(0)
@@ -1476,9 +1561,12 @@ private class JsInterpreter(
                 acc
             }
             "concat" -> nativeFn("concat") { args ->
-                val result = JsList(obj.elements.toMutableList())
-                args.forEach { a -> when (a) { is JsList -> result.elements.addAll(a.elements); else -> result.elements.add(a) } }
-                result
+                var total = obj.elements.size.toLong()
+                for (a in args) total += if (a is JsList) a.elements.size.toLong() else 1L
+                if (total > JS_MAX_ARRAY_LENGTH) throw ThrowSignal("RangeError: Invalid array length")
+                val resultElements = obj.elements.toMutableList()
+                args.forEach { a -> when (a) { is JsList -> resultElements.addAll(a.elements); else -> resultElements.add(a) } }
+                newList(resultElements)
             }
             "find" -> nativeFn("find") { args ->
                 val fn = args.getOrNull(0)
@@ -1501,9 +1589,12 @@ private class JsInterpreter(
             "includes" -> nativeFn("includes") { args -> obj.elements.any { looseEq(it, args.getOrNull(0)) } }
             "toString" -> nativeFn("toString") { _ -> obj.elements.joinToString(",") { joinElement(it) } }
             "flat" -> nativeFn("flat") { _ ->
-                val result = JsList()
-                obj.elements.forEach { if (it is JsList) result.elements.addAll(it.elements) else result.elements.add(it) }
-                result
+                var total = 0L
+                for (e in obj.elements) total += if (e is JsList) e.elements.size.toLong() else 1L
+                if (total > JS_MAX_ARRAY_LENGTH) throw ThrowSignal("RangeError: Invalid array length")
+                val resultElements = mutableListOf<Any?>()
+                obj.elements.forEach { if (it is JsList) resultElements.addAll(it.elements) else resultElements.add(it) }
+                newList(resultElements)
             }
             else -> key.toIntOrNull()?.let { obj[it] } ?: Unit
         }
@@ -1511,11 +1602,12 @@ private class JsInterpreter(
             "length" -> obj.length.toDouble()
             "split" -> nativeFn("split") { args ->
                 val sep = args.getOrNull(0)
+                if (obj.length > JS_MAX_ARRAY_LENGTH) throw ThrowSignal("RangeError: Invalid array length")
                 when {
-                    sep == null || sep is Unit -> JsList(mutableListOf(obj))
-                    sep is String && sep.isEmpty() -> JsList(obj.map { it.toString() as Any? }.toMutableList())
-                    sep is String -> JsList(obj.split(sep).map { it as Any? }.toMutableList())
-                    else -> JsList(obj.split(toJsString(sep)).map { it as Any? }.toMutableList())
+                    sep == null || sep is Unit -> newList(mutableListOf(obj))
+                    sep is String && sep.isEmpty() -> newList(obj.map { it.toString() as Any? }.toMutableList())
+                    sep is String -> newList(obj.split(sep).map { it as Any? }.toMutableList())
+                    else -> newList(obj.split(toJsString(sep)).map { it as Any? }.toMutableList())
                 }
             }
             "join" -> nativeFn("join") { args -> obj } // strings don't have join but just in case
@@ -1602,7 +1694,7 @@ private class JsInterpreter(
                 try {
                     val result = Regex(pattern).find(obj)
                     if (result == null) null
-                    else JsList(result.groupValues.map { it as Any? }.toMutableList())
+                    else newList(result.groupValues.map { it as Any? }.toMutableList())
                 } catch (_: Exception) { null }
             }
             else -> key.toIntOrNull()?.let {
@@ -1666,7 +1758,7 @@ private class JsInterpreter(
         is JsFunction -> {
             val fnScope = Scope(callee.closure)
             fnScope.define("this", thisVal)
-            fnScope.define("arguments", JsList(args.toMutableList()))
+            fnScope.define("arguments", newList(args.toMutableList()))
             callee.params.forEachIndexed { i, p -> fnScope.define(p, args.getOrElse(i) { Unit }) }
             try {
                 var last: Any? = Unit

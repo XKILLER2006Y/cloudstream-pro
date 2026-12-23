@@ -462,32 +462,7 @@ jobs:
             printf '\n%s\n' "$AUTO_NOTES" >> "$NOTES_FILE"
           fi
 
-          verify_uploaded_assets() {
-            local tag="$1" asset_dir="$2"
-            local release_id name file expected actual
-            release_id=$(gh release view "$tag" --json databaseId --jq .databaseId)
-            for file in "$asset_dir"/*; do
-              name=$(basename "$file")
-              expected=$(sha256sum "$file" | awk '{print $1}')
-              actual=$(gh api "repos/${GITHUB_REPOSITORY}/releases/${release_id}/assets" --paginate \
-                --jq ".[] | select(.name == \"${name}\") | .digest // empty" | head -n 1)
-              if printf '%s' "$actual" | grep -q '^sha256:'; then
-                if [ "${actual#sha256:}" != "$expected" ]; then
-                  echo "::error::Uploaded asset ${name} digest mismatch (got ${actual}, expected sha256:${expected})" >&2
-                  exit 1
-                fi
-              else
-                rm -rf verify-assets
-                mkdir -p verify-assets
-                gh release download "$tag" --pattern "$name" --dir verify-assets
-                if [ "$(sha256sum "verify-assets/${name}" | awk '{print $1}')" != "$expected" ]; then
-                  echo "::error::Uploaded asset ${name} failed checksum verification" >&2
-                  exit 1
-                fi
-              fi
-            done
-            echo "Verified uploaded assets for ${tag}"
-          }
+          source .github/scripts/release-assets.sh
 
           RELEASE_EXISTED=false
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
@@ -502,15 +477,16 @@ jobs:
               --title "$TITLE" \
               --notes-file "$NOTES_FILE"
             gh release upload "$RELEASE_TAG" asset-dir/*
-            verify_uploaded_assets "$RELEASE_TAG" asset-dir
+            if ! verify_uploaded_assets "$RELEASE_TAG" asset-dir; then
+              echo "::error::Verification failed; draft release ${RELEASE_TAG} was not published" >&2
+              exit 1
+            fi
             gh release edit "$RELEASE_TAG" --draft=false "${PUBLISH_FLAGS[@]}" --title "$TITLE" --notes-file "$NOTES_FILE"
           else
-            # Replace assets explicitly (no --clobber), verify the uploads, then update release/tag.
-            for asset in $(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'); do
-              gh release delete-asset "$RELEASE_TAG" "$asset" --yes
-            done
-            gh release upload "$RELEASE_TAG" asset-dir/*
-            verify_uploaded_assets "$RELEASE_TAG" asset-dir
+            # Upload staged replacements and verify them before touching live assets.
+            if ! replace_existing_release_assets "$RELEASE_TAG" asset-dir; then
+              exit 1
+            fi
             gh release edit "$RELEASE_TAG" "${PUBLISH_FLAGS[@]}" --title "$TITLE" --notes-file "$NOTES_FILE"
           fi
 

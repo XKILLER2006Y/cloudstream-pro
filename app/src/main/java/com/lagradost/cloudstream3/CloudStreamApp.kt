@@ -25,8 +25,10 @@ import com.lagradost.cloudstream3.utils.DataStore.getAllInFolderEntries
 import com.lagradost.cloudstream3.utils.DataStore.getKey
 import com.lagradost.cloudstream3.utils.DataStore.getKeys
 import com.lagradost.cloudstream3.utils.DataStore.removeKey
+import com.lagradost.cloudstream3.utils.DataStore.removeKeyForResult
 import com.lagradost.cloudstream3.utils.DataStore.removeKeys
 import com.lagradost.cloudstream3.utils.DataStore.setKey
+import com.lagradost.cloudstream3.utils.DataStore.setKeyForResult
 import com.lagradost.cloudstream3.utils.ImageLoader.buildImageLoader
 import java.io.File
 import java.io.PrintStream
@@ -159,6 +161,16 @@ class CloudStreamApp : Application(), SingletonImageLoader.Factory {
 
         fun <T : Any> setKeyClass(path: String, value: T) {
             context?.setKey(path, value)
+        }
+
+        internal fun <T : Any> setKeyClassForResult(path: String, value: T): Boolean {
+            val ctx = context ?: return true
+            return ctx.setKeyForResult(path, value)
+        }
+
+        internal fun removeKeyForResult(path: String): Boolean {
+            val ctx = context ?: return true
+            return ctx.removeKeyForResult(path)
         }
 
         fun removeKeys(folder: String): Int? {

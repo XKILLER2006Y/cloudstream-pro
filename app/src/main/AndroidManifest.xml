@@ -52,6 +52,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="magnet" />
         </intent>
+        <!-- Actor filmography web search -->
+        <intent>
+            <action android:name="android.intent.action.WEB_SEARCH" />
+        </intent>
 
         <!-- InAppUpdater checks the installed prerelease package -->
         <package android:name="com.lagradost.cloudstream3.prerelease" />

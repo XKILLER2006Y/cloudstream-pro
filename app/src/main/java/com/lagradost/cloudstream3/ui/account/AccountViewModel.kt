@@ -70,6 +70,8 @@ class AccountViewModel : ViewModel() {
         account: DataStoreHelper.Account,
         context: Context
     ) {
+        if (!AccountDeletionPolicy.canDelete(account.keyIndex)) return
+
         removeKeys(account.keyIndex.toString())
 
         val currentAccounts = getAccounts(context).toMutableList()

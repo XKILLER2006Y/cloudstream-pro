@@ -7,6 +7,45 @@ import com.lagradost.cloudstream3.utils.SecureStore
 import com.lagradost.cloudstream4.CloudSyncKeys
 import java.util.UUID
 
+/** Result of deciding how the WebDAV password field should be persisted. */
+sealed class WebDavPasswordAction {
+    /** Persist [cipherText] as the new stored value. */
+    data class Save(val cipherText: String) : WebDavPasswordAction()
+
+    /** Leave the existing stored ciphertext untouched. */
+    data class KeepStored(val cipherText: String) : WebDavPasswordAction()
+
+    /** Encryption failed; the save must be refused and nothing written. */
+    object EncryptionFailed : WebDavPasswordAction()
+}
+
+/**
+ * Pure save policy for the WebDAV password dialog.
+ *
+ * A password that failed to decrypt must never be replaced by a blank field
+ * the user did not edit, and an encryption failure must abort the whole save.
+ */
+object WebDavPasswordPolicy {
+    fun planSave(
+        storedCipher: String,
+        decryptSucceeded: Boolean,
+        passwordEdited: Boolean,
+        newPassword: String,
+        encrypt: (String) -> String?,
+    ): WebDavPasswordAction {
+        val storedUnreadable = storedCipher.isNotEmpty() && !decryptSucceeded
+        if (storedUnreadable && !passwordEdited) {
+            return WebDavPasswordAction.KeepStored(storedCipher)
+        }
+        if (newPassword.isEmpty()) {
+            return WebDavPasswordAction.Save("")
+        }
+        val encrypted = encrypt(newPassword)
+            ?: return WebDavPasswordAction.EncryptionFailed
+        return WebDavPasswordAction.Save(encrypted)
+    }
+}
+
 /** Android-side configuration and status storage for cloud sync. */
 object CloudSyncSettings {
     private val deviceIdLock = Any()
@@ -22,16 +61,26 @@ object CloudSyncSettings {
         return preferences(context).getInt(CloudSyncKeys.INTERVAL_HOURS, 0)
     }
 
+    /**
+     * Returns null only when the server URL is not configured. A stored
+     * password that cannot be decrypted throws instead of syncing with a blank
+     * password and overwriting the remote document.
+     */
     fun webDavConfig(context: Context): WebDavSyncConfig? {
         val prefs = preferences(context)
         val url = prefs.getString(CloudSyncKeys.WEBDAV_URL, "")?.trim().orEmpty()
         if (url.isBlank()) return null
+        val storedPassword = prefs.getString(CloudSyncKeys.WEBDAV_PASSWORD, "").orEmpty()
+        val password = if (storedPassword.isEmpty()) {
+            ""
+        } else {
+            SecureStore.decryptOrNull(storedPassword)
+                ?: throw IllegalStateException("Stored WebDAV password could not be decrypted")
+        }
         return WebDavSyncConfig(
             url = url,
             username = prefs.getString(CloudSyncKeys.WEBDAV_USERNAME, "").orEmpty(),
-            password = SecureStore.decrypt(
-                prefs.getString(CloudSyncKeys.WEBDAV_PASSWORD, "").orEmpty()
-            ),
+            password = password,
         )
     }
 

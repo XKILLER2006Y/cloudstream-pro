@@ -71,13 +71,28 @@ data class ImmutableTestResult(
     }
 }
 
+internal object TestLogLevelFilterPolicy {
+    fun matches(level: LogLevel, filter: Set<LogLevel>): Boolean =
+        when (level) {
+            LogLevel.Fatal -> filter.contains(LogLevel.Error)
+            else -> filter.contains(level)
+        }
+
+    fun count(level: LogLevel, counts: Map<LogLevel, Int>): Int =
+        if (level == LogLevel.Error) {
+            (counts[LogLevel.Error] ?: 0) + (counts[LogLevel.Fatal] ?: 0)
+        } else {
+            counts[level] ?: 0
+        }
+}
+
 @Immutable
 data class FilterTestResults(
     val searchFilter: FilterByQuery<ImmutableTestResult> = FilterByQuery(query = "") { it.name },
     val levelFilter: PersistentSet<LogLevel> = LogLevel.entries.toPersistentSet(),
 ) : Function1<ImmutableTestResult, Boolean> {
     override fun invoke(result: ImmutableTestResult): Boolean =
-        levelFilter.contains(result.highestLogLevel) && searchFilter(result)
+        TestLogLevelFilterPolicy.matches(result.highestLogLevel, levelFilter) && searchFilter(result)
 
     fun setQuery(newQuery: String): FilterTestResults {
         return copy(searchFilter = searchFilter.update(newQuery))

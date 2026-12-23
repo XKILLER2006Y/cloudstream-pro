@@ -976,7 +976,7 @@ object CastProxyServer {
                                 return
                             }
                             entry?.let { it.lastClientActivityMs = System.currentTimeMillis() }
-                            proxySubtitle(method, sub, targetFormat, output)
+                            proxySubtitle(method, entry, sub, targetFormat, output)
                         }
 
                         else -> {
@@ -1649,6 +1649,7 @@ object CastProxyServer {
 
     private fun proxySubtitle(
         method: String,
+        entry: StreamEntry?,
         sub: SubtitleData,
         targetFormat: String,
         output: OutputStream,
@@ -1682,14 +1683,25 @@ object CastProxyServer {
             writeSimpleResponse(output, 502, "Bad Gateway", "Unsupported subtitle URL")
             return
         }
-        val reqBuilder = Request.Builder().url(httpUrl)
-        sub.headers.forEach { (k, v) -> reqBuilder.header(k, v) }
-        if (sub.headers.keys.none { it.equals("user-agent", ignoreCase = true) }) {
-            reqBuilder.header("User-Agent", USER_AGENT)
+        val originalUrl = entry?.link?.url
+        if (originalUrl == null) {
+            writeSimpleResponse(output, 502, "Bad Gateway", "Subtitle session link missing")
+            return
         }
-
+        val filteredHeaders = CastProxyUpstreamPolicy.subtitleRequestHeaders(
+            linkUrl = originalUrl,
+            subtitleUrl = sub.url,
+            subtitleHeaders = sub.headers,
+        )
         val resp = try {
-            app.baseClient.newCall(reqBuilder.get().build()).execute()
+            executeUpstreamRequest(
+                client = streamClient,
+                link = entry.link,
+                initialUrl = sub.url,
+                method = "GET",
+                sourceHeaders = filteredHeaders,
+                allowedOrigins = null,
+            )
         } catch (e: Exception) {
             writeSimpleResponse(output, 502, "Bad Gateway", e.message ?: "Subtitle fetch failed")
             return
@@ -1838,9 +1850,13 @@ object CastProxyServer {
         return out.toString().trimEnd().let { if (it.isEmpty()) "" else "$it\n" }
     }
 
-    private fun buildUpstreamHeaders(link: ExtractorLink, targetUrl: String? = null): Headers {
+    private fun buildUpstreamHeaders(
+        link: ExtractorLink,
+        targetUrl: String? = null,
+        sourceHeaders: Map<String, String>? = null,
+    ): Headers {
         val builder = Headers.Builder()
-        val all = link.getAllHeaders()
+        val all = sourceHeaders ?: link.getAllHeaders()
         val target = targetUrl ?: link.url
         val stripCredentials = CastProxyUpstreamPolicy.shouldStripCredentials(link.url, target)
         var hasUa = false
@@ -1868,6 +1884,7 @@ object CastProxyServer {
         method: String,
         extraHeaders: Map<String, String> = emptyMap(),
         allowedOrigins: Set<String>? = null,
+        sourceHeaders: Map<String, String>? = null,
     ): Response {
         var currentUrl = initialUrl
         var redirects = 0
@@ -1881,7 +1898,7 @@ object CastProxyServer {
             }
             val builder = Request.Builder()
                 .url(httpUrl)
-                .headers(buildUpstreamHeaders(link, currentUrl))
+                .headers(buildUpstreamHeaders(link, currentUrl, sourceHeaders))
             extraHeaders.forEach { (name, value) -> builder.header(name, value) }
             if (method.equals("HEAD", ignoreCase = true)) {
                 builder.head()
