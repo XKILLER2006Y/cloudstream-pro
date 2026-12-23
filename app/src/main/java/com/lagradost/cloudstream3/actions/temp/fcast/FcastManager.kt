@@ -92,6 +92,9 @@ class FcastManager {
                 resolveQueue.clear()
                 isResolving = false
             }
+            synchronized(_currentDevices) {
+                _currentDevices.clear()
+            }
             nsdManager = null
         }
     }

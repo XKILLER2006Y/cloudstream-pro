@@ -157,6 +157,7 @@ class ResultTrailerPlayer : ResultFragmentPhone() {
     }
 
     override fun playerDimensionsLoaded(width: Int, height: Int) {
+        super.playerDimensionsLoaded(width, height)
         playerWidthHeight = width to height
         fixPlayerSize()
         // Apply autorotation when fullscreen (lockRotation = true).

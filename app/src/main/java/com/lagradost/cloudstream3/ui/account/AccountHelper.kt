@@ -70,8 +70,13 @@ object AccountHelper {
             currentEditAccount = currentEditAccount.copy(name = text?.toString() ?: "")
         }
 
-        binding.deleteBtt.isGone = isNewAccount
+        val showDeleteButton = AccountDeletionPolicy.shouldShowDeleteButton(
+            account = account,
+            exists = !isNewAccount,
+        )
+        binding.deleteBtt.isGone = !showDeleteButton
         binding.deleteBtt.setOnClickListener {
+            if (!showDeleteButton) return@setOnClickListener
             val dialogClickListener = DialogInterface.OnClickListener { _, which ->
                 when (which) {
                     DialogInterface.BUTTON_POSITIVE -> {

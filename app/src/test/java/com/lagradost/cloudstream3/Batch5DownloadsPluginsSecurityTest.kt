@@ -406,14 +406,14 @@ class Batch5DownloadsPluginsSecurityTest {
     }
 
     @Test
-    fun localPluginSync_deleteBothReportsFailedSourceDeletion() {
+    fun localPluginSync_deleteBothRefusesPartialDeleteWhenSourceIsNotAFile() {
         val root = tempDir()
         val destination = File(root, "plugin.cs3").apply { writeText("dest") }
         val source = File(root, "source.cs3").apply { mkdirs() }
         val nested = File(source, "keep").apply { writeText("x") }
 
         assertFalse(LocalPluginSync.deleteBoth(destination, source))
-        assertFalse(destination.exists())
+        assertTrue(destination.exists())
         assertTrue(source.exists())
 
         nested.delete()
@@ -421,7 +421,7 @@ class Batch5DownloadsPluginsSecurityTest {
     }
 
     @Test
-    fun localPluginSync_deleteBothReportsFailedDestinationDeletion() {
+    fun localPluginSync_deleteBothRefusesPartialDeleteWhenDestinationIsNotAFile() {
         val root = tempDir()
         val destination = File(root, "plugin.cs3").apply { mkdirs() }
         val nested = File(destination, "keep").apply { writeText("x") }
@@ -429,10 +429,11 @@ class Batch5DownloadsPluginsSecurityTest {
 
         assertFalse(LocalPluginSync.deleteBoth(destination, source))
         assertTrue(destination.exists())
-        assertFalse(source.exists())
+        assertTrue(source.exists())
 
         nested.delete()
         destination.delete()
+        source.delete()
     }
 
     // ---- DS-02: essential plugin provisioning is opt-in and respects deletion ----

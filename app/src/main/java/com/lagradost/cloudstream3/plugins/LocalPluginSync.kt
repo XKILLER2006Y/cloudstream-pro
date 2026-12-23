@@ -1,6 +1,9 @@
 package com.lagradost.cloudstream3.plugins
 
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 /**
@@ -154,17 +157,85 @@ object LocalPluginSync {
     /**
      * Deletes both copies of a local plugin. Returns true only when neither
      * copy remains, so a failed source deletion cannot let it resurrect.
+     *
+     * Both files are backed up in their own directories before either delete.
+     * Source is removed first; if destination deletion then fails, source is
+     * restored from its backup so a partial failure never loses a copy.
      */
     fun deleteBoth(destination: File, source: File?): Boolean {
-        var success = true
-        if (destination.exists()) {
-            success = destination.delete()
+        return deleteBothWith(destination, source) { it.delete() }
+    }
+
+    internal fun deleteBothWith(
+        destination: File,
+        source: File?,
+        delete: (File) -> Boolean,
+    ): Boolean {
+        val sourceFile = source?.takeIf { it.absoluteFile != destination.absoluteFile }
+        val targets = buildList {
+            if (destination.exists()) add(destination)
+            if (sourceFile != null && sourceFile.exists()) add(sourceFile)
         }
-        if (source != null && source.absoluteFile != destination.absoluteFile && source.exists()) {
-            success = source.delete() && success
+        if (targets.isEmpty()) return true
+        if (targets.size == 1) return deleteAndConfirm(targets.single(), delete)
+        if (!destination.isFile || sourceFile == null || !sourceFile.isFile) {
+            // Plugin entries are files; refuse rather than risk a partial recursive delete.
+            return false
         }
-        return success && !destination.exists() &&
-            (source == null || source.absoluteFile == destination.absoluteFile || !source.exists())
+
+        val destinationBackup = runCatching { backupFile(destination) }.getOrNull() ?: return false
+        val sourceBackup = runCatching { backupFile(sourceFile) }.getOrNull() ?: run {
+            runCatching { destinationBackup.delete() }
+            return false
+        }
+        var keepSourceBackup = false
+        try {
+            if (!deleteAndConfirm(sourceFile, delete)) return false
+            if (!deleteAndConfirm(destination, delete)) {
+                if (!restoreBackup(sourceBackup, sourceFile)) {
+                    keepSourceBackup = true
+                }
+                return false
+            }
+            return true
+        } finally {
+            runCatching { destinationBackup.delete() }
+            if (!keepSourceBackup) {
+                runCatching { sourceBackup.delete() }
+            }
+        }
+    }
+
+    private fun deleteAndConfirm(target: File, delete: (File) -> Boolean): Boolean {
+        if (!target.exists()) return true
+        runCatching { delete(target) }
+        return !target.exists()
+    }
+
+    private fun backupFile(target: File): File {
+        val parent = target.absoluteFile.parentFile
+            ?: throw IOException("No parent directory for ${target.path}")
+        if (!parent.isDirectory) throw IOException("Parent directory is unavailable: ${parent.path}")
+        val backup = File.createTempFile(".${target.name}.", ".delete-backup", parent)
+        try {
+            target.copyTo(backup, overwrite = true)
+            backup.setLastModified(target.lastModified())
+        } catch (t: Throwable) {
+            runCatching { backup.delete() }
+            throw t
+        }
+        return backup
+    }
+
+    private fun restoreBackup(backup: File, target: File): Boolean {
+        return runCatching {
+            Files.move(
+                backup.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+            true
+        }.getOrDefault(false)
     }
 
     fun sha256(file: File): String {

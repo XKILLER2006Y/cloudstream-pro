@@ -35,6 +35,8 @@ import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.cloudsync.CloudSyncManager
 import com.lagradost.cloudstream3.cloudsync.CloudSyncResult
 import com.lagradost.cloudstream3.cloudsync.CloudSyncScheduler
+import com.lagradost.cloudstream3.cloudsync.WebDavPasswordAction
+import com.lagradost.cloudstream3.cloudsync.WebDavPasswordPolicy
 import com.lagradost.cloudstream3.cloudsync.WebDavUrlValidator
 import com.lagradost.cloudstream3.services.BackupWorkManager
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.launchSafe
@@ -337,9 +339,18 @@ private fun CloudSyncSettingsDialog(
     var url by remember { mutableStateOf(settings.cloudSync.webDavUrl.get()) }
     var urlError by remember { mutableStateOf<String?>(null) }
     val invalidUrlMessage = stringResource(R.string.cloud_sync_url_invalid)
+    val passwordUnreadableMessage = stringResource(R.string.cloud_sync_password_unreadable)
+    val passwordEncryptFailedMessage = stringResource(R.string.cloud_sync_password_encrypt_failed)
     var username by remember { mutableStateOf(settings.cloudSync.webDavUsername.get()) }
-    var password by remember {
-        mutableStateOf(SecureStore.decrypt(settings.cloudSync.webDavPasswordEncrypted.get()))
+    val storedPasswordCipher = remember { settings.cloudSync.webDavPasswordEncrypted.get() }
+    val decryptedPassword = remember(storedPasswordCipher) {
+        if (storedPasswordCipher.isEmpty()) "" else SecureStore.decryptOrNull(storedPasswordCipher)
+    }
+    val passwordDecryptFailed = storedPasswordCipher.isNotEmpty() && decryptedPassword == null
+    var password by remember { mutableStateOf(decryptedPassword.orEmpty()) }
+    var passwordEdited by remember { mutableStateOf(false) }
+    var passwordError by remember {
+        mutableStateOf(if (passwordDecryptFailed) passwordUnreadableMessage else null)
     }
 
     AlertDialog(
@@ -372,8 +383,14 @@ private fun CloudSyncSettingsDialog(
                 )
                 OutlinedTextField(
                     value = password,
-                    onValueChange = { password = it },
+                    onValueChange = {
+                        password = it
+                        passwordEdited = true
+                        passwordError = null
+                    },
                     label = { Text(text = stringResource(R.string.cloud_sync_password)) },
+                    isError = passwordError != null,
+                    supportingText = passwordError?.let { message -> { Text(message) } },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -393,9 +410,22 @@ private fun CloudSyncSettingsDialog(
                         urlError = invalidUrlMessage
                         return@TextButton
                     }
+                    val passwordAction = WebDavPasswordPolicy.planSave(
+                        storedCipher = storedPasswordCipher,
+                        decryptSucceeded = decryptedPassword != null,
+                        passwordEdited = passwordEdited,
+                        newPassword = password,
+                        encrypt = SecureStore::encryptOrNull,
+                    )
+                    if (passwordAction is WebDavPasswordAction.EncryptionFailed) {
+                        passwordError = passwordEncryptFailedMessage
+                        return@TextButton
+                    }
                     settings.cloudSync.webDavUrl.set(trimmedUrl)
                     settings.cloudSync.webDavUsername.set(username.trim())
-                    settings.cloudSync.webDavPasswordEncrypted.set(SecureStore.encrypt(password))
+                    if (passwordAction is WebDavPasswordAction.Save) {
+                        settings.cloudSync.webDavPasswordEncrypted.set(passwordAction.cipherText)
+                    }
                     onDismiss()
                 }
             ) {

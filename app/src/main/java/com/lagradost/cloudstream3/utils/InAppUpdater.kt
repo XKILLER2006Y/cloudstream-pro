@@ -64,7 +64,7 @@ object InAppUpdater {
     }
 
     @Serializable
-    private data class GithubAsset(
+    internal data class GithubAsset(
         @JsonProperty("name") @SerialName("name") val name: String,
         @JsonProperty("size") @SerialName("size") val size: Int, // Size in bytes
         @JsonProperty("browser_download_url") @SerialName("browser_download_url") val browserDownloadUrl: String,
@@ -73,13 +73,15 @@ object InAppUpdater {
     )
 
     @Serializable
-    private data class GithubRelease(
+    internal data class GithubRelease(
         @JsonProperty("tag_name") @SerialName("tag_name") val tagName: String, // Version code
         @JsonProperty("body") @SerialName("body") val body: String, // Description
         @JsonProperty("assets") @SerialName("assets") val assets: List<GithubAsset>,
         @JsonProperty("target_commitish") @SerialName("target_commitish") val targetCommitish: String, // Branch
         @JsonProperty("prerelease") @SerialName("prerelease") val prerelease: Boolean,
         @JsonProperty("node_id") @SerialName("node_id") val nodeId: String,
+        @JsonProperty("created_at") @SerialName("created_at") val createdAt: String? = null,
+        @JsonProperty("published_at") @SerialName("published_at") val publishedAt: String? = null,
     )
 
     @Serializable
@@ -93,6 +95,21 @@ object InAppUpdater {
     private data class GithubTag(
         @JsonProperty("object") @SerialName("object") val githubObject: GithubObject,
     )
+
+    private fun GithubRelease.effectiveTimestamp(): String =
+        publishedAt?.takeIf { it.isNotBlank() }
+            ?: createdAt?.takeIf { it.isNotBlank() }
+            ?: ""
+
+    internal fun selectPreRelease(releases: List<GithubRelease>): GithubRelease? =
+        releases.withIndex()
+            .filter { (_, rel) -> rel.prerelease || rel.tagName == "pre-release" }
+            .maxWithOrNull(
+                compareBy<IndexedValue<GithubRelease>>(
+                    { it.value.effectiveTimestamp() },
+                    { -it.index },
+                )
+            )?.value
 
     @Serializable
     private data class Update(
@@ -198,9 +215,8 @@ object InAppUpdater {
         val response = tryParseJson<Array<GithubRelease>>(req.text)?.toList()
             ?: return Update(false, null, null, null, null)
 
-        val found = response.lastOrNull { rel ->
-            rel.prerelease || rel.tagName == "pre-release"
-        } ?: return Update(false, null, null, null, null)
+        val found = selectPreRelease(response)
+            ?: return Update(false, null, null, null, null)
 
         val preAssets = found.assets.filter {
             it.contentType == "application/vnd.android.package-archive" ||

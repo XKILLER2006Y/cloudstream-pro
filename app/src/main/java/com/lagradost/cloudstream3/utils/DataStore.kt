@@ -4,9 +4,10 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
+import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKeyClass
-import com.lagradost.cloudstream3.CloudStreamApp.Companion.removeKey
-import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKeyClass
+import com.lagradost.cloudstream3.CloudStreamApp.Companion.removeKeyForResult
+import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKeyClassForResult
 import com.lagradost.cloudstream3.cloudsync.CloudSyncLocalWriteLock
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.utils.AppUtils.parseJson
@@ -28,10 +29,22 @@ const val PREFERENCES_NAME = "rebuild_preference"
 
 // TODO degelgate by value for get & set
 
-class PreferenceDelegate<T : Any>(
-    val key: String, val default: T //, private val klass: KClass<T>
+class PreferenceDelegate<T : Any> internal constructor(
+    val key: String,
+    val default: T,
+    private val load: (String) -> T?,
+    private val store: (String, T?) -> Boolean,
 ) {
-    private val klass: KClass<out T> = default::class
+    constructor(key: String, default: T) : this(
+        key = key,
+        default = default,
+        load = { path -> CloudStreamApp.getKeyClass(path, default::class.java) },
+        store = { path, value ->
+            if (value == null) CloudStreamApp.removeKeyForResult(path)
+            else CloudStreamApp.setKeyClassForResult(path, value)
+        },
+    )
+
     private val lock = Any()
     @Volatile
     private var cache: T? = null
@@ -41,7 +54,7 @@ class PreferenceDelegate<T : Any>(
     operator fun getValue(self: Any?, property: KProperty<*>) = synchronized(lock) {
         val gen = DataStore.cacheGeneration.get()
         val activeCache = if (cachedGen == gen) cache else null
-        activeCache ?: getKeyClass(key, klass.java).also { newCache ->
+        activeCache ?: load(key).also { newCache ->
             cache = newCache
             cachedGen = gen
         } ?: default
@@ -52,12 +65,10 @@ class PreferenceDelegate<T : Any>(
         property: KProperty<*>,
         t: T?
     ) = synchronized(lock) {
-        cache = t
-        cachedGen = DataStore.cacheGeneration.get()
-        if (t == null) {
-            removeKey(key)
-        } else {
-            setKeyClass(key, t)
+        val persisted = runCatching { store(key, t) }.getOrDefault(false)
+        if (persisted) {
+            cache = t
+            cachedGen = DataStore.cacheGeneration.get()
         }
     }
 }
@@ -207,7 +218,11 @@ object DataStore {
     }
 
     fun Context.removeKey(path: String) {
-        CloudSyncLocalWriteLock.withLock {
+        removeKeyForResult(path)
+    }
+
+    internal fun Context.removeKeyForResult(path: String): Boolean {
+        return CloudSyncLocalWriteLock.withLock {
             try {
                 val prefs = getSharedPrefs()
                 if (prefs.contains(path)) {
@@ -216,8 +231,10 @@ object DataStore {
                     }
                     invalidateKeyCache()
                 }
+                true
             } catch (e: Exception) {
                 logError(e)
+                false
             }
         }
     }
@@ -248,22 +265,28 @@ object DataStore {
     }
 
     fun <T> Context.setKey(path: String, value: T) {
-        CloudSyncLocalWriteLock.withLock {
+        setKeyForResult(path, value)
+    }
+
+    internal fun <T> Context.setKeyForResult(path: String, value: T): Boolean {
+        return CloudSyncLocalWriteLock.withLock {
             try {
                 val raw = value?.toJsonLiteral()
                 val serialized = if (isSensitivePath(path) && raw != null) {
                     // Fail closed: never fall back to persisting a secret in plaintext.
                     SecureStore.encryptOrNull(raw) ?: run {
                         logError(IllegalStateException("Refusing to store sensitive value without encryption: $path"))
-                        return@withLock
+                        return@withLock false
                     }
                 } else raw
                 getSharedPrefs().edit {
                     putString(path, serialized)
                 }
                 invalidateKeyCache()
+                true
             } catch (e: Exception) {
                 logError(e)
+                false
             }
         }
     }

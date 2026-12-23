@@ -142,7 +142,6 @@ object M3u8Helper2 {
 
     private val TS_EXTENSION_REGEX =
         Regex("""#EXTINF:(([0-9]*[.])?[0-9]+|).*\n(.+?\n)""") // fuck it we ball, who cares about the type anyways
-    private val BYTERANGE_VALUE_REGEX = Regex("""^(\d+)(?:@(\d+))?$""")
 
     private fun absoluteExtensionDetermination(url: String): String? {
         val split = url.split("/")
@@ -542,11 +541,12 @@ object M3u8Helper2 {
             if (index < 0 || index >= size) throw IllegalArgumentException("index must be in the bounds of the ts")
             val ts = allTsLinks[index]
             val range = segmentByteRanges.getOrNull(index)
+            val targetHeaders = headersForTarget(headers, mediaPlaylistUrl ?: relativeUrl, ts.url)
             val requestHeaders = if (range == null) {
-                headers
+                targetHeaders
             } else {
                 val start = range.offset ?: 0L
-                headers + ("Range" to "bytes=$start-${start + range.length - 1}")
+                targetHeaders + ("Range" to "bytes=$start-${start + range.length - 1}")
             }
 
             val tsResponse = app.get(ts.url, headers = requestHeaders)
@@ -659,11 +659,12 @@ object M3u8Helper2 {
             cachedInitBytes?.let { return@withLock it }
             val header = initSegment ?: return@withLock null
             val range = header.byteRange
+            val targetHeaders = headersForTarget(headers, mediaPlaylistUrl ?: relativeUrl, header.url)
             val requestHeaders = if (range == null) {
-                headers
+                targetHeaders
             } else {
                 val start = range.offset ?: 0L
-                headers + ("Range" to "bytes=$start-${start + range.length - 1}")
+                targetHeaders + ("Range" to "bytes=$start-${start + range.length - 1}")
             }
 
             val response = app.get(header.url, headers = requestHeaders)
@@ -709,17 +710,66 @@ object M3u8Helper2 {
         }
     }
 
-    private fun extractHostLower(url: String): String? {
-        val afterScheme = url.substringAfter("://", "")
-        if (afterScheme.isEmpty()) return null
-        return afterScheme
+    private fun extractOrigin(url: String?): String? {
+        val raw = url?.trim().orEmpty()
+        val schemeEnd = raw.indexOf("://")
+        if (schemeEnd <= 0) return null
+        val scheme = raw.substring(0, schemeEnd).lowercase()
+        if (scheme != "http" && scheme != "https") return null
+        val authority = raw.substring(schemeEnd + 3)
             .substringBefore('/')
             .substringBefore('?')
             .substringBefore('#')
             .substringAfterLast('@')
-            .substringBefore(':')
-            .lowercase()
-            .ifBlank { null }
+        if (authority.isEmpty()) return null
+        val host: String
+        val port: Int
+        if (authority.startsWith("[")) {
+            val close = authority.indexOf(']')
+            if (close <= 1) return null
+            host = authority.substring(0, close + 1).lowercase()
+            val tail = authority.substring(close + 1)
+            port = when {
+                tail.isEmpty() -> if (scheme == "https") 443 else 80
+                tail.startsWith(":") -> tail.substring(1).toIntOrNull() ?: return null
+                else -> return null
+            }
+        } else {
+            val colon = authority.lastIndexOf(':')
+            if (colon >= 0) {
+                if (authority.indexOf(':') != colon) return null
+                host = authority.substring(0, colon).lowercase()
+                port = authority.substring(colon + 1).toIntOrNull() ?: return null
+            } else {
+                host = authority.lowercase()
+                port = if (scheme == "https") 443 else 80
+            }
+        }
+        if (host.isBlank() || port !in 1..65535) return null
+        return "$scheme://$host:$port"
+    }
+
+    private fun isCredentialHeader(name: String): Boolean =
+        name.equals("authorization", ignoreCase = true) ||
+            name.equals("cookie", ignoreCase = true) ||
+            name.equals("proxy-authorization", ignoreCase = true)
+
+    /**
+     * Credentials never leave the origin they were configured for. A malformed
+     * source or target URL is treated as a different origin so the filter fails
+     * closed instead of forwarding headers to an unknown host.
+     */
+    internal fun headersForTarget(
+        headers: Map<String, String>,
+        originalUrl: String?,
+        targetUrl: String?,
+    ): Map<String, String> {
+        val originalOrigin = extractOrigin(originalUrl)
+        val targetOrigin = extractOrigin(targetUrl)
+        if (originalOrigin != null && targetOrigin != null && originalOrigin == targetOrigin) {
+            return headers
+        }
+        return headers.filterKeys { !isCredentialHeader(it) }
     }
 
     private fun parseHlsIv(ivString: String): ByteArray? {
@@ -738,31 +788,27 @@ object M3u8Helper2 {
         }
     }
 
-    /** `#EXT-X-BYTERANGE:<length>[@<offset>]`; a missing offset chains from the previous range. */
+    /**
+     * `#EXT-X-BYTERANGE:<length>[@<offset>]`; a missing offset chains from the
+     * previous range. An explicitly present but unparsable offset is rejected
+     * instead of being treated as an omitted offset.
+     */
     private fun parseByteRange(value: String): ByteRange? {
         val parts = value.trim().split('@', limit = 2)
-        val length = parts.getOrNull(0)?.toLongOrNull() ?: return null
+        val length = parts.getOrNull(0)?.trim()?.toLongOrNull() ?: return null
         if (length <= 0L) return null
-        val offset = parts.getOrNull(1)?.toLongOrNull()
-        if (offset != null && offset < 0L) return null
+        if (parts.size == 1) return ByteRange(length = length, offset = null)
+        val offset = parts[1].trim().toLongOrNull() ?: return null
+        if (offset < 0L || length > Long.MAX_VALUE - offset) return null
         return ByteRange(length = length, offset = offset)
     }
 
-    /** Key requests keep credentials only when the key lives on the playlist host. */
+    /** Key requests keep credentials only when the key lives on the playlist origin. */
     private fun keyHeadersFor(
         playlistStream: M3u8Helper.M3u8Stream,
         keyUrl: String,
-    ): Map<String, String> {
-        val streamHost = extractHostLower(playlistStream.streamUrl)
-        val keyHost = extractHostLower(keyUrl)
-        return if (streamHost != null && keyHost != null && streamHost == keyHost) {
-            playlistStream.headers
-        } else {
-            playlistStream.headers.filterKeys { k ->
-                !k.equals("authorization", ignoreCase = true) && !k.equals("cookie", ignoreCase = true)
-            }
-        }
-    }
+    ): Map<String, String> =
+        headersForTarget(playlistStream.headers, playlistStream.streamUrl, keyUrl)
 
     /**
      * Parses one `#EXT-X-KEY` tag into the key that applies to the segments
@@ -825,18 +871,13 @@ object M3u8Helper2 {
     ): InitializationSegment? {
         val attributeList = parseAttributeList(line.substringAfter("#EXT-X-MAP:").trimStart())
         val uri = attributeList["URI"]?.trim()?.takeIf { it.isNotBlank() }
-        val range = attributeList["BYTERANGE"]
-            ?.trim()
-            ?.let { BYTERANGE_VALUE_REGEX.matchEntire(it) }
-            ?.let { match ->
-                val length = match.groupValues[1].toLongOrNull()
-                val offset = match.groupValues[2].toLongOrNull()
-                if (length == null || length <= 0L || (offset != null && offset < 0L)) {
-                    null
-                } else {
-                    ByteRange(length = length, offset = offset)
-                }
-            }
+        val rawRange = attributeList["BYTERANGE"]
+        val range = if (rawRange == null) {
+            null
+        } else {
+            parseByteRange(rawRange)
+                ?: throw ErrorLoadingException("Invalid EXT-X-MAP BYTERANGE: $rawRange")
+        }
 
         if (uri == null) {
             // A map without a URI cannot be fetched, and keeping it would name
@@ -1027,7 +1068,9 @@ object M3u8Helper2 {
                 line.startsWith("#EXT-X-MAP:") ->
                     currentMap = parseMapLine(line, playlistStream.streamUrl)
                 line.startsWith("#EXT-X-BYTERANGE:") -> {
-                    pendingByteRange = parseByteRange(line.substringAfter(':'))
+                    val rawRange = line.substringAfter(':')
+                    pendingByteRange = parseByteRange(rawRange)
+                        ?: throw ErrorLoadingException("Invalid EXT-X-BYTERANGE: $rawRange")
                 }
                 line.startsWith("#EXTINF:") -> {
                     pendingDuration = line.substringAfter("#EXTINF:")
@@ -1055,6 +1098,11 @@ object M3u8Helper2 {
                         val url = resolveUrl(playlistStream.streamUrl, line)
                         val range = pendingByteRange?.let { raw ->
                             val offset = raw.offset ?: (rangeEndByUrl[url] ?: 0L)
+                            if (offset < 0L || raw.length > Long.MAX_VALUE - offset) {
+                                throw ErrorLoadingException(
+                                    "EXT-X-BYTERANGE overflows for $url"
+                                )
+                            }
                             val resolved = ByteRange(length = raw.length, offset = offset)
                             rangeEndByUrl[url] = offset + raw.length
                             resolved

@@ -20,6 +20,9 @@ import dev.whyoleg.cryptography.algorithms.AES
  * the fetched segment.
  */
 internal object Fmp4Cbcs {
+    internal const val MAX_SAMPLE_COUNT: Int = 1_000_000
+    internal const val MAX_TOTAL_SUBSAMPLES: Int = 1_000_000
+
     private val aesCbc = CryptographyProvider.Default.get(AES.CBC)
 
     private class Box(
@@ -195,8 +198,26 @@ internal object Fmp4Cbcs {
             dataOffset = u32(data, q).toInt().toLong()
             q += 4
         }
-        if (trunFlags and 0x000004 != 0) q += 4
+        if (trunFlags and 0x000004 != 0) {
+            if (q + 4 > trun.end) throw ErrorLoadingException("trun first sample flags are truncated")
+            q += 4
+        }
         if (sampleCount < 0) throw ErrorLoadingException("trun sample count is invalid")
+        if (sampleCount > MAX_SAMPLE_COUNT) {
+            throw ErrorLoadingException("trun sample count $sampleCount exceeds the $MAX_SAMPLE_COUNT sample limit")
+        }
+        var perSampleBytes = 0
+        if (trunFlags and 0x000100 != 0) perSampleBytes += 4
+        if (trunFlags and 0x000200 != 0) perSampleBytes += 4
+        if (trunFlags and 0x000400 != 0) perSampleBytes += 4
+        if (trunFlags and 0x000800 != 0) perSampleBytes += 4
+        if (perSampleBytes > 0 &&
+            sampleCount.toLong() > (trun.end - q).toLong() / perSampleBytes.toLong()
+        ) {
+            throw ErrorLoadingException(
+                "trun sample count $sampleCount exceeds the remaining ${trun.end - q} bytes"
+            )
+        }
 
         val sizes = IntArray(sampleCount)
         for (i in 0 until sampleCount) {
@@ -227,6 +248,7 @@ internal object Fmp4Cbcs {
             if (count != sampleCount) {
                 throw ErrorLoadingException("senc sample count $count does not match trun $sampleCount")
             }
+            var totalSubsamples = 0
             for (i in 0 until sampleCount) {
                 if (keys.ivSize > 0) {
                     if (r + keys.ivSize > senc.end) throw ErrorLoadingException("senc IVs are truncated")
@@ -237,6 +259,15 @@ internal object Fmp4Cbcs {
                     if (r + 2 > senc.end) throw ErrorLoadingException("senc subsamples are truncated")
                     val countSubs = u16(data, r)
                     r += 2
+                    if (countSubs > (senc.end - r) / 6) {
+                        throw ErrorLoadingException("senc subsamples are truncated")
+                    }
+                    totalSubsamples += countSubs
+                    if (totalSubsamples > MAX_TOTAL_SUBSAMPLES) {
+                        throw ErrorLoadingException(
+                            "senc subsample count $totalSubsamples exceeds the $MAX_TOTAL_SUBSAMPLES subsample limit"
+                        )
+                    }
                     val list = ArrayList<IntArray>(countSubs)
                     var total = 0L
                     for (s in 0 until countSubs) {

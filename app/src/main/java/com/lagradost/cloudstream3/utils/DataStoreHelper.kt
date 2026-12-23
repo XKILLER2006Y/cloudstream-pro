@@ -11,9 +11,10 @@ import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKey
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKeyClass
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKeys
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.removeKey
+import com.lagradost.cloudstream3.CloudStreamApp.Companion.removeKeyForResult
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.removeKeys
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
-import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKeyClass
+import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKeyClassForResult
 import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.DubStatus
 import com.lagradost.cloudstream3.EpisodeResponse
@@ -97,13 +98,19 @@ class UserPreferenceDelegate<T : Any>(
         property: KProperty<*>,
         t: T?,
     ) = synchronized(lock) {
-        cache = t
-        cachedAccount = DataStoreHelper.currentAccount
-        cachedGen = DataStore.cacheGeneration.get()
-        if (t == null) {
-            removeKey(realKey)
-        } else {
-            setKeyClass(realKey, t)
+        val account = DataStoreHelper.currentAccount
+        val targetKey = "$account/$key"
+        val persisted = runCatching {
+            if (t == null) {
+                removeKeyForResult(targetKey)
+            } else {
+                setKeyClassForResult(targetKey, t)
+            }
+        }.getOrDefault(false)
+        if (persisted) {
+            cache = t
+            cachedAccount = account
+            cachedGen = DataStore.cacheGeneration.get()
         }
     }
 }

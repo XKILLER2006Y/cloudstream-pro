@@ -529,6 +529,17 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
         observeNullable(viewModel.resumeWatching) { resume ->
             binding.apply {
                 if (resume == null) {
+                    resultResumeSeries.isVisible = false
+                    resultResumeProgressHolder.isVisible = false
+                    resultResumeSeriesButton.setOnClickListener(null)
+                    resultResumeSeriesButton.setOnLongClickListener(null)
+                    applyComingSoonVisibility(isComingSoon())
+                    if (!isComingSoon()) {
+                        when {
+                            resultPlayMovie.isVisible -> resultPlayMovieButton.requestFocus()
+                            resultPlaySeries.isVisible -> resultPlaySeriesButton.requestFocus()
+                        }
+                    }
                     return@observeNullable
                 }
 

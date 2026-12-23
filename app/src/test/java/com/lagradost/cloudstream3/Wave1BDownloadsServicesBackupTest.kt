@@ -36,7 +36,7 @@ class Wave1BDownloadsServicesBackupTest {
         assertTrue(qs.contains("var isLoopActive = false"))
         assertTrue(qs.contains("ensureQueueLoopRunning()"))
         assertTrue(qs.contains("if (sid != -1) stopSelfResult(sid) else stopSelf()"))
-        assertTrue(qs.contains("(!isNetworkConnected || autoPausedIds.isNotEmpty())"))
+        assertTrue(qs.contains("(!isNetworkConnected || pauseRegistry.hasAutoPaused())"))
 
         val qm = resolveProjectFile("app/src/main/java/com/lagradost/cloudstream3/utils/downloader/DownloadQueueManager.kt").readText()
         assertTrue(qm.contains("DownloadQueueService.isRunning && DownloadQueueService.isLoopActive"))

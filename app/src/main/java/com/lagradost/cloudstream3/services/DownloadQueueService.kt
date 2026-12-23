@@ -61,9 +61,7 @@ class DownloadQueueService : Service() {
     private var wakeLockJob: kotlinx.coroutines.Job? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var autoResumeJob: kotlinx.coroutines.Job? = null
-    private val autoPausedIds = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
-    private val networkPauseDispatchIds = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
-    private val userPausedIds = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
+    private val pauseRegistry = DownloadPauseRegistry()
     @Volatile
     private var lastStartId: Int = -1
     @Volatile
@@ -148,8 +146,7 @@ class DownloadQueueService : Service() {
 
 
     private fun hasPendingNetworkResume(): Boolean {
-        return autoPausedIds.any { !userPausedIds.contains(it) } ||
-                VideoDownloadManager.downloadStatus.any { it.value == VideoDownloadManager.DownloadType.IsPaused && !userPausedIds.contains(it.key) }
+        return pauseRegistry.hasPendingNetworkResume(VideoDownloadManager.downloadStatus)
     }
 
     private fun persistPauseCause(id: Int, cause: DownloadPauseCause?) {
@@ -182,25 +179,20 @@ class DownloadQueueService : Service() {
                     VideoDownloadManager.getDownloadResumePackage(this, id) != null
         }
 
-        val staleIds = VideoDownloadManager.restorePauseState(
-            stored = stored,
-            validIds = validIds,
-            userPausedIds = userPausedIds,
-            autoPausedIds = autoPausedIds,
-        )
-        for (id in staleIds) {
-            this.removeStoreKey(KEY_PAUSE_CAUSES, id.toString())
-        }
-
         // A restored user pause must be visible as paused; a fresh process has
-        // no metadata instance to publish the status itself.
-        for (id in userPausedIds) {
+        // no metadata instance to publish the status itself. Both the restore
+        // and the status publish happen under the registry lock so a concurrent
+        // pause event cannot interleave with the restored cause sets.
+        val staleIds = pauseRegistry.restorePauseState(stored, validIds) { id ->
             val status = VideoDownloadManager.downloadStatus[id]
             if (status != VideoDownloadManager.DownloadType.IsDone &&
                 status != VideoDownloadManager.DownloadType.IsStopped
             ) {
                 VideoDownloadManager.downloadStatus[id] = VideoDownloadManager.DownloadType.IsPaused
             }
+        }
+        for (id in staleIds) {
+            this.removeStoreKey(KEY_PAUSE_CAUSES, id.toString())
         }
     }
 
@@ -223,20 +215,17 @@ class DownloadQueueService : Service() {
             for (instance in instances) {
                 val id = instance.downloadQueueWrapper.id
                 val status = VideoDownloadManager.downloadStatus[id]
-                if ((status == VideoDownloadManager.DownloadType.IsDownloading || status == VideoDownloadManager.DownloadType.IsPending || status == null) &&
-                    !userPausedIds.contains(id)
-                ) {
-                    Log.d(TAG, "Network disconnected: auto-pausing active download $id to preserve progress")
-                    autoPausedIds.add(id)
-                    persistPauseCause(id, DownloadPauseCause.Auto)
-                    networkPauseDispatchIds.add(id)
-                    try {
+                if (!pauseRegistry.tryBeginNetworkPause(id, status)) continue
+                Log.d(TAG, "Network disconnected: auto-pausing active download $id to preserve progress")
+                persistPauseCause(id, DownloadPauseCause.Auto)
+                try {
+                    pauseRegistry.locked {
                         VideoDownloadManager.downloadStatus[id] = VideoDownloadManager.DownloadType.IsPaused
                         VideoDownloadManager.downloadStatusEvent.invoke(id to VideoDownloadManager.DownloadType.IsPaused)
                         VideoDownloadManager.downloadEvent.invoke(id to VideoDownloadManager.DownloadActionType.Pause)
-                    } finally {
-                        networkPauseDispatchIds.remove(id)
                     }
+                } finally {
+                    pauseRegistry.finishNetworkPauseDispatch(id)
                 }
             }
             updateNotification(this@DownloadQueueService, 0, DownloadQueueManager.queue.value.size)
@@ -255,14 +244,16 @@ class DownloadQueueService : Service() {
             refreshWakeLock()
             Log.d(TAG, "Network restored: initiating auto-resume for paused downloads")
 
-            // 1. Resume active instances that are currently paused and not manually paused by the user
+            // 1. Resume active instances that are currently paused and not manually paused by the user.
+            // The check, cause removal, status write and event dispatch share one
+            // lock so a user Pause cannot land between check and Resume dispatch.
             val instances = _downloadInstances.value
-            for (instance in instances) {
-                val id = instance.downloadQueueWrapper.id
-                val status = VideoDownloadManager.downloadStatus[id]
-                if (!userPausedIds.contains(id) && (status == VideoDownloadManager.DownloadType.IsPaused || autoPausedIds.contains(id))) {
+            pauseRegistry.locked {
+                for (instance in instances) {
+                    val id = instance.downloadQueueWrapper.id
+                    val status = VideoDownloadManager.downloadStatus[id]
+                    if (!pauseRegistry.claimAutoResume(id, status)) continue
                     Log.d(TAG, "Auto-resuming active download instance $id")
-                    autoPausedIds.remove(id)
                     clearPauseCause(id)
                     VideoDownloadManager.downloadStatus[id] = VideoDownloadManager.DownloadType.IsDownloading
                     VideoDownloadManager.downloadStatusEvent.invoke(id to VideoDownloadManager.DownloadType.IsDownloading)
@@ -270,35 +261,47 @@ class DownloadQueueService : Service() {
                 }
             }
 
-            // 2. Resume any other registered paused downloads not in userPausedIds
-            val pausedIds = VideoDownloadManager.downloadStatus.filter { (id, status) ->
-                status == VideoDownloadManager.DownloadType.IsPaused && !userPausedIds.contains(id)
-            }.keys.toList()
+            // 2. Resume any other registered paused downloads not in userPausedIds.
+            val pausedIds = pauseRegistry.locked {
+                VideoDownloadManager.downloadStatus.filter { (id, status) ->
+                    status == VideoDownloadManager.DownloadType.IsPaused && !pauseRegistry.isUserPaused(id)
+                }.keys.toList()
+            }
 
             for (id in pausedIds) {
                 if (instances.none { it.downloadQueueWrapper.id == id }) {
-                    Log.d(TAG, "Auto-resuming paused download id $id from queue/resume-package")
-                    autoPausedIds.remove(id)
+                    val claimed = pauseRegistry.locked {
+                        if (!pauseRegistry.isEligibleForAutoResume(id, VideoDownloadManager.DownloadType.IsPaused)) {
+                            false
+                        } else {
+                            pauseRegistry.claimAutoResume(id, VideoDownloadManager.DownloadType.IsPaused)
+                            Log.d(TAG, "Auto-resuming paused download id $id from queue/resume-package")
+                            clearPauseCause(id)
+                            val pkg = VideoDownloadManager.getDownloadResumePackage(context, id)
+                            if (pkg != null) {
+                                DownloadQueueManager.addToQueue(pkg.toWrapper())
+                            } else {
+                                VideoDownloadManager.downloadStatus[id] = VideoDownloadManager.DownloadType.IsDownloading
+                                VideoDownloadManager.downloadStatusEvent.invoke(id to VideoDownloadManager.DownloadType.IsDownloading)
+                                VideoDownloadManager.downloadEvent.invoke(id to VideoDownloadManager.DownloadActionType.Resume)
+                            }
+                            true
+                        }
+                    }
+                    if (!claimed) continue
+                }
+            }
+
+            // 3. Resume any lingering autoPausedIds; the user-pause recheck
+            // happens inside the lock before clearing the cause or dispatching.
+            for (id in pauseRegistry.snapshotAutoPaused()) {
+                pauseRegistry.locked {
+                    if (!pauseRegistry.claimLingeringAutoResume(id)) return@locked
                     clearPauseCause(id)
                     val pkg = VideoDownloadManager.getDownloadResumePackage(context, id)
                     if (pkg != null) {
                         DownloadQueueManager.addToQueue(pkg.toWrapper())
-                    } else {
-                        VideoDownloadManager.downloadStatus[id] = VideoDownloadManager.DownloadType.IsDownloading
-                        VideoDownloadManager.downloadStatusEvent.invoke(id to VideoDownloadManager.DownloadType.IsDownloading)
-                        VideoDownloadManager.downloadEvent.invoke(id to VideoDownloadManager.DownloadActionType.Resume)
                     }
-                }
-            }
-
-            // 3. Resume any lingering autoPausedIds
-            for (id in autoPausedIds.toList()) {
-                autoPausedIds.remove(id)
-                if (userPausedIds.contains(id)) continue
-                clearPauseCause(id)
-                val pkg = VideoDownloadManager.getDownloadResumePackage(context, id)
-                if (pkg != null) {
-                    DownloadQueueManager.addToQueue(pkg.toWrapper())
                 }
             }
 
@@ -340,8 +343,7 @@ class DownloadQueueService : Service() {
     val downloadEventListener: (Pair<Int, VideoDownloadManager.DownloadActionType>) -> Unit = { event ->
         when (event.second) {
             VideoDownloadManager.DownloadActionType.Stop -> {
-                autoPausedIds.remove(event.first)
-                userPausedIds.remove(event.first)
+                pauseRegistry.markStopped(event.first)
                 clearPauseCause(event.first)
                 removeKey(KEY_RESUME_PACKAGES, event.first.toString())
                 removeKey(KEY_RESUME_IN_QUEUE, event.first.toString())
@@ -351,18 +353,14 @@ class DownloadQueueService : Service() {
             VideoDownloadManager.DownloadActionType.Pause -> {
                 // Pause events dispatched by handleNetworkLost are tagged before invoke,
                 // so a manual pause of an already auto-paused download still sticks.
-                if (networkPauseDispatchIds.remove(event.first)) {
-                    // Auto-paused because connectivity was lost.
-                } else {
-                    autoPausedIds.remove(event.first)
-                    userPausedIds.add(event.first)
+                if (!pauseRegistry.consumeNetworkPauseDispatch(event.first)) {
+                    pauseRegistry.markUserPaused(event.first)
                     persistPauseCause(event.first, DownloadPauseCause.User)
                 }
             }
 
             VideoDownloadManager.DownloadActionType.Resume -> {
-                userPausedIds.remove(event.first)
-                autoPausedIds.remove(event.first)
+                pauseRegistry.markResumed(event.first)
                 clearPauseCause(event.first)
                 // The queue may still hold a download that was skipped while
                 // user-paused; a refresh lets popQueue pick it up now.
@@ -377,14 +375,13 @@ class DownloadQueueService : Service() {
         when {
             status == VideoDownloadManager.DownloadType.IsFailed && !isNetworkConnected -> {
                 Log.d(TAG, "Download $id failed during network outage; flagged for auto-resume")
-                autoPausedIds.add(id)
+                pauseRegistry.markFailedOffline(id)
                 persistPauseCause(id, DownloadPauseCause.Auto)
             }
 
             status == VideoDownloadManager.DownloadType.IsDone ||
                     status == VideoDownloadManager.DownloadType.IsStopped -> {
-                autoPausedIds.remove(id)
-                userPausedIds.remove(id)
+                pauseRegistry.markTerminal(id)
                 clearPauseCause(id)
             }
         }
@@ -461,7 +458,7 @@ class DownloadQueueService : Service() {
                         val hasInternet = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                         val isValidated = networkCapabilities
                             .hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-                        if (hasInternet && isValidated && (!isNetworkConnected || autoPausedIds.isNotEmpty())) {
+                        if (hasInternet && isValidated && (!isNetworkConnected || pauseRegistry.hasAutoPaused())) {
                             Log.d(TAG, "NetworkCallback onCapabilitiesChanged: internet validated")
                             triggerAutoResume()
                         }
@@ -482,7 +479,7 @@ class DownloadQueueService : Service() {
         }
 
         ensureQueueLoopRunning()
-        if (isNetworkConnected && autoPausedIds.any { !userPausedIds.contains(it) }) {
+        if (isNetworkConnected && pauseRegistry.hasPendingAutoPause()) {
             triggerAutoResume()
         }
         wakeLockJob = ioSafe {
@@ -561,7 +558,7 @@ class DownloadQueueService : Service() {
                     if (newDownloads > 0) {
                         // User-paused downloads stay in the queue untouched until
                         // the Resume event clears their persisted pause cause.
-                        val pausedIds = synchronized(userPausedIds) { userPausedIds.toSet() }
+                        val pausedIds = pauseRegistry.snapshotUserPaused()
                         val downloadInstance = DownloadQueueManager.popQueue(context, pausedIds)
                         if (downloadInstance != null) {
                             // popQueue registered the instance itself, before
@@ -620,8 +617,7 @@ class DownloadQueueService : Service() {
         autoResumeJob = null
         wakeLockJob?.cancel()
         wakeLockJob = null
-        autoPausedIds.clear()
-        userPausedIds.clear()
+        pauseRegistry.clear()
 
         try {
             if (wakeLock?.isHeld == true) {

@@ -239,6 +239,29 @@ class CastBatch5PolicyTest {
         assertTrue(CastProxyUpstreamPolicy.isCredentialHeader("proxy-authorization"))
         assertFalse(CastProxyUpstreamPolicy.isCredentialHeader("Referer"))
 
+        val subtitleHeaders = mapOf(
+            "Cookie" to "sid=secret",
+            "Authorization" to "Bearer token",
+            "Proxy-Authorization" to "Basic abc",
+            "X-Keep" to "1",
+        )
+        assertEquals(
+            subtitleHeaders,
+            CastProxyUpstreamPolicy.subtitleRequestHeaders(
+                linkUrl = "https://cdn.example.com/video.mp4",
+                subtitleUrl = "https://cdn.example.com/subs.srt",
+                subtitleHeaders = subtitleHeaders,
+            ),
+        )
+        assertEquals(
+            mapOf("X-Keep" to "1"),
+            CastProxyUpstreamPolicy.subtitleRequestHeaders(
+                linkUrl = "https://cdn.example.com/video.mp4",
+                subtitleUrl = "https://subs.example/subs.srt",
+                subtitleHeaders = subtitleHeaders,
+            ),
+        )
+
         assertTrue(CastProxyUpstreamPolicy.isRedirectCode(301))
         assertTrue(CastProxyUpstreamPolicy.isRedirectCode(302))
         assertTrue(CastProxyUpstreamPolicy.isRedirectCode(303))

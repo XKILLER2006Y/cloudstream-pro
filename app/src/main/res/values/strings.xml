@@ -418,6 +418,8 @@
     <string name="cloud_sync_username">Username</string>
     <string name="cloud_sync_password">Password</string>
     <string name="cloud_sync_password_hint">Use an app-specific password. It is encrypted on this device and never included in sync data.</string>
+    <string name="cloud_sync_password_unreadable">The stored password could not be read. Re-enter it to replace it; leaving this blank keeps the existing encrypted password.</string>
+    <string name="cloud_sync_password_encrypt_failed">Could not encrypt the password on this device. Nothing was saved.</string>
     <plurals name="cloud_sync_result_success">
         <item quantity="one">Cloud sync complete: %1$d change</item>
         <item quantity="other">Cloud sync complete: %1$d changes</item>

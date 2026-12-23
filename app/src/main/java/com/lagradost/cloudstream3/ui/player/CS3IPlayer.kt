@@ -39,7 +39,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
-import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
@@ -859,8 +858,6 @@ class CS3IPlayer : IPlayer {
                 field = value
             }
 
-        private var simpleCache: SimpleCache? = null
-
         fun tryCreateEngine(context: Context, diskCacheSize: Long): CronetEngine? =
             PlayerDataSourceFactory.tryCreateEngine(context, diskCacheSize)
     }
@@ -1402,14 +1399,17 @@ class CS3IPlayer : IPlayer {
         val dataSourceFactory = if (onlineSource == null) {
             null
         } else {
-            if (simpleCache == null && simpleCacheSize > 0L)
-                simpleCache = PlayerDataSourceFactory.getCache(context, simpleCacheSize)
+            val activeCache = if (simpleCacheSize > 0L) {
+                PlayerDataSourceFactory.getCache(context, simpleCacheSize)
+            } else {
+                null
+            }
 
-            if (simpleCache == null) {
+            if (activeCache == null) {
                 onlineSource
             } else {
                 val cacheFactory = CacheDataSource.Factory().apply {
-                    setCache(simpleCache!!)
+                    setCache(activeCache)
                     setUpstreamDataSourceFactory(onlineSource)
                     setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
                 }

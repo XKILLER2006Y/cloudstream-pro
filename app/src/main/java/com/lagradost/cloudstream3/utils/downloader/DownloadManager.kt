@@ -328,30 +328,119 @@ object VideoDownloadManager {
 
         private var stopListener: (() -> Unit)? = null
 
+        // All state transitions go through this lock. Stop/Pause arrive from
+        // another thread while download workers write their own progress
+        // states; checking and writing under one lock keeps a late Pending,
+        // Downloading or Done write from erasing a stop or pause.
+        private val stateLock = Any()
+
         /** on cancel button pressed or failed invoke this once and only once */
         fun setOnStop(callback: (() -> Unit)) {
-            stopListener = callback
+            val invokeNow = synchronized(stateLock) {
+                if (internalType == DownloadType.IsStopped ||
+                    internalType == DownloadType.IsFailed
+                ) {
+                    true
+                } else {
+                    stopListener = callback
+                    false
+                }
+            }
+            if (invokeNow) callback()
         }
 
         fun removeStopListener() {
-            stopListener = null
+            synchronized(stateLock) {
+                stopListener = null
+            }
         }
+
+        private fun transition(
+            allow: (DownloadType) -> Boolean,
+            target: DownloadType,
+        ): Boolean {
+            var listener: (() -> Unit)? = null
+            val applied = synchronized(stateLock) {
+                if (allow(internalType)) {
+                    internalType = target
+                    if (target == DownloadType.IsStopped || target == DownloadType.IsFailed) {
+                        listener = stopListener
+                        stopListener = null
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
+            if (applied) {
+                listener?.invoke()
+                notify()
+            }
+            return applied
+        }
+
+        /** Pending setup must not overwrite a stop or pause that already landed. */
+        fun markPending(): Boolean =
+            transition({ it == DownloadType.IsPending }, DownloadType.IsPending)
+
+        /** Claims the running state from setup; held paused state is preserved. */
+        fun beginDownloading(): Boolean = transition(
+            { it == DownloadType.IsPending || it == DownloadType.IsDownloading },
+            DownloadType.IsDownloading,
+        )
+
+        /** Resume action from the notification/UI; deliberately refuses terminal states. */
+        fun resume(): Boolean = transition(
+            {
+                it == DownloadType.IsPaused ||
+                    it == DownloadType.IsPending ||
+                    it == DownloadType.IsDownloading
+            },
+            DownloadType.IsDownloading,
+        )
+
+        fun markPaused(): Boolean = transition(
+            {
+                it == DownloadType.IsPending ||
+                    it == DownloadType.IsDownloading ||
+                    it == DownloadType.IsPaused
+            },
+            DownloadType.IsPaused,
+        )
+
+        fun markStopped(): Boolean = transition(
+            { it != DownloadType.IsDone && it != DownloadType.IsStopped },
+            DownloadType.IsStopped,
+        )
+
+        fun markFailed(): Boolean = transition(
+            {
+                it != DownloadType.IsStopped &&
+                    it != DownloadType.IsDone &&
+                    it != DownloadType.IsFailed
+            },
+            DownloadType.IsFailed,
+        )
+
+        /** Completion only from pending/running; stopped, failed or paused never becomes done. */
+        fun markDone(): Boolean = transition(
+            { it == DownloadType.IsPending || it == DownloadType.IsDownloading },
+            DownloadType.IsDone,
+        )
 
         private val downloadEventListener = { event: Pair<Int, DownloadActionType> ->
             if (event.first == id) {
                 when (event.second) {
                     DownloadActionType.Pause -> {
-                        type = DownloadType.IsPaused
+                        markPaused()
                     }
 
                     DownloadActionType.Stop -> {
-                        type = DownloadType.IsStopped
-                        stopListener?.invoke()
-                        stopListener = null
+                        markStopped()
                     }
 
                     DownloadActionType.Resume -> {
-                        type = DownloadType.IsDownloading
+                        resume()
                     }
                 }
             }
@@ -431,14 +520,20 @@ object VideoDownloadManager {
                 downloadEvent -= downloadEventListener
                 downloadStatus -= id
             }
-            stopListener = null
+            removeStopListener()
         }
 
         var type
             get() = internalType
             set(value) {
-                internalType = value
-                notify()
+                when (value) {
+                    DownloadType.IsPending -> markPending()
+                    DownloadType.IsDownloading -> resume()
+                    DownloadType.IsPaused -> markPaused()
+                    DownloadType.IsDone -> markDone()
+                    DownloadType.IsFailed -> markFailed()
+                    DownloadType.IsStopped -> markStopped()
+                }
             }
 
         fun onDelete() {
@@ -497,10 +592,7 @@ object VideoDownloadManager {
                     updateFileInfo()
                 }
 
-                if (internalType == DownloadType.IsStopped || internalType == DownloadType.IsFailed) {
-                    stopListener?.invoke()
-                    stopListener = null
-                }
+                // stopListener is invoked by transition() outside stateLock.
 
                 // push all events, this *should* not crash, TODO MUTEX?
                 if (id != null) {
@@ -842,6 +934,38 @@ object VideoDownloadManager {
         )
     }
 
+    /**
+     * Serializes the pending -> downloading transition with Stop/Pause. While
+     * the user holds the download paused this waits; a stop or failure ends the
+     * wait with that state so the caller can clean up its files.
+     */
+    private suspend fun awaitDownloadStart(metadata: DownloadMetaData): DownloadType {
+        while (true) {
+            if (metadata.beginDownloading()) return DownloadType.IsDownloading
+            val current = metadata.type
+            if (current == DownloadType.IsPaused) {
+                delay(100)
+            } else {
+                return current
+            }
+        }
+    }
+
+    /**
+     * Serializes the final transition to IsDone with Stop/Pause. Returns null
+     * when the download became done, otherwise the state that won.
+     */
+    private suspend fun awaitDownloadCompletion(metadata: DownloadMetaData): DownloadType? {
+        while (true) {
+            if (metadata.markDone()) return null
+            when (val current = metadata.type) {
+                DownloadType.IsPaused -> delay(100)
+                DownloadType.IsStopped, DownloadType.IsFailed -> return current
+                DownloadType.IsDone -> return null
+                else -> delay(10)
+            }
+        }
+    }
 
     /** download a file that consist of a single stream of data*/
     suspend fun downloadThing(
@@ -892,7 +1016,7 @@ object VideoDownloadManager {
             fileStream = stream.open()
 
             metadata.setResumeLength(stream.startAt)
-            metadata.type = DownloadType.IsPending
+            metadata.markPending()
 
             val items = streamLazy(
                 url = link.url.replace(" ", "%20"),
@@ -941,13 +1065,17 @@ object VideoDownloadManager {
             }
 
             metadata.totalBytes = items.totalLength
-            if (metadata.type != DownloadType.IsStopped) {
-                metadata.type = DownloadType.IsDownloading
-            } else {
-                fileStream.closeQuietly()
-                metadata.onDelete()
-                stream.delete()
-                return@withContext DOWNLOAD_STOPPED
+            when (awaitDownloadStart(metadata)) {
+                DownloadType.IsDownloading -> Unit
+                DownloadType.IsStopped -> {
+                    fileStream.closeQuietly()
+                    metadata.onDelete()
+                    stream.delete()
+                    return@withContext DOWNLOAD_STOPPED
+                }
+                DownloadType.IsFailed -> return@withContext metadata.failedStatus()
+                DownloadType.IsDone -> return@withContext DOWNLOAD_SUCCESS
+                else -> Unit
             }
             metadata.setDownloadFileInfoTemplate(
                 DownloadedFileInfo(
@@ -973,7 +1101,7 @@ object VideoDownloadManager {
                         continue
                     }
                     fileMutex.withLock {
-                        metadata.type = DownloadType.IsStopped
+                        metadata.markStopped()
                     }
                     break
                 }
@@ -1093,9 +1221,7 @@ object VideoDownloadManager {
                         // user cancellation
                         if (!items.resolveSafe(index, buffer = buffer, callback = callback)) {
                             fileMutex.withLock {
-                                if (metadata.type != DownloadType.IsStopped) {
-                                    metadata.type = DownloadType.IsFailed
-                                }
+                                metadata.markFailed()
                             }
                             return@launch
                         }
@@ -1113,7 +1239,7 @@ object VideoDownloadManager {
 
             // jobs are finished so we don't want to stop them anymore
             metadata.removeStopListener()
-            if (!stream.exists) metadata.type = DownloadType.IsStopped
+            if (!stream.exists) metadata.markStopped()
 
             if (metadata.type == DownloadType.IsFailed) {
                 return@withContext metadata.failedStatus()
@@ -1128,7 +1254,7 @@ object VideoDownloadManager {
 
             if (pendingData.isNotEmpty()) {
                 Log.e(TAG, "Download finished with ${pendingData.size} unwritten buffered chunks")
-                metadata.type = DownloadType.IsFailed
+                metadata.markFailed()
                 return@withContext metadata.failedStatus()
             }
 
@@ -1142,7 +1268,16 @@ object VideoDownloadManager {
                 return@withContext DOWNLOAD_INVALID_INPUT
             }
 
-            metadata.type = DownloadType.IsDone
+            when (awaitDownloadCompletion(metadata)) {
+                null -> Unit
+                DownloadType.IsStopped -> {
+                    fileStream.closeQuietly()
+                    metadata.onDelete()
+                    stream.delete()
+                    return@withContext DOWNLOAD_STOPPED
+                }
+                else -> return@withContext metadata.failedStatus()
+            }
             return@withContext DOWNLOAD_SUCCESS
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -1158,7 +1293,7 @@ object VideoDownloadManager {
             main { showToast(R.string.error_file_unknown_toast) }
             // note that when failing we don't want to delete the file,
             // only user interaction has that power
-            metadata.type = DownloadType.IsFailed
+            metadata.markFailed()
             return@withContext metadata.failedStatus()
         } finally {
             fileStream?.closeQuietly()
@@ -1274,7 +1409,7 @@ object VideoDownloadManager {
             metadata.setResumeLength(stream.startAt)
             metadata.resetHlsMark(segment = startAt, bytes = stream.startAt)
             metadata.hlsProgress = startAt
-            metadata.type = DownloadType.IsPending
+            metadata.markPending()
             metadata.setDownloadFileInfoTemplate(
                 DownloadedFileInfo(
                     totalBytes = 0,
@@ -1310,7 +1445,18 @@ object VideoDownloadManager {
                 }
             }
 
-            metadata.type = DownloadType.IsDownloading
+            when (awaitDownloadStart(metadata)) {
+                DownloadType.IsDownloading -> Unit
+                DownloadType.IsStopped -> {
+                    fileStream.closeQuietly()
+                    metadata.onDelete()
+                    stream.delete()
+                    return@withContext DOWNLOAD_STOPPED
+                }
+                DownloadType.IsFailed -> return@withContext metadata.failedStatus()
+                DownloadType.IsDone -> return@withContext DOWNLOAD_SUCCESS
+                else -> Unit
+            }
 
             val currentMutex = Mutex()
             // The snapshot can grow while the workers drain it. An EVENT feed
@@ -1332,7 +1478,7 @@ object VideoDownloadManager {
                         continue
                     }
                     fileMutex.withLock {
-                        metadata.type = DownloadType.IsStopped
+                        metadata.markStopped()
                     }
                     break
                 }
@@ -1394,9 +1540,7 @@ object VideoDownloadManager {
                         // user cancellation
                         val bytes = snapshot.resolveLinkSafe(index) ?: run {
                             fileMutex.withLock {
-                                if (metadata.type != DownloadType.IsStopped) {
-                                    metadata.type = DownloadType.IsFailed
-                                }
+                                metadata.markFailed()
                             }
                             return@launch
                         }
@@ -1442,9 +1586,7 @@ object VideoDownloadManager {
                             } catch (t: Throwable) {
                                 // this is in case of write fail
                                 logError(t)
-                                if (metadata.type != DownloadType.IsStopped) {
-                                    metadata.type = DownloadType.IsFailed
-                                }
+                                metadata.markFailed()
                             }
                         }
                     }
@@ -1472,7 +1614,7 @@ object VideoDownloadManager {
                                     "HLS event playlist has no known media playlist URL"
                                 )
                             )
-                            metadata.type = DownloadType.IsFailed
+                            metadata.markFailed()
                             break
                         }
                         val refreshed = try {
@@ -1497,7 +1639,7 @@ object VideoDownloadManager {
                             )
                             if (terminal || consecutiveFailures >= MAX_HLS_REFRESH_FAILURES) {
                                 logError(t)
-                                metadata.type = DownloadType.IsFailed
+                                metadata.markFailed()
                                 break
                             }
                             continue
@@ -1536,7 +1678,7 @@ object VideoDownloadManager {
                             // the partial is kept and marked failed with a resume
                             // point rather than deleted.
                             logError(t)
-                            metadata.type = DownloadType.IsFailed
+                            metadata.markFailed()
                             break
                         }
                     }
@@ -1553,7 +1695,7 @@ object VideoDownloadManager {
 
             metadata.removeStopListener()
 
-            if (!stream.exists) metadata.type = DownloadType.IsStopped
+            if (!stream.exists) metadata.markStopped()
 
             if (metadata.type == DownloadType.IsFailed) {
                 return@withContext metadata.failedStatus()
@@ -1566,13 +1708,22 @@ object VideoDownloadManager {
                 return@withContext DOWNLOAD_STOPPED
             }
 
-            metadata.type = DownloadType.IsDone
+            when (awaitDownloadCompletion(metadata)) {
+                null -> Unit
+                DownloadType.IsStopped -> {
+                    fileStream.closeQuietly()
+                    metadata.onDelete()
+                    stream.delete()
+                    return@withContext DOWNLOAD_STOPPED
+                }
+                else -> return@withContext metadata.failedStatus()
+            }
             return@withContext DOWNLOAD_SUCCESS
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (t: Throwable) {
             logError(t)
-            metadata.type = DownloadType.IsFailed
+            metadata.markFailed()
             return@withContext metadata.failedStatus()
         } finally {
             fileStream?.closeQuietly()
@@ -1842,14 +1993,23 @@ object VideoDownloadManager {
             val target = setupStream(baseFile, name, folder, "mp4", false)
             stream = target
             metadata.setDownloadFileInfoTemplate(fileInfoTemplate)
-            // Stop can land while the manifest estimate is being fetched.
-            // Bail before the export instead of clobbering it below.
-            if (metadata.type == DownloadType.IsStopped) {
-                metadata.onDelete()
-                target.delete()
-                return@withContext DOWNLOAD_STOPPED
+            // Stop or Pause can land while the manifest estimate is being
+            // fetched. Wait out a pause; bail before the export on stop.
+            when (awaitDownloadStart(metadata)) {
+                DownloadType.IsDownloading -> Unit
+                DownloadType.IsStopped -> {
+                    metadata.onDelete()
+                    target.delete()
+                    return@withContext DOWNLOAD_STOPPED
+                }
+                DownloadType.IsFailed -> {
+                    metadata.onDelete()
+                    target.delete()
+                    return@withContext metadata.failedStatus()
+                }
+                DownloadType.IsDone -> return@withContext DOWNLOAD_SUCCESS
+                else -> Unit
             }
-            metadata.type = DownloadType.IsDownloading
 
             pollJob = launch(Dispatchers.IO) {
                 var last = 0L
@@ -1862,9 +2022,7 @@ object VideoDownloadManager {
                         last = length
                     }
                     if ((metadata.totalBytes ?: 0L) < length) metadata.totalBytes = length
-                    if (metadata.type == DownloadType.IsPaused) {
-                        metadata.type = DownloadType.IsDownloading
-                    }
+                    // Pause is user intent; progress reporting never overrides it.
                     delay(700)
                 }
             }
@@ -1885,6 +2043,7 @@ object VideoDownloadManager {
             }
             if (exportFailure != null || !tempFile.exists() || tempFile.length() <= 0L) {
                 Log.e(TAG, "DASH export failed for ${link.url}: $exportFailure")
+                metadata.markFailed()
                 metadata.onDelete()
                 target.delete()
                 return@withContext DOWNLOAD_FAILED
@@ -1912,10 +2071,25 @@ object VideoDownloadManager {
             if (metadata.bytesWritten < size) metadata.addBytesWritten(size - metadata.bytesWritten)
             metadata.setDownloadFileInfoTemplate(fileInfoTemplate.copy(totalBytes = size))
             metadata.totalBytes = size
-            metadata.type = DownloadType.IsDone
+            when (awaitDownloadCompletion(metadata)) {
+                null -> Unit
+                DownloadType.IsStopped -> {
+                    output.closeQuietly()
+                    metadata.onDelete()
+                    target.delete()
+                    return@withContext DOWNLOAD_STOPPED
+                }
+                else -> {
+                    output.closeQuietly()
+                    metadata.onDelete()
+                    target.delete()
+                    return@withContext metadata.failedStatus()
+                }
+            }
             succeeded = true
             DOWNLOAD_SUCCESS
         } catch (e: CancellationException) {
+            metadata.markFailed()
             runCatching {
                 metadata.onDelete()
                 stream?.delete()
@@ -1924,6 +2098,7 @@ object VideoDownloadManager {
         } catch (t: Throwable) {
             logError(t)
             main { showToast(R.string.error_file_unknown_toast) }
+            metadata.markFailed()
             runCatching {
                 metadata.onDelete()
                 stream?.delete()

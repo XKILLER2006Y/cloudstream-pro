@@ -16,11 +16,11 @@ import javax.crypto.SecretKey
  * plaintext and that a decryption failure returned raw ciphertext. Both are
  * fail-closed now:
  *
- * - [encrypt] returns null when the key or cipher is unavailable, and the
- *   caller must skip the write instead of persisting plaintext;
- * - [decrypt] returns null for corrupt `enc::` payloads instead of returning
- *   the ciphertext, while legacy values without the prefix are still readable
- *   so the next write can migrate them.
+ * - [encryptOrNull] returns null when the key or cipher is unavailable, and the
+ *   caller must refuse the save instead of persisting plaintext;
+ * - [decryptOrNull] returns null for corrupt `enc::` payloads instead of
+ *   returning the ciphertext, while legacy values without the prefix are still
+ *   readable so the next write can migrate them.
  */
 object SecureStore {
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
@@ -87,13 +87,4 @@ object SecureStore {
             null
         }
     }
-
-    /**
-     * Legacy non-null wrappers for older call sites. A failure yields an empty
-     * string rather than the plaintext or raw ciphertext, so secrets are never
-     * silently persisted or surfaced unencrypted.
-     */
-    fun encrypt(plainText: String): String = encryptOrNull(plainText).orEmpty()
-
-    fun decrypt(cipherText: String): String = decryptOrNull(cipherText).orEmpty()
 }

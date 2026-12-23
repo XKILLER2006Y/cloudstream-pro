@@ -203,7 +203,7 @@ object TestScreen : Screen {
         val selected = filtering.contains(level)
         WhiteFilterChip(
             selected = selected,
-            label = "${stringResource(name)} ${highestLogLevelCount[level] ?: 0}"
+            label = "${stringResource(name)} ${TestLogLevelFilterPolicy.count(level, highestLogLevelCount)}"
         ) {
             if (selected) {
                 onAction(TestAction.SetLevel(filtering.removing(level)))
