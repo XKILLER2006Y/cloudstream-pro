@@ -248,18 +248,19 @@ For each fix batch:
 ### Baseline reference
 
 - Current baseline: `15da85ac1a469bf0fd4c0f21f45c40a887fd994d` (`standalone/main`, PR #116)
+- Post-audit fix baseline: `7b7144f6e2b22e884428d656d5eb5c35264f9706` (`standalone/main`, PR #117, merged 2026-12-23)
 - Previous baseline: `0f055b9a2d921f7a703f9b4f7c145bb953ff9243` (PR #107)
 - Included fix range: PRs #108-#116 (`76e38cea7`, `c146d8f62`, `e7a267868`, `495c2cae1`, `594595472`, `096dc2b86`, `216582ecc`, `a1ed3e403`, `15da85ac1`)
 - Prior report: `docs/full-audit-2026-12-21.md` - 152 findings (25 P1, 82 P2, 45 P3/ENH)
 - Required CI context: `build`
 - Release workflow: `.github/workflows/release.yml`
-- Verification constraints: `docs/verification-baseline.md`; static review plus user-authorized local warm-cache unit tests (section 12); no local device/emulator execution
+- Verification constraints: `docs/verification-baseline.md`; static review plus user-authorized local warm-cache unit tests (section 12); live GitHub Actions device, CI and release verification completed post-merge (section 14)
 
 ---
 
 ## 14. Fix implementation and validation
 
-All 20 findings were implemented in the working tree on top of baseline `15da85ac1a469bf0fd4c0f21f45c40a887fd994d`. Changes remain uncommitted; no commit or push was made. The review rows in sections 2-10 retain the as-audited evidence and pre-fix line references; this section records the fixes and post-fix validation.
+All 20 findings were implemented in the working tree on top of baseline `15da85ac1a469bf0fd4c0f21f45c40a887fd994d`. The fixes were committed as `91bb4f06aa6b88a4248ecd5f2cbebe0f363f8d80` on `audit/fix-2026-12-23`, passed PR #117 checks, and were squash-merged to `standalone/main` as `7b7144f6e2b22e884428d656d5eb5c35264f9706` on 2026-12-23. The local working tree is clean at that commit. The review rows in sections 2-10 retain the as-audited evidence and pre-fix line references; this section records the fixes and post-fix validation.
 
 ### Fix batches
 
@@ -278,8 +279,17 @@ All 20 findings were implemented in the working tree on top of baseline `15da85a
 - `.\gradlew.bat :app:lintPrereleaseDebug :app:assemblePrereleaseDebug :library:checkKotlinAbi --offline --console=plain` - BUILD SUCCESSFUL. Lint report: 0 errors, 1 warning, 22 hints. APK assembled at `app/build/outputs/apk/prerelease/debug/app-prerelease-debug.apk`; `checkKotlinAbi` passed.
 - `.github/scripts/release-assets.sh` was syntax-checked (`wsl bash -n`, exit 0) and exercised with a temporary fake-`gh` harness covering success with digest, success via download fallback, upload-failure cleanup, digest-mismatch cleanup, download-checksum-failure cleanup and missing-asset cleanup; all live assets were preserved on failures and staged assets cleaned. The temporary harness was deleted after evidence capture.
 
+### Live CI, device and release verification (post-merge)
+
+- PR #117 (`91bb4f06aa6b88a4248ecd5f2cbebe0f363f8d80`, `audit/fix-2026-12-23`): CloudStream Pro CI `build` run `51326673269` success; Android Instrumentation run `51326673154` (`Instrumented tests (API 34)`) success; Android Nightly run `51326673260` (`Nightly device tests (API 34)`) success; CodeQL Security Scan run `51326673178` success; Dependency Review run `51326673246` and PR Labeler run `51326673257` success.
+- Merged `main` at `7b7144f6e2b22e884428d656d5eb5c35264f9706`: CloudStream Pro CI run `51329305612` `build` success; Android Instrumentation run `51329305680` `Instrumented tests (API 34)` success; CodeQL Security Scan run `51329305617` success.
+- Release APK run `51329339544` dispatched from `main` with `tag=pre-release` and `dry_run=false`: `verify`, `build` and `publish` jobs all success. The existing `pre-release` release was replaced through the staging/verification path. Live assets after publish: `app-prerelease-release.apk` (83,114,432 bytes, digest `sha256:a4d2a6ec1a7d72dc88de0cf5f16a1a67c8349cbc8de3022e658caf1e009e6c93`) and `SHA256SUMS.txt`; the downloaded checksum file lists that exact APK digest. The release body header references commit `7b7144f`; `refs/tags/pre-release` moved to `7b7144f6e2b22e884428d656d5eb5c35264f9706`; one build-provenance attestation is recorded for the APK digest, and the publish workflow's signed-identity check passed.
+- Live GitHub API failure injection against a temporary private repository: injected `gh release upload` failure returned failure, cleaned staged assets and left the existing `app-prerelease-release.apk`, `SHA256SUMS.txt` and `obsolete.txt` assets byte-identical; injected digest mismatch during verification returned failure, removed the `.staged-local-*` assets and left all existing assets byte-identical; real replacement uploaded staged assets, verified them, removed the obsolete asset and renamed staged assets into place. The temporary repository and harness script were deleted afterward.
+- A release workflow dry-run dispatched from `audit/fix-2026-12-23` (run `51326793621`) passed the `verify` job and was blocked at `build` by the `release` environment branch protection; the production publish above ran from `main` as intended.
+
 ### Working tree state
 
-- 35 tracked files modified; new fix files are `.github/scripts/release-assets.sh`, `DownloadPauseRegistry.kt`, `Audit20261223BatchATest.kt`, `Audit20261223BatchCTest.kt`, `Audit20261223BatchDTest.kt`, `Audit20261223BatchETest.kt`, `Fmp4CbcsBoundsTest.kt` and `JsInterpreterAllocationBoundsTest.kt`.
+- Merged fix commit is `7b7144f6e2b22e884428d656d5eb5c35264f9706` (`standalone/main`, PR #117), based on `15da85ac1a469bf0fd4c0f21f45c40a887fd994d`; 45 files changed (+3555/-351). New fix files are `.github/scripts/release-assets.sh`, `DownloadPauseRegistry.kt`, `Audit20261223BatchATest.kt`, `Audit20261223BatchCTest.kt`, `Audit20261223BatchDTest.kt`, `Audit20261223BatchETest.kt`, `Fmp4CbcsBoundsTest.kt` and `JsInterpreterAllocationBoundsTest.kt`.
+- At the fix merge, local `main` matched `standalone/main` at `7b7144f6e`, the working tree was clean, and the `audit/fix-2026-12-23` remote branch was deleted on merge.
 - No transient probe files remain, `local.properties` is unmodified, and the session diff contains no signing, keystore or API-key secrets.
-- Device/emulator-only runtime paths (Android activity/manifest behavior, media pipeline, Keystore and download service lifecycle) are covered by JVM policy seams and source-wiring assertions; live device and GitHub Actions failure-injection verification remains per section 13.
+- All verification lanes described in section 13 are now exercised: local JVM suites/lint/ABI checks, live API 34 instrumentation and nightly device tests, live existing-release replacement, and live upload/verification failure injection. The finding set in sections 2-10 is fully fixed and deployed on `standalone/main`.
