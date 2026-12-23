@@ -8,3 +8,6 @@ gradlew text eol=lf
 # A CRLF blob (autocrlf=true on a Windows checkout) would report a surface
 # change that does not exist.
 library/api/** text eol=lf
+
+# The release-asset test harness is fed to bash from a Windows checkout too.
+app/src/test/resources/*.sh text eol=lf

@@ -79,6 +79,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -334,6 +335,12 @@ object VideoDownloadManager {
         // Downloading or Done write from erasing a stop or pause.
         private val stateLock = Any()
 
+        // Wakes suspended waiters on every applied transition instead of polling.
+        private val stateEvents = MutableStateFlow(internalType)
+
+        suspend fun awaitStateChange(): DownloadType =
+            stateEvents.first { it != DownloadType.IsPaused }
+
         /** on cancel button pressed or failed invoke this once and only once */
         fun setOnStop(callback: (() -> Unit)) {
             val invokeNow = synchronized(stateLock) {
@@ -363,6 +370,7 @@ object VideoDownloadManager {
             val applied = synchronized(stateLock) {
                 if (allow(internalType)) {
                     internalType = target
+                    stateEvents.value = target
                     if (target == DownloadType.IsStopped || target == DownloadType.IsFailed) {
                         listener = stopListener
                         stopListener = null
@@ -944,7 +952,7 @@ object VideoDownloadManager {
             if (metadata.beginDownloading()) return DownloadType.IsDownloading
             val current = metadata.type
             if (current == DownloadType.IsPaused) {
-                delay(100)
+                metadata.awaitStateChange()
             } else {
                 return current
             }
@@ -959,7 +967,7 @@ object VideoDownloadManager {
         while (true) {
             if (metadata.markDone()) return null
             when (val current = metadata.type) {
-                DownloadType.IsPaused -> delay(100)
+                DownloadType.IsPaused -> metadata.awaitStateChange()
                 DownloadType.IsStopped, DownloadType.IsFailed -> return current
                 DownloadType.IsDone -> return null
                 else -> delay(10)

@@ -293,3 +293,22 @@ All 20 findings were implemented in the working tree on top of baseline `15da85a
 - At the fix merge, local `main` matched `standalone/main` at `7b7144f6e`, the working tree was clean, and the `audit/fix-2026-12-23` remote branch was deleted on merge.
 - No transient probe files remain, `local.properties` is unmodified, and the session diff contains no signing, keystore or API-key secrets.
 - All verification lanes described in section 13 are now exercised: local JVM suites/lint/ABI checks, live API 34 instrumentation and nightly device tests, live existing-release replacement, and live upload/verification failure injection. The finding set in sections 2-10 is fully fixed and deployed on `standalone/main`.
+
+---
+
+## 15. Residual hardening follow-up
+
+Post-merge review of the deployed fixes on baseline `c80b1601b706e6d156c9bec3db376dc318192bd2` (PR #118) found residual hardening gaps in release-asset replacement rollback coverage, pause/resume dispatch races, and JS string-allocation bounds. They were implemented on branch `fix/audit-residual-hardening-2026-12-23`:
+
+- `.github/scripts/release-assets.sh`: replaced deletion-first existing-release updates with staged upload under unique names, digest/checksum verification, backup-and-swap with reverse rollback on rename failures, bounded delete retries, and cleanup of every staged asset on failure. `Audit20261223ReleaseAssetScriptTest` executes the script against a fake `gh` harness (`app/src/test/resources/release-assets-harness.sh`) covering success, listing/upload/verify failures, digest matching with download fallback, backup/swap rollback failures, obsolete-delete failure, and temp-asset cleanup (13 scenarios).
+- `DownloadPauseRegistry.kt` and `DownloadQueueService.kt`: kept the registry monitor memory-only, added per-download intervention/user-pause epochs and per-thread pause/resume dispatch markers, made automatic resume claims stale on concurrent user pause/stop, prevented automatic Resume listeners from clearing a concurrent user pause, and repaired status events so a stale `IsDownloading` dispatch cannot outlive a user pause.
+- `DownloadManager.kt`: replaced paused polling loops with a `MutableStateFlow` state event (`awaitStateChange`) emitted under the state lock.
+- `JsInterpreter.kt`: added `JS_MAX_STRING_LENGTH` (4,000,000), cumulative `JS_MAX_STRING_CHARS_PER_EVAL` (16,000,000), bounded `split` result counts, `repeat` length/overflow checks, and `padStart`/`padEnd` target bounds with allocation charging.
+- `Audit20261223BatchCTest.kt`, `JsInterpreterAllocationBoundsTest.kt`, `Audit20261223BatchATest.kt` and `WholeProjectAuditRegressionTest.kt`: added regression coverage for epoch invalidation, user-pause preservation, dispatch marker cleanup, non-polling wake, string/repeat/pad/split bounds, and staged release replacement.
+
+Local warm-cache validation on the branch:
+
+- `.\gradlew.bat --offline :app:testPrereleaseDebugUnitTest :library:jvmTest :app:lintPrereleaseDebug :app:assemblePrereleaseDebug :library:checkKotlinAbi --console=plain` - BUILD SUCCESSFUL.
+- App unit tests: 111 suites, 911 tests, 0 failures, 0 errors, 0 skipped. Library JVM tests: 23 suites, 652 tests, 0 failures, 0 errors, 0 skipped.
+- Lint: 0 errors, 1 warning, 22 hints. `checkKotlinAbi` passed; APK assembled at `app/build/outputs/apk/prerelease/debug/app-prerelease-debug.apk`.
+- `.github/scripts/release-assets.sh` passed `bash -n` and the executable fake-`gh` harness.
