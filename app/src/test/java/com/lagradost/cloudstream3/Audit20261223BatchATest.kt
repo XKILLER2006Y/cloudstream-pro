@@ -226,9 +226,14 @@ class Audit20261223BatchATest {
         assertFalse(workflow.contains("delete-asset \"\$RELEASE_TAG\" \"\$asset\" --yes"))
         assertTrue(script.contains("_delete_staged_assets"))
         assertTrue(script.contains("verify_uploaded_assets \"\$tag\" \"\$stage_dir\""))
-        val verifyPos = script.indexOf("verify_uploaded_assets \"\$tag\" \"\$stage_dir\"")
-        val deletePos = script.indexOf("gh release delete-asset \"\$tag\" \"\$target\" --yes")
-        assertTrue("staged upload must be verified before any live asset is deleted", verifyPos in 1 until deletePos)
+        val replaceBody = script.substringAfter("replace_existing_release_assets() {")
+        val verifyPos = replaceBody.indexOf("verify_uploaded_assets \"\$tag\" \"\$stage_dir\"")
+        val swapPos = replaceBody.indexOf("# Swap phase:")
+        assertTrue("Replace must verify staged assets before the swap phase", verifyPos in 1 until swapPos)
+        assertFalse(
+            "Existing live assets must not be deleted before staged verification",
+            replaceBody.substring(0, swapPos).contains("delete-asset"),
+        )
         assertTrue(script.contains("existing assets for \${tag} were left untouched"))
     }
 

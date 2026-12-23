@@ -66,4 +66,86 @@ class JsInterpreterAllocationBoundsTest {
         )
         assertEquals("RangeError: Invalid array length", pushFailure)
     }
+
+    @Test
+    fun splitCapsPartCountBeforeAllocatingAndAllowsExactMaximum() {
+        val exactMaximum = num(
+            "'a'.repeat(${JS_MAX_ARRAY_LENGTH - 1}).split('a').length"
+        )
+        assertEquals(JS_MAX_ARRAY_LENGTH.toDouble(), exactMaximum)
+
+        val nonEmptyFailure = str(
+            "var m=''; try { 'a'.repeat($JS_MAX_ARRAY_LENGTH).split('a') } catch (e) { m=e; } m"
+        )
+        assertEquals("RangeError: Invalid array length", nonEmptyFailure)
+
+        val emptySeparatorFailure = str(
+            "var m=''; try { 'a'.repeat(${JS_MAX_ARRAY_LENGTH + 1}).split('') } catch (e) { m=e; } m"
+        )
+        assertEquals("RangeError: Invalid array length", emptySeparatorFailure)
+    }
+
+    @Test
+    fun repeatRejectsOversizedResultAndInvalidCounts() {
+        val tooLong = str(
+            "var m=''; try { 'a'.repeat(${JS_MAX_STRING_LENGTH + 1}) } catch (e) { m=e; } m"
+        )
+        assertEquals("RangeError: Invalid string length", tooLong)
+
+        val productTooLong = str(
+            "var m=''; try { 'ab'.repeat(2000001) } catch (e) { m=e; } m"
+        )
+        assertEquals("RangeError: Invalid string length", productTooLong)
+
+        val infinite = str(
+            "var m=''; try { 'a'.repeat(1/0) } catch (e) { m=e; } m"
+        )
+        assertEquals("RangeError: Invalid string length", infinite)
+
+        assertEquals("", str("''.repeat(${JS_MAX_STRING_LENGTH})"))
+        assertEquals("", str("'a'.repeat(-1)"))
+    }
+
+    @Test
+    fun padRejectsOversizedTargetAndPreservesEmptyPadSemantics() {
+        val startTooLong = str(
+            "var m=''; try { '5'.padStart(${JS_MAX_STRING_LENGTH + 1},'0') } catch (e) { m=e; } m"
+        )
+        assertEquals("RangeError: Invalid string length", startTooLong)
+
+        val endInfinite = str(
+            "var m=''; try { '5'.padEnd(1/0,'0') } catch (e) { m=e; } m"
+        )
+        assertEquals("RangeError: Invalid string length", endInfinite)
+
+        assertEquals("5", str("'5'.padStart(100,'')"))
+        assertEquals("5", str("'5'.padEnd(100,'')"))
+        assertEquals(
+            JS_MAX_STRING_LENGTH.toDouble(),
+            num("'5'.padStart($JS_MAX_STRING_LENGTH,'0').length"),
+        )
+    }
+
+    @Test
+    fun cumulativeStringAllocationBudgetStopsRepeatedRepeatAndPad() {
+        assertEquals(4.0, num("var i=0; while(i<4){ 'a'.repeat(4000000); i++; } i"))
+        assertEquals(
+            Unit,
+            evalJsInternal(
+                "var i=0; while(i<5){ 'a'.repeat(4000000); i++; } i",
+                maxExecutionTime = 60.seconds,
+            ),
+        )
+        assertEquals(
+            Unit,
+            evalJsInternal(
+                "var i=0; while(i<5){ 'a'.padEnd(4000000,'0'); i++; } i",
+                maxExecutionTime = 60.seconds,
+            ),
+        )
+        assertEquals(
+            5.0,
+            num("var i=0; while(i<5){ 'a'.padStart(4000000,''); i++; } i"),
+        )
+    }
 }

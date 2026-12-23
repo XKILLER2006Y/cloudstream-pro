@@ -6,6 +6,11 @@ import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.Download
 import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.DownloadPauseCause
 import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.DownloadType
 import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.downloadEvent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -162,41 +167,65 @@ class Audit20261223BatchCTest {
     }
 
     @Test
-    fun pauseRegistryBlocksUserPauseUntilAutoResumeDispatchReleasesLock() {
+    fun userPauseInvalidatesInFlightAutoResumeClaimAndReassertionToken() {
         val registry = DownloadPauseRegistry()
         val id = 77
-        assertTrue(registry.tryBeginNetworkPause(id, DownloadType.IsDownloading))
-        registry.finishNetworkPauseDispatch(id)
+        registry.markFailedOffline(id)
+        val epoch = registry.beginAutoResumeDispatch(id, DownloadType.IsPaused)
+        assertTrue("Auto-resume should be granted an epoch", epoch != null)
+        assertTrue(registry.isInterventionCurrent(id, epoch!!))
+        assertFalse(registry.hasPendingAutoPause())
 
-        val resumeHoldingLock = CountDownLatch(1)
-        val releaseResume = CountDownLatch(1)
-        val resumeThread = Thread {
-            registry.locked {
-                assertTrue(registry.claimAutoResume(id, DownloadType.IsPaused))
-                resumeHoldingLock.countDown()
-                releaseResume.await(5, TimeUnit.SECONDS)
-            }
-        }
-        resumeThread.start()
-        assertTrue(resumeHoldingLock.await(5, TimeUnit.SECONDS))
-
-        val userStarted = CountDownLatch(1)
-        val userThread = Thread {
-            userStarted.countDown()
-            registry.markUserPaused(id)
-        }
-        userThread.start()
-        assertTrue(userStarted.await(5, TimeUnit.SECONDS))
-        releaseResume.countDown()
-        resumeThread.join(5_000)
-        userThread.join(5_000)
-
+        registry.markUserPaused(id)
+        assertFalse(
+            "User Pause must invalidate the in-flight auto-resume claim",
+            registry.isInterventionCurrent(id, epoch),
+        )
         assertTrue(registry.isUserPaused(id))
         assertFalse(registry.isAutoPaused(id))
-        assertFalse(registry.claimAutoResume(id, DownloadType.IsPaused))
         assertFalse(
             registry.hasPendingNetworkResume(mapOf(id to DownloadType.IsPaused))
         )
+
+        val token = registry.beginUserPauseReassertion(id, epoch)
+        assertTrue("User pause should be eligible for repair", token != null)
+        assertTrue(registry.isUserPauseReassertionCurrent(id, token!!))
+        assertTrue(
+            registry.updateUserPauseStatusIfCurrent(id, token) { true } == true
+        )
+
+        registry.markResumed(id)
+        assertFalse(
+            "Manual Resume must invalidate a pending user-pause repair",
+            registry.isUserPauseReassertionCurrent(id, token),
+        )
+        assertTrue(registry.updateUserPauseStatusIfCurrent(id, token) { true } == null)
+        assertTrue(registry.beginUserPauseReassertion(id, epoch) == null)
+        assertFalse(registry.isInterventionCurrent(id, epoch))
+    }
+
+    @Test
+    fun automaticResumePreservesConcurrentUserPauseAndNewerClaimWins() {
+        val registry = DownloadPauseRegistry()
+        val id = 91
+        registry.markFailedOffline(id)
+        val first = registry.beginAutoResumeDispatch(id, DownloadType.IsPaused)!!
+        val second = registry.beginAutoResumeDispatch(id, DownloadType.IsPaused)!!
+        assertFalse(
+            "A newer automatic claim must invalidate the older in-flight claim",
+            registry.isInterventionCurrent(id, first),
+        )
+        assertTrue(registry.isInterventionCurrent(id, second))
+
+        registry.markUserPaused(id)
+        registry.markResumed(id, automatic = true)
+        assertTrue(registry.isUserPaused(id))
+        assertFalse(registry.isInterventionCurrent(id, second))
+
+        // Manual resume is what clears the user-pause record and bumps the epoch.
+        registry.markResumed(id)
+        assertFalse(registry.isUserPaused(id))
+        assertFalse(registry.isAutoPaused(id))
     }
 
     @Test
@@ -210,22 +239,45 @@ class Audit20261223BatchCTest {
                     try {
                         repeat(3000) { step ->
                             val id = (worker * 17 + step) % 64
-                            when (step % 7) {
+                            when (step % 9) {
                                 0 -> registry.tryBeginNetworkPause(id, DownloadType.IsDownloading)
-                                1 -> registry.finishNetworkPauseDispatch(id)
+                                1 -> registry.withNetworkPauseDispatch(id) {
+                                    registry.consumeNetworkPauseDispatch(id)
+                                }
                                 2 -> registry.markUserPaused(id)
-                                3 -> registry.markResumed(id)
-                                4 -> registry.consumeNetworkPauseDispatch(id)
+                                3 -> registry.markResumed(id, automatic = step % 2 == 0)
+                                4 -> {
+                                    val epoch = registry.beginAutoResumeDispatch(
+                                        id,
+                                        DownloadType.IsPaused,
+                                    )
+                                    if (epoch != null) {
+                                        registry.isInterventionCurrent(id, epoch)
+                                        registry.updateInterventionStatusIfCurrent(id, epoch) { true }
+                                        registry.beginUserPauseReassertion(id, epoch)?.let { token ->
+                                            registry.isUserPauseReassertionCurrent(id, token)
+                                            registry.updateUserPauseStatusIfCurrent(id, token) { true }
+                                        }
+                                    }
+                                }
                                 5 -> registry.restorePauseState(
                                     stored = mapOf(id to DownloadPauseCause.User),
                                     validIds = setOf(id),
                                 ) {}
+                                6 -> registry.withAutoResumeDispatch(id) {
+                                    registry.consumeAutoResumeDispatch(id)
+                                    registry.consumeAutoResumeDispatch(id)
+                                }
+                                7 -> registry.beginLingeringAutoResumeDispatch(id)
                                 else -> {
                                     registry.hasPendingNetworkResume(
                                         mapOf(id to DownloadType.IsPaused)
                                     )
                                     registry.snapshotAutoPaused().forEach { snapshotId ->
-                                        registry.claimAutoResume(snapshotId, DownloadType.IsPaused)
+                                        registry.beginAutoResumeDispatch(
+                                            snapshotId,
+                                            DownloadType.IsPaused,
+                                        )
                                     }
                                     registry.snapshotUserPaused().forEach { _ -> }
                                     registry.hasAutoPaused()
@@ -246,18 +298,120 @@ class Audit20261223BatchCTest {
     }
 
     @Test
-    fun networkPauseDispatchTagIsConsumedOnceSoManualPauseStillSticks() {
+    fun dispatchMarkersAreThreadLocalConsumedOnceAndCleanedUp() {
         val registry = DownloadPauseRegistry()
         val id = 12
         assertTrue(registry.tryBeginNetworkPause(id, DownloadType.IsDownloading))
-        assertTrue(registry.consumeNetworkPauseDispatch(id))
+        assertFalse("Only the dispatching thread may consume a marker", registry.consumeNetworkPauseDispatch(id))
+        registry.withNetworkPauseDispatch(id) {
+            assertFalse(registry.consumeAutoResumeDispatch(id))
+            assertTrue(registry.consumeNetworkPauseDispatch(id))
+            assertFalse(registry.consumeNetworkPauseDispatch(id))
+        }
+        assertFalse(registry.consumeNetworkPauseDispatch(id))
+
+        registry.withAutoResumeDispatch(id) {
+            assertTrue(registry.consumeAutoResumeDispatch(id))
+            assertFalse(registry.consumeAutoResumeDispatch(id))
+        }
+        assertFalse(registry.consumeAutoResumeDispatch(id))
+
+        // A throwing block still clears the marker.
+        runCatching {
+            registry.withNetworkPauseDispatch(id) { throw IllegalStateException("boom") }
+        }
         assertFalse(registry.consumeNetworkPauseDispatch(id))
 
         registry.markUserPaused(id)
         assertTrue(registry.isUserPaused(id))
         assertFalse(registry.isAutoPaused(id))
-        assertFalse(registry.claimAutoResume(id, DownloadType.IsPaused))
+        assertFalse(registry.beginAutoResumeDispatch(id, DownloadType.IsPaused) != null)
         assertFalse(registry.hasPendingAutoPause())
+    }
+
+    @Test
+    fun serviceAutoResumeDispatchUsesEpochAndAutoResumeListenerTags() {
+        val source = resolveProjectFile(
+            "app/src/main/java/com/lagradost/cloudstream3/services/DownloadQueueService.kt"
+        ).readText().replace("\r\n", "\n")
+        val listener = source.substringAfter(
+            "VideoDownloadManager.DownloadActionType.Resume -> {"
+        )
+        assertTrue(
+            listener.contains("val automatic = pauseRegistry.consumeAutoResumeDispatch(event.first)")
+        )
+        assertTrue(
+            listener.contains("pauseRegistry.markResumed(event.first, automatic = automatic)")
+        )
+        assertTrue(
+            "Auto Resume dispatch must be tagged so the listener cannot clear a user pause",
+            source.contains(
+                "pauseRegistry.withAutoResumeDispatch(id) {\n" +
+                    "            VideoDownloadManager.downloadEvent.invoke(\n" +
+                    "                id to VideoDownloadManager.DownloadActionType.Resume\n" +
+                    "            )\n" +
+                    "        }"
+            )
+        )
+        assertTrue(
+            source.contains("pauseRegistry.updateInterventionStatusIfCurrent(id, epoch)")
+        )
+        assertTrue(
+            source.contains("pauseRegistry.updateUserPauseStatusIfCurrent(id, userPauseEpoch)")
+        )
+        assertTrue(
+            "Reassertion Pause dispatch must be tagged as an internal network-pause repair",
+            source.contains(
+                "pauseRegistry.withNetworkPauseDispatch(id) {\n" +
+                    "            VideoDownloadManager.downloadEvent.invoke(\n" +
+                    "                id to VideoDownloadManager.DownloadActionType.Pause\n" +
+                    "            )\n" +
+                    "        }"
+            )
+        )
+    }
+
+    @Test
+    fun awaitStateChangeWakesOnResumeStopAndFailureWithoutPolling() = runBlocking {
+        val resumed = metadata()
+        assertTrue(resumed.markPaused())
+        val awaitResume = async(Dispatchers.Default) { resumed.awaitStateChange() }
+        delay(20)
+        assertFalse(awaitResume.isCompleted)
+        assertTrue(resumed.resume())
+        assertEquals(
+            DownloadType.IsDownloading,
+            withTimeout(1_000) { awaitResume.await() },
+        )
+
+        val stopped = metadata()
+        assertTrue(stopped.markPaused())
+        val awaitStop = async(Dispatchers.Default) { stopped.awaitStateChange() }
+        delay(20)
+        assertFalse(awaitStop.isCompleted)
+        assertTrue(stopped.markStopped())
+        assertEquals(
+            DownloadType.IsStopped,
+            withTimeout(1_000) { awaitStop.await() },
+        )
+
+        val failed = metadata()
+        assertTrue(failed.markPaused())
+        val awaitFailed = async(Dispatchers.Default) { failed.awaitStateChange() }
+        delay(20)
+        assertFalse(awaitFailed.isCompleted)
+        assertTrue(failed.markFailed())
+        assertEquals(
+            DownloadType.IsFailed,
+            withTimeout(1_000) { awaitFailed.await() },
+        )
+
+        val alreadyDone = metadata()
+        assertTrue(alreadyDone.markDone())
+        assertEquals(
+            DownloadType.IsDone,
+            withTimeout(1_000) { alreadyDone.awaitStateChange() },
+        )
     }
 
     @Test
@@ -277,7 +431,7 @@ class Audit20261223BatchCTest {
     }
 
     private fun resolveProjectFile(path: String): File {
-        var dir: File? = File(System.getProperty("user.dir")).absoluteFile
+        var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
         while (dir != null) {
             val candidate = File(dir, path)
             if (candidate.exists()) return candidate

@@ -62,6 +62,7 @@ class DownloadQueueService : Service() {
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var autoResumeJob: kotlinx.coroutines.Job? = null
     private val pauseRegistry = DownloadPauseRegistry()
+    private val pauseCauseWriteLock = Any()
     @Volatile
     private var lastStartId: Int = -1
     @Volatile
@@ -157,7 +158,17 @@ class DownloadQueueService : Service() {
         }
     }
 
-    private fun clearPauseCause(id: Int) = persistPauseCause(id, null)
+    /**
+     * Writes the cause that matches the registry's current in-memory state.
+     * Writes are serialized separately from the registry monitor and always
+     * re-read the latest state, so a concurrent user pause or resume cannot
+     * leave a stale persisted cause and no disk I/O runs under the monitor.
+     */
+    private fun syncPauseCause(id: Int) {
+        synchronized(pauseCauseWriteLock) {
+            persistPauseCause(id, pauseRegistry.pauseCauseFor(id))
+        }
+    }
 
     /**
      * Restores persisted pause causes before the queue loop starts. Only ids
@@ -215,21 +226,133 @@ class DownloadQueueService : Service() {
             for (instance in instances) {
                 val id = instance.downloadQueueWrapper.id
                 val status = VideoDownloadManager.downloadStatus[id]
-                if (!pauseRegistry.tryBeginNetworkPause(id, status)) continue
+                val epoch = pauseRegistry.beginNetworkPause(id, status) ?: continue
                 Log.d(TAG, "Network disconnected: auto-pausing active download $id to preserve progress")
-                persistPauseCause(id, DownloadPauseCause.Auto)
-                try {
-                    pauseRegistry.locked {
-                        VideoDownloadManager.downloadStatus[id] = VideoDownloadManager.DownloadType.IsPaused
-                        VideoDownloadManager.downloadStatusEvent.invoke(id to VideoDownloadManager.DownloadType.IsPaused)
-                        VideoDownloadManager.downloadEvent.invoke(id to VideoDownloadManager.DownloadActionType.Pause)
+                syncPauseCause(id)
+                if (!pauseRegistry.isInterventionCurrent(id, epoch)) continue
+                val wrote = pauseRegistry.updateInterventionStatusIfCurrent(id, epoch) {
+                    if (VideoDownloadManager.downloadStatus[id] !=
+                        VideoDownloadManager.DownloadType.IsPaused
+                    ) {
+                        VideoDownloadManager.downloadStatus[id] =
+                            VideoDownloadManager.DownloadType.IsPaused
+                        true
+                    } else {
+                        false
                     }
-                } finally {
-                    pauseRegistry.finishNetworkPauseDispatch(id)
+                } ?: continue
+                if (wrote) {
+                    VideoDownloadManager.downloadStatusEvent.invoke(
+                        id to VideoDownloadManager.DownloadType.IsPaused
+                    )
+                }
+                if (!pauseRegistry.isInterventionCurrent(id, epoch)) continue
+                pauseRegistry.withNetworkPauseDispatch(id) {
+                    VideoDownloadManager.downloadEvent.invoke(
+                        id to VideoDownloadManager.DownloadActionType.Pause
+                    )
                 }
             }
             updateNotification(this@DownloadQueueService, 0, DownloadQueueManager.queue.value.size)
         }
+    }
+
+    /**
+     * Repairs the published status when an automatic-resume status write raced
+     * with [userPauseEpoch].
+     */
+    private fun repairPausedStatus(id: Int, userPauseEpoch: Long) {
+        val applied = pauseRegistry.updateUserPauseStatusIfCurrent(id, userPauseEpoch) {
+            VideoDownloadManager.downloadStatus[id] =
+                VideoDownloadManager.DownloadType.IsPaused
+            true
+        } ?: return
+        if (applied) {
+            // Always publish Paused for a live user-pause token: a stale
+            // IsDownloading event may have been dispatched after the user
+            // Pause status write but before its epoch check observed the race.
+            VideoDownloadManager.downloadStatusEvent.invoke(
+                id to VideoDownloadManager.DownloadType.IsPaused
+            )
+        }
+    }
+
+    /**
+     * Re-applies a user pause that landed after an auto-resume claim was issued
+     * but before its dispatch finished. Runs outside the registry monitor and
+     * uses the user-pause epoch token so a later manual Resume cannot be undone.
+     */
+    private fun reassertUserPause(id: Int, autoResumeEpoch: Long) {
+        val token = pauseRegistry.beginUserPauseReassertion(id, autoResumeEpoch) ?: return
+        if (!pauseRegistry.isUserPauseReassertionCurrent(id, token)) return
+        syncPauseCause(id)
+        if (!pauseRegistry.isUserPauseReassertionCurrent(id, token)) return
+        repairPausedStatus(id, token)
+        if (!pauseRegistry.isUserPauseReassertionCurrent(id, token)) return
+        pauseRegistry.withNetworkPauseDispatch(id) {
+            VideoDownloadManager.downloadEvent.invoke(
+                id to VideoDownloadManager.DownloadActionType.Pause
+            )
+        }
+        if (pauseRegistry.isUserPauseReassertionCurrent(id, token)) {
+            syncPauseCause(id)
+        }
+    }
+
+    /**
+     * Publishes IsDownloading under the auto-resume epoch and dispatches its
+     * status event. Returns false when the claim became stale before or during
+     * dispatch, so the caller can repair a racing user pause.
+     */
+    private fun publishAutoResumeDownloading(id: Int, epoch: Long): Boolean {
+        val wrote = pauseRegistry.updateInterventionStatusIfCurrent(id, epoch) {
+            if (VideoDownloadManager.downloadStatus[id] !=
+                VideoDownloadManager.DownloadType.IsDownloading
+            ) {
+                VideoDownloadManager.downloadStatus[id] =
+                    VideoDownloadManager.DownloadType.IsDownloading
+                true
+            } else {
+                false
+            }
+        } ?: return false
+        if (!pauseRegistry.isInterventionCurrent(id, epoch)) return false
+        if (wrote) {
+            VideoDownloadManager.downloadStatusEvent.invoke(
+                id to VideoDownloadManager.DownloadType.IsDownloading
+            )
+        }
+        return pauseRegistry.isInterventionCurrent(id, epoch)
+    }
+
+    /**
+     * Publishes status and dispatches the automatic Resume event for one
+     * claimed download. The Resume event is tagged on this thread so the service
+     * listener consumes the marker and never clears a concurrent user pause.
+     */
+    private fun dispatchAutoResume(id: Int, epoch: Long) {
+        if (!pauseRegistry.isInterventionCurrent(id, epoch)) {
+            reassertUserPause(id, epoch)
+            return
+        }
+        if (!publishAutoResumeDownloading(id, epoch)) {
+            reassertUserPause(id, epoch)
+            return
+        }
+        if (!pauseRegistry.isInterventionCurrent(id, epoch)) {
+            reassertUserPause(id, epoch)
+            return
+        }
+        pauseRegistry.withAutoResumeDispatch(id) {
+            VideoDownloadManager.downloadEvent.invoke(
+                id to VideoDownloadManager.DownloadActionType.Resume
+            )
+        }
+        if (!pauseRegistry.isInterventionCurrent(id, epoch)) {
+            reassertUserPause(id, epoch)
+            return
+        }
+        syncPauseCause(id)
     }
 
     private fun triggerAutoResume() {
@@ -245,20 +368,20 @@ class DownloadQueueService : Service() {
             Log.d(TAG, "Network restored: initiating auto-resume for paused downloads")
 
             // 1. Resume active instances that are currently paused and not manually paused by the user.
-            // The check, cause removal, status write and event dispatch share one
-            // lock so a user Pause cannot land between check and Resume dispatch.
+            // Each claim, I/O call and event dispatch runs outside the registry
+            // monitor; the epoch token detects a concurrent user Pause/Stop.
             val instances = _downloadInstances.value
-            pauseRegistry.locked {
-                for (instance in instances) {
-                    val id = instance.downloadQueueWrapper.id
-                    val status = VideoDownloadManager.downloadStatus[id]
-                    if (!pauseRegistry.claimAutoResume(id, status)) continue
-                    Log.d(TAG, "Auto-resuming active download instance $id")
-                    clearPauseCause(id)
-                    VideoDownloadManager.downloadStatus[id] = VideoDownloadManager.DownloadType.IsDownloading
-                    VideoDownloadManager.downloadStatusEvent.invoke(id to VideoDownloadManager.DownloadType.IsDownloading)
-                    VideoDownloadManager.downloadEvent.invoke(id to VideoDownloadManager.DownloadActionType.Resume)
+            for (instance in instances) {
+                val id = instance.downloadQueueWrapper.id
+                val status = VideoDownloadManager.downloadStatus[id]
+                val epoch = pauseRegistry.beginAutoResumeDispatch(id, status) ?: continue
+                Log.d(TAG, "Auto-resuming active download instance $id")
+                syncPauseCause(id)
+                if (!pauseRegistry.isInterventionCurrent(id, epoch)) {
+                    reassertUserPause(id, epoch)
+                    continue
                 }
+                dispatchAutoResume(id, epoch)
             }
 
             // 2. Resume any other registered paused downloads not in userPausedIds.
@@ -270,37 +393,51 @@ class DownloadQueueService : Service() {
 
             for (id in pausedIds) {
                 if (instances.none { it.downloadQueueWrapper.id == id }) {
-                    val claimed = pauseRegistry.locked {
-                        if (!pauseRegistry.isEligibleForAutoResume(id, VideoDownloadManager.DownloadType.IsPaused)) {
-                            false
-                        } else {
-                            pauseRegistry.claimAutoResume(id, VideoDownloadManager.DownloadType.IsPaused)
-                            Log.d(TAG, "Auto-resuming paused download id $id from queue/resume-package")
-                            clearPauseCause(id)
-                            val pkg = VideoDownloadManager.getDownloadResumePackage(context, id)
-                            if (pkg != null) {
-                                DownloadQueueManager.addToQueue(pkg.toWrapper())
-                            } else {
-                                VideoDownloadManager.downloadStatus[id] = VideoDownloadManager.DownloadType.IsDownloading
-                                VideoDownloadManager.downloadStatusEvent.invoke(id to VideoDownloadManager.DownloadType.IsDownloading)
-                                VideoDownloadManager.downloadEvent.invoke(id to VideoDownloadManager.DownloadActionType.Resume)
-                            }
-                            true
-                        }
+                    val epoch = pauseRegistry.beginAutoResumeDispatch(
+                        id,
+                        VideoDownloadManager.DownloadType.IsPaused,
+                    ) ?: continue
+                    Log.d(TAG, "Auto-resuming paused download id $id from queue/resume-package")
+                    syncPauseCause(id)
+                    if (!pauseRegistry.isInterventionCurrent(id, epoch)) {
+                        reassertUserPause(id, epoch)
+                        continue
                     }
-                    if (!claimed) continue
+                    val pkg = VideoDownloadManager.getDownloadResumePackage(context, id)
+                    if (!pauseRegistry.isInterventionCurrent(id, epoch)) {
+                        reassertUserPause(id, epoch)
+                        continue
+                    }
+                    if (pkg != null) {
+                        DownloadQueueManager.addToQueue(pkg.toWrapper())
+                        if (!pauseRegistry.isInterventionCurrent(id, epoch)) {
+                            reassertUserPause(id, epoch)
+                            continue
+                        }
+                    } else {
+                        dispatchAutoResume(id, epoch)
+                    }
                 }
             }
 
-            // 3. Resume any lingering autoPausedIds; the user-pause recheck
-            // happens inside the lock before clearing the cause or dispatching.
+            // 3. Resume any lingering autoPausedIds; the epoch token replaces the
+            // old lock-held recheck without keeping the monitor across I/O.
             for (id in pauseRegistry.snapshotAutoPaused()) {
-                pauseRegistry.locked {
-                    if (!pauseRegistry.claimLingeringAutoResume(id)) return@locked
-                    clearPauseCause(id)
-                    val pkg = VideoDownloadManager.getDownloadResumePackage(context, id)
-                    if (pkg != null) {
-                        DownloadQueueManager.addToQueue(pkg.toWrapper())
+                val epoch = pauseRegistry.beginLingeringAutoResumeDispatch(id) ?: continue
+                syncPauseCause(id)
+                if (!pauseRegistry.isInterventionCurrent(id, epoch)) {
+                    reassertUserPause(id, epoch)
+                    continue
+                }
+                val pkg = VideoDownloadManager.getDownloadResumePackage(context, id)
+                if (!pauseRegistry.isInterventionCurrent(id, epoch)) {
+                    reassertUserPause(id, epoch)
+                    continue
+                }
+                if (pkg != null) {
+                    DownloadQueueManager.addToQueue(pkg.toWrapper())
+                    if (!pauseRegistry.isInterventionCurrent(id, epoch)) {
+                        reassertUserPause(id, epoch)
                     }
                 }
             }
@@ -344,24 +481,29 @@ class DownloadQueueService : Service() {
         when (event.second) {
             VideoDownloadManager.DownloadActionType.Stop -> {
                 pauseRegistry.markStopped(event.first)
-                clearPauseCause(event.first)
+                syncPauseCause(event.first)
                 removeKey(KEY_RESUME_PACKAGES, event.first.toString())
                 removeKey(KEY_RESUME_IN_QUEUE, event.first.toString())
                 DownloadQueueManager.cancelDownload(event.first)
             }
 
             VideoDownloadManager.DownloadActionType.Pause -> {
-                // Pause events dispatched by handleNetworkLost are tagged before invoke,
-                // so a manual pause of an already auto-paused download still sticks.
+                // Pause events dispatched by handleNetworkLost or pause repair are
+                // tagged on the dispatching thread, so a manual pause from another
+                // thread still sticks.
                 if (!pauseRegistry.consumeNetworkPauseDispatch(event.first)) {
-                    pauseRegistry.markUserPaused(event.first)
-                    persistPauseCause(event.first, DownloadPauseCause.User)
+                    val userPauseEpoch = pauseRegistry.markUserPaused(event.first)
+                    syncPauseCause(event.first)
+                    // Metadata normally publishes IsPaused; repair it if an
+                    // automatic-resume status write raced with this user pause.
+                    repairPausedStatus(event.first, userPauseEpoch)
                 }
             }
 
             VideoDownloadManager.DownloadActionType.Resume -> {
-                pauseRegistry.markResumed(event.first)
-                clearPauseCause(event.first)
+                val automatic = pauseRegistry.consumeAutoResumeDispatch(event.first)
+                pauseRegistry.markResumed(event.first, automatic = automatic)
+                syncPauseCause(event.first)
                 // The queue may still hold a download that was skipped while
                 // user-paused; a refresh lets popQueue pick it up now.
                 DownloadQueueManager.forceRefreshQueue()
@@ -376,13 +518,13 @@ class DownloadQueueService : Service() {
             status == VideoDownloadManager.DownloadType.IsFailed && !isNetworkConnected -> {
                 Log.d(TAG, "Download $id failed during network outage; flagged for auto-resume")
                 pauseRegistry.markFailedOffline(id)
-                persistPauseCause(id, DownloadPauseCause.Auto)
+                syncPauseCause(id)
             }
 
             status == VideoDownloadManager.DownloadType.IsDone ||
                     status == VideoDownloadManager.DownloadType.IsStopped -> {
                 pauseRegistry.markTerminal(id)
-                clearPauseCause(id)
+                syncPauseCause(id)
             }
         }
     }

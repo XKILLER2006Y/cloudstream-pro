@@ -87,6 +87,12 @@ internal const val JS_MAX_ARRAY_LENGTH: Int = 1_000_000
 /** Cumulative element allocation budget for one top-level evaluation. */
 internal const val JS_MAX_ARRAY_ELEMENTS_PER_EVAL: Long = 4_000_000L
 
+/** Largest string the interpreter will build through repeat/pad helpers. */
+internal const val JS_MAX_STRING_LENGTH: Int = 4_000_000
+
+/** Cumulative string characters repeat/pad may allocate per top-level evaluation. */
+internal const val JS_MAX_STRING_CHARS_PER_EVAL: Long = 16_000_000L
+
 /**
  * Convert any JS runtime value to its JavaScript string representation.
  * Mirrors what JS `String(value)` would produce.
@@ -978,6 +984,7 @@ private class JsInterpreter(
     // Execution budget, reset at the start of every top-level eval() call.
     private var instructionCount = 0L
     private var allocatedArrayElements = 0L
+    private var allocatedStringChars = 0L
     private var startMark: TimeMark = TimeSource.Monotonic.markNow()
 
     init { installGlobals() }
@@ -1106,6 +1113,7 @@ private class JsInterpreter(
     fun eval(code: String): Any? {
         instructionCount = 0
         allocatedArrayElements = 0
+        allocatedStringChars = 0
         startMark = TimeSource.Monotonic.markNow()
         return evalInternal(code)
     }
@@ -1184,6 +1192,57 @@ private class JsInterpreter(
             throw ThrowSignal("RangeError: Invalid array length")
         }
         chargeArrayElements(added.toLong())
+    }
+
+    private fun chargeStringAllocation(size: Int) {
+        if (size < 0 || size > JS_MAX_STRING_LENGTH) {
+            throw ThrowSignal("RangeError: Invalid string length")
+        }
+        val chars = size.toLong()
+        if (allocatedStringChars > JS_MAX_STRING_CHARS_PER_EVAL - chars) {
+            throw JsExecutionLimitExceeded(
+                "script exceeded string allocation limit of $JS_MAX_STRING_CHARS_PER_EVAL characters"
+            )
+        }
+        if (instructionCount > maxInstructions - chars) {
+            throw JsExecutionLimitExceeded(
+                "script exceeded max instruction count of $maxInstructions while allocating strings"
+            )
+        }
+        allocatedStringChars += chars
+        instructionCount += chars
+    }
+
+    private fun repeatBounded(text: String, count: Int): String {
+        if (count <= 0 || text.isEmpty()) return ""
+        val resultLength = text.length.toLong() * count.toLong()
+        if (resultLength > JS_MAX_STRING_LENGTH) {
+            throw ThrowSignal("RangeError: Invalid string length")
+        }
+        chargeStringAllocation(resultLength.toInt())
+        return text.repeat(count)
+    }
+
+    private fun targetPadLength(rawLen: Double): Int {
+        if (rawLen.isNaN() || rawLen <= 0.0) return 0
+        if (!rawLen.isFinite()) throw ThrowSignal("RangeError: Invalid string length")
+        val len = rawLen.toLong()
+        if (len > JS_MAX_STRING_LENGTH) throw ThrowSignal("RangeError: Invalid string length")
+        return len.toInt()
+    }
+
+    private fun buildPadding(pad: String, needed: Int): String {
+        if (needed <= 0 || pad.isEmpty()) return ""
+        val out = StringBuilder(needed)
+        while (out.length < needed) {
+            val remaining = needed - out.length
+            if (remaining >= pad.length) {
+                out.append(pad)
+            } else {
+                out.append(pad, 0, remaining)
+            }
+        }
+        return out.toString()
     }
 
     private fun newList(): JsList = newList(mutableListOf())
@@ -1602,12 +1661,24 @@ private class JsInterpreter(
             "length" -> obj.length.toDouble()
             "split" -> nativeFn("split") { args ->
                 val sep = args.getOrNull(0)
-                if (obj.length > JS_MAX_ARRAY_LENGTH) throw ThrowSignal("RangeError: Invalid array length")
-                when {
-                    sep == null || sep is Unit -> newList(mutableListOf(obj))
-                    sep is String && sep.isEmpty() -> newList(obj.map { it.toString() as Any? }.toMutableList())
-                    sep is String -> newList(obj.split(sep).map { it as Any? }.toMutableList())
-                    else -> newList(obj.split(toJsString(sep)).map { it as Any? }.toMutableList())
+                if (sep == null || sep is Unit) {
+                    newList(mutableListOf(obj))
+                } else {
+                    val delimiter = if (sep is String) sep else toJsString(sep)
+                    if (delimiter.isEmpty()) {
+                        if (obj.length > JS_MAX_ARRAY_LENGTH) {
+                            throw ThrowSignal("RangeError: Invalid array length")
+                        }
+                        newList(obj.map { it.toString() as Any? }.toMutableList())
+                    } else {
+                        // Cap the split itself so a long string with many separators
+                        // cannot allocate an unbounded part list before the size check.
+                        val parts = obj.split(delimiter, limit = JS_MAX_ARRAY_LENGTH + 1)
+                        if (parts.size > JS_MAX_ARRAY_LENGTH) {
+                            throw ThrowSignal("RangeError: Invalid array length")
+                        }
+                        newList(parts.map { it as Any? }.toMutableList())
+                    }
                 }
             }
             "join" -> nativeFn("join") { args -> obj } // strings don't have join but just in case
@@ -1678,14 +1749,35 @@ private class JsInterpreter(
             "trim" -> nativeFn("trim") { _ -> obj.trim() }
             "trimStart", "trimLeft" -> nativeFn("trimStart") { _ -> obj.trimStart() }
             "trimEnd", "trimRight" -> nativeFn("trimEnd") { _ -> obj.trimEnd() }
-            "repeat" -> nativeFn("repeat") { args -> obj.repeat(toNumber(args.getOrNull(0)).toInt().coerceAtLeast(0)) }
+            "repeat" -> nativeFn("repeat") { args ->
+                val rawCount = toNumber(args.getOrNull(0))
+                when {
+                    rawCount.isNaN() || rawCount <= 0.0 -> ""
+                    !rawCount.isFinite() -> throw ThrowSignal("RangeError: Invalid string length")
+                    obj.isEmpty() -> ""
+                    rawCount > JS_MAX_STRING_LENGTH.toDouble() -> throw ThrowSignal("RangeError: Invalid string length")
+                    else -> repeatBounded(obj, rawCount.toInt())
+                }
+            }
             "padStart" -> nativeFn("padStart") { args ->
-                val len = toNumber(args.getOrNull(0)).toInt(); val pad = args.getOrNull(1)?.let { toJsString(it) } ?: " "
-                if (obj.length >= len) obj else (pad.repeat(len) + obj).takeLast(len)
+                val len = targetPadLength(toNumber(args.getOrNull(0)))
+                if (obj.length >= len) obj else {
+                    val pad = args.getOrNull(1)?.let { toJsString(it) } ?: " "
+                    if (pad.isEmpty()) obj else {
+                        chargeStringAllocation(len)
+                        buildPadding(pad, len - obj.length) + obj
+                    }
+                }
             }
             "padEnd" -> nativeFn("padEnd") { args ->
-                val len = toNumber(args.getOrNull(0)).toInt(); val pad = args.getOrNull(1)?.let { toJsString(it) } ?: " "
-                if (obj.length >= len) obj else (obj + pad.repeat(len)).take(len)
+                val len = targetPadLength(toNumber(args.getOrNull(0)))
+                if (obj.length >= len) obj else {
+                    val pad = args.getOrNull(1)?.let { toJsString(it) } ?: " "
+                    if (pad.isEmpty()) obj else {
+                        chargeStringAllocation(len)
+                        obj + buildPadding(pad, len - obj.length)
+                    }
+                }
             }
             "toString" -> nativeFn("toString") { _ -> obj }
             "valueOf" -> nativeFn("valueOf") { _ -> obj }
