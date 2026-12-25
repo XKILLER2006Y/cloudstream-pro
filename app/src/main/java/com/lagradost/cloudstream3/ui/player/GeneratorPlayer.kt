@@ -59,6 +59,7 @@ import com.lagradost.cloudstream3.LoadResponse.Companion.getTMDbId
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.amap
+import com.lagradost.cloudstream3.databinding.DialogAllExtensionsBinding
 import com.lagradost.cloudstream3.databinding.DialogOnlineSubtitlesBinding
 import com.lagradost.cloudstream3.databinding.FragmentPlayerBinding
 import com.lagradost.cloudstream3.databinding.PlayerCustomLayoutBinding
@@ -72,6 +73,7 @@ import com.lagradost.cloudstream3.mvvm.Resource
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.mvvm.observe
 import com.lagradost.cloudstream3.mvvm.safe
+import com.lagradost.cloudstream3.network.GhostScanner
 import com.lagradost.cloudstream3.subtitles.AbstractSubtitleEntities
 import com.lagradost.cloudstream3.subtitles.AbstractSubtitleEntities.SubtitleSearch
 import com.lagradost.cloudstream3.syncproviders.AccountManager.Companion.subtitleProviders
@@ -82,6 +84,7 @@ import com.lagradost.cloudstream3.ui.player.PlayerSubtitleHelper.Companion.toSub
 import com.lagradost.cloudstream3.ui.player.source_priority.LinkSource
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper.getLinkPriority
+import com.lagradost.cloudstream3.ui.player.source_priority.ProfileSettings
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityProfileDialog
 import com.lagradost.cloudstream3.ui.result.ACTION_CLICK_DEFAULT
 import com.lagradost.cloudstream3.ui.result.ACTION_SHOW_OPTIONS
@@ -102,7 +105,9 @@ import com.lagradost.cloudstream3.ui.settings.Globals.TV
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.launchSafe
 import com.lagradost.cloudstream3.ui.subtitles.SubtitlesFragment.Companion.getAutoSelectLanguageTagIETF
+import com.lagradost.cloudstream3.utils.AppContextUtils.filterProviderByPreferredMedia
 import com.lagradost.cloudstream3.utils.AppContextUtils.getApiProviderLangSettings
+import com.lagradost.cloudstream3.utils.AppContextUtils.getApiSettings
 import com.lagradost.cloudstream3.ui.subtitles.SubtitlesFragmentDialog2
 import com.lagradost.cloudstream3.utils.AppContextUtils.getShortSeasonText
 import com.lagradost.cloudstream3.utils.AppContextUtils.html
@@ -116,6 +121,7 @@ import com.lagradost.cloudstream3.utils.toResultEpisode
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.GlassHelper
+import com.lagradost.cloudstream3.utils.ProviderHealthHelper
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showDialog
 import com.lagradost.cloudstream3.utils.SubtitleHelper.fromCodeToLangTagIETF
@@ -141,15 +147,19 @@ import com.lagradost.cloudstream3.utils.videoskip.SkipType
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream3.CommonActivity
 import com.lagradost.safefile.SafeFile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.Serializable
 import java.util.Calendar
 import java.util.UUID
@@ -1164,6 +1174,481 @@ class GeneratorPlayer : FullScreenPlayer() {
             }
         }
 
+    private fun showAllExtensionsDialog(
+        ctx: Context,
+        onTargetQualityChanged: () -> Unit,
+        onStreamSelected: (ExtractorLink) -> Unit,
+    ) {
+        try {
+            val dialog = Dialog(ctx, R.style.DialogFullscreenPlayer)
+            val binding =
+                DialogAllExtensionsBinding.inflate(LayoutInflater.from(ctx), null, false)
+            dialog.setContentView(binding.root)
+            dialog.window?.setLayout(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            fixSystemBarsPadding(binding.root)
+
+            allExtensionsDialog?.dismissSafe()
+            allExtensionsJob?.cancel()
+            allExtensionsJob = null
+            allExtensionsDialog = dialog
+
+            val metadata = getMetaData()
+            val currentLoad = viewModel.state.generatorState?.response
+            val currentProviderApiName =
+                currentLoad?.apiName
+                    ?: (viewModel.generator as? RepoLinkGenerator)?.page?.apiName
+            val title = metadata.name ?: currentLoad?.name ?: ""
+            val seasonNum = metadata.season
+            val episodeNum = metadata.episode
+
+            binding.allExtensionsTitleText.text = title
+            val subtitleParts = mutableListOf<String>()
+            if (episodeNum != null) {
+                if (seasonNum != null) {
+                    subtitleParts.add(
+                        "${ctx.getString(R.string.season_short)}${seasonNum}:" +
+                            "${ctx.getString(R.string.episode_short)}${episodeNum}"
+                    )
+                } else {
+                    subtitleParts.add(
+                        "${ctx.getString(R.string.episode_short)}${episodeNum}"
+                    )
+                }
+            }
+            currentProviderApiName?.let { subtitleParts.add(it) }
+            binding.allExtensionsSubtitle.text = subtitleParts.joinToString("  •  ")
+
+            val preferredLangs = StreamRankingPolicy.resolvePreferredLanguages(
+                getApiFromNameNull(viewModel.state.generatorState?.response?.apiName)?.lang,
+                CS3IPlayer.preferredAudioTrackLanguage,
+            )
+            val hideNegativeSources = QualityDataHelper.getProfileSetting(
+                currentQualityProfile,
+                ProfileSettings.HideNegativeSources,
+            )
+            val hideErrorSources = QualityDataHelper.getProfileSetting(
+                currentQualityProfile,
+                ProfileSettings.HideErrorSources,
+            )
+            val maxFileSizeMb = QualityDataHelper.getProfileSetting(
+                currentQualityProfile,
+                ProfileSettings.MaxFileSizeMb,
+            )
+            val sourceRegexSetting = QualityDataHelper.getProfileSetting(
+                currentQualityProfile,
+                ProfileSettings.SourceRegex,
+            )
+            val regexPriority = QualityDataHelper.getProfileSetting(
+                currentQualityProfile,
+                ProfileSettings.SourceRegexPriority,
+            )
+            val sourceRegex = StreamRankingPolicy.parseSourceRegex(sourceRegexSetting)
+
+            val adapter = AllExtensionsAdapter(ctx)
+            binding.allExtensionsList.adapter = adapter
+
+            val allCandidates = mutableListOf<AllExtensionsHelper.StreamCandidate>()
+            val probedKeys = mutableSetOf<String>()
+            var displayedStreams: List<AllExtensionsHelper.AggregatedStream> = emptyList()
+            var totalProviders = 0
+            var finishedProviders = 0
+            var failedProviders = 0
+            var aggregationRunning = false
+            var refreshInProgress = false
+            var aggregationGeneration = 0L
+            var refreshGeneration = 0L
+            var dialogActive = true
+
+            fun streamKey(link: ExtractorLink): String {
+                return "${link.url.trim()}|${link.quality}"
+            }
+
+            fun rankStreams(
+                streams: List<AllExtensionsHelper.AggregatedStream>
+            ): List<AllExtensionsHelper.AggregatedStream> {
+                if (streams.isEmpty()) return streams
+                val config = StreamRankConfig(
+                    targetQuality = QualityDataHelper.getTargetQuality(currentQualityProfile),
+                    preferredLangs = preferredLangs,
+                    sourceRegex = sourceRegex,
+                    regexPriority = regexPriority,
+                )
+                val erroredLinks = viewModel.state.erroredLinks
+                return StreamRankingPolicy.sort(streams, config) { stream ->
+                    val link = stream.link
+                    val probe = GhostScanner.getProbeResult(link)
+                    val isDead = probe?.isDead == true
+                    val isErrored = erroredLinks.any { errored ->
+                        errored.first?.let { erroredLink ->
+                            erroredLink.url == link.url && erroredLink.quality == link.quality
+                        } == true
+                    }
+                    val isOverSize = StreamRankingPolicy.isOverMaxFileSize(link.name, maxFileSizeMb)
+                    val priority = StreamRankingPolicy.adjustedPriority(
+                        getLinkPriority(currentQualityProfile, link),
+                        isOverSize,
+                    )
+                    val shouldHideLink = StreamRankingPolicy.shouldHideLink(
+                        priority = priority,
+                        isErrored = isErrored,
+                        isDead = isDead,
+                        isOverSize = isOverSize,
+                        hideNegativeSources = hideNegativeSources,
+                        hideErrorSources = hideErrorSources,
+                    )
+                    val isAdaptive = link.isM3u8 || link.isDash
+                    StreamRankSignals(
+                        link = link,
+                        priority = priority,
+                        probe = probe,
+                        isErrored = isErrored,
+                        shouldUseLink = !shouldHideLink,
+                        adaptiveBonus = if (isAdaptive) 500 else 0,
+                        compatibilityAdjustment = SmartStreamCompatibility.adjustmentForDevice(
+                            link.name,
+                            link.url,
+                        ),
+                        baseContentAdjustment =
+                            StreamRankingPolicy.computeBaseContentAdjustment(link),
+                        probeFallbackScore = if (probe == null) {
+                            GhostScanner.calculateScore(link.quality, 500L, false, 200)
+                        } else {
+                            0
+                        },
+                    )
+                }
+            }
+
+            fun updateUiState() {
+                if (!dialogActive) return
+                binding.allExtensionsRefreshProgress.isVisible = refreshInProgress
+                binding.allExtensionsRefreshBtt.isVisible = !refreshInProgress
+                val hasRows = displayedStreams.isNotEmpty()
+                binding.allExtensionsList.isVisible = hasRows
+                binding.allExtensionsEmptyState.isVisible = !hasRows && !aggregationRunning
+                if (aggregationRunning) {
+                    binding.allExtensionsStatus.isVisible = true
+                    binding.allExtensionsStatus.text = if (totalProviders > 0) {
+                        ctx.getString(
+                            R.string.all_extensions_progress,
+                            finishedProviders.coerceAtMost(totalProviders),
+                            totalProviders,
+                        )
+                    } else {
+                        ctx.getString(R.string.all_extensions_searching)
+                    }
+                } else {
+                    binding.allExtensionsStatus.isVisible = false
+                    if (!hasRows) {
+                        binding.allExtensionsEmptyText.text = when {
+                            totalProviders == 0 ->
+                                ctx.getString(R.string.all_extensions_no_enabled_providers)
+                            failedProviders > 0 && failedProviders == totalProviders ->
+                                ctx.getString(R.string.all_extensions_error)
+                            else -> ctx.getString(R.string.all_extensions_empty)
+                        }
+                    }
+                }
+            }
+
+            fun renderRows() {
+                if (!dialogActive) return
+                val refreshedCandidates = allCandidates.map { candidate ->
+                    candidate.copy(probe = GhostScanner.getProbeResult(candidate.link))
+                }
+                val deduped = AllExtensionsHelper.dedupeStreams(refreshedCandidates)
+                val ranked = rankStreams(deduped)
+                displayedStreams = ranked
+                adapter.updateItems(ranked)
+                updateUiState()
+                ranked.forEach { stream ->
+                    val link = stream.link
+                    if (link.url.isBlank()) return@forEach
+                    val key = streamKey(link)
+                    if (!probedKeys.add(key)) return@forEach
+                    val providerName = stream.providerApiName
+                    GhostScanner.probeLinkAsync(link, forceRefresh = false) { result ->
+                        GhostScanner.recordStreamProbeSample(
+                            providerName = providerName,
+                            streamRttMs = result.rttMs,
+                            qualityHeight = link.quality,
+                            isLive = !result.isDead && result.httpCode in 200..399,
+                        )
+                        runOnMainThread {
+                            if (!dialogActive) return@runOnMainThread
+                            renderRows()
+                        }
+                    }
+                }
+            }
+
+            fun refreshProbes() {
+                if (!dialogActive || refreshInProgress) return
+                val targets = displayedStreams.filter { it.link.url.isNotBlank() }
+                if (targets.isEmpty()) return
+                refreshInProgress = true
+                val refreshRun = ++refreshGeneration
+                targets.forEach { stream ->
+                    probedKeys.add(streamKey(stream.link))
+                    GhostScanner.clearProbeResult(stream.link.url)
+                }
+                renderRows()
+                var remaining = targets.size
+                targets.forEach { stream ->
+                    val link = stream.link
+                    val providerName = stream.providerApiName
+                    GhostScanner.probeLinkAsync(link, forceRefresh = true) { result ->
+                        GhostScanner.recordStreamProbeSample(
+                            providerName = providerName,
+                            streamRttMs = result.rttMs,
+                            qualityHeight = link.quality,
+                            isLive = !result.isDead && result.httpCode in 200..399,
+                        )
+                        runOnMainThread {
+                            if (!dialogActive || refreshRun != refreshGeneration) {
+                                return@runOnMainThread
+                            }
+                            remaining -= 1
+                            if (remaining <= 0) {
+                                refreshInProgress = false
+                            }
+                            renderRows()
+                        }
+                    }
+                }
+            }
+
+            fun startAggregation() {
+                if (!dialogActive) return
+                allExtensionsJob?.cancel()
+                allExtensionsJob = null
+                val runGeneration = ++aggregationGeneration
+                aggregationRunning = true
+                totalProviders = 0
+                finishedProviders = 0
+                failedProviders = 0
+                // A retry restarts provider aggregation from scratch: drop stale candidates and
+                // their cached probes so they cannot leak into the new run or block re-probing.
+                val stale = allCandidates.filter { !it.isCurrentProvider }
+                if (stale.isNotEmpty()) {
+                    allCandidates.removeAll(stale)
+                    stale.forEach { candidate ->
+                        GhostScanner.clearProbeResult(candidate.link.url)
+                        probedKeys.remove(streamKey(candidate.link))
+                    }
+                }
+                renderRows()
+
+                val job = viewModel.viewModelScope.launch(Dispatchers.IO) {
+                    val requiredType = currentLoad?.type
+                    val searchTitle = title
+                    val candidateApis = if (requiredType == null || searchTitle.isBlank()) {
+                        emptyList()
+                    } else {
+                        try {
+                            val enabledNames = ctx.getApiSettings()
+                            val scopedApis = ctx.filterProviderByPreferredMedia(false)
+                                .filter { it.name in enabledNames }
+                            AllExtensionsHelper.candidateProviders(
+                                apis = scopedApis,
+                                currentApiName = currentProviderApiName,
+                                requiredType = requiredType,
+                            )
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (t: Throwable) {
+                            logError(t)
+                            emptyList()
+                        }
+                    }
+
+                    withContext(Dispatchers.Main) {
+                        if (!dialogActive || runGeneration != aggregationGeneration) {
+                            return@withContext
+                        }
+                        totalProviders = candidateApis.size
+                        if (totalProviders == 0) {
+                            aggregationRunning = false
+                        }
+                        updateUiState()
+                    }
+                    if (candidateApis.isEmpty()) return@launch
+
+                    val providerSemaphore = Semaphore(3)
+                    coroutineScope {
+                        candidateApis.forEach { api ->
+                            launch {
+                                providerSemaphore.withPermit {
+                                    ensureActive()
+                                    var failed = false
+                                    val acceptLinks = AtomicBoolean(true)
+                                    try {
+                                        val completed = withTimeoutOrNull(
+                                            CrossProviderResolver.DEFAULT_PROVIDER_TIMEOUT_MS
+                                        ) {
+                                            val resolved =
+                                                CrossProviderResolver.resolveProviderEpisode(
+                                                    api = api,
+                                                    title = searchTitle,
+                                                    targetYear = currentLoad?.year,
+                                                    targetType = requiredType,
+                                                    seasonNum = seasonNum,
+                                                    episodeNum = episodeNum,
+                                                    // The outer withTimeoutOrNull covers resolve + link
+                                                    // generation under a single deadline.
+                                                    timeoutMs = null,
+                                                )
+                                            if (resolved == null) return@withTimeoutOrNull true
+                                            val providerHealthy =
+                                                ProviderHealthHelper.isHealthy(api.name)
+                                            resolved.createGenerator().generateLinks(
+                                                clearCache = false,
+                                                sourceTypes = LOADTYPE_INAPP,
+                                                callback = { pair ->
+                                                    if (!acceptLinks.get()) {
+                                                        return@generateLinks
+                                                    }
+                                                    val link =
+                                                        pair.first ?: return@generateLinks
+                                                    val candidate =
+                                                        AllExtensionsHelper.StreamCandidate(
+                                                            link = link,
+                                                            providerApiName = api.name,
+                                                            providerDisplayName = api.name,
+                                                            isCurrentProvider = false,
+                                                            providerHealthy = providerHealthy,
+                                                            probe =
+                                                                GhostScanner.getProbeResult(link),
+                                                        )
+                                                    runOnMainThread {
+                                                        if (!dialogActive ||
+                                                            !acceptLinks.get() ||
+                                                            runGeneration != aggregationGeneration
+                                                        ) {
+                                                            return@runOnMainThread
+                                                        }
+                                                        allCandidates.add(candidate)
+                                                        renderRows()
+                                                    }
+                                                },
+                                                subtitleCallback = { },
+                                                offset = resolved.episodeIndex,
+                                                isCasting = false,
+                                            )
+                                            true
+                                        }
+                                        if (completed == null) {
+                                            failed = true
+                                        }
+                                    } catch (ce: CancellationException) {
+                                        throw ce
+                                    } catch (t: Throwable) {
+                                        failed = true
+                                        logError(t)
+                                    } finally {
+                                        acceptLinks.set(false)
+                                    }
+
+                                    withContext(Dispatchers.Main) {
+                                        if (!dialogActive ||
+                                            runGeneration != aggregationGeneration
+                                        ) {
+                                            return@withContext
+                                        }
+                                        finishedProviders += 1
+                                        if (failed) failedProviders += 1
+                                        updateUiState()
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    withContext(Dispatchers.Main) {
+                        if (dialogActive && runGeneration == aggregationGeneration) {
+                            aggregationRunning = false
+                            updateUiState()
+                        }
+                    }
+                }
+                allExtensionsJob = job
+            }
+
+            dialog.setOnDismissListener {
+                dialogActive = false
+                aggregationGeneration++
+                refreshGeneration++
+                allExtensionsJob?.cancel()
+                allExtensionsJob = null
+                if (allExtensionsDialog === dialog) {
+                    allExtensionsDialog = null
+                }
+            }
+
+            binding.allExtensionsCloseBtt.setOnClickListener {
+                dialog.dismissSafe(activity)
+            }
+            binding.allExtensionsRefreshBtt.setOnClickListener {
+                refreshProbes()
+            }
+            binding.allExtensionsRetryBtt.setOnClickListener {
+                startAggregation()
+            }
+            binding.allExtensionsList.setOnItemClickListener { _, _, position, _ ->
+                val stream = adapter.getItem(position)
+                dialog.dismissSafe(activity)
+                onStreamSelected(stream.link)
+            }
+            val firstQualityChipId = TargetQualitySelector.bind(
+                ctx,
+                binding.allExtensionsTargetQualityChips,
+                currentQualityProfile,
+                focusUpId = binding.allExtensionsRefreshBtt.id,
+                focusDownId = binding.allExtensionsList.id,
+            ) {
+                viewModel.clearSortedLinksCache()
+                renderRows()
+                onTargetQualityChanged()
+            }
+            // D-pad path: header buttons -> quality chips -> stream list -> header buttons.
+            if (firstQualityChipId != View.NO_ID) {
+                binding.allExtensionsRefreshBtt.nextFocusDownId = firstQualityChipId
+                binding.allExtensionsCloseBtt.nextFocusDownId = firstQualityChipId
+                binding.allExtensionsList.nextFocusUpId = firstQualityChipId
+                binding.allExtensionsRetryBtt.nextFocusUpId = firstQualityChipId
+            }
+
+            val currentLinks = viewModel.state.links.mapNotNull { it.first }
+            currentLinks.forEach { link ->
+                val providerName = currentProviderApiName ?: link.source
+                allCandidates.add(
+                    AllExtensionsHelper.StreamCandidate(
+                        link = link,
+                        providerApiName = providerName,
+                        providerDisplayName = providerName,
+                        isCurrentProvider = true,
+                        providerHealthy = true,
+                        probe = GhostScanner.getProbeResult(link),
+                    )
+                )
+            }
+
+            dialog.show()
+            GlassHelper.applyDialogSurface(dialog, binding.root)
+            startAggregation()
+            if (displayedStreams.isNotEmpty()) {
+                binding.allExtensionsList.requestFocus()
+            } else {
+                binding.allExtensionsRefreshBtt.requestFocus()
+            }
+        } catch (e: Exception) {
+            logError(e)
+        }
+    }
+
     override fun showMirrorsDialogue() {
         try {
             currentSelectedSubtitles = player.getCurrentPreferredSubtitle()
@@ -1441,6 +1926,35 @@ class GeneratorPlayer : FullScreenPlayer() {
 
                 refreshLinks(currentQualityProfile)
 
+                fun bindTargetQualityChips() {
+                    TargetQualitySelector.bind(
+                        ctx,
+                        binding.targetQualityChips,
+                        currentQualityProfile,
+                        focusUpId = binding.profilesClickSettings.id,
+                        focusDownId = binding.sortProviders.id,
+                    ) {
+                        viewModel.clearSortedLinksCache()
+                        refreshLinks(currentQualityProfile)
+                    }
+                }
+                bindTargetQualityChips()
+
+                binding.allExtensionsBtt.setOnClickListener {
+                    showAllExtensionsDialog(
+                        ctx = ctx,
+                        onTargetQualityChanged = {
+                            bindTargetQualityChips()
+                            refreshLinks(currentQualityProfile)
+                        },
+                        onStreamSelected = { link ->
+                            loadLink(Pair(link, null), true)
+                            sourceDialog.dismissSafe(activity)
+                            selectSourceDialog = null
+                        },
+                    )
+                }
+
                 sourceDialog.setOnDismissListener {
                     pendingSourceRefreshRunnable?.let { providerList.removeCallbacks(it) }
                     pendingSourceRefreshRunnable = null
@@ -1609,6 +2123,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                     dialog.setOnDismissListener {
                         viewModel.state.clearSortedLinksCache()
                         refreshLinks(currentQualityProfile)
+                        bindTargetQualityChips()
                     }
 
                     dialog.show()
@@ -2028,6 +2543,8 @@ class GeneratorPlayer : FullScreenPlayer() {
     private var failoverJob: kotlinx.coroutines.Job? = null
     private val attemptedFailoverApis = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     private var failoverAttemptCount = 0
+    private var allExtensionsDialog: Dialog? = null
+    private var allExtensionsJob: Job? = null
 
     private fun terminateNoLinks() {
         viewModel.forceClearCache = true
@@ -2090,7 +2607,6 @@ class GeneratorPlayer : FullScreenPlayer() {
             }
 
             val targetYear = PlayerTitleMatcher.extractYear(movieName, currentLoad.year)
-            val searchQuery = PlayerTitleMatcher.sanitizeSearchQuery(movieName)
             val curMeta = viewModel.state.generatorState?.meta as? ResultEpisode
             val curEpNum = curMeta?.episode
             val curSeasonNum = curMeta?.season ?: curMeta?.seasonIndex
@@ -2116,45 +2632,31 @@ class GeneratorPlayer : FullScreenPlayer() {
                     raceScope.launch {
                         failoverSemaphore.withPermit {
                             if (synchronized(winnerLock) { winner != null }) return@withPermit
-                            kotlinx.coroutines.withTimeoutOrNull(7_000L) {
-                                val repo = com.lagradost.cloudstream3.ui.APIRepository(api)
-                                val searchResult = repo.search(searchQuery, 1)
-                                val items = if (searchResult is Resource.Success) searchResult.value.items else emptyList()
-
-                                // Rank candidates with strict confidence threshold (minimum 75% score)
-                                val bestMatch = items.asSequence()
-                                    .map { candidate ->
-                                        candidate to PlayerTitleMatcher.scoreCandidateMatch(candidate, movieName, targetYear, currentLoad.type)
+                            val resolved = CrossProviderResolver.resolveProviderEpisode(
+                                api = api,
+                                title = movieName,
+                                targetYear = targetYear,
+                                targetType = currentLoad.type,
+                                seasonNum = curSeasonNum,
+                                episodeNum = curEpNum,
+                            )
+                            if (resolved != null) {
+                                val match = FailoverMatch(
+                                    generator = resolved.createGenerator(),
+                                    apiName = resolved.api.name,
+                                    movieTitle = resolved.matchedTitle,
+                                    episodeIndex = resolved.episodeIndex,
+                                )
+                                val won = synchronized(winnerLock) {
+                                    if (winner == null) {
+                                        winner = match
+                                        true
+                                    } else {
+                                        false
                                     }
-                                    .filter { it.second >= 75 }
-                                    .maxByOrNull { it.second }
-                                    ?.first ?: return@withTimeoutOrNull
-
-                                if (synchronized(winnerLock) { winner != null }) return@withTimeoutOrNull
-                                val loadRes = repo.load(bestMatch.url)
-                                if (loadRes is Resource.Success) {
-                                    val data = loadRes.value
-                                    val episodes = PlayerTitleMatcher.buildFailoverEpisodes(data, api.name)
-                                    val matchedEpIndex = PlayerTitleMatcher.findMatchingEpisodeIndex(episodes, curSeasonNum, curEpNum)
-                                    if (matchedEpIndex != null) {
-                                        val match = FailoverMatch(
-                                            generator = RepoLinkGenerator(episodes, data),
-                                            apiName = api.name,
-                                            movieTitle = bestMatch.name,
-                                            episodeIndex = matchedEpIndex,
-                                        )
-                                        val won = synchronized(winnerLock) {
-                                            if (winner == null) {
-                                                winner = match
-                                                true
-                                            } else {
-                                                false
-                                            }
-                                        }
-                                        if (won) {
-                                            raceScope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.cancel() }
-                                        }
-                                    }
+                                }
+                                if (won) {
+                                    raceScope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.cancel() }
                                 }
                             }
                         }
@@ -2476,6 +2978,10 @@ class GeneratorPlayer : FullScreenPlayer() {
         delayedStartPlayerJob = null
         failoverJob?.cancel()
         failoverJob = null
+        allExtensionsJob?.cancel()
+        allExtensionsJob = null
+        allExtensionsDialog?.dismissSafe()
+        allExtensionsDialog = null
         isFailingOver = false
         cancelBingeCountdown()
         resetBufferWatchdog()

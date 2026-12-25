@@ -30,6 +30,7 @@
                 android:focusable="true"
                 android:foreground="@drawable/outline_drawable_forced"
                 android:gravity="center_vertical"
+                android:nextFocusDown="@id/all_extensions_btt"
                 android:orientation="horizontal">
 
                 <TextView
@@ -49,7 +50,8 @@
                     android:layout_width="40dp"
                     android:layout_height="40dp"
                     android:layout_gravity="center_vertical"
-                    android:layout_marginEnd="4dp">
+                    android:layout_marginEnd="4dp"
+                    android:nextFocusDown="@id/all_extensions_btt">
 
                     <ImageView
                         android:id="@+id/source_refresh_btt"
@@ -90,6 +92,49 @@
                     tools:text="@string/profile_number" />
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/source_header_controls"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <HorizontalScrollView
+                    android:id="@+id/target_quality_scroll"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:contentDescription="@string/target_quality_title"
+                    android:focusable="false"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/target_quality_chips"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="8dp" />
+                </HorizontalScrollView>
+
+                <TextView
+                    android:id="@+id/all_extensions_btt"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="@drawable/outline_drawable_forced"
+                    android:gravity="center"
+                    android:minHeight="40dp"
+                    android:nextFocusDown="@id/sort_providers"
+                    android:nextFocusUp="@id/profiles_click_settings"
+                    android:paddingHorizontal="10dp"
+                    android:text="@string/all_extensions_title"
+                    android:textColor="?attr/textColor"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
             <ListView
                 android:id="@+id/sort_providers"
                 android:layout_width="match_parent"
@@ -101,7 +146,7 @@
                 android:dividerHeight="4dp"
                 android:listSelector="@drawable/outline_drawable_forced"
                 android:nextFocusRight="@id/sort_subtitles"
-                android:nextFocusUp="@id/profiles_click_settings"
+                android:nextFocusUp="@id/all_extensions_btt"
                 android:nextFocusDown="@id/apply_btt"
                 android:paddingHorizontal="8dp"
                 android:requiresFadingEdge="vertical"

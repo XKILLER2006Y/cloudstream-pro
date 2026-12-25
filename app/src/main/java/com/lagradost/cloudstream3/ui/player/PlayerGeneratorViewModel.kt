@@ -135,13 +135,16 @@ data class VideoState(
     ): DisplayLink {
         var priority = getLinkPriority(qualityProfile, this.first)
         val isDead = com.lagradost.cloudstream3.network.GhostScanner.isDead(this.first)
-        val parsedSizeMb = parseSizeInMb(this.first?.name)
-        val isOverSize = maxFileSizeMb > 0 && parsedSizeMb != null && parsedSizeMb > maxFileSizeMb
-        if (isOverSize) {
-            priority -= 500_000
-        }
-        val shouldHideLink =
-            (hideNegativeSources && priority < 0) || (hideErrorSources && (hasLinkErrored(this) || isDead)) || isOverSize
+        val isOverSize = StreamRankingPolicy.isOverMaxFileSize(this.first?.name, maxFileSizeMb)
+        priority = StreamRankingPolicy.adjustedPriority(priority, isOverSize)
+        val shouldHideLink = StreamRankingPolicy.shouldHideLink(
+            priority = priority,
+            isErrored = hasLinkErrored(this),
+            isDead = isDead,
+            isOverSize = isOverSize,
+            hideNegativeSources = hideNegativeSources,
+            hideErrorSources = hideErrorSources,
+        )
         val displayLink = DisplayLink(this, !shouldHideLink, priority)
 
         return displayLink
@@ -166,39 +169,71 @@ data class VideoState(
             QualityDataHelper.getProfileSetting(qualityProfile, ProfileSettings.SourceRegexPriority)
 
         // Parse comma-separated patterns into case-insensitive regex. Invalid = null (safe fallback).
-        val regex = sourceRegex.trim().takeIf { it.isNotEmpty() }?.let { pattern ->
-            val joined = pattern.split(",")
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .joinToString("|")
-                .takeIf { it.isNotEmpty() }
-                ?: return@let null
-            runCatching { Regex(joined, RegexOption.IGNORE_CASE) }.getOrNull()
-        }
+        val regex = StreamRankingPolicy.parseSourceRegex(sourceRegex)
 
-        val preferredLangs = buildSet {
-            generatorState?.response?.apiName
-                ?.let { com.lagradost.cloudstream3.APIHolder.getApiFromNameNull(it)?.lang?.lowercase() }
-                ?.takeIf { it.isNotBlank() && it != "uni" }
-                ?.let { add(it) }
-            CS3IPlayer.preferredAudioTrackLanguage
-                ?.substringBefore('-')
-                ?.lowercase()
-                ?.takeIf { it.isNotBlank() }
-                ?.let { add(it) }
-        }
+        val providerLang = generatorState?.response?.apiName
+            ?.let { getApiFromNameNull(it)?.lang }
+        val preferredLangs = StreamRankingPolicy.resolvePreferredLanguages(
+            providerLang,
+            CS3IPlayer.preferredAudioTrackLanguage,
+        )
 
-        // Cache key includes regex + priority + max file size + preferred languages so
-        // changing the audio language or provider re-ranks mirrors.
-        val preferredLangsKey = preferredLangs.sorted().joinToString(",")
-        val cacheKey = buildString {
-            append(qualityProfile).append('|').append(maxFileSizeMb).append('|').append(preferredLangsKey)
-            if (regex != null) append('|').append(sourceRegex.trim()).append('|').append(regexPriority)
-        }
+        val targetQuality = QualityDataHelper.getTargetQuality(qualityProfile)
+
+        // Cache key includes regex + priority + max file size + preferred languages + target quality
+        // so changing the audio language, provider, or target quality re-ranks mirrors.
+        val cacheKey = StreamRankingPolicy.buildSortCacheKey(
+            qualityProfile = qualityProfile,
+            maxFileSizeMb = maxFileSizeMb,
+            preferredLangs = preferredLangs,
+            targetQuality = targetQuality,
+            sourceRegex = sourceRegex,
+            regex = regex,
+            regexPriority = regexPriority,
+        )
         sortedLinks[cacheKey]?.let { return it }
 
         val displayLinks = links.map { link ->
             link.toDisplayLink(qualityProfile, hideNegativeSources, hideErrorSources, maxFileSizeMb)
+        }
+
+        if (targetQuality != 0) {
+            val config = StreamRankConfig(
+                targetQuality = targetQuality,
+                preferredLangs = preferredLangs,
+                sourceRegex = regex,
+                regexPriority = regexPriority,
+            )
+            val ranked = StreamRankingPolicy.sort(displayLinks, config) { displayLink ->
+                val firstLink = displayLink.link.first
+                val probe = com.lagradost.cloudstream3.network.GhostScanner.getProbeResult(firstLink)
+                val isAdaptive = firstLink?.isM3u8 == true || firstLink?.isDash == true
+                StreamRankSignals(
+                    link = firstLink,
+                    priority = displayLink.priority,
+                    probe = probe,
+                    isErrored = hasLinkErrored(displayLink.link),
+                    shouldUseLink = displayLink.shouldUseLink,
+                    adaptiveBonus = if (isAdaptive) 500 else 0,
+                    compatibilityAdjustment = SmartStreamCompatibility.adjustmentForDevice(
+                        firstLink?.name,
+                        firstLink?.url,
+                    ),
+                    baseContentAdjustment = StreamRankingPolicy.computeBaseContentAdjustment(firstLink),
+                    probeFallbackScore = if (probe == null) {
+                        com.lagradost.cloudstream3.network.GhostScanner.calculateScore(
+                            firstLink?.quality,
+                            500L,
+                            false,
+                            200
+                        )
+                    } else {
+                        0
+                    },
+                )
+            }
+            sortedLinks[cacheKey] = ranked
+            return ranked
         }
 
         fun scoreDisplayLink(link: DisplayLink): Int {
@@ -287,22 +322,6 @@ class PlayerGeneratorViewModel : ViewModel() {
     companion object {
         const val TAG = "PlayViewGen"
 
-        private val REGIONAL_DUB_REGEXES = mapOf(
-            "hi" to Regex("""(?<![a-z])(hindi|hin)(?![a-z])""", RegexOption.IGNORE_CASE),
-            "en" to Regex("""(?<![a-z])(english|eng)(?![a-z])""", RegexOption.IGNORE_CASE),
-            "ta" to Regex("""(?<![a-z])(tamil|tam)(?![a-z])""", RegexOption.IGNORE_CASE),
-            "te" to Regex("""(?<![a-z])(telugu|tel)(?![a-z])""", RegexOption.IGNORE_CASE),
-            "ml" to Regex("""(?<![a-z])(malayalam|mal)(?![a-z])""", RegexOption.IGNORE_CASE),
-            "kn" to Regex("""(?<![a-z])(kannada|kan)(?![a-z])""", RegexOption.IGNORE_CASE),
-            "bn" to Regex("""(?<![a-z])(bengali|bangla|ben)(?![a-z])""", RegexOption.IGNORE_CASE),
-            "mr" to Regex("""(?<![a-z])(marathi|mar)(?![a-z])""", RegexOption.IGNORE_CASE),
-            "pa" to Regex("""(?<![a-z])(punjabi|pan)(?![a-z])""", RegexOption.IGNORE_CASE),
-        )
-        private val MULTI_AUDIO_REGEX = Regex(
-            """(?<![a-z])(dual[\s._-]?audio|multi[\s._-]?audio|multi[\s._-]?sub)(?![a-z])""",
-            RegexOption.IGNORE_CASE
-        )
-
         /**
          * Generic quality-integrity and language-alignment score adjustment for extracted links.
          * Penalizes CAM/HDCAM/TS releases when real HD encodes exist and aligns audio tags
@@ -311,33 +330,7 @@ class PlayerGeneratorViewModel : ViewModel() {
         fun computeLinkContentAdjustment(
             link: ExtractorLink?,
             preferredLangs: Set<String> = emptySet(),
-        ): Int {
-            if (link == null) return 0
-            val label = "${link.name} ${link.source}"
-            var adj = 0
-            if (com.lagradost.cloudstream3.network.GhostScanner.isLowQualityCamLabel(label, link.url)) {
-                adj -= 60_000
-            } else if (com.lagradost.cloudstream3.network.GhostScanner.isHighQualityReleaseLabel(label)) {
-                adj += 2_500
-            }
-
-            if (preferredLangs.isNotEmpty() && !MULTI_AUDIO_REGEX.containsMatchIn(label)) {
-                val matchedPreferred = preferredLangs.any { code ->
-                    REGIONAL_DUB_REGEXES[code]?.containsMatchIn(label) == true
-                }
-                if (matchedPreferred) {
-                    adj += 12_000
-                } else {
-                    val hasOtherSpecificLang = REGIONAL_DUB_REGEXES.entries.any { (code, regex) ->
-                        code !in preferredLangs && regex.containsMatchIn(label)
-                    }
-                    if (hasOtherSpecificLang) {
-                        adj -= 10_000
-                    }
-                }
-            }
-            return adj
-        }
+        ): Int = StreamRankingPolicy.computeLinkContentAdjustment(link, preferredLangs)
     }
 
     @Volatile
