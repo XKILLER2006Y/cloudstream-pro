@@ -137,6 +137,7 @@
             android:clipToPadding="false"
             android:divider="@android:color/transparent"
             android:dividerHeight="4dp"
+            android:focusable="true"
             android:listSelector="@drawable/outline_drawable_forced"
             android:nextFocusUp="@id/all_extensions_refresh_btt"
             android:paddingHorizontal="4dp"
