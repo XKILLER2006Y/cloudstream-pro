@@ -64,10 +64,10 @@ object TargetQualitySelector {
         var firstChipId = View.NO_ID
 
         labels(context).forEachIndexed { index, (value, label) ->
-            val isSelected = value == selectedValue
+            val chipSelected = value == selectedValue
             val chipId = View.generateViewId()
             if (index == 0) firstChipId = chipId
-            if (isSelected && selectedChipId == View.NO_ID) selectedChipId = chipId
+            if (chipSelected && selectedChipId == View.NO_ID) selectedChipId = chipId
             val chip = TextView(context).apply {
                 id = chipId
                 tag = value
@@ -77,7 +77,7 @@ object TargetQualitySelector {
                 setTextColor(textColor)
                 isFocusable = true
                 isClickable = true
-                isSelected = isSelected
+                isSelected = chipSelected
                 contentDescription = context.getString(R.string.target_quality_format, label)
                 minHeight = (40 * density).toInt()
                 foreground = focusForeground?.constantState?.newDrawable()?.mutate()
