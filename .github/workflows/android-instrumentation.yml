@@ -70,7 +70,7 @@ jobs:
       - name: Run instrumentation tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         env:
-          TEST_CLASSES: "com.lagradost.cloudstream3.ExampleInstrumentedTest#layoutTest,com.lagradost.cloudstream3.utils.serializers.UriSerializerTest,com.lagradost.cloudstream3.utils.PlayerDeepLinkTest,com.lagradost.cloudstream3.ui.player.OfflinePlaybackExtrasTest,com.lagradost.cloudstream3.ui.settings.NsfwProviderPreferenceTest"
+          TEST_CLASSES: "com.lagradost.cloudstream3.ExampleInstrumentedTest#layoutTest,com.lagradost.cloudstream3.ui.player.AllExtensionsDeviceVerificationTest,com.lagradost.cloudstream3.utils.serializers.UriSerializerTest,com.lagradost.cloudstream3.utils.PlayerDeepLinkTest,com.lagradost.cloudstream3.ui.player.OfflinePlaybackExtrasTest,com.lagradost.cloudstream3.ui.settings.NsfwProviderPreferenceTest"
         with:
           api-level: 34
           target: google_apis

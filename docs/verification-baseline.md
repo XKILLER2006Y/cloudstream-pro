@@ -7,14 +7,47 @@ verification is the latest green `build` run on `main`. Test counts in older
 milestone notes are frozen to their pinned commit; current totals are printed by
 the CI summary rather than hard-coded here. This update covers the cloud-sync
 policy/limits work, release workflow hardening, action SHA pinning, docs
-consistency checks and fastlane metadata.
-The repo history's earlier lines about `#92-#94` describe the tree at that
-commit; review the current workflow files for the authoritative gate.
+consistency checks and fastlane metadata. This revision also records the
+`#121`/`#122` All Extensions and target-quality verification: the required CI
+build and post-merge main run remain the gate, while the device lane now pins
+dialog rendering, layout variants, chip persistence, D-pad focus wiring and
+adapter probe-pill rendering. Earlier milestone lines about `#92-#94` stay
+pinned to the tree at that commit; review the current workflow files for the
+authoritative gate.
 
 No local compile is expected or permitted on the operator machine. Gradle,
 Kotlin and NDK work is CPU/thermal/SSD-expensive and is treated as hardware
 harm; all verification runs on GitHub-hosted runners. The repo is public, so
 those runners are free and unmetered.
+
+### `#121`/`#122` All Extensions verification
+
+The in-player All Extensions page and target-quality selector merged through
+PR `#122` (`927d1e58`). Verification for that change:
+
+- Required CI `build` run `51776470262` on `81052930d` passed.
+- Post-merge `main` CI `build` run `51778193708` on `927d1e58` passed.
+- JVM class `Issue121AllExtensionsTargetQualityTest` pins the aggregation,
+  target-quality ranking, normalization and persistence policy.
+- Device class `AllExtensionsDeviceVerificationTest` (androidTest) inflates
+  `dialog_all_extensions` in a themed Activity and verifies its binding,
+  header, target-quality container, list, empty state and retry control;
+  checks both `player_select_source_and_subs` orientation variants expose
+  `target_quality_scroll`, `target_quality_chips` and `all_extensions_btt`,
+  with `NonFocusableHorizontalScrollView` keeping the scroll container out of
+  the D-pad focus order while chips and lists stay focusable;
+  binds `TargetQualitySelector` with nine chips, selected state, click
+  persistence, stable chip IDs and D-pad `nextFocusUpId`/`nextFocusDownId`
+  propagation; isolates profiles/accounts and normalizes Unknown/invalid values
+  to Auto; and renders synthetic `AllExtensionsAdapter` rows in a themed
+  context against cached `GhostScanner` probes so title, provider,
+  quality/protocol/audio pills and health text/visibility are asserted without
+  any network probe.
+
+Device-only behavior that remains unproven by these deterministic tests:
+real third-party provider aggregation, live probe and Cloudflare/WebView
+flows, real TV hardware and HDMI D-pad navigation, and tunneled or HDR
+playback on hardware decoders. No live-provider coverage is claimed.
 
 ## The gate
 
@@ -71,9 +104,12 @@ API 34 `google_apis` x86_64 emulator on `ubuntu-latest` with `/dev/kvm`
 | `PlayerDeepLinkTest` (6) | Opaque, path-only and blank-authority `cloudstreamplayer:` links are rejected before `getQueryParameter`; the encoded URL is decoded once; `name` and malformed escapes behave. |
 | `OfflinePlaybackExtrasTest` (6) | `pos`/`position` and `dur`/`duration` are read as Long or Int, and the extra keys are stable. |
 | `NsfwProviderPreferenceTest` (2) | The Providers switch and `MainActivity`'s raw preference read agree on `enable_nsfw_on_providers_key`, default off. |
+| `AllExtensionsDeviceVerificationTest` (7) | `dialog_all_extensions` and both `player_select_source_and_subs` orientations inflate in a themed Activity; `TargetQualitySelector` renders nine focusable chips with D-pad up/down wiring, updates selection in place with stable IDs, persists per profile/account and normalizes invalid values to Auto; `AllExtensionsAdapter` renders synthetic rows with cached `GhostScanner` probes for title, provider, quality/protocol/audio and health pills. Offline and deterministic. |
 
-Baseline: run 49100946173 on `e6993a93f`, 18/18 tests, 8.3 minutes. The runner
-is GitHub-hosted: no local emulator, SDK or Gradle is involved.
+Historical baseline: run 49100946173 on `e6993a93f`, 18/18 tests, 8.3 minutes.
+With `AllExtensionsDeviceVerificationTest` added, the deterministic class list
+is 25 tests (18 historical + 7 new). The runner is GitHub-hosted: no local
+emulator, SDK or Gradle is involved.
 
 Deliberately excluded from this lane: `ExampleInstrumentedTest`'s provider tests
 (every provider over the network) and `SerializationClassTester` (Instancio over
@@ -83,9 +119,10 @@ are still compiled by the required `build` job, so test code cannot rot silently
 when this lane is skipped.
 
 What the lane still cannot prove: hardware decode (DV/HDR10/tunneled playback),
-real TV input and HDMI, cast/LAN, WebView Cloudflare flows, provider network
-behavior, real-session lifecycle leaks, and the actual `handleAppIntent`
-navigation (the parser is covered, the Activity path is not).
+real TV input and HDMI D-pad hardware, cast/LAN, WebView Cloudflare flows,
+live third-party provider aggregation or live probes, real-session lifecycle
+leaks, and the actual `handleAppIntent` navigation (the parser is covered, the
+Activity path is not).
 
 ### Nightly lane
 
@@ -98,8 +135,10 @@ only exists on a PR cannot be dispatched, and the serialization/extension-load
 checks need to run for PRs that change app code, the library or Gradle
 configuration. It is not a required check.
 
-The run is `SerializationClassTester`, the 18 deterministic tests above and the
-3 `ExtensionLoadTest` tests: 23 tests.
+The run is `SerializationClassTester` (2), the deterministic tests above
+(18 historical + 7 `AllExtensionsDeviceVerificationTest` = 25) and the
+3 `ExtensionLoadTest` tests: 30 tests once the new class is present (23 at the
+older pinned baseline).
 
 `SerializationClassTester` walks every `@Serializable` class in the dex with
 Instancio and compares Jackson against kotlinx, in both directions. Two
