@@ -28,7 +28,46 @@ object QualityDataHelper {
     // New key supporting more than one type per profile
 
     private const val VIDEO_PROFILE_TYPES = "video_profile_types_2"
+    internal const val VIDEO_TARGET_QUALITY = "video_target_quality"
+    internal const val TARGET_QUALITY_KEY = "target_quality"
     private const val DEFAULT_SOURCE_PRIORITY = 1
+
+    /** Selectable target qualities; Auto (0) is implicit and Qualities.Unknown (400) is excluded. */
+    val TARGET_QUALITY_VALUES: List<Int> = listOf(
+        Qualities.P2160.value,
+        Qualities.P1440.value,
+        Qualities.P1080.value,
+        Qualities.P720.value,
+        Qualities.P480.value,
+        Qualities.P360.value,
+        Qualities.P240.value,
+        Qualities.P144.value,
+    )
+
+    /** Normalizes a stored/requested target to a valid selectable quality or 0 for Auto. */
+    fun normalizeTargetQuality(qualityValue: Int?): Int {
+        if (qualityValue == null) return 0
+        return if (qualityValue in TARGET_QUALITY_VALUES) qualityValue else 0
+    }
+
+    internal fun targetQualityFolder(profile: Int, account: String = currentAccount): String {
+        return "$account/$VIDEO_TARGET_QUALITY/$profile"
+    }
+
+    fun getTargetQuality(profile: Int): Int {
+        val folder = targetQualityFolder(profile)
+        return normalizeTargetQuality(getKey<Int>(folder, TARGET_QUALITY_KEY) ?: 0)
+    }
+
+    fun setTargetQuality(profile: Int, qualityValue: Int) {
+        val folder = targetQualityFolder(profile)
+        val normalized = normalizeTargetQuality(qualityValue)
+        if (normalized == 0) {
+            removeKey(folder, TARGET_QUALITY_KEY)
+        } else {
+            setKey(folder, TARGET_QUALITY_KEY, normalized)
+        }
+    }
 
     /**
      * Automatically skip loading links once this priority is reached (720p=6, 1080p=7, 4K=9)

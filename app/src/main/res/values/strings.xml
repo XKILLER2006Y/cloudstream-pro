@@ -1154,4 +1154,14 @@
     <string name="volume_up">Volume up</string>
     <string name="episode_action_cast_episode">Cast to TV</string>
     <string name="episode_action_cast_mirror_select">Cast specific mirror</string>
+    <string name="all_extensions_title">All extensions</string>
+    <string name="all_extensions_searching">Searching enabled extensions…</string>
+    <string name="all_extensions_progress">Searching %1$d of %2$d extensions…</string>
+    <string name="all_extensions_empty">No streams found across enabled extensions.</string>
+    <string name="all_extensions_error">Could not search all extensions.</string>
+    <string name="all_extensions_no_enabled_providers">No enabled extensions support this title.</string>
+    <string name="all_extensions_retry">Retry</string>
+    <string name="target_quality_title">Target quality</string>
+    <string name="target_quality_format">Target quality: %s</string>
+    <string name="target_quality_auto">Auto</string>
 </resources>

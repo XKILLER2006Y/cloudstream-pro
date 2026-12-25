@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@null"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:id="@+id/all_extensions_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/all_extensions_title_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="?attr/textColor"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                tools:text="Movie title" />
+
+            <TextView
+                android:id="@+id/all_extensions_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:alpha="0.72"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="?attr/textColor"
+                android:textSize="13sp"
+                tools:text="S1:E2  •  Provider" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="6dp">
+
+            <ImageView
+                android:id="@+id/all_extensions_refresh_btt"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/refresh_source_latency"
+                android:focusable="true"
+                android:nextFocusDown="@id/all_extensions_list"
+                android:nextFocusRight="@id/all_extensions_close_btt"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_refresh"
+                android:tint="?attr/textColor"
+                tools:ignore="UseAppTint" />
+
+            <ProgressBar
+                android:id="@+id/all_extensions_refresh_progress"
+                style="?android:attr/progressBarStyleSmall"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:indeterminate="true"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <ImageView
+            android:id="@+id/all_extensions_close_btt"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="@string/sort_close"
+            android:focusable="true"
+            android:nextFocusDown="@id/all_extensions_list"
+            android:nextFocusLeft="@id/all_extensions_refresh_btt"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_baseline_close_24"
+            android:tint="?attr/textColor"
+            tools:ignore="UseAppTint" />
+    </LinearLayout>
+
+    <HorizontalScrollView
+        android:id="@+id/all_extensions_quality_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:contentDescription="@string/target_quality_title"
+        android:focusable="false"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/all_extensions_target_quality_chips"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="2dp" />
+    </HorizontalScrollView>
+
+    <TextView
+        android:id="@+id/all_extensions_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:alpha="0.78"
+        android:textColor="?attr/textColor"
+        android:textSize="13sp"
+        android:visibility="gone"
+        tools:text="Searching 2 of 5 extensions."
+        tools:visibility="visible" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_weight="1">
+
+        <ListView
+            android:id="@+id/all_extensions_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@android:color/transparent"
+            android:clipToPadding="false"
+            android:divider="@android:color/transparent"
+            android:dividerHeight="4dp"
+            android:listSelector="@drawable/outline_drawable_forced"
+            android:nextFocusUp="@id/all_extensions_refresh_btt"
+            android:paddingHorizontal="4dp"
+            android:requiresFadingEdge="vertical"
+            tools:listitem="@layout/all_extensions_stream_item" />
+
+        <LinearLayout
+            android:id="@+id/all_extensions_empty_state"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/all_extensions_empty_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textColor="?attr/textColor"
+                android:textSize="15sp"
+                tools:text="@string/all_extensions_empty" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/all_extensions_retry_btt"
+                style="@style/BlackButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:focusable="true"
+                android:text="@string/all_extensions_retry"
+                app:cornerRadius="999dp" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>
