@@ -1486,9 +1486,8 @@ class GeneratorPlayer : FullScreenPlayer() {
                                     var failed = false
                                     val acceptLinks = AtomicBoolean(true)
                                     try {
-                                        val completed = withTimeoutOrNull(
-                                            CrossProviderResolver.DEFAULT_PROVIDER_TIMEOUT_MS
-                                        ) {
+                                        // Same 7s bound as CrossProviderResolver.DEFAULT_PROVIDER_TIMEOUT_MS.
+                                        val completed = withTimeoutOrNull(7_000L) {
                                             val resolved =
                                                 CrossProviderResolver.resolveProviderEpisode(
                                                     api = api,
