@@ -93,7 +93,7 @@
             tools:ignore="UseAppTint" />
     </LinearLayout>
 
-    <HorizontalScrollView
+    <com.lagradost.cloudstream3.ui.player.NonFocusableHorizontalScrollView
         android:id="@+id/all_extensions_quality_scroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -109,7 +109,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingHorizontal="2dp" />
-    </HorizontalScrollView>
+    </com.lagradost.cloudstream3.ui.player.NonFocusableHorizontalScrollView>
 
     <TextView
         android:id="@+id/all_extensions_status"

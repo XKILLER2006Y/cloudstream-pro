@@ -216,6 +216,9 @@ class AllExtensionsDeviceVerificationTest {
                 assertTrue(binding.allExtensionsCloseBtt.isFocusable)
                 assertTrue(binding.allExtensionsCloseBtt.isClickable)
                 assertTrue(binding.allExtensionsRetryBtt.isFocusable)
+                assertFalse(binding.allExtensionsQualityScroll.isFocusable)
+                assertFalse(binding.allExtensionsQualityScroll.isFocusableInTouchMode)
+                assertTrue(binding.allExtensionsList.isFocusable)
                 assertEquals(
                     activity.getString(R.string.all_extensions_retry),
                     binding.allExtensionsRetryBtt.text.toString(),
@@ -232,6 +235,11 @@ class AllExtensionsDeviceVerificationTest {
                 )
                 assertEquals(9, binding.allExtensionsTargetQualityChips.childCount)
                 assertNotEquals(View.NO_ID, firstChipId)
+                (0 until binding.allExtensionsTargetQualityChips.childCount).forEach { index ->
+                    val chip = binding.allExtensionsTargetQualityChips.getChildAt(index)
+                    assertTrue(chip.isFocusable)
+                    assertTrue(chip.isClickable)
+                }
             }
         }
     }
@@ -256,8 +264,20 @@ class AllExtensionsDeviceVerificationTest {
                     assertNotNull(binding.targetQualityChips)
                     assertNotNull(binding.allExtensionsBtt)
                     assertFalse(binding.targetQualityScroll.isFocusable)
+                    assertFalse(binding.targetQualityScroll.isFocusableInTouchMode)
                     assertTrue(binding.allExtensionsBtt.isFocusable)
                     assertTrue(binding.allExtensionsBtt.isClickable)
+                    TargetQualitySelector.bind(
+                        context = activity,
+                        container = binding.targetQualityChips,
+                        profile = PROFILE_NORMALIZATION,
+                    )
+                    assertEquals(9, binding.targetQualityChips.childCount)
+                    (0 until binding.targetQualityChips.childCount).forEach { index ->
+                        val chip = binding.targetQualityChips.getChildAt(index)
+                        assertTrue(chip.isFocusable)
+                        assertTrue(chip.isClickable)
+                    }
                     assertEquals(
                         activity.getString(R.string.all_extensions_title),
                         binding.allExtensionsBtt.text.toString(),
@@ -548,7 +568,8 @@ class AllExtensionsDeviceVerificationTest {
         GhostScanner.putProbeResult(healthyLink, aliveProbe(healthyLink, 240L))
         GhostScanner.putProbeResult(deadLink, deadProbe(deadLink))
 
-        val adapter = AllExtensionsAdapter(context)
+        val themedContext = ContextThemeWrapper(context, R.style.AppTheme)
+        val adapter = AllExtensionsAdapter(themedContext)
         adapter.updateItems(
             listOf(
                 AggregatedStream(
@@ -565,7 +586,7 @@ class AllExtensionsDeviceVerificationTest {
         )
         assertEquals(2, adapter.count)
 
-        val parent = FrameLayout(context)
+        val parent = FrameLayout(themedContext)
         val healthyView = adapter.getView(0, null, parent)
         val healthy = AllExtensionsStreamItemBinding.bind(healthyView)
         assertEquals("MovieBox Stream", healthy.allExtensionsStreamTitle.text.toString())

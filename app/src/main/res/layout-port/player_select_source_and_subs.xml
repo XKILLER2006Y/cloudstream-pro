@@ -93,7 +93,7 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <HorizontalScrollView
+                <com.lagradost.cloudstream3.ui.player.NonFocusableHorizontalScrollView
                     android:id="@+id/target_quality_scroll"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -109,7 +109,7 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingHorizontal="8dp" />
-                </HorizontalScrollView>
+                </com.lagradost.cloudstream3.ui.player.NonFocusableHorizontalScrollView>
 
                 <TextView
                     android:id="@+id/all_extensions_btt"

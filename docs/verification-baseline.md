@@ -33,13 +33,16 @@ PR `#122` (`927d1e58`). Verification for that change:
   `dialog_all_extensions` in a themed Activity and verifies its binding,
   header, target-quality container, list, empty state and retry control;
   checks both `player_select_source_and_subs` orientation variants expose
-  `target_quality_scroll`, `target_quality_chips` and `all_extensions_btt`;
+  `target_quality_scroll`, `target_quality_chips` and `all_extensions_btt`,
+  with `NonFocusableHorizontalScrollView` keeping the scroll container out of
+  the D-pad focus order while chips and lists stay focusable;
   binds `TargetQualitySelector` with nine chips, selected state, click
   persistence, stable chip IDs and D-pad `nextFocusUpId`/`nextFocusDownId`
   propagation; isolates profiles/accounts and normalizes Unknown/invalid values
-  to Auto; and renders synthetic `AllExtensionsAdapter` rows against cached
-  `GhostScanner` probes so title, provider, quality/protocol/audio pills and
-  health text/visibility are asserted without any network probe.
+  to Auto; and renders synthetic `AllExtensionsAdapter` rows in a themed
+  context against cached `GhostScanner` probes so title, provider,
+  quality/protocol/audio pills and health text/visibility are asserted without
+  any network probe.
 
 Device-only behavior that remains unproven by these deterministic tests:
 real third-party provider aggregation, live probe and Cloudflare/WebView
