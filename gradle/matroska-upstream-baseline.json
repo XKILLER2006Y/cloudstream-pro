@@ -1,0 +1,8 @@
+{
+  "media3Version": "1.9.3",
+  "upstreamRepo": "androidx/media",
+  "upstreamTag": "1.9.3",
+  "upstreamPath": "libraries/extractor/src/main/java/androidx/media3/extractor/mkv/MatroskaExtractor.java",
+  "upstreamBytes": 124423,
+  "upstreamSha256": "92aa85493939865957ac8ccb376d60feb6ec0d7b8009cebc95b1dc497e51f527"
+}

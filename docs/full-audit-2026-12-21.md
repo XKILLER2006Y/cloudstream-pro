@@ -317,7 +317,7 @@ These are already documented in [`docs/verification-baseline.md`](verification-b
 - **BiometricAuthenticator CodeQL warning** — accepted; no new concrete bug found.
 - **CloudflareKiller `runBlocking`/deadlock and `removeAllCookies` sharp edge** — `removeAllCookies` is removed in the Option A change (host-scoped clear + bounded TTL single-flight, `CloudflareHostTracker`/`CloudflareCachePolicy`); the `runBlocking`/bridge deadlock remains conditional on shared dispatcher saturation and plugin installation, with the Option C bridge redesign still deferred. The WebView POST-body bug (F-01) is a separate issue and is reported.
 - **Gradle 10 upgrade blocked** — known toolchain constraint.
-- **`UpdatedMatroskaExtractor` drift** — known; no regression introduced here.
+- **`UpdatedMatroskaExtractor` drift** — guarded by `gradle/matroska-upstream-baseline.json`, the JVM drift guard, and the CI upstream SHA-256/byte provenance check; manual re-port and device playback verification remain required when media3 is upgraded.
 - **Node 20 migration** — completed in the baseline.
 - **Lint 0 errors / 0 warnings; 38 hint-only `GradleDependency`/`NewerVersionAvailable` items** — informational, not defects.
 - **`ACCESS_LOCAL_NETWORK` declared but targetSdk 36** — Android 17 enforcement is not active yet; CS-07 covers the latent denial path when targetSdk reaches 37.
