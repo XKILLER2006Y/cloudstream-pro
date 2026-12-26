@@ -30,7 +30,7 @@ class CloudflareHostTrackerTest {
         now = ttl - 1L + ttl - 1L
         assertEquals(mapOf("cf_clearance" to "one"), tracker.getSavedCookies("a"))
 
-        now = ttl - 1L + ttl
+        now += ttl
         assertNull(tracker.getSavedCookies("a"))
         assertTrue(saved.isEmpty())
     }
