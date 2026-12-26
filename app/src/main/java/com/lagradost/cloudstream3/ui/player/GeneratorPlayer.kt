@@ -3043,7 +3043,10 @@ class GeneratorPlayer : FullScreenPlayer() {
         var isOpVisible = false
         when (val meta = currentMeta) {
             is ResultEpisode -> {
-                if (percentage >= UPDATE_SYNC_PROGRESS_PERCENTAGE && (maxEpisodeSet
+                val watchedSyncPercentage = context?.let { ctx ->
+                    AppSettings(ctx).player.watchedSyncPercentage.get()
+                } ?: 80
+                if (percentage >= watchedSyncPercentage && (maxEpisodeSet
                         ?: -1) < meta.episode
                 ) {
                     context?.let { ctx ->

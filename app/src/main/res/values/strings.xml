@@ -226,6 +226,10 @@
     <string name="extra_brightness_settings_des" formatted="false">Enable brightness filter when 100% display brightness is exceeded</string>
     <string name="episode_sync_settings">Update watch progress</string>
     <string name="episode_sync_settings_des">Automatically sync your current episode progress</string>
+    <string name="fullscreen_notch_title">Fullscreen notch cutout</string>
+    <string name="fullscreen_notch_desc">Extend the player into the display cutout in fullscreen on Android 9+</string>
+    <string name="watched_sync_percentage_title">Update watch progress at</string>
+    <string name="watched_sync_percentage_desc">Episode progress is synced after this percentage of playback</string>
     <string name="restore_settings">Restore data from backup</string>
     <string name="backup_settings">Back up data</string>
     <string name="backup_frequency">Backup frequency</string>

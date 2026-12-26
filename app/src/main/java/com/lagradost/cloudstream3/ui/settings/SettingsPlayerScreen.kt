@@ -308,6 +308,19 @@ object SettingsPlayerScreen : SearchableSettings {
                         subtitle = stringResource(R.string.episode_sync_settings_des),
                         icon = painterResource(R.drawable.autorenew_24px)
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.fullscreenNotch,
+                        title = stringResource(R.string.fullscreen_notch_title),
+                        subtitle = stringResource(R.string.fullscreen_notch_desc),
+                        icon = painterResource(R.drawable.high_res_24px),
+                    ),
+                    Preference.PreferenceItem.SliderPreference(
+                        preference = settings.player.watchedSyncPercentage,
+                        title = stringResource(R.string.watched_sync_percentage_title),
+                        subtitle = stringResource(R.string.watched_sync_percentage_desc),
+                        icon = painterResource(R.drawable.autorenew_24px),
+                        valueRange = 50..100,
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(
