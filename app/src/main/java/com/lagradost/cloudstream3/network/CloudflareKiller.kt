@@ -107,9 +107,7 @@ class CloudflareKiller : Interceptor {
             names.forEach { name ->
                 val expired = "$name=; Max-Age=0; Path=/"
                 cookieManager.setCookie(url, expired)
-                if (originRoot != url) {
-                    cookieManager.setCookie(originRoot, expired)
-                }
+                cookieManager.setCookie(originRoot, expired)
             }
         }
     }
@@ -152,9 +150,8 @@ class CloudflareKiller : Interceptor {
         val url = request.url.toString()
 
         val cookies = hostTracker.resolve(host, forceRefresh = forceWebView) {
-            if (!forceWebView) {
-                hostTracker.getSavedCookies(host)?.let { return@resolve it }
-            }
+            // Recheck inside the flight in case another solve populated this host first.
+            hostTracker.getSavedCookies(host)?.let { return@resolve it }
             if (chain.call().isCanceled() || WebViewSearchGuard.isBulkSearchActive()) {
                 Log.d(TAG, "Skipping interactive cloudflare WebView during canceled/bulk search: ${request.url}")
                 return@resolve null

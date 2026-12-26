@@ -6,8 +6,10 @@ package com.lagradost.cloudstream3.network
  * expire and evict host state identically.
  */
 internal object CloudflareCachePolicy {
-    const val MAX_HOST_ENTRIES = 64
-    const val ENTRY_TTL_MS = 5 * 60_000L
+    const val MAX_HOST_FLIGHTS = 64
+    const val FLIGHT_TTL_MS = 5 * 60_000L
+    const val MAX_HOST_ENTRIES = MAX_HOST_FLIGHTS
+    const val ENTRY_TTL_MS = FLIGHT_TTL_MS
 
     data class HostEntry(
         val host: String,

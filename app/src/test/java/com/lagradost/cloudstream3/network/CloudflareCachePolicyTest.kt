@@ -11,8 +11,10 @@ class CloudflareCachePolicyTest {
 
     @Test
     fun `cache bounds match the documented twin values`() {
-        assertEquals(64, CloudflareCachePolicy.MAX_HOST_ENTRIES)
-        assertEquals(5 * 60_000L, CloudflareCachePolicy.ENTRY_TTL_MS)
+        assertEquals(64, CloudflareCachePolicy.MAX_HOST_FLIGHTS)
+        assertEquals(5 * 60_000L, CloudflareCachePolicy.FLIGHT_TTL_MS)
+        assertEquals(CloudflareCachePolicy.MAX_HOST_FLIGHTS, CloudflareCachePolicy.MAX_HOST_ENTRIES)
+        assertEquals(CloudflareCachePolicy.FLIGHT_TTL_MS, CloudflareCachePolicy.ENTRY_TTL_MS)
     }
 
     @Test

@@ -151,16 +151,16 @@ class CloudflareHostTrackerTest {
         secondStarted.await()
         assertEquals(1, tracker.activeFlightCount())
 
-        val fresh = mapOf("cf_clearance" to "fresh")
-        secondGate.complete(fresh)
-        assertEquals(fresh, second.await())
-        assertEquals(fresh, tracker.getSavedCookies("host"))
-        assertEquals(0, tracker.activeFlightCount())
-
         val stale = mapOf("cf_clearance" to "stale")
         firstGate.complete(stale)
         assertEquals(stale, first.await())
-        // The replaced owner's finally must not remove the newer entry or overwrite its cookies.
+        // The replaced owner's finally must not remove the newer active flight or save stale cookies.
+        assertNull(tracker.getSavedCookies("host"))
+        assertEquals(1, tracker.activeFlightCount())
+
+        val fresh = mapOf("cf_clearance" to "fresh")
+        secondGate.complete(fresh)
+        assertEquals(fresh, second.await())
         assertEquals(fresh, tracker.getSavedCookies("host"))
         assertEquals(0, tracker.activeFlightCount())
     }

@@ -52,10 +52,10 @@ internal class CloudflareHostTracker(
         synchronized(lock) {
             if (expected == null) {
                 savedCookies.remove(host)
-            } else {
-                savedCookies.remove(host, expected)
+                savedMeta.remove(host)
+            } else if (savedCookies.remove(host, expected)) {
+                savedMeta.remove(host)
             }
-            savedMeta.remove(host)
         }
     }
 
@@ -95,6 +95,7 @@ internal class CloudflareHostTracker(
                 flight = existing
                 owner = false
             } else {
+                if (existing != null) existing.deferred.complete(null)
                 val created = Flight(now, now, CompletableDeferred())
                 flights[host] = created
                 flight = created
