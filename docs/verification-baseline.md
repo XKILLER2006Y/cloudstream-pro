@@ -792,24 +792,31 @@ and alignment, not shrinking.
 **`CloudflareKiller` runs a coroutine on a blocking OkHttp thread.** `intercept`
 is `runBlocking(Dispatchers.IO)`, so every request that needs a Cloudflare
 bypass pins one OkHttp dispatcher thread and one IO thread until the WebView
-finishes, up to a 20 s timeout. Requests to the same host serialise on a
-per-host `Mutex`.
+finishes, up to a 20 s timeout. Per-host solves now use a bounded TTL
+single-flight (`CloudflareCachePolicy` / `CloudflareHostTracker`) rather than a
+per-host `Mutex`, so waiters share one solve and no lock is held across the
+WebView.
 
-The genuine deadlock shape is conditional, not routine: `WebViewResolver` is
+The genuine deadlock shape is conditional, not routine. `WebViewResolver` is
 built with `useOkhttp = false` on this path, so no nested OkHttp request is
 made. The hazard lives in the *other* callers that pass `useOkhttp = true`,
 where `shouldInterceptRequest` runs `runBlocking { app.get(...) }`
-(`WebViewResolver.android.kt:267`) and can wait for a dispatcher slot held by
-a Cloudflare interception that is waiting for a WebView. Fixing this is a
-redesign of the synchronous-interceptor-to-WebView bridge, not a patch, and it
+(`WebViewResolver.android.kt:258-269`) and can wait for a dispatcher slot held
+by a Cloudflare interception that is waiting for a WebView. Saturating the
+shared OkHttp dispatcher (`RequestsHelper.kt` `sharedDispatcher`:
+`maxRequests = 128`, `maxRequestsPerHost = 32`) with plugin-installed
+`CloudflareKiller` interceptors is required to deadlock. There are zero
+in-repo production instantiations of `CloudflareKiller`; exposure is through
+plugins that construct the public app class. Fixing this is a redesign of the
+synchronous-interceptor-to-WebView bridge (Option C), not a patch, and it
 cannot be validated without a device. Left as is, documented rather than
 half-fixed.
 
-**`CloudflareKiller`'s constructor calls
-`CookieManager.getInstance().removeAllCookies(null)`.** Any second
-instantiation of the interceptor wipes every WebView cookie in the app. It is
-intentional (fresh cookies per session) and currently constructed once, but it
-is a sharp edge if the client is ever rebuilt.
+**`CloudflareKiller`'s constructor cookie wipe is removed.** The old `init`
+called `CookieManager.getInstance().removeAllCookies(null)`; it was replaced
+with a host-scoped cookie clear before a WebView solve (`clearHostCookies`)
+plus bounded TTL single-flight and bounded TTL `savedCookies`. Constructing the
+interceptor makes no `CookieManager` call and cannot log out other hosts.
 
 **Gradle 10 migration: no blocker left, and no release to migrate to.**
 `--warning-mode all` is on the ABI and compile steps, so the banner names its

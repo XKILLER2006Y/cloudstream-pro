@@ -8,8 +8,6 @@ import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.nicehttp.cookies
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
@@ -31,16 +29,9 @@ class CloudflareKiller : Interceptor {
         }
     }
 
-    init {
-        // Needs to clear cookies between sessions to generate new cookies.
-        safe {
-            // This can throw an exception on unsupported devices :(
-            CookieManager.getInstance().removeAllCookies(null)
-        }
-    }
-
     val savedCookies = ConcurrentHashMap<String, Map<String, String>>()
-    private val hostLocks = ConcurrentHashMap<String, Mutex>()
+
+    private val hostTracker = CloudflareHostTracker(savedCookies)
 
     /**
      * Gets the headers with cookies, webview user agent included!
@@ -51,13 +42,13 @@ class CloudflareKiller : Interceptor {
         } ?: emptyMap()
 
         val host = url.toHttpUrlOrNull()?.host
-        return getHeaders(userAgentHeaders, host?.let { savedCookies[it] } ?: emptyMap())
+        return getHeaders(userAgentHeaders, host?.let { hostTracker.getSavedCookies(it) } ?: emptyMap())
     }
 
     override fun intercept(chain: Interceptor.Chain): Response = runBlocking(Dispatchers.IO) {
         val request = chain.request()
 
-        when (val cookies = savedCookies[request.url.host]) {
+        when (val cookies = hostTracker.getSavedCookies(request.url.host)) {
             null -> {
                 val response = chain.proceed(request)
                 if (!(response.header("Server") in CLOUDFLARE_SERVERS && response.code in ERROR_CODES)) {
@@ -79,7 +70,7 @@ class CloudflareKiller : Interceptor {
                         return@runBlocking response
                     }
                     response.close()
-                    savedCookies.remove(request.url.host, cookies)
+                    hostTracker.removeSavedCookies(request.url.host, cookies)
                     bypassCloudflare(chain, request, forceWebView = true)?.let {
                         Log.d(TAG, "Succeeded refreshing expired cloudflare cookies: ${request.url}")
                         return@runBlocking it
@@ -101,6 +92,27 @@ class CloudflareKiller : Interceptor {
     }
 
     /**
+     * Expires only the cookies currently visible for [url]'s host. getCookie() exposes
+     * name/value pairs without Domain or Path attributes, so this is best-effort scoped
+     * cleanup; a failed clear leaves a stale-cookie retry for this host, never a global wipe.
+     */
+    internal fun clearHostCookies(url: String) {
+        safe {
+            val cookieManager = CookieManager.getInstance()
+            val existing = cookieManager.getCookie(url) ?: return@safe
+            val names = parseCookieMap(existing).keys
+            if (names.isEmpty()) return@safe
+            val parsed = url.toHttpUrlOrNull() ?: return@safe
+            val originRoot = "${parsed.scheme}://${parsed.host}/"
+            names.forEach { name ->
+                val expired = "$name=; Max-Age=0; Path=/"
+                cookieManager.setCookie(url, expired)
+                cookieManager.setCookie(originRoot, expired)
+            }
+        }
+    }
+
+    /**
      * Returns true if the cf cookies were successfully fetched from the CookieManager
      * Also saves the cookies.
      * */
@@ -108,7 +120,7 @@ class CloudflareKiller : Interceptor {
         // Not sure if this takes expiration into account
         return getWebViewCookie(request.url.toString())?.let { cookie ->
             cookie.contains("cf_clearance").also { solved ->
-                if (solved) savedCookies[request.url.host] = parseCookieMap(cookie)
+                if (solved) hostTracker.putSavedCookies(request.url.host, parseCookieMap(cookie))
             }
         } ?: false
     }
@@ -135,24 +147,18 @@ class CloudflareKiller : Interceptor {
     ): Response? {
         if (chain.call().isCanceled()) return null
         val host = request.url.host
-        val lock = hostLocks.computeIfAbsent(host) { Mutex() }
+        val url = request.url.toString()
 
-        return lock.withLock {
-            if (chain.call().isCanceled()) return@withLock null
-            // Check if another concurrent request already solved and populated savedCookies
-            savedCookies[host]?.let { cookies ->
-                return@withLock proceed(chain, request, cookies)
+        val cookies = hostTracker.resolve(host, forceRefresh = forceWebView) {
+            // Recheck inside the flight in case another solve populated this host first.
+            hostTracker.getSavedCookies(host)?.let { return@resolve it }
+            if (chain.call().isCanceled() || WebViewSearchGuard.isBulkSearchActive()) {
+                Log.d(TAG, "Skipping interactive cloudflare WebView during canceled/bulk search: ${request.url}")
+                return@resolve null
             }
-
-            val url = request.url.toString()
-
-            // Force WebView refresh when retrying after expired cf_clearance cookies
             if (forceWebView || !trySolveWithSavedCookies(request)) {
-                if (chain.call().isCanceled() || WebViewSearchGuard.isBulkSearchActive()) {
-                    Log.d(TAG, "Skipping interactive cloudflare WebView during canceled/bulk search: ${request.url}")
-                    return@withLock null
-                }
                 Log.d(TAG, "Loading webview to solve cloudflare for ${request.url}")
+                clearHostCookies(url)
                 WebViewResolver(
                     // Never exit based on url
                     Regex(".^"),
@@ -169,9 +175,10 @@ class CloudflareKiller : Interceptor {
                     trySolveWithSavedCookies(request)
                 }
             }
+            hostTracker.getSavedCookies(host)
+        } ?: return null
 
-            val cookies = savedCookies[host] ?: return@withLock null
-            proceed(chain, request, cookies)
-        }
+        if (chain.call().isCanceled()) return null
+        return proceed(chain, request, cookies)
     }
 }

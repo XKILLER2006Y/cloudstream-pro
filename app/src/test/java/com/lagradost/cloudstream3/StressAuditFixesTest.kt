@@ -139,6 +139,8 @@ class StressAuditFixesTest {
         val cf = resolveProjectFile("app/src/main/java/com/lagradost/cloudstream3/network/CloudflareKiller.kt").readText()
         assertTrue(cf.contains("WebViewSearchGuard.isBulkSearchActive()"))
         assertTrue(cf.contains("timeout = 20_000L"))
+        assertFalse(cf.contains("removeAllCookies("))
+        assertFalse(cf.contains("clearCookies("))
 
         val wvr = resolveProjectFile("library/src/androidMain/kotlin/com/lagradost/cloudstream3/network/WebViewResolver.android.kt").readText()
         assertTrue(wvr.contains("WebViewSearchGuard.isBulkSearchActive()"))
