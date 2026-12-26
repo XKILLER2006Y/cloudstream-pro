@@ -73,6 +73,7 @@ import com.lagradost.cloudstream3.utils.UIHelper.popCurrentPage
 import com.lagradost.cloudstream3.utils.UIHelper.showSystemUI
 import com.lagradost.cloudstream3.utils.UserPreferenceDelegate
 import com.lagradost.cloudstream3.utils.videoskip.VideoSkipStamp
+import com.lagradost.cloudstream4.AppSettings
 import java.net.SocketTimeoutException
 
 /**
@@ -282,6 +283,7 @@ class PlayerView @JvmOverloads constructor(
         resize(resizeMode, false)
 
         player.releaseCallbacks()
+        val watchedSyncPercentage = AppSettings(context).player.watchedSyncPercentage.get()
         player.initCallbacks(
             eventHandler = ::mainCallback,
             requestedListeningPercentages = listOf(
@@ -289,8 +291,8 @@ class PlayerView @JvmOverloads constructor(
                 PRELOAD_NEXT_EPISODE_PERCENTAGE,
                 95,
                 NEXT_WATCH_EPISODE_PERCENTAGE,
-                UPDATE_SYNC_PROGRESS_PERCENTAGE,
-            ),
+                watchedSyncPercentage,
+            ).distinct().sorted(),
         )
 
         val insetsTarget = playerHolder ?: this
@@ -490,7 +492,6 @@ class PlayerView @JvmOverloads constructor(
 
     /** Lifecycle delegation */
 
-    var fullscreenNotch: Boolean = true // TODO SETTING
     private var preFullscreenOrientation: Int? = null
     private var preFullscreenConfigOrientation: Int? = null
 
@@ -502,7 +503,9 @@ class PlayerView @JvmOverloads constructor(
         }
         if (isFullScreen) {
             activity?.hideSystemUI()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && fullscreenNotch) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                AppSettings(context).player.fullscreenNotch.get()
+            ) {
                 val params = activity?.window?.attributes
                 params?.layoutInDisplayCutoutMode = LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 activity?.window?.attributes = params
