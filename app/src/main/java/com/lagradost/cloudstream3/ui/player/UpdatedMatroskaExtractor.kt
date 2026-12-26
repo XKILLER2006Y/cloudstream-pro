@@ -24,6 +24,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/*
+ * Hand-port of androidx/media MatroskaExtractor.java at tag 1.9.3.
+ * Upstream path: libraries/extractor/src/main/java/androidx/media3/extractor/mkv/MatroskaExtractor.java
+ * Upstream SHA-256: 92aa85493939865957ac8ccb376d60feb6ec0d7b8009cebc95b1dc497e51f527
+ * Upstream size: 124423 bytes.
+ * Refresh gradle/matroska-upstream-baseline.json and re-port per docs/matroska-extractor-audit.md when media3 changes.
+ */
 package androidx.media3.extractor.mkv // we cant change the pkg as EbmlReader is private
 
 import android.util.Pair

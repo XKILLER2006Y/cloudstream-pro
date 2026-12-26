@@ -64,6 +64,9 @@ jobs:
           print("All workflow actions are SHA-pinned.")
           PY
 
+      - name: Verify Matroska extractor upstream baseline
+        run: python3 .github/scripts/check_matroska_upstream.py
+
       # The plugin contract. library/api/jvm/library.api is the binary surface
       # every third-party extension compiles against. Removing a public symbol
       # from it does not fail any other build - it surfaces as NoSuchMethodError

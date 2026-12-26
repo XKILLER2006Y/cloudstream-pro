@@ -852,13 +852,18 @@ When Gradle 10 does ship, the first evidence to read is the
 three warnings here, and one clean banner is the cheapest proof that nothing on
 the removals list still lands.
 
-**`UpdatedMatroskaExtractor` is 3,094 lines of hand-ported Media3.** It is
+**`UpdatedMatroskaExtractor` is 3,101 lines of hand-ported Media3.** It is
 justified, not redundant: it carries recursive SeekHead traversal and embedded
 attachment parsing that upstream cannot express, and `MatroskaExtractor.read()`
-being `public final` rules out the subclass route. The hazard is drift -
-nothing automated catches a missed re-port when media3 moves, and this is the
-one file where a clean compile and the full 1,167-test suite prove nothing. See
-`docs/matroska-extractor-audit.md`.
+being `public final` rules out the subclass route. The hazard is drift:
+`gradle/matroska-upstream-baseline.json` records the pinned upstream identity,
+`MatroskaUpstreamDriftGuardTest` fails when the media3 pin or recorded
+baseline/audit/fork deltas drift, and the required `build` job runs
+`.github/scripts/check_matroska_upstream.py` to verify the pinned upstream
+file's SHA-256 and byte count. The guard proves pin/manifest consistency,
+upstream file identity, and presence of the documented fork deltas; it cannot
+prove semantic completeness of a re-port after a bump or playback behaviour,
+which remains device-only. See `docs/matroska-extractor-audit.md`.
 
 **The Node 20 action runtime was migrated.** All eleven actions moved to
 their current majors in one verified PR: `checkout@v7`, `upload-artifact@v7`,
