@@ -7,6 +7,7 @@ import androidx.annotation.StyleRes
 import androidx.appcompat.app.AlertDialog
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.databinding.SourceProfileSettingsDialogBinding
+import com.lagradost.cloudstream3.ui.player.TargetQualitySelector
 import com.lagradost.cloudstream3.utils.UIHelper.dismissSafe
 import com.lagradost.cloudstream3.utils.UIHelper.fixSystemBarsPadding
 
@@ -25,6 +26,7 @@ class SourceProfileSettingsDialog(
              var hideErrorSources = QualityDataHelper.getProfileSetting(profile, ProfileSettings.HideErrorSources)
              var hideNegativeSources = QualityDataHelper.getProfileSetting(profile, ProfileSettings.HideNegativeSources)
              var maxFileSizeMb = QualityDataHelper.getProfileSetting(profile, ProfileSettings.MaxFileSizeMb)
+             var targetQuality = QualityDataHelper.getTargetQuality(profile)
 
              val sizeOptions = listOf(
                  0 to ctx.getString(R.string.profile_max_file_size_unlimited),
@@ -43,6 +45,10 @@ class SourceProfileSettingsDialog(
                  profileMaxFileSize.text = ctx.getString(R.string.profile_max_file_size_format, label)
              }
 
+             fun updateTargetQualityText() {
+                 profileTargetQuality.text = ctx.getString(R.string.target_quality_format, TargetQualitySelector.optionLabel(ctx, targetQuality))
+             }
+
              profileHideErrorSources.isChecked = hideErrorSources
              profileHideErrorSources.setOnCheckedChangeListener { _, bool ->
                  hideErrorSources = bool
@@ -54,6 +60,7 @@ class SourceProfileSettingsDialog(
              }
 
              updateSizeText()
+             updateTargetQualityText()
 
              profileMaxFileSize.setOnClickListener {
                  val items = sizeOptions.map { it.second }.toTypedArray()
@@ -69,10 +76,27 @@ class SourceProfileSettingsDialog(
                      .show()
              }
 
+             profileTargetQuality.setOnClickListener {
+                 val options = TargetQualitySelector.labels(ctx)
+                 val items = options.map { it.second }.toTypedArray()
+                 val normalizedTarget = QualityDataHelper.normalizeTargetQuality(targetQuality)
+                 val checkedIndex = options.indexOfFirst { it.first == normalizedTarget }.coerceAtLeast(0)
+                 AlertDialog.Builder(ctx, R.style.AlertDialogCustom)
+                     .setTitle(R.string.target_quality_title)
+                     .setSingleChoiceItems(items, checkedIndex) { dialog, which ->
+                         targetQuality = options[which].first
+                         updateTargetQualityText()
+                         dialog.dismiss()
+                     }
+                     .setNegativeButton(R.string.sort_cancel, null)
+                     .show()
+             }
+
              applyBtt.setOnClickListener {
                  QualityDataHelper.setProfileSetting(profile, ProfileSettings.HideErrorSources, hideErrorSources)
                  QualityDataHelper.setProfileSetting(profile, ProfileSettings.HideNegativeSources, hideNegativeSources)
                  QualityDataHelper.setProfileSetting(profile, ProfileSettings.MaxFileSizeMb, maxFileSizeMb)
+                 QualityDataHelper.setTargetQuality(profile, targetQuality)
                  dismissSafe()
              }
 
