@@ -12,6 +12,7 @@ import com.lagradost.cloudstream3.plugins.PLUGIN_VERSION_NOT_SET
 import com.lagradost.cloudstream3.plugins.PluginData
 import com.lagradost.cloudstream3.plugins.PluginDownloadSecurity
 import com.lagradost.cloudstream3.plugins.PluginManager
+import com.lagradost.cloudstream3.plugins.Sha256HashState
 import com.lagradost.cloudstream3.plugins.PluginManager.deletePlugin
 import com.lagradost.cloudstream3.plugins.PluginManager.getPluginPath
 import com.lagradost.cloudstream3.plugins.PluginManager.unloadPlugin
@@ -141,7 +142,8 @@ object AndroidRepositoryManager : RepositoryManager {
                             repositoryUrl = url,
                             pluginUrl = plugin.url,
                             internalName = plugin.internalName,
-                            digest = DigestPair.parse(plugin.fileHash)
+                            digest = DigestPair.parse(plugin.fileHash),
+                            rawHash = plugin.fileHash
                         ),
                         status = PluginStatus.Idle,
                         downloadLocation = if (file.exists()) {
@@ -177,10 +179,20 @@ object AndroidRepositoryManager : RepositoryManager {
 
         // DS-04: require HTTPS and a SHA-256 hash before any network request.
         val secureUrl = PluginDownloadSecurity.requireHttpsUrl(convertRawGitUrl(source.pluginUrl))
+        val hashErrorRes = when {
+            source.rawHash != null -> when (PluginDownloadSecurity.classifySha256(source.rawHash)) {
+                Sha256HashState.Missing -> R.string.plugin_missing_hash
+                Sha256HashState.Malformed -> R.string.plugin_invalid_hash
+                is Sha256HashState.Valid -> null
+            }
+            source.digest == null -> R.string.plugin_missing_hash
+            else -> null
+        }
+        if (hashErrorRes != null) {
+            throw ErrorLoadingException(context.getString(hashErrorRes))
+        }
         val verifiedDigest = source.digest?.let { UpdateVerification.canonicalSha256(it) }
-            ?: throw IllegalStateException(
-                "Plugin '${source.internalName}' is missing a SHA-256 hash; refusing to install it"
-            )
+            ?: throw ErrorLoadingException(context.getString(R.string.plugin_missing_hash))
 
         /**
          * Before we do anything that needs a network connection,

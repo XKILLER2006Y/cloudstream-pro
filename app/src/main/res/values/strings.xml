@@ -712,6 +712,8 @@
     <string name="plugin_loaded">Plugin Loaded</string>
     <string name="plugin_downloaded">Plugin Downloaded</string>
     <string name="plugin_deleted">Plugin Deleted</string>
+    <string name="plugin_missing_hash">This repository does not provide a SHA-256 hash for this plugin. Download blocked; contact the repository maintainer to add plugin hashes.</string>
+    <string name="plugin_invalid_hash">This plugin has an invalid SHA-256 hash in its repository metadata. Download blocked; contact the repository maintainer to fix it.</string>
     <string name="plugin_load_fail" formatted="true">Could not load %s</string>
     <string name="is_adult">18+</string>
     <string name="batch_download_start_format" formatted="true">Started downloading %1$d %2$s…</string>

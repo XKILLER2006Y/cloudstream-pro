@@ -31,23 +31,35 @@ object PluginDownloadSecurity {
     }
 
     /**
-     * Returns the canonical `sha256-<hex>` form. Null, empty, non-SHA-256 and
-     * malformed values are rejected; repositories without hashes must be
-     * migrated before their plugins can be installed.
+     * Classifies a repository hash without throwing so UI callers can surface a
+     * specific missing-vs-malformed reason before attempting a download.
      */
-    fun requireSha256(expectedHash: String?): String {
+    fun classifySha256(expectedHash: String?): Sha256HashState {
         val raw = expectedHash?.trim().orEmpty()
-        require(raw.isNotEmpty()) { "Plugin is missing a SHA-256 hash" }
+        if (raw.isEmpty()) return Sha256HashState.Missing
         val hex = when {
             raw.startsWith("sha256-", ignoreCase = true) -> raw.substring(7)
             raw.startsWith("sha256:", ignoreCase = true) -> raw.substring(7)
             else -> raw
         }.trim().lowercase(Locale.ROOT)
-        require(hex.length == SHA256_HEX_LENGTH) { "Malformed SHA-256 plugin hash" }
-        require(hex.all { it in '0'..'9' || it in 'a'..'f' }) {
-            "Malformed SHA-256 plugin hash"
+        if (hex.length != SHA256_HEX_LENGTH) return Sha256HashState.Malformed
+        if (!hex.all { it in '0'..'9' || it in 'a'..'f' }) {
+            return Sha256HashState.Malformed
         }
-        return "sha256-$hex"
+        return Sha256HashState.Valid("sha256-$hex")
+    }
+
+    /**
+     * Returns the canonical `sha256-<hex>` form. Null, empty, non-SHA-256 and
+     * malformed values are rejected; repositories without hashes must be
+     * migrated before their plugins can be installed.
+     */
+    fun requireSha256(expectedHash: String?): String {
+        return when (val state = classifySha256(expectedHash)) {
+            Sha256HashState.Missing -> throw IllegalArgumentException("Plugin is missing a SHA-256 hash")
+            Sha256HashState.Malformed -> throw IllegalArgumentException("Malformed SHA-256 plugin hash")
+            is Sha256HashState.Valid -> state.canonicalHash
+        }
     }
 
     fun matches(expectedHash: String?, actualHash: String?): Boolean {
@@ -55,4 +67,10 @@ object PluginDownloadSecurity {
         val actual = runCatching { requireSha256(actualHash) }.getOrNull() ?: return false
         return expected == actual
     }
+}
+
+sealed class Sha256HashState {
+    object Missing : Sha256HashState()
+    object Malformed : Sha256HashState()
+    data class Valid(val canonicalHash: String) : Sha256HashState()
 }
