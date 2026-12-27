@@ -43,6 +43,7 @@ private val MAL_OFFSET_REGEX = Regex("""offset=(\d+)""")
 class MALApi : SyncAPI() {
     override var name = "MAL"
     override val idPrefix = "mal"
+    override val isConfigured: Boolean get() = BuildConfig.MAL_KEY.isNotBlank()
 
     private val key = BuildConfig.MAL_KEY
     private val apiUrl = "https://api.myanimelist.net"

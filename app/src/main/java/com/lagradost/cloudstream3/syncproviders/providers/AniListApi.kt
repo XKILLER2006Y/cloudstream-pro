@@ -39,6 +39,7 @@ import java.util.Locale
 class AniListApi : SyncAPI() {
     override var name = "AniList"
     override val idPrefix = "anilist"
+    override val isConfigured: Boolean get() = BuildConfig.ANILIST_KEY.isNotBlank()
 
     private val key = BuildConfig.ANILIST_KEY
     override val redirectUrlIdentifier = "anilistlogin"

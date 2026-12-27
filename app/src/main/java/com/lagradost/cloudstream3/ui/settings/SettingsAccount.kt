@@ -487,7 +487,7 @@ class SettingsAccount : BasePreferenceFragmentCompat(), BiometricCallback {
             false
         }
 
-        val syncApis =
+        val allSyncApis =
             listOf(
                 R.string.mal_key to SyncRepo(malApi),
                 R.string.kitsu_key to SyncRepo(kitsuApi),
@@ -497,6 +497,10 @@ class SettingsAccount : BasePreferenceFragmentCompat(), BiometricCallback {
                 R.string.subdl_key to SubtitleRepo(subDlApi),
                 R.string.animeskip_key to PlainAuthRepo(animeSkipApi),
             )
+        val syncApis = allSyncApis.filter { it.second.isConfigured }
+        allSyncApis.forEach { (key, api) ->
+            getPref(key)?.isVisible = api.isConfigured
+        }
 
         for ((key, api) in syncApis) {
             getPref(key)?.apply {
