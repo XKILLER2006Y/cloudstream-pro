@@ -92,7 +92,16 @@ object AllExtensionsHelper {
         val link: ExtractorLink,
         val providerApiName: String,
         val providerDisplayName: String,
+        val isCurrentProvider: Boolean = false,
     )
+
+    /**
+     * Bounds provider aggregation parallelism to the device memory tier's search budget so
+     * the All Extensions page scales with available RAM without unbounded fan-out.
+     */
+    fun resolveProviderConcurrency(searchConcurrency: Int): Int {
+        return searchConcurrency.coerceIn(4, 8)
+    }
 
     private data class DedupeKey(val url: String, val quality: Int)
 
@@ -136,6 +145,7 @@ object AllExtensionsHelper {
                 link = candidate.link,
                 providerApiName = candidate.providerApiName,
                 providerDisplayName = candidate.providerDisplayName,
+                isCurrentProvider = candidate.isCurrentProvider,
             )
         }
     }
