@@ -51,8 +51,12 @@ jobs:
           languages: java-kotlin
           build-mode: manual
 
+      # Gradle's build cache can restore Kotlin compile outputs FROM-CACHE on a fresh
+      # runner, leaving the CodeQL Java/Kotlin manual tracer with no compilation to
+      # observe (exit 32). Disable the build cache and force task execution so the
+      # tracer sees the actual Kotlin compiler run.
       - name: Build Android Kotlin targets for CodeQL
-        run: ./gradlew :library:compileAndroidMain :shared:compileAndroidMain :app:compilePrereleaseDebugKotlin --no-daemon --console=plain
+        run: ./gradlew :library:compileAndroidMain :shared:compileAndroidMain :app:compilePrereleaseDebugKotlin --no-daemon --no-build-cache --rerun-tasks --console=plain
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
