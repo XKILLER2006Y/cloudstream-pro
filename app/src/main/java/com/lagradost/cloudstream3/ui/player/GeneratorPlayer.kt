@@ -111,12 +111,14 @@ import com.lagradost.cloudstream3.utils.AppContextUtils.getApiSettings
 import com.lagradost.cloudstream3.ui.subtitles.SubtitlesFragmentDialog2
 import com.lagradost.cloudstream3.utils.AppContextUtils.getShortSeasonText
 import com.lagradost.cloudstream3.utils.AppContextUtils.html
+import com.lagradost.cloudstream3.utils.AppContextUtils.isUsingMobileData
 import com.lagradost.cloudstream3.utils.AppContextUtils.sortSubs
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
 import com.lagradost.cloudstream3.utils.Coroutines.runOnMainThread
 import com.lagradost.cloudstream3.utils.DataStoreHelper
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getViewPos
 import com.lagradost.cloudstream3.utils.DataStoreHelper.LiveRecent
+import com.lagradost.cloudstream3.utils.DeviceMemoryProfile
 import com.lagradost.cloudstream3.utils.toResultEpisode
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
@@ -1318,6 +1320,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                         } else {
                             0
                         },
+                        isCurrentProvider = stream.isCurrentProvider,
                     )
                 }
             }
@@ -1477,7 +1480,15 @@ class GeneratorPlayer : FullScreenPlayer() {
                     }
                     if (candidateApis.isEmpty()) return@launch
 
-                    val providerSemaphore = Semaphore(3)
+                    val isMetered = runCatching { ctx.isUsingMobileData() }.getOrDefault(false)
+                    val providerConcurrencyLimit = AllExtensionsHelper.resolveProviderConcurrency(
+                        DeviceMemoryProfile.inspect(
+                            context = ctx,
+                            isTv = isLayout(TV or EMULATOR),
+                            isMetered = isMetered,
+                        ).searchConcurrency
+                    )
+                    val providerSemaphore = Semaphore(providerConcurrencyLimit)
                     coroutineScope {
                         candidateApis.forEach { api ->
                             launch {
