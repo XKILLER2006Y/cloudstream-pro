@@ -44,6 +44,12 @@ PR `#122` (`927d1e58`). Verification for that change:
   quality/protocol/audio pills and health text/visibility are asserted without
   any network probe.
 
+Target quality is also editable per profile in the profile settings dialog
+(Settings → Player → Source priority → Edit → profile settings gear). That row
+reuses `TargetQualitySelector.labels`/`optionLabel` and `QualityDataHelper`
+persistence, while the in-player target-quality chips and selection order are
+unchanged.
+
 Device-only behavior that remains unproven by these deterministic tests:
 real third-party provider aggregation, live probe and Cloudflare/WebView
 flows, real TV hardware and HDMI D-pad navigation, and tunneled or HDR
