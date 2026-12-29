@@ -32,7 +32,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.format.DateTimeComponents
 import kotlinx.datetime.format.FormatStringsInDatetimeFormats
@@ -2613,16 +2614,16 @@ fun Episode.addDate(date: String?, format: String = "yyyy-MM-dd") {
             if (hasOffset) {
                 components.toInstantUsingOffset().toEpochMilliseconds()
             } else if (components.hour != null) {
-                components.toLocalDateTime().toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+                components.toLocalDateTime().toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
             } else {
-                components.toLocalDate().atStartOfDayIn(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+                components.toLocalDate().atStartOfDayIn(TimeZoneContext.System.currentTimeZone()).toEpochMilliseconds()
             }
         }
     }.onFailure { logError(it) }.getOrNull()
 }
 
 fun Episode.addDate(date: LocalDate?) {
-    this.date = date?.atStartOfDayIn(TimeZone.currentSystemDefault())?.toEpochMilliseconds()
+    this.date = date?.atStartOfDayIn(TimeZoneContext.System.currentTimeZone())?.toEpochMilliseconds()
 }
 
 fun Episode.addDate(date: Instant?) {
@@ -2786,8 +2787,8 @@ fun isUpcoming(dateString: String?): Boolean {
          * 3. If it's date-only (e.g. "2026-05-17"), use start of day in device timezone
          */
         val instant = runCatching { components.toInstantUsingOffset() }
-            .recoverCatching { components.toLocalDateTime().toInstant(TimeZone.currentSystemDefault()) }
-            .getOrElse { components.toLocalDate().atStartOfDayIn(TimeZone.currentSystemDefault()) }
+            .recoverCatching { components.toLocalDateTime().toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE) }
+            .getOrElse { components.toLocalDate().atStartOfDayIn(TimeZoneContext.System.currentTimeZone()) }
         Clock.System.now() < instant
     }.onFailure { logError(it) }.getOrElse { false }
 }
