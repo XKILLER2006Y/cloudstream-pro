@@ -28,6 +28,7 @@ data class StreamRankSignals(
     val compatibilityAdjustment: Int = 0,
     val baseContentAdjustment: Int = 0,
     val probeFallbackScore: Int = 0,
+    val isCurrentProvider: Boolean = false,
 )
 
 data class StreamRankConfig(
@@ -42,10 +43,11 @@ data class StreamRankConfig(
  *
  * Tier order (best first):
  * 1. Available links before dead/errored/hidden links.
- * 2. Preferred audio language, then neutral/untagged/multi-audio, then explicit other languages.
- * 3. Exact target quality match, when a target is set.
- * 4. Measured alive RTT ascending; unprobed/pending links follow measured links.
- * 5. Existing profile score tie-breakers.
+ * 2. Current provider links before other providers (when flagged).
+ * 3. Preferred audio language, then neutral/untagged/multi-audio, then explicit other languages.
+ * 4. Exact target quality match, when a target is set.
+ * 5. Measured alive RTT ascending; unprobed/pending links follow measured links.
+ * 6. Existing profile score tie-breakers.
  */
 internal object StreamRankingPolicy {
     /**
@@ -147,6 +149,7 @@ internal object StreamRankingPolicy {
 
     private data class RankKey(
         val excluded: Int,
+        val currentProviderRank: Int,
         val languageRank: Int,
         val targetRank: Int,
         val pingClass: Int,
@@ -212,6 +215,7 @@ internal object StreamRankingPolicy {
     private fun rankKey(signals: StreamRankSignals, config: StreamRankConfig): RankKey {
         val dead = signals.probe?.isDead == true || signals.isErrored
         val excluded = if (dead || !signals.shouldUseLink) 1 else 0
+        val currentProviderRank = if (signals.isCurrentProvider) 1 else 0
         val languageRank = classifyLanguage(signals.link, config.preferredLangs).ordinal
         val targetRank = if (
             config.targetQuality != 0 &&
@@ -242,6 +246,7 @@ internal object StreamRankingPolicy {
 
         return RankKey(
             excluded = excluded,
+            currentProviderRank = currentProviderRank,
             languageRank = languageRank,
             targetRank = targetRank,
             pingClass = pingClass,
@@ -252,6 +257,8 @@ internal object StreamRankingPolicy {
 
     private fun compareKeys(a: RankKey, b: RankKey): Int {
         var cmp = a.excluded.compareTo(b.excluded)
+        if (cmp != 0) return cmp
+        cmp = b.currentProviderRank.compareTo(a.currentProviderRank)
         if (cmp != 0) return cmp
         cmp = b.languageRank.compareTo(a.languageRank)
         if (cmp != 0) return cmp
