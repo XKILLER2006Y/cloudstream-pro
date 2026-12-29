@@ -117,6 +117,7 @@ data class PluginDownloadSource(
     val pluginUrl: String,
     val repositoryUrl: String,
     val digest: DigestPair?,
+    val rawHash: String? = null,
 )
 
 @Immutable

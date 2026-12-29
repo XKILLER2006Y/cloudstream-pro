@@ -66,8 +66,20 @@
             android:nextFocusLeft="@id/apply_btt"
             android:nextFocusRight="@id/cancel_btt"
             android:nextFocusUp="@id/profile_hide_error_sources"
-            android:nextFocusDown="@id/apply_btt"
+            android:nextFocusDown="@id/profile_target_quality"
             android:text="@string/profile_max_file_size" />
+
+        <TextView
+            android:id="@+id/profile_target_quality"
+            style="@style/SettingsItem"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/google_sans"
+            android:nextFocusLeft="@id/apply_btt"
+            android:nextFocusRight="@id/cancel_btt"
+            android:nextFocusUp="@id/profile_max_file_size"
+            android:nextFocusDown="@id/apply_btt"
+            android:text="@string/target_quality_title" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -87,7 +99,7 @@
                     android:layout_width="wrap_content"
                     android:layout_gravity="center_vertical|end"
                     android:nextFocusRight="@id/cancel_btt"
-                    android:nextFocusUp="@id/profile_max_file_size"
+                    android:nextFocusUp="@id/profile_target_quality"
                     android:text="@string/sort_apply"
                     android:visibility="visible">
 
@@ -100,7 +112,7 @@
                     android:layout_width="wrap_content"
                     android:layout_gravity="center_vertical|end"
                     android:nextFocusLeft="@id/apply_btt"
-                    android:nextFocusUp="@id/profile_max_file_size"
+                    android:nextFocusUp="@id/profile_target_quality"
                     android:text="@string/sort_cancel" />
             </LinearLayout>
         </LinearLayout>

@@ -213,6 +213,7 @@ class PlayerView @JvmOverloads constructor(
     var playerHolder: FrameLayout? = null
     var playerGoBackHolder: View? = null
     var bottomPlayerBar: View? = null
+    internal var playerControlsScroll: View? = null
     var isScrubbing: Boolean = false
     var sleepTimerEndOfEpisode: Boolean = false
     private var exoDuration: TextView? = null
@@ -269,6 +270,7 @@ class PlayerView @JvmOverloads constructor(
         playerVideoHolder = root.findViewById(R.id.player_video_holder)
         playerGoBackHolder = root.findViewById(R.id.player_go_back_holder)
         bottomPlayerBar = root.findViewById(R.id.bottom_player_bar)
+        playerControlsScroll = root.findViewById(R.id.player_controls_scroll)
         subtitleHolder = root.findViewById(R.id.subtitle_holder)
         timeLeft = root.findViewById(R.id.time_left)
         timeLive = root.findViewById(R.id.time_live)

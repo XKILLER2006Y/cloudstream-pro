@@ -15,10 +15,12 @@ import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.amap
 import com.lagradost.cloudstream3.mvvm.launchSafe
+import com.lagradost.cloudstream3.plugins.PluginDownloadSecurity
 import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.plugins.PluginManager.getPluginPath
 import com.lagradost.cloudstream3.plugins.PluginWrapper
 import com.lagradost.cloudstream3.plugins.RepositoryManager
+import com.lagradost.cloudstream3.plugins.Sha256HashState
 import com.lagradost.cloudstream3.utils.txt
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
 import com.lagradost.cloudstream3.utils.Coroutines.main
@@ -64,6 +66,35 @@ class PluginsViewModel : ViewModel() {
             java.util.concurrent.ConcurrentHashMap()
         const val TAG = "PLG"
 
+        data class HashPreflight<T>(
+            val downloadable: List<T>,
+            val blockedErrorRes: Int?,
+        )
+
+        fun hashErrorResource(expectedHash: String?): Int? =
+            when (PluginDownloadSecurity.classifySha256(expectedHash)) {
+                Sha256HashState.Missing -> R.string.plugin_missing_hash
+                Sha256HashState.Malformed -> R.string.plugin_invalid_hash
+                is Sha256HashState.Valid -> null
+            }
+
+        fun <T> preflightByHash(
+            values: List<T>,
+            hashOf: (T) -> String?,
+        ): HashPreflight<T> {
+            val downloadable = ArrayList<T>(values.size)
+            var blockedErrorRes: Int? = null
+            for (value in values) {
+                val errorRes = hashErrorResource(hashOf(value))
+                if (errorRes == null) {
+                    downloadable.add(value)
+                } else if (blockedErrorRes == null) {
+                    blockedErrorRes = errorRes
+                }
+            }
+            return HashPreflight(downloadable, blockedErrorRes)
+        }
+
         fun invalidateCache(repositoryUrl: String? = null) {
             if (repositoryUrl != null) {
                 repositoryCache.remove(repositoryUrl)
@@ -108,37 +139,45 @@ class PluginsViewModel : ViewModel() {
             ioSafe {
                 if (activity == null) return@ioSafe
                 val plugins = getPlugins(repository)
-
-                plugins.filter { pluginWrapper ->
+                val pending = plugins.filter { pluginWrapper ->
                     !isDownloaded(
                         activity,
                         pluginWrapper.plugin.internalName,
                         repository.url
                     )
-                }.also { list ->
-                    main {
-                        showToast(
-                            when {
-                                // No plugins at all
-                                plugins.isEmpty() -> txt(
-                                    R.string.no_plugins_found_error,
-                                )
-                                // All plugins downloaded
-                                list.isEmpty() -> txt(
-                                    R.string.batch_download_nothing_to_download_format,
-                                    txt(R.string.plugin)
-                                )
+                }
+                val preflight = preflightByHash(pending) { it.plugin.fileHash }
+                val downloadable = preflight.downloadable
+                val hashFailureRes = preflight.blockedErrorRes
 
-                                else -> txt(
-                                    R.string.batch_download_start_format,
-                                    list.size,
-                                    txt(if (list.size == 1) R.string.plugin_singular else R.string.plugin)
-                                )
-                            },
+                main {
+                    when {
+                        // No plugins at all
+                        plugins.isEmpty() -> showToast(
+                            txt(R.string.no_plugins_found_error),
                             Toast.LENGTH_SHORT
                         )
+                        // All plugins downloaded
+                        pending.isEmpty() -> showToast(
+                            txt(
+                                R.string.batch_download_nothing_to_download_format,
+                                txt(R.string.plugin)
+                            ),
+                            Toast.LENGTH_SHORT
+                        )
+                        downloadable.isNotEmpty() -> showToast(
+                            txt(
+                                R.string.batch_download_start_format,
+                                downloadable.size,
+                                txt(if (downloadable.size == 1) R.string.plugin_singular else R.string.plugin)
+                            ),
+                            Toast.LENGTH_SHORT
+                        )
+                        hashFailureRes != null -> showToast(hashFailureRes, Toast.LENGTH_SHORT)
                     }
-                }.amap { (_, repo, metadata) ->
+                }
+
+                downloadable.amap { (_, repo, metadata) ->
                     PluginManager.downloadPlugin(
                         activity,
                         metadata.url,
@@ -158,8 +197,14 @@ class PluginsViewModel : ViewModel() {
                             Toast.LENGTH_SHORT
                         )
                         viewModel?.updatePluginListPrivate(activity, listOf(repository))
-                    } else if (list.isNotEmpty()) {
-                        showToast(R.string.download_failed, Toast.LENGTH_SHORT)
+                        if (hashFailureRes != null) {
+                            showToast(hashFailureRes, Toast.LENGTH_SHORT)
+                        }
+                    } else if (downloadable.isNotEmpty()) {
+                        showToast(
+                            hashFailureRes ?: R.string.download_failed,
+                            Toast.LENGTH_SHORT
+                        )
                     }
                 }
             }
@@ -186,26 +231,31 @@ class PluginsViewModel : ViewModel() {
             pluginWrapper.repositoryData.url
         )
 
-        val (success, message) = if (file.exists()) {
-            PluginManager.deletePlugin(file) to R.string.plugin_deleted
-        } else {
-            val isEnabled = pluginWrapper.plugin.status != PROVIDER_STATUS_DOWN
-            val message = if (isEnabled) R.string.plugin_loaded else R.string.plugin_downloaded
-            PluginManager.downloadPlugin(
-                activity,
-                metadata.url,
-                metadata.fileHash,
-                metadata.internalName,
-                repositoryData.url,
-                isEnabled
-            ) to message
+        val exists = file.exists()
+        val hashError = if (exists) null else hashErrorResource(metadata.fileHash)
+        val (success, message) = when {
+            exists -> PluginManager.deletePlugin(file) to R.string.plugin_deleted
+            hashError != null -> false to hashError
+            else -> {
+                val isEnabled = pluginWrapper.plugin.status != PROVIDER_STATUS_DOWN
+                val message = if (isEnabled) R.string.plugin_loaded else R.string.plugin_downloaded
+                PluginManager.downloadPlugin(
+                    activity,
+                    metadata.url,
+                    metadata.fileHash,
+                    metadata.internalName,
+                    repositoryData.url,
+                    isEnabled
+                ) to message
+            }
         }
 
         runOnMainThread {
-            if (success)
-                showToast(message, Toast.LENGTH_SHORT)
-            else
-                showToast(R.string.error, Toast.LENGTH_SHORT)
+            when {
+                success -> showToast(message, Toast.LENGTH_SHORT)
+                hashError != null -> showToast(hashError, Toast.LENGTH_SHORT)
+                else -> showToast(R.string.error, Toast.LENGTH_SHORT)
+            }
         }
 
         if (success)
