@@ -61,31 +61,26 @@ abstract class AccountManager {
             }
         }
 
+        private val openSubtitlesRepo = SubtitleRepo(openSubtitlesApi)
+        private val addic7edRepo = SubtitleRepo(addic7ed)
+        private val subDlRepo = SubtitleRepo(subDlApi)
+        private val subSourceRepo = SubtitleRepo(subSourceApi)
+
         val syncApis = arrayOf(
-            SyncRepo(malApi),
-            SyncRepo(kitsuApi),
-            SyncRepo(aniListApi),
-            SyncRepo(simklApi),
-            SyncRepo(localListApi)
-        )
+            SyncRepo(malApi), SyncRepo(kitsuApi), SyncRepo(aniListApi),
+            SyncRepo(simklApi), SyncRepo(localListApi),
+        ).filter { it.isConfigured }.toTypedArray()
 
         val subtitleProviders = arrayOf(
-            SubtitleRepo(openSubtitlesApi),
-            SubtitleRepo(addic7ed),
-            SubtitleRepo(subDlApi),
-            SubtitleRepo(subSourceApi)
-        )
+            openSubtitlesRepo, addic7edRepo, subDlRepo, subSourceRepo,
+        ).filter { it.isConfigured }.toTypedArray()
 
         private val animeSkipRepo = PlainAuthRepo(animeSkipApi)
 
         val allApis = arrayOf(
-            *syncApis,
-            subtitleProviders[0],
-            subtitleProviders[1],
-            subtitleProviders[2],
-            animeSkipRepo,
-            subtitleProviders[3]
-        )
+            *syncApis, openSubtitlesRepo, addic7edRepo, subDlRepo,
+            animeSkipRepo, subSourceRepo,
+        ).filter { it.isConfigured }.toTypedArray()
 
         fun updateAccountIds() {
             val data = mutableMapOf<String, Array<AuthData>>()

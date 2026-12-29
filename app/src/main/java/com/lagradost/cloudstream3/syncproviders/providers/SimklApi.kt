@@ -53,6 +53,7 @@ import kotlin.time.toDuration
 class SimklApi : SyncAPI() {
     override val name = "Simkl"
     override val idPrefix = "simkl"
+    override val isConfigured: Boolean get() = BuildConfig.SIMKL_CLIENT_ID.isNotBlank()
 
     override val redirectUrlIdentifier = "simkl"
     override val hasOAuth2 = true

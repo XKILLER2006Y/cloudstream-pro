@@ -46,7 +46,7 @@ object SettingsAccountScreen : SearchableSettings, BiometricAuthenticator.Biomet
         SubtitleRepo(openSubtitlesApi),
         SubtitleRepo(subDlApi),
         PlainAuthRepo(animeSkipApi),
-    )
+    ).filter { it.isConfigured }
     private var pendingBiometricTarget: Boolean? = null
 
     private fun updateAuthPreference(context: Context, enabled: Boolean) {

@@ -121,6 +121,11 @@ abstract class AuthAPI {
     open val name: String = "NONE"
     open val idPrefix: String = "NONE"
 
+    /**
+     * Providers that need a compiled client key override this and return false when the key is blank.
+     */
+    open val isConfigured: Boolean = true
+
     /** Drawable icon of the service */
     open val icon: Int? = null
 

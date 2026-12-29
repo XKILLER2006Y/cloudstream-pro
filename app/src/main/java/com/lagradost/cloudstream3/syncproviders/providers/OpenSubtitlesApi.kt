@@ -4,6 +4,7 @@ import android.util.Log
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.APIHolder.unixTimeMS
+import com.lagradost.cloudstream3.BuildConfig
 import com.lagradost.cloudstream3.ErrorLoadingException
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.app
@@ -25,6 +26,7 @@ import kotlinx.serialization.Serializable
 class OpenSubtitlesApi : SubtitleAPI() {
     override val name = "OpenSubtitles"
     override val idPrefix = "opensubtitles"
+    override val isConfigured: Boolean get() = BuildConfig.OPEN_SUBTITLES_KEY.isNotBlank()
 
     override val icon = R.drawable.open_subtitles_icon
     override val hasInApp = true
