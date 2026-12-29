@@ -85,8 +85,8 @@ class PlayerGestureHelper(private val playerView: PlayerView) {
 
         /** Swipe-seek constants */
         const val MINIMUM_SEEK_TIME = 7000L
-        const val MINIMUM_VERTICAL_SWIPE = 2.0f // % of screen height
-        const val MINIMUM_HORIZONTAL_SWIPE = 2.0f // % of screen height
+        const val MINIMUM_VERTICAL_SWIPE = PlayerGestureGeometry.MINIMUM_VERTICAL_SWIPE
+        const val MINIMUM_HORIZONTAL_SWIPE = PlayerGestureGeometry.MINIMUM_HORIZONTAL_SWIPE
         const val VERTICAL_MULTIPLIER = 2.0f
         const val HORIZONTAL_MULTIPLIER = 2.0f
 
@@ -1271,23 +1271,91 @@ class PlayerGestureHelper(private val playerView: PlayerView) {
 
     fun setupTouchGestures() {
         val holder = playerView.playerHolder ?: return
-        @SuppressLint("ClickableViewAccessibility")
-        holder.setOnTouchListener(::handleGesture)
+        attachGestureListener(holder, holder)
+
+        // Non-button backgrounds inside the bottom control bar should behave like the
+        // rest of the player surface. Buttons, the seek bar and clickable time labels
+        // keep their own touch targets so taps, focus and dragging remain unchanged.
+        // The bottom bar itself catches touches on its padding and on the non-clickable
+        // gaps around the video bar; its child getChildAt(0) does the same inside the
+        // HorizontalScrollView, which would otherwise consume background touches.
+        val controlsScroll = playerView.playerControlsScroll as? ViewGroup
+        val controlsContent = controlsScroll?.getChildAt(0)
+        listOfNotNull(
+            playerView.bottomPlayerBar,
+            controlsContent,
+        ).distinct().forEach { target ->
+            val eligible = target !== holder && PlayerGestureGeometry.isGestureEligibleTarget(
+                kind = PlayerGestureTargetKind.BottomControlBackground,
+                isClickable = target.isClickable,
+            )
+            if (eligible) {
+                attachGestureListener(target, holder)
+            }
+        }
     }
 
-    private fun isValidTouch(rawX: Float, rawY: Float): Boolean {
+    @SuppressLint("ClickableViewAccessibility")
+    private fun attachGestureListener(target: View, surface: View) {
+        if (target === surface) {
+            target.setOnTouchListener { view, event -> handleGesture(view, event) }
+            return
+        }
+        target.setOnTouchListener { view, event ->
+            val surfaceLocation = IntArray(2)
+            surface.getLocationOnScreen(surfaceLocation)
+            // Map the event from the child's local space into the player surface using
+            // raw screen coordinates, which stay stable even while the controls animate.
+            val shifted = MotionEvent.obtain(event).apply {
+                offsetLocation(
+                    (event.rawX - surfaceLocation[0].toFloat()) - event.x,
+                    (event.rawY - surfaceLocation[1].toFloat()) - event.y,
+                )
+            }
+            try {
+                handleGesture(surface, shifted)
+            } finally {
+                shifted.recycle()
+            }
+        }
+    }
+
+    private fun gestureInsets(holder: View): PlayerGestureInsets {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val holder = playerView.playerHolder ?: return true
-            val insets = holder.rootWindowInsets?.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()) ?: return true
-            val validHeight = rawY > insets.top && rawY < screenHeightWithOrientation - insets.bottom
-            val validWidth = rawX > insets.left && rawX < screenWidthWithOrientation - insets.right
-            return validHeight && validWidth
+            val rootInsets = holder.rootWindowInsets ?: return PlayerGestureInsets()
+            val bars = rootInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
+            val mandatoryGestures = rootInsets.getInsets(WindowInsets.Type.mandatorySystemGestures())
+            return PlayerGestureGeometry.strictestInsets(
+                a = PlayerGestureInsets(bars.left, bars.top, bars.right, bars.bottom),
+                b = PlayerGestureInsets(
+                    mandatoryGestures.left,
+                    mandatoryGestures.top,
+                    mandatoryGestures.right,
+                    mandatoryGestures.bottom,
+                ),
+            )
         }
 
-        val holder = playerView.playerHolder ?: return true
         @Suppress("DEPRECATION")
-        val topInset = holder.rootWindowInsets?.systemWindowInsetTop ?: 0
-        return rawY > topInset && rawX < screenWidthWithOrientation
+        val insets = holder.rootWindowInsets ?: return PlayerGestureInsets()
+        @Suppress("DEPRECATION")
+        return PlayerGestureInsets(
+            insets.systemWindowInsetLeft,
+            insets.systemWindowInsetTop,
+            insets.systemWindowInsetRight,
+            insets.systemWindowInsetBottom,
+        )
+    }
+
+    private fun isValidTouch(localX: Float, localY: Float): Boolean {
+        val holder = playerView.playerHolder ?: return true
+        return PlayerGestureGeometry.isSwipeStartInBounds(
+            x = localX,
+            y = localY,
+            surfaceWidth = holder.width,
+            surfaceHeight = holder.height,
+            insets = gestureInsets(holder),
+        )
     }
 
     private fun handleGesture(view: View, event: MotionEvent): Boolean {
@@ -1320,7 +1388,7 @@ class PlayerGestureHelper(private val playerView: PlayerView) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 currentLastTouchAction = null
-                isCurrentTouchValid = isValidTouch(event.rawX, event.rawY)
+                isCurrentTouchValid = isValidTouch(event.x, event.y)
                 if (isCurrentTouchValid) {
                     playerView.callbacks?.onTouchDown()
                     hasTriggeredSpeedUp = false
@@ -1347,13 +1415,23 @@ class PlayerGestureHelper(private val playerView: PlayerView) {
 
                 if (currentTouchAction == null && startTouch != null) {
                     val diffFromStart = startTouch - currentTouch
-                    if (swipeVerticalEnabled) {
-                        if (abs(diffFromStart.y * 100 / screenHeightWithOrientation.coerceAtLeast(1)) > MINIMUM_VERTICAL_SWIPE) {
-                            holdHandler.removeCallbacks(holdRunnable)
-                            uiShowingBeforeGesture = playerView.callbacks?.isUIShowing() ?: false
-                            playerView.callbacks?.onHidePlayerUI()
-                            currentTouchAction = if ((startTouch.x) >= view.width / 2f)
-                                TouchAction.Volume else TouchAction.Brightness
+                    val verticalZone = PlayerGestureGeometry.classifyVerticalSwipe(
+                        startX = startTouch.x,
+                        startY = startTouch.y,
+                        currentX = currentTouch.x,
+                        currentY = currentTouch.y,
+                        surfaceWidth = view.width,
+                        surfaceHeight = view.height,
+                        swipeVerticalEnabled = swipeVerticalEnabled,
+                        isLocked = isLocked,
+                    )
+                    if (verticalZone != null) {
+                        holdHandler.removeCallbacks(holdRunnable)
+                        uiShowingBeforeGesture = playerView.callbacks?.isUIShowing() ?: false
+                        playerView.callbacks?.onHidePlayerUI()
+                        currentTouchAction = when (verticalZone) {
+                            PlayerGestureZone.Brightness -> TouchAction.Brightness
+                            PlayerGestureZone.Volume -> TouchAction.Volume
                         }
                     }
                     if (currentTouchAction == null && swipeHorizontalEnabled && !isLocked) {
