@@ -2,7 +2,8 @@ package com.lagradost.cloudstream3
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
 import kotlin.time.Instant
@@ -26,7 +27,7 @@ class EpisodeDateTest {
         val ep = episode()
         ep.addDate("2026-05-17")
         val expected = LocalDate(2026, 5, 17)
-            .atStartOfDayIn(TimeZone.currentSystemDefault())
+            .atStartOfDayIn(TimeZoneContext.System.currentTimeZone())
             .toEpochMilliseconds()
         assertEquals(expected, ep.date)
     }
@@ -36,7 +37,7 @@ class EpisodeDateTest {
         val ep = episode()
         ep.addDate("2026-05-17 12:30:45")
         val expected = LocalDate(2026, 5, 17)
-            .atStartOfDayIn(TimeZone.currentSystemDefault())
+            .atStartOfDayIn(TimeZoneContext.System.currentTimeZone())
             .toEpochMilliseconds()
         assertEquals(expected, ep.date)
     }
@@ -46,7 +47,7 @@ class EpisodeDateTest {
         val ep = episode()
         ep.addDate("  2026-05-17 random data")
         val expected = LocalDate(2026, 5, 17)
-            .atStartOfDayIn(TimeZone.currentSystemDefault())
+            .atStartOfDayIn(TimeZoneContext.System.currentTimeZone())
             .toEpochMilliseconds()
         assertEquals(expected, ep.date)
     }
@@ -70,7 +71,7 @@ class EpisodeDateTest {
         val ep = episode()
         ep.addDate("17/05/2026", "dd/MM/yyyy")
         val expected = LocalDate(2026, 5, 17)
-            .atStartOfDayIn(TimeZone.currentSystemDefault())
+            .atStartOfDayIn(TimeZoneContext.System.currentTimeZone())
             .toEpochMilliseconds()
         assertEquals(expected, ep.date)
     }
@@ -96,7 +97,7 @@ class EpisodeDateTest {
         val ep = episode()
         ep.addDate("2026-05-17T10:30:00", "yyyy-MM-dd'T'HH:mm:ss")
         val expected = LocalDateTime(2026, 5, 17, 10, 30, 0)
-            .toInstant(TimeZone.currentSystemDefault())
+            .toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)
             .toEpochMilliseconds()
         assertEquals(expected, ep.date)
     }
@@ -106,7 +107,7 @@ class EpisodeDateTest {
         val ep = episode()
         ep.addDate(LocalDate(2026, 5, 17))
         val expected = LocalDate(2026, 5, 17)
-            .atStartOfDayIn(TimeZone.currentSystemDefault())
+            .atStartOfDayIn(TimeZoneContext.System.currentTimeZone())
             .toEpochMilliseconds()
         assertEquals(expected, ep.date)
     }
@@ -176,7 +177,7 @@ class EpisodeDateTest {
         val ep = episode()
         ep.addDate("17/05/2026 14:35", "dd/MM/yyyy HH:mm")
         val expected = LocalDateTime(2026, 5, 17, 14, 35, 0)
-            .toInstant(TimeZone.currentSystemDefault())
+            .toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)
             .toEpochMilliseconds()
         assertEquals(expected, ep.date)
     }
@@ -186,7 +187,7 @@ class EpisodeDateTest {
         val ep = episode()
         ep.addDate("17/05/2026", "dd/MM/yyyy")
         val expected = LocalDate(2026, 5, 17)
-            .atStartOfDayIn(TimeZone.currentSystemDefault())
+            .atStartOfDayIn(TimeZoneContext.System.currentTimeZone())
             .toEpochMilliseconds()
         assertEquals(expected, ep.date)
     }
