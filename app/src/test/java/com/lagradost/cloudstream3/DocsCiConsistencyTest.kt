@@ -175,6 +175,8 @@ class DocsCiConsistencyTest {
         assertTrue(codeql.contains("github/codeql-action/init@$codeqlPin # v4"))
         assertTrue(codeql.contains("github/codeql-action/analyze@$codeqlPin # v4"))
         assertTrue(baseline.contains("codeql.yml` uses the pinned"))
+        assertTrue("CodeQL build must bypass Gradle build cache", codeql.contains("--no-build-cache"))
+        assertTrue("CodeQL build must force Kotlin compile task execution", codeql.contains("--rerun-tasks"))
     }
 
     @Test
